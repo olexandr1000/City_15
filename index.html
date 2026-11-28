@@ -1,231 +1,149 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Viper vs Banshee</title>
+<title>GTA Banshee Through the Games</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: paired "spec sheet" rows — real Viper on the left, its GTA double on the right, one row per era */
+/* Layout: one spec card per game, in release order, each led by an in-game screenshot */
 :root{
   --bg:#f3f4f6; --surface:#ffffff; --fg:#16181d; --muted:#5d6270; --line:#d9dce3;
-  --viper:#c8102e; --gta:#1f6feb; --asphalt:#2a2d34; --tire:#1b1c20; --glass:#9fb4c9;
+  --accent:#1f6feb; --slot:#e6e9ef;
   --display:"Archivo","Arial Black",system-ui,sans-serif;
   --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#111318; --surface:#1a1d24; --fg:#eceef3; --muted:#9aa0ad; --line:#2c303a;
-  --viper:#ff4d5e; --gta:#5b9dff; --asphalt:#3a3e48; --tire:#0b0c0f; --glass:#5d7389; color-scheme:dark}}
+  --accent:#5b9dff; --slot:#232731; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#111318; --surface:#1a1d24; --fg:#eceef3; --muted:#9aa0ad; --line:#2c303a;
-  --viper:#ff4d5e; --gta:#5b9dff; --asphalt:#3a3e48; --tire:#0b0c0f; --glass:#5d7389; color-scheme:dark}
+  --accent:#5b9dff; --slot:#232731; color-scheme:dark}
 
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 .wrap{max-width:1100px;margin:0 auto}
-header{padding-block:40px 24px;display:grid;gap:12px}
+header{padding-block:40px 8px;display:grid;gap:12px}
 .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 h1{font-family:var(--display);font-weight:900;font-size:clamp(2.2rem,7vw,4.2rem);line-height:.95;margin:0;text-wrap:balance;letter-spacing:-.02em}
-h1 .v{color:var(--viper)} h1 .b{color:var(--gta)}
+h1 span{color:var(--accent)}
 .lede{max-width:65ch;color:var(--muted);margin:0}
 h2{font-family:var(--display);font-weight:800;font-size:1.5rem;margin:40px 0 4px;text-wrap:balance}
 .sub{color:var(--muted);margin:0 0 16px;max-width:65ch}
 
-.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
-
-.era{display:grid;gap:12px;margin-top:28px}
-.era-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;border-top:2px solid var(--fg);padding-top:10px}
-.era-head .yr{font-family:var(--mono);font-weight:600;font-size:13px}
-.era-head h3{font-family:var(--display);font-weight:800;font-size:1.2rem;margin:0}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:760px){.pair{grid-template-columns:1fr}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;display:grid;gap:10px;min-width:0;align-content:start}
-.tag{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
-.real .tag{color:var(--viper)} .game .tag{color:var(--gta)}
-.card h4{margin:0;font-family:var(--display);font-weight:800;font-size:1.1rem}
-.pic{background:linear-gradient(to bottom,transparent 72%,var(--line) 72%,var(--line) 73%,transparent 73%);border-radius:4px}
-.pic svg{width:100%;height:auto;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:grid;align-content:start;min-width:0}
+.shot{aspect-ratio:16/9;background:var(--slot);position:relative;max-width:100%}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.slot{position:absolute;inset:0;display:grid;place-content:center;gap:4px;text-align:center;padding:12px;
+  border:2px dashed var(--line);margin:10px;border-radius:4px;color:var(--muted);font-size:13px}
+.slot code{font-family:var(--mono);font-size:12px;color:var(--fg)}
+.body{padding:14px;display:grid;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.yr{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent)}
+.card h3{margin:0;font-family:var(--display);font-weight:800;font-size:1.15rem;text-wrap:balance}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:13.5px}
-dt{color:var(--muted)} dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13px}
-.diff{margin:0;padding-left:18px;font-size:13.5px;color:var(--fg)}
-.diff li{margin-bottom:2px}
-.none{color:var(--muted);font-size:13.5px;font-style:italic}
-
+dt{color:var(--muted)} dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13px;min-width:0}
 .bars{display:grid;gap:6px}
-.bar{display:grid;grid-template-columns:92px 1fr 34px;gap:8px;align-items:center;font-size:12px}
+.bar{display:grid;grid-template-columns:84px 1fr 30px;gap:8px;align-items:center;font-size:12px}
 .bar .lbl{color:var(--muted)} .bar .n{font-family:var(--mono);text-align:right}
 .track{height:7px;background:var(--line);border-radius:4px;overflow:hidden}
-.fill{height:100%;border-radius:4px}
-.real .fill{background:var(--viper)} .game .fill{background:var(--gta)}
+.fill{height:100%;display:block;background:var(--accent);border-radius:4px}
+.label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
+.diff{margin:0;padding-left:18px;font-size:13.5px}
+.diff li{margin-bottom:2px}
 
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
-table{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--bg)}
 td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 tr:last-child td{border-bottom:0}
-td .r{color:var(--viper);font-weight:600} td .g{color:var(--gta);font-weight:600}
-
 .notes{font-size:13px;color:var(--muted);max-width:75ch;display:grid;gap:6px;margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
 .notes p{margin:0}
+.notes code{font-family:var(--mono);font-size:12px;color:var(--fg)}
 </style>
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">Real car vs. its Grand Theft Auto double · 1992 – 2017</div>
-  <h1><span class="v">Dodge Viper</span><br>vs <span class="b">GTA Banshee</span></h1>
-  <p class="lede">Every mainline GTA since 1997 has a Viper lookalike called the Banshee. This page lines up each game's version with the Viper generation it copies, and lists what changed between the real car and the game car.</p>
-  <div class="legend">
-    <span><i class="dot" style="background:var(--viper)"></i>Real Dodge Viper</span>
-    <span><i class="dot" style="background:var(--gta)"></i>GTA Banshee</span>
-  </div>
+  <div class="eyebrow">Grand Theft Auto · 1997 – 2016 · 9 appearances</div>
+  <h1>The <span>Banshee</span><br>through the games</h1>
+  <p class="lede">The Banshee is GTA's Viper-style sports car and has appeared in every era of the series. Each card shows how it looks in that game, its in-game stats, and what changed since the game before it.</p>
 </header>
 
-<h2>Generation by generation</h2>
-<p class="sub">Red bars rate each real Viper against the other Vipers on this page. Blue bars rate each Banshee against the other cars in its own game, so a blue 8 means "near the top of that game", not faster than a red 8. Real-car figures are factory numbers. Game figures are approximate; see the notes at the bottom.</p>
-<div id="eras"></div>
+<h2>Game by game</h2>
+<p class="sub">Bars rate the Banshee against the other cars in the same game on a 0–10 scale, so a 9 in GTA III means "near the top of GTA III". They don't compare across games.</p>
+<div class="grid" id="cards"></div>
 
-<h2>Full stats table</h2>
+<h2>Stats table</h2>
 <p class="sub">Scroll sideways on a phone.</p>
 <div class="tablewrap"><table id="tbl"><thead><tr>
-  <th>Car</th><th>Years</th><th>Engine</th><th>Power</th><th>Torque</th><th>0–60 mph</th><th>Top speed</th><th>Weight</th><th>Body</th><th>Drive</th>
+  <th>Game</th><th>Year</th><th>Maker</th><th>Body</th><th>Seats</th><th>Drive</th><th>Top speed</th><th>Price</th><th>Speed</th><th>Accel.</th><th>Handling</th>
 </tr></thead><tbody></tbody></table></div>
 
 <div class="notes">
-  <p><strong>Where the numbers come from.</strong> Real Viper figures are Dodge/SRT factory specs for the base model of each generation (US units). GTA 1, III, Vice City and San Andreas never show the player horsepower or 0–60 times, so those games list the engine the game models and a relative rating only. GTA V top speeds are community-measured in-game values and vary with game patches.</p>
-  <p><strong>Images.</strong> The drawings are simplified illustrations, not photos or game screenshots. The GTA 1 car is drawn from above because that game uses an overhead camera.</p>
-  <p><strong>Names.</strong> Rockstar never licenses the Viper. In GTA 1 through San Andreas the Banshee has no stated maker; from GTA IV on it is built by the fictional brand Bravado, Rockstar's stand-in for Dodge.</p>
+  <p><strong>Screenshots.</strong> Each card loads its picture from the <code>images/</code> folder next to this page, using the file name shown in its empty slot (for example <code>images/gta-v.jpg</code>). A 16:9 side or three-quarter view of the car works best.</p>
+  <p><strong>Where the numbers come from.</strong> GTA 1 through Vice City Stories never show speed or price, so those cells say so and the bars are the author's rating within each game. GTA V top speeds are values players measured in the game and change between game updates. Prices are GTA Online store prices.</p>
 </div>
 </div>
 
 <script>
-const ERAS = [
-  { yr:"1992–1997", title:"The original roadster",
-    real:{ name:"Viper RT/10 (Gen I)", years:"1992–1995", engine:"8.0 L V10", hp:"400 hp", tq:"465 lb-ft", z60:"4.6 s", top:"165 mph", wt:"3,280 lb", body:"Roadster", drive:"RWD",
-      art:{view:"side",roof:"roadster",color:"#c8102e",style:"smooth"},
-      r:{power:4.0,speed:5.5,handling:4}},
-    game:{ name:"Banshee — GTA 1 (1997)", years:"1997", engine:"Not modelled", hp:"—", tq:"—", z60:"—", top:"Among the fastest cars in the game", wt:"—", body:"Roadster (top-down sprite)", drive:"—",
-      art:{view:"top",color:"#d8c21a"},
-      r:{power:7,speed:8,handling:6},
-      diffs:["Seen only from above as a 2D sprite","Generic sports-car shape; the Viper link is the long hood and twin racing stripes","No maker, no badges, no engine sound tied to a V10"]}},
-  { yr:"1996–2006", title:"The 3D era",
-    real:{ name:"Viper GTS (Gen II)", years:"1996–2002", engine:"8.0 L V10", hp:"450 hp", tq:"490 lb-ft", z60:"4.0 s", top:"185 mph", wt:"3,380 lb", body:"Coupe / roadster", drive:"RWD",
-      art:{view:"side",roof:"coupe",color:"#1f3fa8",stripe:"#f2f2f2",style:"smooth"},
-      r:{power:4.5,speed:6.5,handling:5}},
-    game:{ name:"Banshee — GTA III / Vice City / San Andreas / LCS / VCS", years:"2001–2006", engine:"Petrol, RWD (handling file)", hp:"—", tq:"—", z60:"—", top:"≈ 200 (handling-file units)", wt:"1,400 kg (handling file)", body:"Roadster", drive:"RWD",
-      art:{view:"side",roof:"roadster",color:"#2b6ed6",stripe:"#f2f2f2",style:"poly"},
-      r:{power:7,speed:7.5,handling:6.5},
-      diffs:["Low-polygon body mixes RT/10 roadster shape with GTS-style twin stripes","No side exhausts or Viper snake badge","Spawns in many colours; roof is always open","Same basic car reused across five games with small tweaks"]}},
-  { yr:"2003–2010", title:"The sharper SRT-10",
-    real:{ name:"Viper SRT-10 (Gen III/IV)", years:"2003–2010", engine:"8.3 L → 8.4 L V10", hp:"500 → 600 hp", tq:"525 → 560 lb-ft", z60:"3.9 → 3.5 s", top:"190 → 202 mph", wt:"3,380 lb", body:"Roadster / coupe", drive:"RWD",
-      art:{view:"side",roof:"roadster",color:"#8a8f98",style:"sharp"},
-      r:{power:6.5,speed:8.5,handling:6.5}},
-    game:{ name:"Bravado Banshee — GTA IV (2008)", years:"2008", engine:"Large V8/V10-style sound, RWD", hp:"—", tq:"—", z60:"—", top:"Top tier for its class", wt:"—", body:"Convertible", drive:"RWD",
-      art:{view:"side",roof:"roadster",color:"#b31b1b",style:"sharp",soft:true},
-      r:{power:7,speed:7.5,handling:5.5},
-      diffs:["Body follows the SRT-10 roadster closely","Gains a maker: Bravado, Rockstar's Dodge stand-in","Heavier, softer physics; slides more than the real car","Has a fold-down roof option the real SRT-10 roadster also offered"]}},
-  { yr:"2013–2017", title:"The last Viper",
-    real:{ name:"SRT / Dodge Viper (Gen V)", years:"2013–2017", engine:"8.4 L V10", hp:"640–645 hp", tq:"600 lb-ft", z60:"3.4 s", top:"206 mph", wt:"3,374 lb", body:"Coupe", drive:"RWD",
-      art:{view:"side",roof:"coupe",color:"#e8e8e8",stripe:"#c8102e",style:"sharp"},
-      r:{power:9.5,speed:10,handling:8}},
-    game:{ name:"Bravado Banshee — GTA V / Online (2013)", years:"2013", engine:"V8-sounding, RWD", hp:"—", tq:"—", z60:"—", top:"≈ 121 mph (measured)", wt:"1,400 kg (handling file)", body:"Coupe / convertible", drive:"RWD",
-      art:{view:"side",roof:"coupe",color:"#1f6feb",stripe:"#f2f2f2",style:"sharp"},
-      r:{power:6.5,speed:6,handling:6.5},
-      diffs:["Front end copies the Gen V coupe; rear mixes in Gen IV lines","Offered as both hardtop and convertible","Top speed far below the real car because GTA V compresses every car's speed","Engine sound is closer to a V8 than a V10"]}},
-  { yr:"2016 →", title:"The track special",
-    real:{ name:"Viper ACR (Gen V)", years:"2016–2017", engine:"8.4 L V10", hp:"645 hp", tq:"600 lb-ft", z60:"3.5 s", top:"177 mph (aero-limited)", wt:"3,374 lb", body:"Coupe + big wing", drive:"RWD",
-      art:{view:"side",roof:"coupe",color:"#2c2f36",stripe:"#e4b00f",style:"sharp",wing:true},
-      r:{power:9.5,speed:8,handling:10}},
-    game:{ name:"Bravado Banshee 900R — GTA Online (2016)", years:"2016", engine:"Upgraded, RWD", hp:"—", tq:"—", z60:"—", top:"≈ 126 mph (measured)", wt:"—", body:"Coupe + big wing", drive:"RWD",
-      art:{view:"side",roof:"coupe",color:"#2c2f36",stripe:"#e4b00f",style:"sharp",wing:true,low:true},
-      r:{power:7.5,speed:6.8,handling:7.5},
-      diffs:["Built from a normal Banshee at Benny's workshop, not bought new","Wing and splitter echo the ACR aero kit","Lowered with wider stance; the real ACR's top speed drops because of drag, the game car's goes up","Visual tuning parts the real car never had"]}},
+const GAMES = [
+  { id:"gta-1", game:"Grand Theft Auto", yr:1997, maker:"None", body:"2-door sports car", seats:"2", drive:"—", top:"Not shown", price:"Not sold",
+    r:{speed:9,accel:8,handling:7},
+    changes:["First appearance","Overhead 2D sprite with twin racing stripes","One of the fastest cars in the game"]},
+  { id:"gta-iii", game:"GTA III", yr:2001, maker:"None", body:"Roadster", seats:"2", drive:"RWD", top:"Not shown", price:"Not sold",
+    r:{speed:9,accel:8.5,handling:7},
+    changes:["First fully 3D Banshee","Open-top roadster with a long hood and short tail","Spawns in random colours, often with twin stripes"]},
+  { id:"gta-vc", game:"GTA Vice City", yr:2002, maker:"None", body:"Roadster", seats:"2", drive:"RWD", top:"Not shown", price:"Not sold",
+    r:{speed:8.5,accel:8.5,handling:7},
+    changes:["Same model carried over from GTA III","New 1980s colour sets to match the setting","Faces more rival sports cars, so ranks a little lower"]},
+  { id:"gta-sa", game:"GTA San Andreas", yr:2004, maker:"None", body:"Roadster", seats:"2", drive:"RWD", top:"Not shown", price:"Not sold",
+    r:{speed:8.5,accel:8.5,handling:7.5},
+    changes:["Remodelled with smoother, rounder body panels","Can be modified at TransFender","Handling tuned for the bigger open roads of the state"]},
+  { id:"gta-lcs", game:"GTA Liberty City Stories", yr:2005, maker:"None", body:"Roadster", seats:"2", drive:"RWD", top:"Not shown", price:"Not sold",
+    r:{speed:8.5,accel:8.5,handling:7},
+    changes:["Handheld-era model based on the San Andreas car","Lower-detail textures for the PSP","Back in Liberty City, set in 1998"]},
+  { id:"gta-vcs", game:"GTA Vice City Stories", yr:2006, maker:"None", body:"Roadster", seats:"2", drive:"RWD", top:"Not shown", price:"Not sold",
+    r:{speed:8.5,accel:8.5,handling:7},
+    changes:["Same model as Liberty City Stories","1984 Vice City colour palette","Last appearance before the HD era"]},
+  { id:"gta-iv", game:"GTA IV", yr:2008, maker:"Bravado", body:"Convertible", seats:"2", drive:"RWD", top:"Not shown", price:"Not sold",
+    r:{speed:8.5,accel:8,handling:6},
+    changes:["Complete HD redesign with sharper, angular styling","Gets a maker for the first time: Bravado","Heavier physics; slides more in corners","Roof can be up or down"]},
+  { id:"gta-v", game:"GTA V", yr:2013, maker:"Bravado", body:"Coupe or convertible", seats:"2", drive:"RWD", top:"≈ 121 mph (measured)", price:"$105,000 (Online)",
+    r:{speed:7,accel:7,handling:7},
+    changes:["New body with a hardtop coupe version","Buyable in GTA Online and fully customisable at Los Santos Customs","Mid-pack against GTA V's large supercar lineup"]},
+  { id:"gta-online-900r", game:"GTA Online · Banshee 900R", yr:2016, maker:"Bravado", body:"Coupe with large wing", seats:"2", drive:"RWD", top:"≈ 126 mph (measured)", price:"$565,000 upgrade at Benny's",
+    r:{speed:7.5,accel:7.5,handling:8},
+    changes:["Upgrade of a normal Banshee at Benny's Original Motor Works","Wide body, big rear wing and front splitter","Faster and grippier than the standard GTA V Banshee"]},
 ];
 
-const SVGNS="http://www.w3.org/2000/svg";
-function carSVG(a){
-  const c=a.color, st=a.stripe;
-  if(a.view==="top"){
-    return `<svg viewBox="0 0 320 130" role="img" aria-label="Top-down drawing of the car">
-      <rect x="0" y="0" width="320" height="130" fill="var(--asphalt)" rx="4"/>
-      <rect x="0" y="62" width="320" height="4" fill="#e8d36a" opacity=".55"/>
-      <g transform="translate(60,30)">
-        <rect x="20" y="-4" width="26" height="12" rx="2" fill="var(--tire)"/><rect x="20" y="62" width="26" height="12" rx="2" fill="var(--tire)"/>
-        <rect x="150" y="-4" width="26" height="12" rx="2" fill="var(--tire)"/><rect x="150" y="62" width="26" height="12" rx="2" fill="var(--tire)"/>
-        <rect x="0" y="2" width="200" height="66" rx="18" fill="${c}"/>
-        <rect x="18" y="26" width="104" height="5" fill="#1a1a1a" opacity=".55"/><rect x="18" y="39" width="104" height="5" fill="#1a1a1a" opacity=".55"/>
-        <path d="M124 10 L140 6 L140 64 L124 60 Z" fill="var(--glass)"/>
-        <rect x="142" y="12" width="34" height="46" rx="4" fill="#222" opacity=".8"/>
-      </g></svg>`;
-  }
-  // side view: points chosen per style
-  const smooth = a.style==="smooth";
-  const poly = a.style==="poly";
-  const y0 = a.low? 4:0;
-  const body = smooth
-    ? `M18 ${92+y0} C16 ${80+y0} 26 ${74+y0} 52 ${70+y0} C90 ${64+y0} 130 ${60+y0} 168 ${54+y0} C188 ${52+y0} 230 ${52+y0} 262 ${60+y0} C286 ${64+y0} 302 ${70+y0} 302 ${84+y0} L302 ${92+y0} Z`
-    : poly
-    ? `M18 ${92+y0} L20 ${78+y0} L56 ${70+y0} L168 ${55+y0} L230 ${54+y0} L276 ${62+y0} L302 ${72+y0} L302 ${92+y0} Z`
-    : `M16 ${92+y0} L18 ${80+y0} Q22 ${72+y0} 48 ${69+y0} L166 ${54+y0} L236 ${53+y0} Q284 ${58+y0} 300 ${70+y0} L304 ${92+y0} Z`;
-  let roof="";
-  if(a.roof==="coupe"){
-    roof = smooth
-      ? `<path d="M166 ${55+y0} C180 ${40+y0} 196 ${32+y0} 214 ${32+y0} C236 ${32+y0} 252 ${44+y0} 266 ${60+y0} Z" fill="${c}"/><path d="M172 ${54+y0} C184 ${42+y0} 196 ${37+y0} 210 ${37+y0} L212 ${54+y0} Z M218 ${37+y0} C234 ${38+y0} 246 ${46+y0} 254 ${56+y0} L218 ${55+y0} Z" fill="var(--glass)"/>`
-      : `<path d="M164 ${55+y0} L194 ${34+y0} L228 ${33+y0} L268 ${58+y0} Z" fill="${c}"/><path d="M172 ${54+y0} L196 ${38+y0} L210 ${38+y0} L210 ${54+y0} Z M216 ${38+y0} L228 ${38+y0} L256 ${56+y0} L216 ${55+y0} Z" fill="var(--glass)"/>`;
-  } else {
-    roof = poly
-      ? `<path d="M168 ${55+y0} L186 ${38+y0} L192 ${38+y0} L178 ${55+y0} Z" fill="var(--glass)"/><path d="M214 ${54+y0} L222 ${44+y0} L232 ${44+y0} L238 ${54+y0} Z" fill="${c}" opacity=".85"/>`
-      : `<path d="M166 ${55+y0} L188 ${36+y0} L194 ${36+y0} L176 ${55+y0} Z" fill="var(--glass)"/><path d="M212 ${54+y0} Q222 ${42+y0} 236 ${44+y0} L244 ${55+y0} Z" fill="${a.soft?'#2a2a2a':c}" opacity=".9"/><circle cx="204" cy="${50+y0}" r="5" fill="#222"/>`;
-  }
-  const stripes = st ? `<path d="M48 ${68+y0} L166 ${53+y0} L166 ${57+y0} L48 ${72+y0} Z" fill="${st}"/>` : "";
-  const wing = a.wing ? `<path d="M262 ${56+y0} L268 ${40+y0} L272 ${40+y0} L270 ${58+y0} Z M282 ${60+y0} L286 ${40+y0} L290 ${40+y0} L290 ${64+y0} Z" fill="#111"/><path d="M252 ${38+y0} L312 ${36+y0} L312 ${42+y0} L252 ${43+y0} Z" fill="#111"/><path d="M14 ${92+y0} L60 ${92+y0} L60 ${96+y0} L10 ${96+y0} Z" fill="#111"/>` : "";
-  const gill = smooth||poly ? "" : `<path d="M110 ${70+y0} L136 ${68+y0} L130 ${78+y0} L112 ${79+y0} Z" fill="#000" opacity=".35"/>`;
-  const wheel=(x)=> poly
-    ? `<polygon points="${[0,1,2,3,4,5,6,7].map(i=>{const t=i*Math.PI/4+Math.PI/8;return (x+19*Math.cos(t)).toFixed(1)+","+(92+y0+19*Math.sin(t)).toFixed(1)}).join(" ")}" fill="var(--tire)"/><polygon points="${[0,1,2,3,4,5].map(i=>{const t=i*Math.PI/3;return (x+9*Math.cos(t)).toFixed(1)+","+(92+y0+9*Math.sin(t)).toFixed(1)}).join(" ")}" fill="#9a9ea6"/>`
-    : `<circle cx="${x}" cy="${92+y0}" r="19" fill="var(--tire)"/><circle cx="${x}" cy="${92+y0}" r="11" fill="#a9adb5"/><circle cx="${x}" cy="${92+y0}" r="3" fill="#333"/>`;
-  return `<svg viewBox="0 0 320 130" role="img" aria-label="Side-view drawing of the car">
-    <ellipse cx="160" cy="${112+y0/2}" rx="148" ry="6" fill="#000" opacity=".12"/>
-    <path d="${body}" fill="${c}"/>${stripes}${gill}${roof}${wing}
-    <path d="M286 ${70+y0} L300 ${72+y0} L300 ${77+y0} L288 ${76+y0} Z" fill="#ffd54d" opacity=".9"/>
-    <path d="M20 ${80+y0} L28 ${79+y0} L28 ${84+y0} L20 ${85+y0} Z" fill="#ff3b30"/>
-    ${wheel(70)}${wheel(252)}
-  </svg>`;
-}
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const bar=(l,v)=>`<div class="bar"><span class="lbl">${l}</span><span class="track"><span class="fill" style="width:${v*10}%"></span></span><span class="n">${v.toFixed(1)}</span></div>`;
 
-const esc=s=>String(s).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));
-function bars(r){
-  return `<div class="bars">${[["Power","power"],["Top speed","speed"],["Handling","handling"]].map(([l,k])=>
-    `<div class="bar"><span class="lbl">${l}</span><span class="track"><span class="fill" style="width:${r[k]*10}%;display:block"></span></span><span class="n">${r[k].toFixed(1)}</span></div>`).join("")}</div>`;
-}
-function card(car,kind){
-  return `<article class="card ${kind}">
-    <span class="tag">${kind==="real"?"Real car":"In game"}</span>
-    <h4>${esc(car.name)}</h4>
-    <div class="pic">${carSVG(car.art)}</div>
-    <dl>
-      <dt>Years</dt><dd>${esc(car.years)}</dd>
-      <dt>Engine</dt><dd>${esc(car.engine)}</dd>
-      <dt>Power</dt><dd>${esc(car.hp)}</dd>
-      <dt>0–60</dt><dd>${esc(car.z60)}</dd>
-      <dt>Top speed</dt><dd>${esc(car.top)}</dd>
-      <dt>Weight</dt><dd>${esc(car.wt)}</dd>
-    </dl>
-    ${bars(car.r)}
-    ${kind==="game" ? `<div><div class="tag" style="color:var(--muted);margin-bottom:4px">Differences from the real car</div><ul class="diff">${car.diffs.map(d=>`<li>${esc(d)}</li>`).join("")}</ul></div>` : ""}
-  </article>`;
-}
-document.getElementById("eras").innerHTML = ERAS.map(e=>`
-  <section class="era">
-    <div class="era-head"><span class="yr">${e.yr}</span><h3>${e.title}</h3></div>
-    <div class="pair">${card(e.real,"real")}${card(e.game,"game")}</div>
-  </section>`).join("");
+document.getElementById("cards").innerHTML = GAMES.map(g=>`
+  <article class="card">
+    <div class="shot">
+      <div class="slot"><span>Screenshot goes here</span><code>images/${g.id}.jpg</code></div>
+      <img src="images/${g.id}.jpg" alt="The Banshee in ${esc(g.game)}" loading="lazy" onerror="this.remove()">
+    </div>
+    <div class="body">
+      <div class="top"><h3>${esc(g.game)}</h3><span class="yr">${g.yr}</span></div>
+      <dl>
+        <dt>Maker</dt><dd>${esc(g.maker)}</dd>
+        <dt>Body</dt><dd>${esc(g.body)}</dd>
+        <dt>Drive</dt><dd>${esc(g.drive)}</dd>
+        <dt>Top speed</dt><dd>${esc(g.top)}</dd>
+        <dt>Price</dt><dd>${esc(g.price)}</dd>
+      </dl>
+      <div class="bars">${bar("Speed",g.r.speed)}${bar("Acceleration",g.r.accel)}${bar("Handling",g.r.handling)}</div>
+      <div><div class="label">What changed</div><ul class="diff">${g.changes.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>
+    </div>
+  </article>`).join("");
 
-const rows=[]; ERAS.forEach(e=>{rows.push([e.real,"r"]);rows.push([e.game,"g"]);});
-document.querySelector("#tbl tbody").innerHTML = rows.map(([c,k])=>`<tr>
-  <td><span class="${k}">${esc(c.name)}</span></td><td class="num">${esc(c.years)}</td><td>${esc(c.engine)}</td>
-  <td class="num">${esc(c.hp)}</td><td class="num">${esc(c.tq)}</td><td class="num">${esc(c.z60)}</td>
-  <td>${esc(c.top)}</td><td class="num">${esc(c.wt)}</td><td>${esc(c.body)}</td><td>${esc(c.drive)}</td></tr>`).join("");
+document.querySelector("#tbl tbody").innerHTML = GAMES.map(g=>`<tr>
+  <td>${esc(g.game)}</td><td class="num">${g.yr}</td><td>${esc(g.maker)}</td><td>${esc(g.body)}</td><td class="num">${g.seats}</td>
+  <td>${esc(g.drive)}</td><td>${esc(g.top)}</td><td>${esc(g.price)}</td>
+  <td class="num">${g.r.speed.toFixed(1)}</td><td class="num">${g.r.accel.toFixed(1)}</td><td class="num">${g.r.handling.toFixed(1)}</td></tr>`).join("");
 </script>
