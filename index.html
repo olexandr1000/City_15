@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--ARTIFACT-START-->
+<title>City 15 Union Terminal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky command bar + broadcast ticker, left rail of terminal sections, work area with list/dossier split.
+   Deliberately single-theme: a Combine Civil Protection terminal is dark blue steel with a cold HUD cyan. */
+:root{
+  color-scheme: dark;
+  --bg:#081017; --panel:#0d1821; --panel2:#11202c; --raise:#162a39; --line:#1f3747; --line2:#2b4a5e;
+  --fg:#c6dbe6; --dim:#7f9aab; --faint:#4f6878;
+  --accent:#63c7e8; --accent-ink:#03131b; --accent-soft:rgba(99,199,232,.12);
+  --ok:#5dc08e; --warn:#e3a43d; --crit:#e2493f; --mal:#c63a5c;
+  --display:"Chakra Petch","Segoe UI",system-ui,sans-serif;
+  --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:3px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--panel)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;
+  background:repeating-linear-gradient(to bottom,rgba(99,199,232,.025) 0 1px,transparent 1px 3px)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono)}
+.tab{font-variant-numeric:tabular-nums}
+.dim{color:var(--dim)}
+.lbl{font:600 10.5px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:.02em}
+h2{font-size:20px;font-weight:600}
+h3{font-size:15px;font-weight:600}
+
+/* ---------- command bar ---------- */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--panel);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand svg{flex:none}
+.brand b{font:700 15px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;display:block}
+.brand small{font:500 10.5px/1.3 var(--mono);color:var(--dim);letter-spacing:.1em;display:block;margin-top:3px}
+.spacer{flex:1}
+.alert{display:flex;align-items:center;gap:8px;border:1px solid currentColor;border-radius:var(--r);padding:5px 10px;
+  font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;background:transparent;cursor:pointer}
+.alert i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.al-STABLE{color:var(--ok)} .al-MARGINAL{color:var(--warn)} .al-UNREST{color:var(--warn)}
+.al-JW{color:var(--crit)} .al-AJ{color:var(--mal)}
+.al-AJ i,.al-JW i{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.clock{text-align:right;font-family:var(--mono);line-height:1.25}
+.clock b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.clock small{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.1em}
+.who{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px}
+.who span{color:var(--accent)}
+.ticker{background:var(--accent-soft);border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap}
+.ticker-in{display:flex;gap:10px;align-items:center;padding-block:6px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ticker .lbl{color:var(--accent);flex:none}
+#tick{font:500 12.5px/1.3 var(--mono);overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* ---------- shell ---------- */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100% - 100px)}
+nav{border-right:1px solid var(--line);background:var(--panel);padding:14px 0 14px max(0px,env(safe-area-inset-left,0px))}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 16px;color:var(--dim);text-decoration:none;
+  font:600 12px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;border-left:2px solid transparent}
+nav a:hover{color:var(--fg);background:var(--panel2)}
+nav a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft)}
+nav a em{font-style:normal;font-size:10.5px;color:var(--faint)}
+nav a.on em{color:var(--accent)}
+nav .navsep{margin:14px 16px 6px}
+main{min-width:0;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (min-width:861px){main{padding-left:24px;padding-right:max(24px,env(safe-area-inset-right,0px))}}
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+  nav a{border-left:0;border-bottom:2px solid transparent;white-space:nowrap;padding:11px 10px}
+  nav a.on{border-bottom-color:var(--accent)}
+  nav a em,nav .navsep{display:none}
+  .clock{display:none}
+  .top{position:static}
+}
+.vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.vhead p{margin:4px 0 0;color:var(--dim);max-width:70ch}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--panel2);border-radius:var(--r);
+  padding:7px 12px;cursor:pointer;font:600 11.5px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.pri:hover{filter:brightness(1.1);color:var(--accent-ink)}
+.btn.bad{border-color:rgba(226,73,63,.5);color:var(--crit)}
+.btn.bad:hover{background:rgba(226,73,63,.12)}
+.btn.sm{padding:4px 8px;font-size:10.5px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.inp,select.inp,textarea.inp{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:var(--r);padding:8px 10px;min-width:0}
+.inp:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+textarea.inp{resize:vertical;min-height:84px;font-family:var(--mono);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.f{display:grid;gap:5px;min-width:0}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.fgrid .wide{grid-column:1/-1}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px}
+.checks label{display:flex;gap:6px;align-items:center;font-size:13px}
+
+/* ---------- pills / chips ---------- */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--r);font:600 10.5px/1.6 var(--mono);
+  letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor;white-space:nowrap}
+.st-LOYALIST{color:var(--accent)} .st-CITIZEN{color:var(--fg)} .st-PROBATIONARY{color:var(--warn)}
+.st-ANTI-CITIZEN{color:var(--crit)} .st-MALIGNANT{color:var(--accent-ink);background:var(--mal);border-color:var(--mal)}
+.st-RELOCATED{color:var(--dim)} .st-DECEASED{color:var(--faint);text-decoration:line-through}
+.k-Minor{color:var(--dim)} .k-Moderate{color:var(--warn)} .k-Severe{color:var(--crit)} .k-Capital{color:var(--accent-ink);background:var(--crit);border-color:var(--crit)} .k-Varies{color:var(--dim)}
+.chip{display:inline-block;padding:2px 8px;border-radius:var(--r);background:var(--raise);font-size:12px;color:var(--fg)}
+.chip.hot{background:rgba(226,73,63,.16);color:#f2a29b}
+.src{font:600 9.5px/1 var(--mono);letter-spacing:.1em;padding:3px 5px;border-radius:2px;background:var(--raise);color:var(--dim)}
+.src.uu{background:var(--accent-soft);color:var(--accent)}
+
+/* ---------- tables ---------- */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font:600 10.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);
+  padding:9px 10px;border-bottom:1px solid var(--line);background:var(--panel2);white-space:nowrap;position:sticky;top:0}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover td{background:var(--panel2)}
+tbody tr.sel td{background:var(--accent-soft)}
+td.cid{font:600 13px var(--mono);color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{padding:28px;text-align:center;color:var(--dim)}
+
+/* ---------- query view ---------- */
+.qbar{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;gap:10px;margin-bottom:14px}
+@media (max-width:1100px){.qbar{grid-template-columns:repeat(2,minmax(0,1fr))}.qbar .q{grid-column:1/-1}}
+.qgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media (max-width:1180px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+.results{max-height:calc(100vh - 230px);overflow:auto}
+@media (max-width:1180px){.results{max-height:340px}}
+.count{margin:0 0 8px}
+
+/* ---------- dossier ---------- */
+.dossier{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);min-width:0}
+.d-head{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:16px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,var(--panel2),var(--panel))}
+@media (max-width:520px){.d-head{grid-template-columns:88px minmax(0,1fr)}}
+.mug{width:100%;max-width:100%;aspect-ratio:4/5;border:1px solid var(--line2);border-radius:2px;display:block}
+.d-cid{font:600 30px/1 var(--mono);color:var(--accent);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.d-name{font:600 19px/1.2 var(--display);margin:6px 0 8px}
+.d-meta{display:flex;gap:6px;flex-wrap:wrap}
+.lp{margin-top:12px}
+.lp-bar{height:6px;background:var(--bg);border:1px solid var(--line2);border-radius:2px;position:relative;overflow:hidden;margin-top:5px}
+.lp-bar b{position:absolute;top:0;bottom:0;background:var(--accent)}
+.lp-bar b.neg{background:var(--crit)}
+.lp-bar s{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--dim);left:50%}
+.d-sec{padding:14px 16px;border-bottom:1px solid var(--line)}
+.d-sec:last-child{border-bottom:0}
+.d-sec > .lbl{display:block;margin-bottom:10px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 16px}
+.kv div{min-width:0}
+.kv b{display:block;font-weight:500;overflow-wrap:anywhere}
+.kv .lbl{font-size:9.5px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.note{border-left:2px solid var(--line2);padding:4px 0 4px 10px;margin-bottom:10px}
+.note .lbl{font-size:9.5px}
+.note p{margin:3px 0 0;white-space:pre-wrap}
+.bolbanner{display:flex;gap:10px;align-items:center;padding:10px 16px;background:rgba(226,73,63,.14);color:#f6b1aa;
+  border-bottom:1px solid rgba(226,73,63,.4);font:600 12px/1.4 var(--mono);letter-spacing:.06em}
+.bolbanner i{width:8px;height:8px;border-radius:50%;background:var(--crit);flex:none;animation:blink 1s steps(2) infinite}
+.d-empty{padding:48px 24px;text-align:center;color:var(--dim)}
+.d-empty svg{opacity:.5;margin-bottom:10px}
+
+/* ---------- cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:14px;display:grid;gap:8px;align-content:start;min-width:0}
+.card.p-Capital{border-color:rgba(198,58,92,.7);box-shadow:inset 3px 0 0 var(--mal)}
+.card.p-High{box-shadow:inset 3px 0 0 var(--crit)}
+.card.p-Routine{box-shadow:inset 3px 0 0 var(--warn)}
+.card.cleared{opacity:.55;box-shadow:none}
+.card p{margin:0;overflow-wrap:anywhere}
+.card .row{justify-content:space-between}
+
+/* ---------- units ---------- */
+.bio{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;white-space:nowrap}
+.bio svg{display:block}
+.bio .trace{stroke:var(--ok);fill:none;stroke-width:1.5;stroke-dasharray:60;animation:trace 1.4s linear infinite}
+.bio.lost .trace{stroke:var(--crit);animation:none;stroke-dasharray:none}
+.bio.lost{color:var(--crit)}
+@keyframes trace{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+.ust-LOST td{background:rgba(226,73,63,.09)}
+.ust-11-99 td{background:rgba(227,164,61,.08)}
+
+/* ---------- dispatch ---------- */
+.dgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1000px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+.bc{display:grid;gap:8px}
+.bc button{text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:10px 12px;cursor:pointer;display:grid;gap:4px}
+.bc button:hover{border-color:var(--accent)}
+.bc button span{font:500 12.5px/1.45 var(--mono);color:var(--fg)}
+.levels{display:grid;gap:8px}
+.lvl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;border:1px solid var(--line);border-radius:var(--r);
+  padding:10px 12px;background:var(--panel);cursor:pointer;text-align:left}
+.lvl.on{border-color:currentColor;background:var(--panel2)}
+.lvl i{width:10px;height:10px;border-radius:50%;background:currentColor;margin-top:5px}
+.lvl b{font:600 12px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;display:block}
+.lvl span{color:var(--dim);font-size:12.5px}
+.log{font:12.5px/1.55 var(--mono);max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:10px 12px}
+.log div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.log time{color:var(--faint);white-space:nowrap}
+.log .u{color:var(--accent)}
+.log .ow{color:var(--warn)}
+
+/* ---------- modal / toast / login ---------- */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(2,8,12,.72);display:grid;place-items:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{width:min(760px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--panel2);position:sticky;top:0;z-index:1}
+.sheet-b{padding:16px;display:grid;gap:14px}
+.sheet-f{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.hint{font-size:12.5px;color:var(--dim);margin:0}
+.warnbox{border:1px solid rgba(227,164,61,.5);background:rgba(227,164,61,.08);color:#f0c98a;padding:10px 12px;border-radius:var(--r);font-size:13px}
+#toast{position:fixed;z-index:150;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;width:min(480px,calc(100% - 32px))}
+.toast{background:var(--raise);border:1px solid var(--line2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:var(--r);
+  font:500 12.5px/1.4 var(--mono);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast.err{border-left-color:var(--crit)}
+.login{position:fixed;inset:0;z-index:120;background:var(--bg);display:grid;place-items:center;overflow:auto;
+  padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+.login-box{width:min(520px,100%);display:grid;gap:18px}
+.login-box h1{font-size:26px;letter-spacing:.14em;text-transform:uppercase}
+.boot{font:12.5px/1.6 var(--mono);color:var(--dim);min-height:140px;border:1px solid var(--line);background:var(--panel);padding:12px 14px;border-radius:var(--r);white-space:pre-wrap}
+.boot .okk{color:var(--ok)}
+.login form{display:grid;gap:12px}
+.seal{display:flex;gap:14px;align-items:center}
+.disclaim{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<!--HEAD-END-->
+</head>
+<body>
+<!--BODY-START-->
+<div id="login" class="login">
+  <div class="login-box">
+    <div class="seal">
+      <svg width="54" height="54" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><path d="M32 16 46 24v16l-14 8-14-8V24Z" opacity=".6"/></g><path d="M24 26h16v4H28v4h10v4H28v4h12v4H24Z" fill="var(--accent)"/></svg>
+      <div>
+        <h1>Union Terminal</h1>
+        <div class="lbl">Civil Protection · City 15 · Sector Database</div>
+      </div>
+    </div>
+    <div class="boot" id="boot" aria-live="polite"></div>
+    <form id="loginform" autocomplete="off">
+      <div class="fgrid">
+        <div class="f"><label class="lbl" for="lg-div">Division</label>
+          <select class="inp" id="lg-div"></select></div>
+        <div class="f"><label class="lbl" for="lg-rank">Rank</label>
+          <select class="inp" id="lg-rank"></select></div>
+        <div class="f"><label class="lbl" for="lg-num">Unit number</label>
+          <input class="inp mono" id="lg-num" inputmode="numeric" maxlength="4" placeholder="4 digits" required></div>
+        <div class="f"><label class="lbl" for="lg-pass">Passcode</label>
+          <input class="inp mono" id="lg-pass" type="password" placeholder="••••" required></div>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <span class="hint mono" id="lg-preview">C15.UNION.i5-0000</span>
+        <button class="btn pri" type="submit">Authenticate biosignal</button>
+      </div>
+    </form>
+    <p class="disclaim">Fan-made roleplay tool for a Half-Life 2 RP server. Not affiliated with Valve. Any 4-digit passcode is accepted; records are stored in this browser.</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-in">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="3"><path d="M32 4 58 19v26L32 60 6 45V19Z"/></g><path d="M24 22h16v5H29v5h10v5H29v5h11v5H24Z" fill="var(--accent)"/></svg>
+        <div><b>Union Terminal</b><small>CIVIL PROTECTION // C15 SECTOR DB</small></div>
+      </div>
+      <div class="spacer"></div>
+      <button class="alert" id="alertpill" title="Sociostability alert level"><i></i><span></span></button>
+      <div class="clock"><b id="clk">--:--:--</b><small id="occ">OCC. DAY ----</small></div>
+      <div class="who"><span id="whoami"></span><button class="btn sm" id="logout">Log off</button></div>
+    </div>
+  </header>
+  <div class="ticker"><div class="ticker-in"><span class="lbl">Overwatch</span><span id="tick"></span></div></div>
+  <div class="shell">
+    <nav id="nav" aria-label="Terminal sections"></nav>
+    <main id="view"></main>
+  </div>
+</div>
+
+<div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <div class="sheet-h"><h3 id="mtitle"></h3><button class="btn sm" id="mclose">Close</button></div>
+  <div class="sheet-b" id="mbody"></div>
+</div></div>
+<div id="toast" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   CITY 15 UNION TERMINAL — Civil Protection records database (HL2RP)
+   Everything lives in one object (DB) persisted to localStorage.
+   Export / import JSON from the ADMIN section to share between machines.
+   ===================================================================== */
+const KEY = "c15_union_terminal_v1";
+const DAY = 864e5;
+// Server lore: Occupation Day 0 = the end of the Seven Hour War, ~20 years ago.
+const EPOCH = Date.UTC(2006, 10, 28);
+
+/* ---------------- reference tables ---------------- */
+const RANKS = ["RCT","i5","i4","i3","i2","i1","OfC","EpU","DvL","SeC"];
+const RANK_NAME = {RCT:"Recruit",i5:"Unit, grade 5",i4:"Unit, grade 4",i3:"Unit, grade 3",i2:"Unit, grade 2",i1:"Unit, grade 1",
+  OfC:"Officer",EpU:"Elite Protection Unit",DvL:"Division Leader",SeC:"Sectoral Commander"};
+const DIVS = {UNION:"Patrol and enforcement",HELIX:"Medical and biosignal monitoring",GRID:"Engineering, scanners and manhacks",
+  JURY:"Investigation and interrogation",VICE:"Riot suppression"};
+const USTAT = {"10-8":"On duty","10-6":"Busy, on scene","10-15":"Prisoner in custody","11-99":"Officer needs assistance","10-7":"Off duty","LOST":"Biosignal lost"};
+const STATUSES = ["LOYALIST","CITIZEN","PROBATIONARY","ANTI-CITIZEN","MALIGNANT","RELOCATED","DECEASED"];
+const UNIONS = ["Unaffiliated","CWU — Civil Workers' Union","CMU — Civil Medical Union","Loyalist Program"];
+const SECTORS = ["S1 — Nexus / Civil Administration","S2 — Trainstation Plaza","S3 — Residential Blocks A–D","S4 — Industrial / Factory 3 / Ration Plant","S5 — Canals & Waterworks","S6 — Outlands Perimeter (restricted)","Unknown / at large"];
+const FLAGS = ["Lambda association suspected","Known associate of anti-citizen","Registered informant","Curfew violator","Contraband history",
+  "Xenian contact","Outlands travel suspected","Medical hold (CMU)","Old-World literate","Inspection priority","Fugitive"];
+const VERDICTS = ["Warning issued","Cleared, no action","Ration deduction","Ration tokens fined","Detained for processing","Interrogation (JURY)",
+  "Apartment search ordered","Remanded to CMU","Re-education assigned","Permanent off-world relocation (Nova Prospekt)","Amputated (capital verdict)"];
+const ALERTS = {
+  STABLE:{n:"Sociostability: stable",d:"Standard patrol posture. Standard prosecution procedure.",line:"Attention residents: sociostability is maintained. Cooperation with your Civil Protection team permits full ration reward."},
+  MARGINAL:{n:"Sociostability: marginal",d:"Increased patrols and spot ID checks. Curfew enforced at the first warning.",line:"Attention residents: sociostability alert level marginal. Report anti-civil activity to your Civil Protection team immediately."},
+  UNREST:{n:"Unrest procedure",d:"Unrest procedure codes in effect. Assembly of three or more is dispersed on sight.",line:"Attention all ground protection teams: unrest procedure codes are now in effect. Code: INOCULATE, SHIELD, PACIFY. Code: PRESSURE, SWORD, STERILIZE."},
+  JW:{n:"Judgment waiver",d:"Capital prosecution is discretionary. Units may administer verdicts in the field.",line:"Attention all ground protection teams: judgment waiver now in effect. Capital prosecution is discretionary."},
+  AJ:{n:"Autonomous judgment",d:"Sentencing is discretionary. Overwatch may deploy Transhuman Arm assets to the sector.",line:"Attention all ground protection teams: autonomous judgment is now in effect. Sentencing is now discretionary. Code: AMPUTATE, ZERO, CONFIRM."}
+};
+// Penal code. src UU = Overwatch dispatch terminology; C15 = this server's local statutes.
+const PC = [
+ {c:"507",t:"Public non-compliance",k:"Minor",s:"Verbal warning. On repeat, 1–2 ration units deducted.",src:"UU"},
+ {c:"10-103m",t:"Disturbance by mentally unfit",k:"Minor",s:"Escort to a CMU station for evaluation. No ration penalty.",src:"UU"},
+ {c:"23",t:"Permissive inaction coercion",k:"Moderate",s:"Charged to the whole residential block. 5 ration units deducted per resident.",src:"UU"},
+ {c:"27",t:"Attempted crime",k:"Varies",s:"Sentenced one class below the offence attempted.",src:"UU"},
+ {c:"51b",t:"Threat to property",k:"Moderate",s:"Detainment and restitution through CWU labour shifts.",src:"UU"},
+ {c:"51",t:"Non-sanctioned arson",k:"Severe",s:"Detainment, JURY interrogation, ration revocation for 3 cycles.",src:"UU"},
+ {c:"63",t:"Criminal trespass",k:"Moderate",s:"Detainment. Apartment search ordered.",src:"UU"},
+ {c:"603",t:"Unlawful entry",k:"Moderate",s:"Detainment. Restricted-area entry escalates to Severe.",src:"UU"},
+ {c:"95",t:"Illegal carrying",k:"Moderate",s:"Contraband confiscated. Detainment for processing.",src:"UU"},
+ {c:"94",t:"Weapon",k:"Severe",s:"Weapon seized. Detainment and civil status review. A repeat offence is Capital.",src:"UU"},
+ {c:"99",t:"Reckless operation",k:"Moderate",s:"Vehicle or machinery impounded. Ration deduction.",src:"UU"},
+ {c:"148",t:"Resisting pacification",k:"Severe",s:"Force authorised to restrain. Added to any other charge.",src:"UU"},
+ {c:"243",t:"Assault on protection team",k:"Capital",s:"Lethal force authorised. Status: ANTI-CITIZEN.",v:"LOCK, CAUTERIZE, STABILIZE",src:"UU"},
+ {c:"EVAS",t:"Evasion behaviour consistent with malcompliant defendant",k:"Moderate",s:"Pursue and detain. Isolate from the public.",v:"ISOLATE, EXPOSE, ADMINISTER",src:"UU"},
+ {c:"SE-1",t:"Socio-endangerment, level 1",k:"Severe",s:"Prosecution in the field by the arresting team.",v:"DUTY, SWORD, OPERATE",src:"UU"},
+ {c:"AC",t:"Anti-civil activity",k:"Severe",s:"Detainment and interrogation. Block inspection.",v:"ASSEMBLE, CLAMP, CONTAIN",src:"UU"},
+ {c:"CAPMAL",t:"Capital malcompliance",k:"Capital",s:"Anti-citizen status approved.",v:"AMPUTATE, ZERO, CONFIRM",src:"UU"},
+ {c:"MULTI",t:"Multi anti-civil violations",k:"Capital",s:"Implicit citizenship revoked. Status: MALIGNANT.",src:"UU"},
+ {c:"SOCIO",t:"Sociocide",k:"Capital",s:"Amputation, or permanent off-world relocation by order of command.",src:"UU"},
+ {c:"C15-01",t:"Curfew violation",k:"Minor",s:"Escort home. 1 ration unit deducted. Third offence: Moderate.",src:"C15"},
+ {c:"C15-02",t:"Failure to present CID on request",k:"Minor",s:"Detain until identity is confirmed by biometric scan.",src:"C15"},
+ {c:"C15-03",t:"Failure to comply with a protection directive",k:"Minor",s:"Warning, then force to compel. Repeat: Moderate.",src:"C15"},
+ {c:"C15-04",t:"Unsanctioned assembly (3+ persons)",k:"Moderate",s:"Disperse. Identify all present. Organiser detained.",src:"C15"},
+ {c:"C15-05",t:"Loitering in a restricted zone",k:"Minor",s:"Remove from the zone. Second offence: treat as 603.",src:"C15"},
+ {c:"C15-06",t:"Ration tampering or theft",k:"Moderate",s:"Ration revoked for 2 cycles. CWU notified.",src:"C15"},
+ {c:"C15-07",t:"Anti-civil graffiti or iconography (lambda)",k:"Severe",s:"Detainment, JURY interrogation, block inspection.",src:"C15"},
+ {c:"C15-08",t:"Possession of Old-World literature or media",k:"Moderate",s:"Material confiscated and incinerated. Loyalty review.",src:"C15"},
+ {c:"C15-09",t:"Unlicensed trade or black-market dealing",k:"Moderate",s:"Goods seized. Tokens fined.",src:"C15"},
+ {c:"C15-10",t:"Unsanctioned radio communication",k:"Severe",s:"Device seized by GRID. Detainment.",src:"C15"},
+ {c:"C15-11",t:"Unauthorised contact with Xenian lifeforms",k:"Severe",s:"Detainment. CMU decontamination check.",src:"C15"},
+ {c:"C15-12",t:"Bribery or coercion of Civil Protection",k:"Severe",s:"Detainment. The unit involved is reported to command.",src:"C15"},
+ {c:"C15-13",t:"Impersonation of Union or Civil Protection personnel",k:"Severe",s:"Detainment and interrogation.",src:"C15"},
+ {c:"C15-14",t:"Aiding or harbouring an anti-citizen",k:"Severe",s:"Status review to ANTI-CITIZEN. Apartment search.",src:"C15"},
+ {c:"C15-15",t:"Unapproved travel to the Outlands",k:"Severe",s:"Detainment. Relocation review.",src:"C15"},
+ {c:"C15-16",t:"Possession of Combine technology",k:"Severe",s:"Item seized by GRID. Detainment.",src:"C15"}
+];
+const LP = {Minor:-5,Moderate:-15,Severe:-35,Capital:-100,Varies:-10};
+const AMBIENT = [
+ "Citizen reminder: inaction is conspiracy. Report counter-behaviour to a Civil Protection team immediately.",
+ "Attention residents: miscount detected in your block. Cooperation with your Civil Protection team permits full ration reward.",
+ "Citizen notice: failure to cooperate will result in permanent off-world relocation.",
+ "Attention please: unidentified person of interest, confirm your civil status with your local protection team immediately.",
+ "Attention residents: this block contains potential civil infection. INFORM, COOPERATE, ASSEMBLE.",
+ "Ration distribution for Block C begins at the Trainstation Plaza terminal. Present your CID."
+];
+const BROADCASTS = [
+ {l:"Anti-citizen reported",t:"Attention ground units: anti-citizen reported in this community. Code: LOCK, CAUTERIZE, STABILIZE."},
+ {l:"Evidence of anti-civil activity",t:"Protection team alert: evidence of anti-civil activity in this community. Code: ASSEMBLE, CLAMP, CONTAIN."},
+ {l:"Evasion behaviour",t:"Attention please: evasion behaviour consistent with malcompliant defendant. Ground protection team, alert. Code: ISOLATE, EXPOSE, ADMINISTER."},
+ {l:"Socio-endangerment",t:"Individual: you are charged with socio-endangerment level 1. Protection units, prosecution code: DUTY, SWORD, OPERATE."},
+ {l:"Multi anti-civil verdict",t:"Individual: you are convicted of multi anti-civil violations. Implicit citizenship revoked. Status: MALIGNANT."},
+ {l:"Capital malcompliance",t:"Individual: you are charged with capital malcompliance. Anti-citizen status approved."},
+ {l:"Block charge, code 23",t:"Attention occupants: your block is now charged with permissive inaction coercion. Permissive inaction coercion is a violation of civil code 23. Five ration units deducted."},
+ {l:"Inspection positions",t:"Attention please: all citizens in local residential block, assume your inspection positions."},
+ {l:"Mission failure warning",t:"Attention ground units: mission failure will result in permanent off-world assignment. Code reminder: you are judge, you are jury, you are executioner."},
+ {l:"Ration distribution",t:"Attention residents: ration distribution is now open. Present your CID at the terminal. Unregistered citizens will be detained."}
+];
+
+/* ---------------- helpers ---------------- */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const pad = n => String(n).padStart(2,"0");
+const occDay = t => Math.floor((t - EPOCH) / DAY);
+const fmt = t => { const d = new Date(t); return `OD-${occDay(t)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const uid = () => Math.random().toString(36).slice(2,9);
+const pcOf = c => PC.find(p => p.c === c);
+const rankIx = r => RANKS.indexOf(r);
+const isCmd = () => rankIx(S.rank) >= rankIx("OfC");
+const isRecruit = () => S.rank === "RCT";
+const ago = (d, h=0) => Date.now() - d*DAY - h*36e5;
+
+/* ---------------- seed data (example records) ---------------- */
+function seed(){
+  const V = (d,c,u,v,n="") => ({id:uid(),t:ago(d,(d*7)%11),c,u,v,n});
+  const N = (d,u,x) => ({id:uid(),t:ago(d,(d*5)%9),u,x});
+  const citizens = [
+   {cid:"48211",name:"Marek Vasko",sex:"M",age:"41",height:"178 cm",eyes:"Grey",hair:"Black, cropped",marks:"Burn scar, left forearm",
+    block:"Block C-4",apt:"Unit 211",sector:SECTORS[2],job:"Ration Distribution, Line 2",union:UNIONS[1],status:"CITIZEN",loyalty:62,
+    origin:"Relocated from City 17 (train, relocation coupon 3-1189)",arrived:ago(410),flags:[],
+    violations:[V(212,"507","C15.UNION.i4-2210","Warning issued","Refused to move along at ration queue.")],
+    notes:[N(40,"C15.UNION.i3-4471","Cooperative during block inspection. Reported a missing ration pack from C-4/209.")]},
+   {cid:"30957",name:"Ilsa Brandt",sex:"F",age:"33",height:"165 cm",eyes:"Blue",hair:"Blonde",marks:"None",
+    block:"Block A-1",apt:"Unit 104",sector:SECTORS[2],job:"Nurse, S3 Medical Station",union:UNIONS[2],status:"LOYALIST",loyalty:145,
+    origin:"Born pre-occupation, registered City 15 at founding",arrived:ago(6900),flags:["Medical hold (CMU)"],violations:[],
+    notes:[N(15,"C15.HELIX.i2-0915","Assists HELIX with biosignal implant maintenance. Clearance for medical stock room B."),N(3,"C15.HELIX.OfC-0301","Flag is administrative only: she is the holder, not the patient.")]},
+   {cid:"71404",name:"Dmitri Halloran",sex:"M",age:"27",height:"183 cm",eyes:"Brown",hair:"Brown, shoulder length",marks:"Lambda tattoo suspected, right shoulder (unconfirmed)",
+    block:"Block D-2",apt:"Unit 309",sector:SECTORS[2],job:"Unassigned (CWU dismissal)",union:UNIONS[0],status:"ANTI-CITIZEN",loyalty:-60,
+    origin:"Relocated from City 8",arrived:ago(780),flags:["Lambda association suspected","Curfew violator","Inspection priority"],
+    violations:[V(301,"C15-01","C15.UNION.i5-3390","Ration deduction"),V(120,"63","C15.UNION.i3-4471","Detained for processing","Found in the S4 coolant tunnels."),
+     V(18,"C15-07","C15.UNION.i4-2210","Interrogation (JURY)","Lambda symbol painted on the D-2 stairwell. Paint found on hands."),V(18,"148","C15.UNION.i4-2210","Detained for processing","Struck unit with elbow during restraint.")],
+    notes:[N(17,"C15.JURY.i1-0042","Interrogation inconclusive. Refused to name associates. Released under BOL for surveillance."),N(6,"C15.UNION.i3-4471","Seen with 77450 near the canal pump house after curfew.")]},
+   {cid:"55020",name:"Noor Achterberg",sex:"F",age:"52",height:"160 cm",eyes:"Green",hair:"Grey",marks:"Limp, right leg",
+    block:"Block B-3",apt:"Unit 012",sector:SECTORS[2],job:"CWU Sanitation, Blocks B–C",union:UNIONS[1],status:"CITIZEN",loyalty:18,
+    origin:"Registered City 15 at founding",arrived:ago(6850),flags:[],
+    violations:[V(64,"23","C15.UNION.OfC-0117","Ration deduction","Block-wide charge after the B-3 graffiti incident.")],notes:[]},
+   {cid:"66813",name:"Tomasz Reyn",sex:"M",age:"19",height:"174 cm",eyes:"Hazel",hair:"Red",marks:"Freckles; chipped front tooth",
+    block:"Block D-1",apt:"Unit 220",sector:SECTORS[2],job:"Factory 3, assembly",union:UNIONS[1],status:"PROBATIONARY",loyalty:-5,
+    origin:"Born under occupation, City 15",arrived:ago(6940),flags:["Curfew violator"],
+    violations:[V(55,"C15-01","C15.UNION.i5-3390","Warning issued"),V(9,"C15-01","C15.UNION.RCT-5521","Ration deduction"),V(9,"507","C15.UNION.RCT-5521","Warning issued","Verbal hostility toward unit.")],
+    notes:[N(9,"C15.UNION.i4-2210","Third curfew violation is Moderate. Recommend shift transfer away from the night line.")]},
+   {cid:"12088",name:"Adelheid Moraes",sex:"F",age:"68",height:"158 cm",eyes:"Brown",hair:"White",marks:"Uses a cane",
+    block:"Block A-2",apt:"Unit 001",sector:SECTORS[2],job:"Exempt (age)",union:UNIONS[0],status:"CITIZEN",loyalty:30,
+    origin:"Registered City 15 at founding",arrived:ago(6880),flags:["Old-World literate"],
+    violations:[V(33,"10-103m","C15.HELIX.i2-0915","Remanded to CMU","Shouting about the old government at the Plaza fountain. Calm after evaluation.")],notes:[]},
+   {cid:"90311",name:"Kasimir Odule",sex:"M",age:"36",height:"190 cm",eyes:"Dark brown",hair:"Shaved",marks:"Scar across bridge of nose; missing left little finger",
+    block:"None (absconded from Block D-3)",apt:"—",sector:SECTORS[6],job:"None",union:UNIONS[0],status:"MALIGNANT",loyalty:-250,
+    origin:"Relocated from City 17",arrived:ago(1500),flags:["Lambda association suspected","Fugitive","Outlands travel suspected","Contraband history"],
+    violations:[V(260,"95","C15.UNION.i3-4471","Detained for processing","Carrying a pipe and scavenged ammunition."),V(90,"243","C15.VICE.i2-1808","Detained for processing","Assaulted a VICE unit during a ration riot. Escaped transport."),
+     V(90,"CAPMAL","C15.UNION.OfC-0117","Cleared, no action","Capital verdict pending capture."),V(12,"MULTI","C15.UNION.DvL-0007","Cleared, no action","Implicit citizenship revoked in absentia.")],
+    notes:[N(12,"C15.UNION.DvL-0007","Believed to be guiding citizens through the canals toward the Outlands. Capture or amputate on sight.")]},
+   {cid:"24670",name:"Petra Lindqvist",sex:"F",age:"29",height:"170 cm",eyes:"Blue",hair:"Brown, braided",marks:"None",
+    block:"Block C-1",apt:"Unit 415",sector:SECTORS[2],job:"CWU Supervisor, Ration Plant",union:UNIONS[1],status:"LOYALIST",loyalty:210,
+    origin:"Relocated from City 11",arrived:ago(2200),flags:["Registered informant"],violations:[],
+    notes:[N(70,"C15.JURY.i1-0042","Informant designation SPARROW. Provided the tip that led to the 37719 weapon seizure."),N(4,"C15.JURY.i1-0042","Requested a Loyalist apartment upgrade. Forwarded to Civil Administration.")]},
+   {cid:"81532",name:"Yusuf Karadag",sex:"M",age:"45",height:"176 cm",eyes:"Brown",hair:"Black, greying beard",marks:"Tattoo of a ship's anchor, left hand",
+    block:"Block B-1",apt:"Unit 118",sector:SECTORS[2],job:"CWU Maintenance, generator room",union:UNIONS[1],status:"CITIZEN",loyalty:40,
+    origin:"Relocated from City 17",arrived:ago(990),flags:["Contraband history"],
+    violations:[V(140,"C15-09","C15.UNION.i3-4471","Ration tokens fined","Trading cigarettes and batteries behind the B-1 laundry.")],notes:[]},
+   {cid:"37719",name:"Lena Oszkar",sex:"F",age:"24",height:"168 cm",eyes:"Grey",hair:"Black, short",marks:"Pierced ears",
+    block:"Formerly Block C-1",apt:"Formerly Unit 402",sector:SECTORS[0],job:"None",union:UNIONS[0],status:"RELOCATED",loyalty:-120,
+    origin:"Born under occupation, City 15",arrived:ago(8800),flags:["Lambda association suspected"],
+    violations:[V(72,"94","C15.UNION.i3-4471","Detained for processing","9mm pistol found under the floorboards of C-1/402."),V(72,"95","C15.UNION.i3-4471","Detained for processing"),V(66,"AC","C15.JURY.i1-0042","Permanent off-world relocation (Nova Prospekt)")],
+    notes:[N(66,"C15.UNION.DvL-0007","Transferred by train to Nova Prospekt. Record kept for associate tracing.")]},
+   {cid:"59002",name:"Gideon Fairweather",sex:"M",age:"58",height:"181 cm",eyes:"Blue",hair:"Grey, balding",marks:"Wire-frame spectacles",
+    block:"Formerly Block A-3",apt:"Formerly Unit 210",sector:SECTORS[3],job:"Formerly Factory 3, foreman",union:UNIONS[1],status:"DECEASED",loyalty:-200,
+    origin:"Registered City 15 at founding",arrived:ago(6870),flags:[],
+    violations:[V(150,"51","C15.UNION.i2-1201","Amputated (capital verdict)","Set fire to the Factory 3 records office during a Judgment Waiver.")],
+    notes:[N(150,"C15.UNION.OfC-0117","Verdict administered under Judgment Waiver. Biosignal terminated 02:14.")]},
+   {cid:"43186",name:"Mirela Sato",sex:"F",age:"38",height:"162 cm",eyes:"Brown",hair:"Black, bob",marks:"None",
+    block:"Block A-3",apt:"Unit 206",sector:SECTORS[2],job:"CMU Lab technician, S1",union:UNIONS[2],status:"CITIZEN",loyalty:75,
+    origin:"Relocated from City 17",arrived:ago(1300),flags:[],violations:[],
+    notes:[N(28,"C15.HELIX.OfC-0301","Cleared to handle stimdose and biogel stock.")]},
+   {cid:"77450",name:"Abel Ritter",sex:"M",age:"31",height:"172 cm",eyes:"Blue",hair:"Sandy",marks:"Glasses, cracked right lens",
+    block:"Block D-2",apt:"Unit 311",sector:SECTORS[4],job:"CWU Canal Works, pump house 2",union:UNIONS[1],status:"CITIZEN",loyalty:5,
+    origin:"Relocated from City 8",arrived:ago(780),flags:["Known associate of anti-citizen","Outlands travel suspected"],
+    violations:[V(6,"C15-01","C15.UNION.i3-4471","Warning issued","Out after curfew with 71404.")],notes:[]},
+   {cid:"18264",name:"Vera Kowalczyk",sex:"F",age:"22",height:"166 cm",eyes:"Green",hair:"Auburn",marks:"None recorded",
+    block:"Block C-2",apt:"Unit 118",sector:SECTORS[2],job:"Awaiting CWU assignment",union:UNIONS[0],status:"PROBATIONARY",loyalty:0,
+    origin:"Arrived by train from City 4 (relocation coupon 4-0071)",arrived:ago(2),flags:[],violations:[],
+    notes:[N(2,"C15.UNION.i5-3390","Processed at the trainstation checkpoint. Belongings searched; no contraband. Issued a CID and a blue jumpsuit.")]}
+  ];
+  const units = [
+   {id:uid(),des:"C15.UNION.DvL-0007",rank:"DvL",div:"UNION",sector:SECTORS[0],status:"10-8",bpm:72,notes:"Division Leader, UNION."},
+   {id:uid(),des:"C15.UNION.OfC-0117",rank:"OfC",div:"UNION",sector:SECTORS[2],status:"10-8",bpm:81,notes:"Watch officer, residential blocks."},
+   {id:uid(),des:"C15.HELIX.OfC-0301",rank:"OfC",div:"HELIX",sector:SECTORS[0],status:"10-6",bpm:76,notes:"Biosignal monitoring station, Nexus."},
+   {id:uid(),des:"C15.JURY.i1-0042",rank:"i1",div:"JURY",sector:SECTORS[0],status:"10-15",bpm:69,notes:"Interrogation room 2."},
+   {id:uid(),des:"C15.UNION.i3-4471",rank:"i3",div:"UNION",sector:SECTORS[2],status:"10-8",bpm:88,notes:"Squad 1 lead."},
+   {id:uid(),des:"C15.UNION.i4-2210",rank:"i4",div:"UNION",sector:SECTORS[2],status:"10-8",bpm:84,notes:""},
+   {id:uid(),des:"C15.HELIX.i2-0915",rank:"i2",div:"HELIX",sector:SECTORS[2],status:"10-7",bpm:64,notes:"Medic, Squad 1."},
+   {id:uid(),des:"C15.GRID.i3-6602",rank:"i3",div:"GRID",sector:SECTORS[3],status:"10-6",bpm:79,notes:"Repairing city scanner 4 near Factory 3."},
+   {id:uid(),des:"C15.VICE.i2-1808",rank:"i2",div:"VICE",sector:SECTORS[1],status:"10-8",bpm:90,notes:"Trainstation checkpoint."},
+   {id:uid(),des:"C15.UNION.i5-3390",rank:"i5",div:"UNION",sector:SECTORS[1],status:"10-8",bpm:92,notes:"Trainstation processing."},
+   {id:uid(),des:"C15.UNION.RCT-5521",rank:"RCT",div:"UNION",sector:SECTORS[2],status:"10-8",bpm:104,notes:"Under supervision of i3-4471."},
+   {id:uid(),des:"C15.UNION.i4-7734",rank:"i4",div:"UNION",sector:SECTORS[4],status:"LOST",bpm:0,notes:"Last known position: canal sluice 3. Squad dispatched."}
+  ];
+  const bols = [
+   {id:uid(),cid:"90311",pri:"Capital",reason:"Malignant fugitive. Capital verdict authorised on sight.",desc:"Male, 190 cm, shaved head, scar across nose, missing left little finger. Likely armed.",by:"C15.UNION.DvL-0007",t:ago(12),active:true},
+   {id:uid(),cid:"71404",pri:"High",reason:"Lambda graffiti suspect. Surveillance; detain on any further violation.",desc:"Male, 183 cm, shoulder-length brown hair. Frequents the D-2 stairwells and canal access.",by:"C15.JURY.i1-0042",t:ago(17),active:true},
+   {id:uid(),cid:"",pri:"Routine",reason:"Unidentified female seen passing items through the S5 fence.",desc:"Female, roughly 160 cm, dark coat, red scarf. No CID captured.",by:"C15.UNION.i3-4471",t:ago(1,4),active:true}
+  ];
+  const incidents = [
+   {id:uid(),n:"IR-0412",type:"Use of force",sector:SECTORS[4],loc:"Canal sluice 3",units:"C15.UNION.i4-7734",cids:"",codes:["243"],t:ago(0,1),
+    text:"Biosignal for unit i4-7734 lost at 0214. Last radio: \"10-91d, multiple anticitizens, sluice three.\" Squad 1 dispatched. Area under containment.",out:"Open"},
+   {id:uid(),n:"IR-0411",type:"Arrest report",sector:SECTORS[2],loc:"Block D-2 stairwell",units:"C15.UNION.i4-2210",cids:"71404",codes:["C15-07","148"],t:ago(18),
+    text:"Subject found next to a fresh lambda symbol, with paint on his hands. Resisted restraint and was pacified with a stunstick. Transferred to JURY.",out:"Closed"},
+   {id:uid(),n:"IR-0409",type:"Apartment inspection",sector:SECTORS[2],loc:"Block C-1, units 400–420",units:"C15.UNION.i3-4471, C15.UNION.i5-3390",cids:"37719",codes:["94","95"],t:ago(72),
+    text:"Inspection prompted by informant SPARROW. A 9mm pistol and 14 rounds were recovered from under the floor of 402. The occupant was detained.",out:"Closed"},
+   {id:uid(),n:"IR-0405",type:"Ration distribution",sector:SECTORS[1],loc:"Trainstation Plaza terminal",units:"C15.VICE.i2-1808, C15.UNION.i5-3390",cids:"48211",codes:["507"],t:ago(212),
+    text:"Queue disorder after a dispenser fault. One citizen refused to disperse and was warned. Distribution resumed at 1130.",out:"Closed"}
+  ];
+  const log = [
+   {t:ago(0,1),u:"OVERWATCH",x:"Attention ground units: anti-citizen reported in this community. Code: LOCK, CAUTERIZE, STABILIZE.",ow:true},
+   {t:ago(0,1.1),u:"C15.UNION.i4-7734",x:"10-91d, multiple anticitizens, sluice three. Requesting backup, 11-99."},
+   {t:ago(0,1.05),u:"C15.UNION.OfC-0117",x:"Squad 1, 10-78 to S5 sluice three. HELIX, stand by for a biosignal check."},
+   {t:ago(0,3),u:"C15.UNION.i5-3390",x:"10-4. Trainstation checkpoint clear. 10-8."}
+  ];
+  return {v:1, alert:"MARGINAL", citizens, units, bols, incidents, log, irSeq:413};
+}
+
+/* ---------------- persistence ---------------- */
+let DB, S = null, sel = null, tickTimer = null, pinned = null;
+function load(){
+  try{ const raw = localStorage.getItem(KEY); if(raw){ const d = JSON.parse(raw); if(d && d.citizens) return d; } }catch(e){}
+  return seed();
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){} }
+function loadSession(){ try{ return JSON.parse(sessionStorage.getItem(KEY+"_s")||"null"); }catch(e){ return null; } }
+function saveSession(){ try{ S ? sessionStorage.setItem(KEY+"_s", JSON.stringify(S)) : sessionStorage.removeItem(KEY+"_s"); }catch(e){} }
+DB = load();
+
+/* ---------------- derived ---------------- */
+function rationTier(c){
+  if(["ANTI-CITIZEN","MALIGNANT"].includes(c.status)) return "Revoked";
+  if(["RELOCATED","DECEASED"].includes(c.status)) return "Terminated";
+  if(c.loyalty >= 150) return "Loyalist, priority+";
+  if(c.loyalty >= 75) return "Priority";
+  if(c.loyalty >= 0) return "Standard";
+  return "Minimal";
+}
+const activeBol = cid => DB.bols.find(b => b.active && b.cid === cid);
+function logLine(u, x, ow=false){ DB.log.unshift({t:Date.now(), u, x, ow}); DB.log = DB.log.slice(0,300); }
+
+/* ---------------- toast / modal ---------------- */
+function toast(msg, err=false){
+  const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg;
+  $("#toast").appendChild(el); setTimeout(() => el.remove(), 3600);
+}
+function openModal(title, html, onReady){
+  $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").hidden = false;
+  if(onReady) onReady($("#mbody"));
+  const first = $("#mbody input, #mbody select, #mbody textarea"); if(first) first.focus();
+}
+function closeModal(){ $("#modal").hidden = true; $("#mbody").innerHTML = ""; }
+$("#mclose").onclick = closeModal;
+$("#modal").addEventListener("click", e => { if(e.target.id === "modal") closeModal(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("#modal").hidden) closeModal(); });
+const opts = (arr, cur) => arr.map(o => `<option${o===cur?" selected":""}>${esc(o)}</option>`).join("");
+
+/* ---------------- mugshot ---------------- */
+function mug(c){
+  const n = parseInt(c.cid,10) || 0, f = c.sex === "F";
+  const hair = ["#2a2420","#4a3826","#6b5a3e","#8a6a4a","#3a3a3a","#9a9a96"][n % 6];
+  const skin = ["#b98e6e","#8d6447","#d2ad8d","#6e4a34","#c49a7a"][n % 5];
+  const ticks = Array.from({length:7}, (_,i) => `<line x1="0" x2="${i%2?6:12}" y1="${18+i*18}" y2="${18+i*18}" style="stroke:var(--line2)"/>`).join("");
+  const gone = c.status === "DECEASED" || c.status === "RELOCATED";
+  return `<svg class="mug" viewBox="0 0 120 150" role="img" aria-label="Identification photo, CID ${esc(c.cid)}">
+    <rect width="120" height="150" style="fill:var(--panel2)"/>${ticks}
+    <g opacity="${gone?0.35:1}">
+      <path d="M14 150c4-30 22-40 46-40s42 10 46 40Z" style="fill:#2f4f66"/>
+      <path d="M48 104h24v12c-4 4-20 4-24 0Z" fill="${skin}"/>
+      <ellipse cx="60" cy="72" rx="${f?20:22}" ry="${f?26:27}" fill="${skin}"/>
+      <path d="${f?"M38 74c-2-24 8-34 22-34s26 10 22 34c-2-14-8-22-22-22s-20 8-22 22Z":"M38 66c0-18 10-26 22-26s22 8 22 26c-4-10-10-14-22-14s-18 4-22 14Z"}" fill="${hair}"/>
+      <rect x="49" y="70" width="6" height="2" fill="#1b1b1b"/><rect x="65" y="70" width="6" height="2" fill="#1b1b1b"/>
+    </g>
+    <rect x="24" y="128" width="72" height="16" style="fill:var(--bg);stroke:var(--line2)"/>
+    <text x="60" y="140" text-anchor="middle" style="fill:var(--accent);font:600 10px var(--mono)">#${esc(c.cid)}</text>
+    ${gone?`<text x="60" y="80" text-anchor="middle" transform="rotate(-18 60 80)" style="fill:var(--crit);font:700 13px var(--mono);letter-spacing:2px">${c.status}</text>`:""}
+  </svg>`;
+}
+
+/* ---------------- navigation ---------------- */
+const VIEWS = [
+  ["query","Citizen query"],["bol","BOL / Warrants"],["incidents","Incident reports"],["units","Unit roster"],
+  ["codes","Penal code"],["dispatch","Dispatch"],["admin","Records admin"]
+];
+function counts(){
+  return {query:DB.citizens.length, bol:DB.bols.filter(b=>b.active).length, incidents:DB.incidents.filter(i=>i.out==="Open").length,
+    units:DB.units.filter(u=>u.status!=="10-7").length, codes:PC.length, dispatch:"", admin:""};
+}
+function renderNav(cur){
+  const c = counts();
+  $("#nav").innerHTML = VIEWS.map(([k,l],i) =>
+    (i===4 ? `<div class="lbl navsep">Reference</div>` : "") +
+    `<a href="#${k}" class="${k===cur?"on":""}">${l}<em class="tab">${c[k]}</em></a>`).join("");
+}
+function route(){
+  const h = (location.hash || "#query").slice(1);
+  const v = VIEWS.some(([k]) => k === h) ? h : "query";
+  renderNav(v);
+  ({query:vQuery,bol:vBol,incidents:vIncidents,units:vUnits,codes:vCodes,dispatch:vDispatch,admin:vAdmin})[v]();
+  $("#view").focus?.({preventScroll:true});
+}
+window.addEventListener("hashchange", () => { if(S) route(); });
+
+/* ---------------- header ---------------- */
+function renderHeader(){
+  const a = ALERTS[DB.alert] || ALERTS.STABLE;
+  const p = $("#alertpill"); p.className = "alert al-" + DB.alert; $("span", p).textContent = a.n;
+  $("#whoami").textContent = S.des;
+}
+$("#alertpill").onclick = () => { location.hash = "#dispatch"; };
+function clock(){
+  const d = new Date();
+  $("#clk").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  $("#occ").textContent = `OCC. DAY ${occDay(d.getTime()).toLocaleString("en-US")}`;
+}
+let amb = 0;
+function tick(){
+  if(pinned && Date.now() - pinned.t < 45000){ $("#tick").textContent = pinned.x; return; }
+  pinned = null; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length];
+}
+function broadcast(text){
+  pinned = {t:Date.now(), x:text}; $("#tick").textContent = text;
+  logLine("OVERWATCH", text, true); save();
+}
+
+/* =====================================================================
+   VIEW: CITIZEN QUERY
+   ===================================================================== */
+let Q = {q:"", st:"", fl:"", sec:""};
+function vQuery(){
+  $("#view").innerHTML = `
+  <div class="vhead"><div><h2>Citizen query</h2><p>Search by CID, name, residence, employment or physical description. Select a row to open the dossier.</p></div>
+    <button class="btn pri" id="newcit">Register citizen</button></div>
+  <div class="qbar">
+    <input class="inp q mono" id="q" placeholder="CID #, name, block, job, marks…" value="${esc(Q.q)}" aria-label="Search citizens">
+    <select class="inp" id="fst" aria-label="Civil status"><option value="">All civil statuses</option>${STATUSES.map(s=>`<option${Q.st===s?" selected":""}>${s}</option>`).join("")}</select>
+    <select class="inp" id="ffl" aria-label="Flag"><option value="">Any flag</option><option value="__BOL"${Q.fl==="__BOL"?" selected":""}>Active BOL</option>${FLAGS.map(s=>`<option${Q.fl===s?" selected":""}>${esc(s)}</option>`).join("")}</select>
+    <select class="inp" id="fsec" aria-label="Sector"><option value="">All sectors</option>${SECTORS.map(s=>`<option${Q.sec===s?" selected":""}>${esc(s)}</option>`).join("")}</select>
+    <button class="btn" id="qclear">Clear</button>
+  </div>
+  <div class="qgrid">
+    <div><p class="lbl count" id="qcount"></p><div class="tbl-wrap results" id="results"></div></div>
+    <div class="dossier" id="dossier"></div>
+  </div>`;
+  const upd = () => { Q = {q:$("#q").value, st:$("#fst").value, fl:$("#ffl").value, sec:$("#fsec").value}; renderResults(); };
+  $("#q").oninput = upd; $("#fst").onchange = upd; $("#ffl").onchange = upd; $("#fsec").onchange = upd;
+  $("#qclear").onclick = () => { Q = {q:"",st:"",fl:"",sec:""}; vQuery(); };
+  $("#newcit").onclick = () => editCitizen(null);
+  renderResults(); renderDossier();
+}
+function matches(c){
+  const q = Q.q.trim().toLowerCase().replace(/^#/,"");
+  if(Q.st && c.status !== Q.st) return false;
+  if(Q.sec && c.sector !== Q.sec) return false;
+  if(Q.fl === "__BOL" && !activeBol(c.cid)) return false;
+  if(Q.fl && Q.fl !== "__BOL" && !(c.flags||[]).includes(Q.fl)) return false;
+  if(!q) return true;
+  return [c.cid,c.name,c.block,c.apt,c.job,c.union,c.marks,c.hair,c.eyes,c.origin,c.status].join(" ").toLowerCase().includes(q);
+}
+function renderResults(){
+  const rows = DB.citizens.filter(matches).sort((a,b) => a.name.localeCompare(b.name));
+  $("#qcount").textContent = `${rows.length} of ${DB.citizens.length} records`;
+  $("#results").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Status</th><th>Residence</th></tr></thead><tbody>${
+    rows.map(c => `<tr class="click${sel===c.cid?" sel":""}" data-cid="${esc(c.cid)}" tabindex="0">
+      <td class="cid">#${esc(c.cid)}${activeBol(c.cid)?` <span class="pill k-Severe" title="Active BOL">BOL</span>`:""}</td>
+      <td>${esc(c.name)}</td><td><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></td>
+      <td class="dim">${esc(c.block)}${c.apt && c.apt!=="—" ? " / "+esc(c.apt) : ""}</td></tr>`).join("")
+  }</tbody></table>` : `<div class="empty">No record matches this query.<br><span class="mono">Unregistered individuals must be detained and processed.</span></div>`;
+  $$("#results tr.click").forEach(tr => {
+    const go = () => { sel = tr.dataset.cid; renderResults(); renderDossier(); if(innerWidth <= 1180) $("#dossier").scrollIntoView({behavior:"smooth",block:"start"}); };
+    tr.onclick = go; tr.onkeydown = e => { if(e.key==="Enter") go(); };
+  });
+}
+function renderDossier(){
+  const box = $("#dossier"); if(!box) return;
+  const c = DB.citizens.find(x => x.cid === sel);
+  if(!c){
+    box.innerHTML = `<div class="d-empty"><svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M32 4 58 19v26L32 60 6 45V19Z"/></g></svg>
+      <h3>No dossier open</h3><p>Select a citizen from the results to open their record.</p></div>`; return;
+  }
+  const bol = activeBol(c.cid);
+  const lp = Math.max(-250, Math.min(250, c.loyalty));
+  const lpBar = lp >= 0 ? `<b style="left:50%;width:${lp/5}%"></b>` : `<b class="neg" style="left:${50+lp/5}%;width:${-lp/5}%"></b>`;
+  const viol = [...(c.violations||[])].sort((a,b) => b.t - a.t);
+  const notes = [...(c.notes||[])].sort((a,b) => b.t - a.t);
+  box.innerHTML = `
+    ${bol ? `<div class="bolbanner"><i></i>ACTIVE BOL · ${esc(bol.pri.toUpperCase())} · ${esc(bol.reason)}</div>` : ""}
+    <div class="d-head">
+      ${mug(c)}
+      <div style="min-width:0">
+        <div class="lbl">Citizen identification</div>
+        <div class="d-cid">#${esc(c.cid)}</div>
+        <div class="d-name">${esc(c.name)}</div>
+        <div class="d-meta"><span class="pill st-${esc(c.status)}">${esc(c.status)}</span><span class="pill" style="color:var(--dim)">Ration: ${esc(rationTier(c))}</span></div>
+        <div class="lp"><div class="row" style="justify-content:space-between"><span class="lbl">Loyalty index</span><span class="mono tab" style="color:${c.loyalty<0?"var(--crit)":"var(--accent)"}">${c.loyalty>0?"+":""}${c.loyalty} LP</span></div>
+          <div class="lp-bar"><s></s>${lpBar}</div></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn pri" data-a="viol">Log violation</button>
+      <button class="btn" data-a="note">Add note</button>
+      <button class="btn" data-a="lp">Adjust loyalty</button>
+      <button class="btn" data-a="bol">${bol?"View BOL":"Issue BOL"}</button>
+      <button class="btn" data-a="edit">Edit record</button>
+      ${isCmd() ? `<button class="btn bad" data-a="del">Expunge</button>` : ""}
+    </div>
+    <div class="d-sec"><span class="lbl">Identification &amp; biometrics</span>
+      <div class="kv">
+        ${kv("Sex / apparent age", `${c.sex||"—"} / ${c.age||"—"}`)}${kv("Height",c.height)}${kv("Eyes",c.eyes)}${kv("Hair",c.hair)}
+        <div style="grid-column:1/-1">${kvi("Distinguishing marks",c.marks)}</div>
+      </div></div>
+    <div class="d-sec"><span class="lbl">Residence &amp; assignment</span>
+      <div class="kv">
+        ${kv("Residence",`${c.block}${c.apt&&c.apt!=="—"?" / "+c.apt:""}`)}${kv("Sector",c.sector)}${kv("Employment",c.job)}${kv("Affiliation",c.union)}
+        <div style="grid-column:1/-1">${kvi("Origin",c.origin)}</div>
+        ${kv("Registered in City 15", c.arrived ? fmt(c.arrived).split(" ")[0] : "—")}${kv("Violations on file", String(viol.length))}
+      </div></div>
+    <div class="d-sec"><span class="lbl">Flags</span>
+      ${(c.flags||[]).length ? `<div class="row">${c.flags.map(f=>`<span class="chip${/Lambda|Fugitive|anti-citizen|Outlands/.test(f)?" hot":""}">${esc(f)}</span>`).join("")}</div>` : `<span class="dim">No flags.</span>`}</div>
+    <div class="d-sec"><span class="lbl">Violation history</span>
+      ${viol.length ? `<div class="tbl-wrap"><table><thead><tr><th>Logged</th><th>Code</th><th>Offence</th><th>Disposition</th><th>Unit</th>${isCmd()?"<th></th>":""}</tr></thead><tbody>${
+        viol.map(v => { const p = pcOf(v.c) || {t:"Unknown code",k:"Varies"}; return `<tr>
+          <td class="mono tab dim" style="white-space:nowrap">${fmt(v.t)}</td>
+          <td><span class="pill k-${p.k}">${esc(v.c)}</span></td>
+          <td>${esc(p.t)}${v.n?`<div class="dim" style="font-size:12.5px">${esc(v.n)}</div>`:""}</td>
+          <td>${esc(v.v)}</td><td class="mono dim" style="font-size:12px;white-space:nowrap">${esc(v.u)}</td>
+          ${isCmd()?`<td><button class="btn sm bad" data-rmv="${esc(v.id)}" title="Strike entry">×</button></td>`:""}</tr>`; }).join("")
+      }</tbody></table></div>` : `<span class="dim">No violations on file.</span>`}</div>
+    <div class="d-sec"><span class="lbl">Unit notes</span>
+      ${notes.length ? notes.map(n => `<div class="note"><div class="lbl">${fmt(n.t)} · ${esc(n.u)}</div><p>${esc(n.x)}</p></div>`).join("") : `<span class="dim">No notes.</span>`}</div>`;
+  $$("[data-a]", box).forEach(b => b.onclick = () => ({viol:logViolation,note:addNote,lp:adjustLoyalty,bol:()=>bol?(location.hash="#bol"):issueBol(c.cid),edit:()=>editCitizen(c),del:()=>expunge(c)})[b.dataset.a](c));
+  $$("[data-rmv]", box).forEach(b => b.onclick = () => {
+    c.violations = c.violations.filter(v => v.id !== b.dataset.rmv); logLine(S.des, `Struck a violation entry from #${c.cid}.`); save(); renderDossier(); toast("Violation entry struck from the record.");
+  });
+}
+const kv = (l,v) => `<div><span class="lbl">${esc(l)}</span><b>${esc(v||"—")}</b></div>`;
+const kvi = kv;
+
+/* --- citizen actions --- */
+function genCid(){ let c; do{ c = String(10000 + Math.floor(Math.random()*90000)); }while(DB.citizens.some(x => x.cid === c)); return c; }
+function editCitizen(c){
+  const isNew = !c; const d = c || {cid:genCid(),name:"",sex:"M",age:"",height:"",eyes:"",hair:"",marks:"",block:"",apt:"",sector:SECTORS[2],job:"Awaiting CWU assignment",
+    union:UNIONS[0],status:"PROBATIONARY",loyalty:0,origin:"",arrived:Date.now(),flags:[],violations:[],notes:[]};
+  openModal(isNew ? "Register citizen" : `Edit record #${d.cid}`, `
+    <form id="cf" class="sheet-b" style="padding:0">
+      <div class="fgrid">
+        <div class="f"><label class="lbl" for="c-cid">CID</label><input class="inp mono" id="c-cid" value="${esc(d.cid)}" maxlength="5" inputmode="numeric" pattern="\\d{5}" required ${isNew?"":"readonly"}></div>
+        <div class="f" style="grid-column:span 2"><label class="lbl" for="c-name">Full name</label><input class="inp" id="c-name" value="${esc(d.name)}" required></div>
+        <div class="f"><label class="lbl" for="c-sex">Sex</label><select class="inp" id="c-sex">${opts(["M","F","X"],d.sex)}</select></div>
+        <div class="f"><label class="lbl" for="c-age">Apparent age</label><input class="inp" id="c-age" value="${esc(d.age)}"></div>
+        <div class="f"><label class="lbl" for="c-height">Height</label><input class="inp" id="c-height" value="${esc(d.height)}" placeholder="175 cm"></div>
+        <div class="f"><label class="lbl" for="c-eyes">Eyes</label><input class="inp" id="c-eyes" value="${esc(d.eyes)}"></div>
+        <div class="f"><label class="lbl" for="c-hair">Hair</label><input class="inp" id="c-hair" value="${esc(d.hair)}"></div>
+        <div class="f wide"><label class="lbl" for="c-marks">Distinguishing marks</label><input class="inp" id="c-marks" value="${esc(d.marks)}"></div>
+        <div class="f"><label class="lbl" for="c-block">Block</label><input class="inp" id="c-block" value="${esc(d.block)}" placeholder="Block C-4"></div>
+        <div class="f"><label class="lbl" for="c-apt">Apartment</label><input class="inp" id="c-apt" value="${esc(d.apt)}" placeholder="Unit 211"></div>
+        <div class="f"><label class="lbl" for="c-sector">Sector</label><select class="inp" id="c-sector">${opts(SECTORS,d.sector)}</select></div>
+        <div class="f"><label class="lbl" for="c-job">Employment</label><input class="inp" id="c-job" value="${esc(d.job)}"></div>
+        <div class="f"><label class="lbl" for="c-union">Affiliation</label><select class="inp" id="c-union">${opts(UNIONS,d.union)}</select></div>
+        <div class="f"><label class="lbl" for="c-status">Civil status</label><select class="inp" id="c-status">${opts(STATUSES,d.status)}</select></div>
+        <div class="f"><label class="lbl" for="c-lp">Loyalty points</label><input class="inp mono" id="c-lp" type="number" value="${d.loyalty}"></div>
+        <div class="f wide"><label class="lbl" for="c-origin">Origin / relocation record</label><input class="inp" id="c-origin" value="${esc(d.origin)}" placeholder="Relocated from City 17 (train, relocation coupon …)"></div>
+        <div class="f wide"><span class="lbl">Flags</span><div class="checks">${FLAGS.map((f,i)=>`<label><input type="checkbox" id="c-fl-${i}" value="${esc(f)}"${(d.flags||[]).includes(f)?" checked":""}> ${esc(f)}</label>`).join("")}</div></div>
+      </div>
+      ${!isNew && !isCmd() ? `<p class="hint">Changes to civil status are recorded in the dispatch log under your designation.</p>` : ""}
+      <div class="sheet-f"><button type="button" class="btn" id="c-cancel">Cancel</button><button class="btn pri" type="submit">${isNew?"Register":"Save record"}</button></div>
+    </form>`, m => {
+      $("#c-cancel", m).onclick = closeModal;
+      $("#cf", m).onsubmit = e => {
+        e.preventDefault();
+        const cid = $("#c-cid").value.trim();
+        if(isNew && DB.citizens.some(x => x.cid === cid)){ toast(`CID #${cid} is already assigned. Choose another number.`, true); return; }
+        const oldStatus = d.status;
+        Object.assign(d, {cid, name:$("#c-name").value.trim(), sex:$("#c-sex").value, age:$("#c-age").value.trim(), height:$("#c-height").value.trim(),
+          eyes:$("#c-eyes").value.trim(), hair:$("#c-hair").value.trim(), marks:$("#c-marks").value.trim(), block:$("#c-block").value.trim(), apt:$("#c-apt").value.trim(),
+          sector:$("#c-sector").value, job:$("#c-job").value.trim(), union:$("#c-union").value, status:$("#c-status").value,
+          loyalty:parseInt($("#c-lp").value,10)||0, origin:$("#c-origin").value.trim(), flags:$$("[id^=c-fl-]").filter(x=>x.checked).map(x=>x.value)});
+        if(isNew){ DB.citizens.push(d); logLine(S.des, `Registered citizen #${cid} (${d.name}).`); }
+        else if(oldStatus !== d.status) logLine(S.des, `Civil status of #${cid} changed: ${oldStatus} → ${d.status}.`);
+        save(); closeModal(); sel = cid; renderNav("query"); renderResults(); renderDossier(); toast(isNew ? `Citizen #${cid} registered.` : `Record #${cid} saved.`);
+      };
+    });
+}
+function logViolation(c){
+  const codeOpts = ["UU","C15"].map(src => `<optgroup label="${src==="UU"?"Universal Union dispatch codes":"City 15 local statutes"}">${
+    PC.filter(p=>p.src===src).map(p=>`<option value="${esc(p.c)}">${esc(p.c)} · ${esc(p.t)} (${p.k})</option>`).join("")}</optgroup>`).join("");
+  openModal(`Log violation · #${c.cid} ${c.name}`, `
+    <form id="vf" class="sheet-b" style="padding:0">
+      <div class="f"><label class="lbl" for="v-code">Violation code</label><select class="inp" id="v-code">${codeOpts}</select></div>
+      <div class="warnbox" id="v-info"></div>
+      <div class="fgrid">
+        <div class="f"><label class="lbl" for="v-verdict">Disposition</label><select class="inp" id="v-verdict">${opts(VERDICTS,"Warning issued")}</select></div>
+        <div class="f"><label class="lbl" for="v-lp">Loyalty adjustment</label><input class="inp mono" id="v-lp" type="number"></div>
+      </div>
+      <div class="f"><label class="lbl" for="v-note">Circumstances</label><textarea class="inp" id="v-note" placeholder="Location, what was observed, evidence seized…"></textarea></div>
+      <label class="row" style="gap:8px"><input type="checkbox" id="v-esc"> <span>Escalate civil status for this verdict</span></label>
+      <div class="sheet-f"><button type="button" class="btn" id="v-cancel">Cancel</button><button class="btn pri" type="submit">Commit to record</button></div>
+    </form>`, m => {
+      const sync = () => {
+        const p = pcOf($("#v-code").value);
+        $("#v-lp").value = LP[p.k];
+        $("#v-info").innerHTML = `<b class="mono">${esc(p.c)} · ${esc(p.t)}</b> <span class="pill k-${p.k}">${p.k}</span><br>${esc(p.s)}${p.v?`<br><span class="mono">Code: ${esc(p.v)}</span>`:""}`;
+        $("#v-esc").checked = p.k === "Capital";
+        if(p.k === "Capital" && !["JW","AJ"].includes(DB.alert) && $("#v-verdict").value.startsWith("Amputated")) $("#v-info").innerHTML += `<br><b>Capital verdicts in the field require Judgment Waiver or command authorisation.</b>`;
+      };
+      $("#v-code").onchange = sync; $("#v-verdict").onchange = sync; sync();
+      $("#v-cancel").onclick = closeModal;
+      $("#vf").onsubmit = e => {
+        e.preventDefault();
+        const p = pcOf($("#v-code").value), verdict = $("#v-verdict").value;
+        if(isRecruit() && (p.k === "Capital" || verdict.startsWith("Amputated") || verdict.startsWith("Permanent"))){ toast("Recruits cannot log capital verdicts. Request an i3 or higher on scene.", true); return; }
+        if(verdict.startsWith("Amputated") && !["JW","AJ"].includes(DB.alert) && !isCmd()){ toast("Amputation needs Judgment Waiver or command authorisation (OfC+).", true); return; }
+        c.violations = c.violations || [];
+        c.violations.push({id:uid(), t:Date.now(), c:p.c, u:S.des, v:verdict, n:$("#v-note").value.trim()});
+        c.loyalty += parseInt($("#v-lp").value,10) || 0;
+        if($("#v-esc").checked){
+          const ladder = ["LOYALIST","CITIZEN","PROBATIONARY","ANTI-CITIZEN","MALIGNANT"];
+          const i = ladder.indexOf(c.status);
+          if(i >= 0) c.status = p.c === "MULTI" ? "MALIGNANT" : ladder[Math.min(i + (p.k==="Capital"?2:1), 4)];
+        }
+        if(verdict.startsWith("Amputated")) c.status = "DECEASED";
+        if(verdict.startsWith("Permanent")) c.status = "RELOCATED";
+        logLine(S.des, `#${c.cid} charged with ${p.c} (${p.t}). Disposition: ${verdict}.`);
+        save(); closeModal(); renderResults(); renderDossier(); toast(`Violation ${p.c} committed to record #${c.cid}.`);
+      };
+    });
+}
+function addNote(c){
+  openModal(`Add note · #${c.cid}`, `<form id="nf" class="sheet-b" style="padding:0">
+    <div class="f"><label class="lbl" for="n-x">Note</label><textarea class="inp" id="n-x" required placeholder="Observed behaviour, associates, informant tips…"></textarea></div>
+    <div class="sheet-f"><button type="button" class="btn" id="n-cancel">Cancel</button><button class="btn pri">Attach note</button></div></form>`, m => {
+      $("#n-cancel").onclick = closeModal;
+      $("#nf").onsubmit = e => { e.preventDefault(); c.notes = c.notes||[]; c.notes.push({id:uid(),t:Date.now(),u:S.des,x:$("#n-x").value.trim()}); save(); closeModal(); renderDossier(); toast("Note attached."); };
+    });
+}
+function adjustLoyalty(c){
+  openModal(`Adjust loyalty · #${c.cid}`, `<form id="lf" class="sheet-b" style="padding:0">
+    <p class="hint">Current index: <b class="mono">${c.loyalty} LP</b>, ration tier ${esc(rationTier(c))}. 75 LP grants priority rations, 150 LP Loyalist priority+.</p>
+    <div class="row">${[-25,-10,-5,5,10,25].map(n=>`<button type="button" class="btn sm" data-n="${n}">${n>0?"+":""}${n}</button>`).join("")}</div>
+    <div class="fgrid"><div class="f"><label class="lbl" for="l-n">Amount</label><input class="inp mono" id="l-n" type="number" value="5" required></div>
+    <div class="f" style="grid-column:span 2"><label class="lbl" for="l-r">Reason</label><input class="inp" id="l-r" placeholder="Reported anti-civil activity; assisted inspection…" required></div></div>
+    <div class="sheet-f"><button type="button" class="btn" id="l-cancel">Cancel</button><button class="btn pri">Apply</button></div></form>`, m => {
+      $$("[data-n]", m).forEach(b => b.onclick = () => $("#l-n").value = b.dataset.n);
+      $("#l-cancel").onclick = closeModal;
+      $("#lf").onsubmit = e => { e.preventDefault(); const n = parseInt($("#l-n").value,10)||0; c.loyalty += n;
+        c.notes = c.notes||[]; c.notes.push({id:uid(),t:Date.now(),u:S.des,x:`Loyalty ${n>0?"+":""}${n} LP: ${$("#l-r").value.trim()}`});
+        save(); closeModal(); renderDossier(); toast(`Loyalty adjusted by ${n>0?"+":""}${n} LP.`); };
+    });
+}
+function expunge(c){
+  openModal(`Expunge record #${c.cid}`, `<div class="warnbox">This removes ${esc(c.name)} and all violation history from the database. Overwatch keeps no backup. Use civil status DECEASED or RELOCATED instead if the record should stay traceable.</div>
+    <div class="sheet-f"><button class="btn" id="x-cancel">Keep record</button><button class="btn bad" id="x-go">Expunge permanently</button></div>`, () => {
+      $("#x-cancel").onclick = closeModal;
+      $("#x-go").onclick = () => { DB.citizens = DB.citizens.filter(x => x !== c); DB.bols.forEach(b => { if(b.cid === c.cid) b.active = false; });
+        logLine(S.des, `Expunged record #${c.cid}.`); save(); sel = null; closeModal(); renderNav("query"); renderResults(); renderDossier(); toast(`Record #${c.cid} expunged.`); };
+    });
+}
+
+/* =====================================================================
+   VIEW: BOL / WARRANTS
+   ===================================================================== */
+function vBol(){
+  const act = DB.bols.filter(b => b.active).sort((a,b) => ({Capital:0,High:1,Routine:2})[a.pri] - ({Capital:0,High:1,Routine:2})[b.pri] || b.t - a.t);
+  const old = DB.bols.filter(b => !b.active).sort((a,b) => b.t - a.t).slice(0,12);
+  const card = b => { const c = DB.citizens.find(x => x.cid === b.cid); return `<div class="card p-${b.pri}${b.active?"":" cleared"}">
+      <div class="row"><span class="pill ${b.pri==="Capital"?"k-Capital":b.pri==="High"?"k-Severe":"k-Moderate"}">${esc(b.pri)}</span><span class="mono dim" style="font-size:12px">${fmt(b.t)}</span></div>
+      <h3>${c ? `<a href="#query" data-open="${esc(c.cid)}" style="color:var(--accent)">#${esc(c.cid)}</a> ${esc(c.name)}` : "Unidentified individual"}</h3>
+      <p>${esc(b.reason)}</p><p class="dim">${esc(b.desc)}</p>
+      <div class="row"><span class="mono dim" style="font-size:12px">Issued by ${esc(b.by)}</span>${b.active?`<button class="btn sm" data-clear="${esc(b.id)}">Rescind</button>`:`<span class="lbl">Rescinded</span>`}</div></div>`; };
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Be on the lookout</h2><p>Active BOLs and warrants for all ground units in City 15. Capital BOLs authorise a capital verdict on sight.</p></div>
+      <button class="btn pri" id="newbol">Issue BOL</button></div>
+    ${act.length ? `<div class="cards">${act.map(card).join("")}</div>` : `<div class="tbl-wrap"><div class="empty">No active BOLs. Sociostability is maintained.</div></div>`}
+    ${old.length ? `<h3 style="margin:28px 0 12px" class="lbl">Rescinded</h3><div class="cards">${old.map(card).join("")}</div>` : ""}`;
+  $("#newbol").onclick = () => issueBol("");
+  $$("[data-open]").forEach(a => a.onclick = () => { sel = a.dataset.open; Q = {q:"",st:"",fl:"",sec:""}; });
+  $$("[data-clear]").forEach(b => b.onclick = () => { const x = DB.bols.find(y => y.id === b.dataset.clear); x.active = false;
+    logLine(S.des, `Rescinded BOL${x.cid?" on #"+x.cid:""}.`); save(); vBol(); renderNav("bol"); toast("BOL rescinded."); });
+}
+function issueBol(cid){
+  const c = DB.citizens.find(x => x.cid === cid);
+  openModal("Issue BOL", `<form id="bf" class="sheet-b" style="padding:0">
+    <div class="fgrid">
+      <div class="f"><label class="lbl" for="b-cid">CID (blank if unidentified)</label><input class="inp mono" id="b-cid" value="${esc(cid)}" maxlength="5" inputmode="numeric"></div>
+      <div class="f"><label class="lbl" for="b-pri">Priority</label><select class="inp" id="b-pri">${opts(["Routine","High","Capital"],"High")}</select></div>
+    </div>
+    <div class="f"><label class="lbl" for="b-reason">Reason</label><input class="inp" id="b-reason" required placeholder="Wanted for 243, assault on protection team"></div>
+    <div class="f"><label class="lbl" for="b-desc">Description</label><textarea class="inp" id="b-desc" placeholder="Height, clothing, last seen…">${c?esc(`${c.sex}, ${c.height}, ${c.hair} hair. ${c.marks}. Last registered at ${c.block} ${c.apt}.`):""}</textarea></div>
+    <label class="row" style="gap:8px"><input type="checkbox" id="b-bc" checked> <span>Announce to ground units on the dispatch log</span></label>
+    <div class="sheet-f"><button type="button" class="btn" id="b-cancel">Cancel</button><button class="btn pri">Issue BOL</button></div></form>`, () => {
+      $("#b-cancel").onclick = closeModal;
+      $("#bf").onsubmit = e => {
+        e.preventDefault();
+        const id = $("#b-cid").value.trim(), pri = $("#b-pri").value;
+        if(id && !DB.citizens.some(x => x.cid === id)){ toast(`No record for CID #${id}. Leave the field blank for an unidentified person.`, true); return; }
+        if(pri === "Capital" && !isCmd()){ toast("Capital BOLs need command rank (OfC or above).", true); return; }
+        DB.bols.push({id:uid(), cid:id, pri, reason:$("#b-reason").value.trim(), desc:$("#b-desc").value.trim(), by:S.des, t:Date.now(), active:true});
+        logLine(S.des, `BOL issued (${pri})${id?" on #"+id:""}: ${$("#b-reason").value.trim()}`);
+        if($("#b-bc").checked) broadcast(pri === "Capital" ? `Attention ground units: anti-citizen reported in this community${id?", CID "+id:""}. Code: LOCK, CAUTERIZE, STABILIZE.` : `Attention ground units: be on the lookout${id?" for citizen "+id:""}. ${$("#b-reason").value.trim()}`);
+        save(); closeModal(); route(); toast("BOL issued to all ground units.");
+      };
+    });
+}
+
+/* =====================================================================
+   VIEW: INCIDENT REPORTS
+   ===================================================================== */
+const ITYPES = ["Patrol report","Arrest report","Apartment inspection","Ration distribution","Civil disturbance","Use of force","Contraband seizure","Biosignal loss","Interrogation summary"];
+function vIncidents(){
+  const list = [...DB.incidents].sort((a,b) => b.t - a.t);
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Incident reports</h2><p>Filed reports from ground units. Charges listed on a report are added to each cited citizen's record.</p></div>
+      <button class="btn pri" id="newir">File report</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Report</th><th>Filed</th><th>Type</th><th>Location</th><th>Charges</th><th>Status</th></tr></thead><tbody>
+    ${list.map(i => `<tr class="click" data-ir="${esc(i.id)}" tabindex="0"><td class="cid">${esc(i.n)}</td><td class="mono tab dim" style="white-space:nowrap">${fmt(i.t)}</td>
+      <td>${esc(i.type)}</td><td>${esc(i.loc)}<div class="dim" style="font-size:12px">${esc(i.sector)}</div></td>
+      <td>${(i.codes||[]).map(c=>`<span class="pill k-${(pcOf(c)||{k:"Varies"}).k}">${esc(c)}</span>`).join(" ")||"—"}</td>
+      <td><span class="pill" style="color:${i.out==="Open"?"var(--warn)":"var(--dim)"}">${esc(i.out)}</span></td></tr>`).join("") || `<tr><td colspan="6" class="empty">No reports filed.</td></tr>`}
+    </tbody></table></div>`;
+  $("#newir").onclick = fileReport;
+  $$("[data-ir]").forEach(tr => { const go = () => viewReport(DB.incidents.find(i => i.id === tr.dataset.ir)); tr.onclick = go; tr.onkeydown = e => { if(e.key==="Enter") go(); }; });
+}
+function viewReport(i){
+  openModal(`${i.n} · ${i.type}`, `
+    <div class="kv">${kv("Filed",fmt(i.t))}${kv("Sector",i.sector)}${kv("Location",i.loc)}${kv("Status",i.out)}</div>
+    <div class="kv">${kv("Units involved",i.units)}${kv("Citizens cited",i.cids?i.cids.split(/[,\s]+/).filter(Boolean).map(x=>"#"+x).join(", "):"None")}</div>
+    <div><span class="lbl">Charges</span><div class="row" style="margin-top:6px">${(i.codes||[]).map(c=>{const p=pcOf(c)||{t:"?",k:"Varies"};return `<span class="pill k-${p.k}">${esc(c)}</span> <span>${esc(p.t)}</span>`;}).join("<br>")||"<span class='dim'>None</span>"}</div></div>
+    <div><span class="lbl">Narrative</span><p class="mono" style="white-space:pre-wrap;margin:6px 0 0;font-size:13px">${esc(i.text)}</p></div>
+    <div class="sheet-f">${i.out==="Open"?`<button class="btn" id="ir-close">Close report</button>`:`<button class="btn" id="ir-open">Reopen</button>`}${isCmd()?`<button class="btn bad" id="ir-del">Delete</button>`:""}</div>`, () => {
+      const b1 = $("#ir-close") || $("#ir-open");
+      b1.onclick = () => { i.out = i.out === "Open" ? "Closed" : "Open"; logLine(S.des, `${i.n} marked ${i.out}.`); save(); closeModal(); route(); };
+      const d = $("#ir-del"); if(d) d.onclick = () => { DB.incidents = DB.incidents.filter(x => x !== i); logLine(S.des, `${i.n} deleted.`); save(); closeModal(); route(); };
+    });
+}
+function fileReport(){
+  const codeChecks = PC.map((p,ix) => `<label title="${esc(p.t)}"><input type="checkbox" id="ir-c-${ix}" value="${esc(p.c)}"> <span class="mono">${esc(p.c)}</span> ${esc(p.t)}</label>`).join("");
+  openModal("File incident report", `<form id="irf" class="sheet-b" style="padding:0">
+    <div class="fgrid">
+      <div class="f"><label class="lbl" for="ir-type">Report type</label><select class="inp" id="ir-type">${opts(ITYPES,"Patrol report")}</select></div>
+      <div class="f"><label class="lbl" for="ir-sec">Sector</label><select class="inp" id="ir-sec">${opts(SECTORS,SECTORS[2])}</select></div>
+      <div class="f"><label class="lbl" for="ir-loc">Location</label><input class="inp" id="ir-loc" required placeholder="Block D-2 stairwell"></div>
+      <div class="f wide"><label class="lbl" for="ir-units">Units involved</label><input class="inp mono" id="ir-units" value="${esc(S.des)}"></div>
+      <div class="f wide"><label class="lbl" for="ir-cids">Citizens cited (CIDs, comma separated)</label><input class="inp mono" id="ir-cids" placeholder="71404, 77450"></div>
+    </div>
+    <div class="f"><span class="lbl">Charges</span><div class="checks" style="max-height:180px;overflow:auto;border:1px solid var(--line);padding:10px;border-radius:var(--r)">${codeChecks}</div></div>
+    <div class="fgrid"><div class="f"><label class="lbl" for="ir-verdict">Disposition for cited citizens</label><select class="inp" id="ir-verdict">${opts(VERDICTS,"Detained for processing")}</select></div>
+      <div class="f"><label class="lbl" for="ir-out">Report status</label><select class="inp" id="ir-out">${opts(["Open","Closed"],"Closed")}</select></div></div>
+    <div class="f"><label class="lbl" for="ir-text">Narrative</label><textarea class="inp" id="ir-text" required style="min-height:140px" placeholder="At 2210, while on patrol in…"></textarea></div>
+    <div class="sheet-f"><button type="button" class="btn" id="ir-cancel">Cancel</button><button class="btn pri">File report</button></div></form>`, () => {
+      $("#ir-cancel").onclick = closeModal;
+      $("#irf").onsubmit = e => {
+        e.preventDefault();
+        const cids = $("#ir-cids").value.split(/[,\s]+/).map(x=>x.replace(/^#/,"")).filter(Boolean);
+        const unknown = cids.filter(x => !DB.citizens.some(c => c.cid === x));
+        if(unknown.length){ toast(`No record for CID ${unknown.map(x=>"#"+x).join(", ")}. Register them first.`, true); return; }
+        const codes = $$("[id^=ir-c-]").filter(x => x.checked).map(x => x.value);
+        const n = "IR-" + String(DB.irSeq++).padStart(4,"0");
+        const verdict = $("#ir-verdict").value;
+        DB.incidents.push({id:uid(), n, type:$("#ir-type").value, sector:$("#ir-sec").value, loc:$("#ir-loc").value.trim(), units:$("#ir-units").value.trim(),
+          cids:cids.join(", "), codes, t:Date.now(), text:$("#ir-text").value.trim(), out:$("#ir-out").value});
+        cids.forEach(cid => { const c = DB.citizens.find(x => x.cid === cid); codes.forEach(code => {
+          const p = pcOf(code); c.violations.push({id:uid(), t:Date.now(), c:code, u:S.des, v:verdict, n:`See ${n}.`}); c.loyalty += LP[p.k]; }); });
+        logLine(S.des, `${n} filed: ${$("#ir-type").value}, ${$("#ir-loc").value.trim()}.`);
+        save(); closeModal(); route(); toast(`${n} filed.${cids.length && codes.length ? ` ${cids.length * codes.length} charge(s) added to records.` : ""}`);
+      };
+    });
+}
+
+/* =====================================================================
+   VIEW: UNIT ROSTER
+   ===================================================================== */
+function bioSvg(u){
+  const lost = u.status === "LOST";
+  return `<span class="bio${lost?" lost":""}"><svg width="60" height="16" viewBox="0 0 60 16" aria-hidden="true"><path class="trace" d="${lost?"M0 8H60":"M0 8h14l3-6 4 12 3-9 2 3h34"}"/></svg>${lost?"NO SIGNAL":u.bpm+" BPM"}</span>`;
+}
+function vUnits(){
+  const order = r => -rankIx(r);
+  const list = [...DB.units].sort((a,b) => (a.status==="LOST"?-1:0)-(b.status==="LOST"?-1:0) || order(a.rank)-order(b.rank) || a.des.localeCompare(b.des));
+  const lost = DB.units.filter(u => u.status === "LOST");
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Unit roster</h2><p>Biosignal telemetry and duty status for Civil Protection in City 15. Update your own status as you change post.</p></div>
+      ${isCmd()?`<button class="btn pri" id="newunit">Enlist unit</button>`:""}</div>
+    ${lost.length ? `<div class="bolbanner" style="border:1px solid rgba(226,73,63,.4);border-radius:var(--r);margin-bottom:14px"><i></i>LOST BIOSIGNAL FOR UNIT ${lost.map(u=>esc(u.des)).join(", ")}. ALL UNITS RESPOND, CODE 3.</div>` : ""}
+    <div class="tbl-wrap"><table><thead><tr><th>Designation</th><th>Rank</th><th>Division</th><th>Post</th><th>Biosignal</th><th>Status</th><th>Notes</th></tr></thead><tbody>
+    ${list.map(u => { const mine = u.des === S.des; const can = mine || isCmd(); return `<tr class="ust-${esc(u.status)}">
+      <td class="cid">${esc(u.des)}${mine?` <span class="lbl" style="color:var(--accent)">· you</span>`:""}</td>
+      <td title="${esc(RANK_NAME[u.rank])}"><span class="mono">${esc(u.rank)}</span><div class="dim" style="font-size:12px">${esc(RANK_NAME[u.rank])}</div></td>
+      <td title="${esc(DIVS[u.div])}"><span class="mono">${esc(u.div)}</span><div class="dim" style="font-size:12px">${esc(DIVS[u.div])}</div></td>
+      <td class="dim" style="font-size:12.5px">${esc(u.sector)}</td><td>${bioSvg(u)}</td>
+      <td>${can ? `<select class="inp" data-ust="${esc(u.id)}" aria-label="Status of ${esc(u.des)}" style="min-width:170px">${Object.entries(USTAT).map(([k,v])=>`<option value="${k}"${u.status===k?" selected":""}>${k} · ${v}</option>`).join("")}</select>` : `<span class="mono">${esc(u.status)} · ${esc(USTAT[u.status])}</span>`}</td>
+      <td style="font-size:12.5px;min-width:180px">${esc(u.notes)}${isCmd()&&!mine?` <button class="btn sm bad" data-dis="${esc(u.id)}" title="Discharge unit">Discharge</button>`:""}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    <h3 class="lbl" style="margin:24px 0 10px">Division and rank structure</h3>
+    <div class="cards">
+      <div class="card"><h3>Divisions</h3>${Object.entries(DIVS).map(([k,v])=>`<p><b class="mono">${k}</b> <span class="dim">· ${v}</span></p>`).join("")}</div>
+      <div class="card"><h3>Ranks, junior to senior</h3><p class="mono" style="font-size:12.5px;line-height:1.8">${RANKS.map(r=>`${r} <span class="dim">${RANK_NAME[r]}</span>`).join("<br>")}</p></div>
+      <div class="card"><h3>Radio codes</h3><p class="mono" style="font-size:12.5px;line-height:1.8">10-4 <span class="dim">Acknowledged</span><br>10-8 <span class="dim">On duty</span><br>10-7 <span class="dim">Off duty</span><br>10-6 <span class="dim">Busy</span><br>10-15 <span class="dim">Prisoner in custody</span><br>10-20 <span class="dim">Location</span><br>10-78 <span class="dim">Need assistance</span><br>10-91d <span class="dim">Anti-citizen sighted</span><br>11-99 <span class="dim">Officer needs assistance</span><br>Code 3 <span class="dim">Lights, respond immediately</span></p></div>
+    </div>`;
+  const nb = $("#newunit"); if(nb) nb.onclick = enlist;
+  $$("[data-ust]").forEach(s => s.onchange = () => {
+    const u = DB.units.find(x => x.id === s.dataset.ust); const prev = u.status; u.status = s.value;
+    if(u.status === "LOST"){ u.bpm = 0; broadcast(`Attention: lost biosignal for unit ${u.des}. All units respond, code 3, ${u.sector}.`); }
+    else if(prev === "LOST"){ u.bpm = 70 + Math.floor(Math.random()*25); }
+    logLine(u.des, `Status ${u.status}, ${USTAT[u.status]}.`); save(); vUnits(); renderNav("units");
+  });
+  $$("[data-dis]").forEach(b => b.onclick = () => { const u = DB.units.find(x => x.id === b.dataset.dis);
+    openModal(`Discharge ${u.des}`, `<div class="warnbox">The unit is removed from the roster. Their designation stays in old records.</div><div class="sheet-f"><button class="btn" id="d-c">Cancel</button><button class="btn bad" id="d-g">Discharge</button></div>`, () => {
+      $("#d-c").onclick = closeModal; $("#d-g").onclick = () => { DB.units = DB.units.filter(x => x !== u); logLine(S.des, `Discharged ${u.des} from the roster.`); save(); closeModal(); vUnits(); renderNav("units"); };
+    }); });
+}
+function enlist(){
+  openModal("Enlist unit", `<form id="uf" class="sheet-b" style="padding:0"><div class="fgrid">
+    <div class="f"><label class="lbl" for="u-div">Division</label><select class="inp" id="u-div">${opts(Object.keys(DIVS),"UNION")}</select></div>
+    <div class="f"><label class="lbl" for="u-rank">Rank</label><select class="inp" id="u-rank">${opts(RANKS,"RCT")}</select></div>
+    <div class="f"><label class="lbl" for="u-num">Unit number</label><input class="inp mono" id="u-num" maxlength="4" pattern="\\d{4}" required value="${String(Math.floor(Math.random()*9000)+1000)}"></div>
+    <div class="f wide"><label class="lbl" for="u-sec">Post</label><select class="inp" id="u-sec">${opts(SECTORS,SECTORS[2])}</select></div>
+    <div class="f wide"><label class="lbl" for="u-notes">Notes</label><input class="inp" id="u-notes"></div></div>
+    <div class="sheet-f"><button type="button" class="btn" id="u-cancel">Cancel</button><button class="btn pri">Enlist</button></div></form>`, () => {
+      $("#u-cancel").onclick = closeModal;
+      $("#uf").onsubmit = e => { e.preventDefault();
+        const des = `C15.${$("#u-div").value}.${$("#u-rank").value}-${$("#u-num").value}`;
+        if(DB.units.some(u => u.des === des)){ toast(`${des} is already on the roster.`, true); return; }
+        DB.units.push({id:uid(), des, rank:$("#u-rank").value, div:$("#u-div").value, sector:$("#u-sec").value, status:"10-7", bpm:75, notes:$("#u-notes").value.trim()});
+        logLine(S.des, `Enlisted ${des}.`); save(); closeModal(); vUnits(); renderNav("units"); toast(`${des} added to the roster.`); };
+    });
+}
+
+/* =====================================================================
+   VIEW: PENAL CODE
+   ===================================================================== */
+let PCQ = "";
+function vCodes(){
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Civil penal code</h2><p><span class="src uu">UU</span> codes are Universal Union terminology used in Overwatch dispatch. <span class="src">C15</span> codes are City 15 local statutes set by server command. Loyalty penalties apply automatically when a violation is logged: Minor −5, Moderate −15, Severe −35, Capital −100.</p></div></div>
+    <div class="row" style="margin-bottom:12px"><input class="inp mono" id="pcq" placeholder="Search code, offence or sentence…" style="max-width:420px" value="${esc(PCQ)}" aria-label="Search penal code"></div>
+    <div class="tbl-wrap" id="pct"></div>`;
+  const draw = () => {
+    const q = PCQ.toLowerCase();
+    const rows = PC.filter(p => !q || [p.c,p.t,p.s,p.v,p.k].join(" ").toLowerCase().includes(q));
+    $("#pct").innerHTML = `<table><thead><tr><th>Code</th><th>Offence</th><th>Class</th><th>Standard sentence</th><th>Dispatch code</th></tr></thead><tbody>${
+      rows.map(p => `<tr><td class="cid">${esc(p.c)} <span class="src${p.src==="UU"?" uu":""}">${p.src}</span></td><td>${esc(p.t)}</td>
+        <td><span class="pill k-${p.k}">${p.k}</span></td><td style="min-width:240px">${esc(p.s)}</td><td class="mono" style="font-size:12px">${esc(p.v||"—")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No code matches.</td></tr>`
+    }</tbody></table>`;
+  };
+  $("#pcq").oninput = e => { PCQ = e.target.value; draw(); };
+  draw();
+}
+
+/* =====================================================================
+   VIEW: DISPATCH
+   ===================================================================== */
+function vDispatch(){
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Dispatch</h2><p>Sociostability level, Overwatch broadcasts and the unit radio log. Broadcasts appear on every terminal's ticker.</p></div></div>
+    <div class="dgrid">
+      <div style="display:grid;gap:20px">
+        <div><h3 class="lbl" style="margin-bottom:10px">Sociostability alert level ${isCmd()?"":"· command rank required to change"}</h3>
+          <div class="levels">${Object.entries(ALERTS).map(([k,a]) => `<button class="lvl al-${k}${DB.alert===k?" on":""}" data-lvl="${k}" ${isCmd()?"":"disabled"}><i></i><div><b>${a.n}</b><span>${a.d}</span></div></button>`).join("")}</div></div>
+        <div><h3 class="lbl" style="margin-bottom:10px">Overwatch broadcasts</h3>
+          <div class="bc">${BROADCASTS.map((b,i) => `<button data-bc="${i}" ${isRecruit()?"disabled":""}><b class="lbl">${esc(b.l)}</b><span>${esc(b.t)}</span></button>`).join("")}</div></div>
+      </div>
+      <div style="display:grid;gap:10px;min-width:0">
+        <h3 class="lbl">Radio log</h3>
+        <form id="radio" class="row" style="flex-wrap:nowrap"><input class="inp mono" id="rx" placeholder="10-4, 10-20 Block C-4, standing by…" aria-label="Radio message" required><button class="btn pri">Send</button></form>
+        <div class="row">${["10-4","10-8, standing by","10-20?","10-15, one in custody","11-99, officer needs assistance"].map(q=>`<button class="btn sm" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+        <div class="log" id="log">${renderLog()}</div>
+      </div>
+    </div>`;
+  $$("[data-lvl]").forEach(b => b.onclick = () => { DB.alert = b.dataset.lvl; broadcast(ALERTS[DB.alert].line); renderHeader(); vDispatch(); toast(`Alert level set: ${ALERTS[DB.alert].n}.`); });
+  $$("[data-bc]").forEach(b => b.onclick = () => { broadcast(BROADCASTS[b.dataset.bc].t); $("#log").innerHTML = renderLog(); toast("Broadcast sent to all terminals."); });
+  $$("[data-q]").forEach(b => b.onclick = () => { $("#rx").value = b.dataset.q; $("#rx").focus(); });
+  $("#radio").onsubmit = e => { e.preventDefault(); const x = $("#rx").value.trim(); if(!x) return; logLine(S.des, x); save(); $("#rx").value = ""; $("#log").innerHTML = renderLog();
+    const me = DB.units.find(u => u.des === S.des); if(me && /^11-99/.test(x)){ me.status = "11-99"; save(); } };
+}
+const renderLog = () => DB.log.slice(0,120).map(l => `<div><time>${fmt(l.t)}</time><span><span class="${l.ow?"ow":"u"}">${esc(l.u)}</span> ${esc(l.x)}</span></div>`).join("") || `<div class="dim">Radio log is empty.</div>`;
+
+/* =====================================================================
+   VIEW: ADMIN (import / export / reset)
+   ===================================================================== */
+function vAdmin(){
+  const size = new Blob([JSON.stringify(DB)]).size;
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Records admin</h2><p>The database is stored in this browser. Export it to move records to another terminal or to keep a backup between server sessions.</p></div></div>
+    <div class="cards">
+      <div class="card"><h3>Database</h3>
+        <div class="kv">${kv("Citizens",String(DB.citizens.length))}${kv("Units",String(DB.units.length))}${kv("Incident reports",String(DB.incidents.length))}${kv("BOLs (all)",String(DB.bols.length))}${kv("Log lines",String(DB.log.length))}${kv("Size",(size/1024).toFixed(1)+" KB")}</div></div>
+      <div class="card"><h3>Export</h3><p class="dim">Copy the JSON below, or save it as a file.</p>
+        <div class="row"><button class="btn pri" id="ex-copy">Copy JSON</button><button class="btn" id="ex-file">Save .json file</button></div></div>
+      <div class="card"><h3>Import</h3><p class="dim">Paste exported JSON into the box below, or load a file. Importing replaces every record in this terminal.</p>
+        <div class="row"><label class="btn" for="im-file">Load file</label><input type="file" id="im-file" accept="application/json,.json" hidden><button class="btn pri" id="im-go">Import pasted JSON</button></div></div>
+      <div class="card"><h3>Reset</h3><p class="dim">Restore the example City 15 records. Your current data is lost unless you export it first.</p>
+        <div class="row"><button class="btn bad" id="rs" ${isCmd()?"":"disabled"}>Reset to example data</button>${isCmd()?"":`<span class="hint">OfC or above.</span>`}</div></div>
+    </div>
+    <div class="f" style="margin-top:16px"><label class="lbl" for="json">Database JSON</label><textarea class="inp" id="json" style="min-height:260px" spellcheck="false"></textarea></div>`;
+  const ta = $("#json"); ta.value = JSON.stringify(DB, null, 1);
+  $("#ex-copy").onclick = () => { ta.value = JSON.stringify(DB, null, 1);
+    (navigator.clipboard?.writeText(ta.value) || Promise.reject()).then(() => toast("Database JSON copied."), () => { ta.focus(); ta.select(); toast("Clipboard blocked. The JSON is selected; copy it with Ctrl+C."); }); };
+  $("#ex-file").onclick = () => { try{ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB,null,1)],{type:"application/json"}));
+    a.download = `c15-cp-database-OD${occDay(Date.now())}.json`; document.body.appendChild(a); a.click(); a.remove(); toast("Export started. If nothing downloads, use Copy JSON."); }catch(e){ toast("Download blocked here. Use Copy JSON instead.", true); } };
+  $("#im-file").onchange = e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { ta.value = r.result; toast("File loaded. Review it, then choose Import."); }; r.readAsText(f); };
+  $("#im-go").onclick = () => {
+    let d; try{ d = JSON.parse(ta.value); }catch(e){ toast("That is not valid JSON. Paste the full export, starting with {.", true); return; }
+    if(!d || !Array.isArray(d.citizens) || !Array.isArray(d.units)){ toast("This JSON has no citizens or units list. Use a file exported from the Union Terminal.", true); return; }
+    d.bols = d.bols||[]; d.incidents = d.incidents||[]; d.log = d.log||[]; d.alert = ALERTS[d.alert] ? d.alert : "STABLE"; d.irSeq = d.irSeq || 1;
+    DB = d; logLine(S.des, "Database imported."); save(); renderHeader(); route(); toast(`Imported ${d.citizens.length} citizens and ${d.units.length} units.`);
+  };
+  $("#rs").onclick = () => openModal("Reset database", `<div class="warnbox">Every record on this terminal is replaced with the example City 15 data.</div><div class="sheet-f"><button class="btn" id="r-c">Cancel</button><button class="btn bad" id="r-g">Reset</button></div>`, () => {
+    $("#r-c").onclick = closeModal; $("#r-g").onclick = () => { DB = seed(); save(); sel = null; closeModal(); renderHeader(); route(); toast("Example data restored."); };
+  });
+}
+
+/* =====================================================================
+   LOGIN / BOOT
+   ===================================================================== */
+const BOOT = [
+  "UNION TERMINAL · CIVIL PROTECTION RECORDS",
+  "Linking to the City 15 Overwatch Nexus …… <span class='okk'>OK</span>",
+  "Civil records index loaded …………… <span class='okk'>OK</span>",
+  "Biosignal relay, sector S1–S6 ……… <span class='okk'>OK</span>",
+  "Awaiting unit authentication."
+];
+function boot(){
+  const el = $("#boot"); el.innerHTML = "";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce){ el.innerHTML = BOOT.join("\n"); return; }
+  BOOT.forEach((l,i) => setTimeout(() => { el.innerHTML += (i?"\n":"") + l; }, 220*i));
+}
+function loginForm(){
+  $("#lg-div").innerHTML = opts(Object.keys(DIVS), "UNION");
+  $("#lg-rank").innerHTML = RANKS.map(r => `<option value="${r}"${r==="i3"?" selected":""}>${r} · ${RANK_NAME[r]}</option>`).join("");
+  $("#lg-num").value = "4471";
+  const prev = () => $("#lg-preview").textContent = `C15.${$("#lg-div").value}.${$("#lg-rank").value}-${($("#lg-num").value||"0000").padStart(4,"0")}`;
+  ["lg-div","lg-rank","lg-num"].forEach(id => $("#"+id).addEventListener("input", prev)); prev();
+  $("#loginform").onsubmit = e => {
+    e.preventDefault();
+    const num = $("#lg-num").value.trim();
+    if(!/^\d{4}$/.test(num)){ toast("Unit number must be 4 digits.", true); return; }
+    if(!/^\d{4,}$/.test($("#lg-pass").value)){ toast("Passcode must be at least 4 digits.", true); return; }
+    S = {div:$("#lg-div").value, rank:$("#lg-rank").value, num, des:`C15.${$("#lg-div").value}.${$("#lg-rank").value}-${num}`};
+    if(!DB.units.some(u => u.des === S.des)) DB.units.push({id:uid(), des:S.des, rank:S.rank, div:S.div, sector:SECTORS[2], status:"10-8", bpm:78, notes:"Self-registered at terminal login."});
+    else DB.units.find(u => u.des === S.des).status = "10-8";
+    logLine(S.des, "10-8. Logged on to the Union Terminal."); save(); saveSession(); start();
+  };
+}
+function start(){
+  $("#login").hidden = true; $("#app").hidden = false;
+  renderHeader(); clock(); tick(); route();
+  clearInterval(tickTimer); tickTimer = setInterval(() => { clock(); if(new Date().getSeconds() % 12 === 0) tick(); }, 1000);
+}
+$("#logout").onclick = () => {
+  const me = DB.units.find(u => u.des === S.des); if(me && me.status !== "LOST") me.status = "10-7";
+  logLine(S.des, "10-7. Logged off."); save(); S = null; saveSession(); sel = null;
+  $("#app").hidden = true; $("#login").hidden = false; $("#lg-pass").value = ""; boot();
+};
+
+loginForm();
+S = loadSession();
+if(S && S.des) start(); else boot();
+</script>
+<!--BODY-END-->
+</body>
+</html>
