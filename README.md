@@ -1,4 +1,22 @@
-# City 15 Union Terminal
+# City 15
+
+Two browser pages for a Half-Life 2 roleplay server. No build step: open either file in a browser.
+
+- `overwatch.html` — **Overwatch Dispatch**, a city-management simulation game.
+- `index.html` — **Union Terminal**, an in-character Civil Protection records database.
+
+## Overwatch Dispatch (game)
+
+You run City 15 as Overwatch Dispatch: deploy Civil Protection units to incidents, set ration and water policy, manage holding cells, alert levels and announcements, and keep Overwatch confidence above zero for a 30-day term.
+
+- Every citizen has a body: weight, height, age and job feed a Mifflin–St Jeor energy need; weight changes by (intake − need) / 7,700 kcal per kg, with metabolic slowdown when underweight. Water, micronutrients, injuries and three diseases (influenza, dysentery, tuberculosis) spreading block by block are all simulated.
+- Hunger, thirst and force raise resentment; resentful citizens join the resistance, which paints graffiti, sabotages Factory 3, ambushes patrols and escapes through the canals.
+- Rations cost credits, workers produce credits, and hungry or sick workers produce less. The quota rises every day.
+- The in-game **Field manual** explains every rule and number.
+
+Progress autosaves in the browser.
+
+## Union Terminal (records database)
 
 A Civil Protection records terminal for a Half-Life 2 roleplay server. Units log in with a designation (`C15.UNION.i3-4471`) and use it in character to look up citizens, log violations, issue BOLs, file incident reports and run dispatch.
 

@@ -1,0 +1,1587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--ARTIFACT-START-->
+<title>Overwatch Dispatch: City 15</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: command bar (clock, speed, city vitals) + broadcast ticker, left rail of terminal sections,
+   work area. Single deliberate dark theme: a Combine dispatch console in blue steel and HUD cyan. */
+:root{
+  color-scheme: dark;
+  --bg:#081017; --panel:#0d1821; --panel2:#11202c; --raise:#162a39; --line:#1f3747; --line2:#2b4a5e;
+  --fg:#c6dbe6; --dim:#7f9aab; --faint:#4f6878;
+  --accent:#63c7e8; --accent-ink:#03131b; --accent-soft:rgba(99,199,232,.12);
+  --ok:#5dc08e; --warn:#e3a43d; --crit:#e2493f; --mal:#c63a5c;
+  --display:"Chakra Petch","Segoe UI",system-ui,sans-serif;
+  --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:3px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--panel)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;background:repeating-linear-gradient(to bottom,rgba(99,199,232,.022) 0 1px,transparent 1px 3px)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono)} .tab{font-variant-numeric:tabular-nums}
+.dim{color:var(--dim)} .faint{color:var(--faint)}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .crit{color:var(--crit)}
+.lbl{font:600 10.5px/1.25 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:.02em}
+h2{font-size:20px;font-weight:600} h3{font-size:15px;font-weight:600}
+p{margin:0}
+
+/* command bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--panel);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{font:700 14px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;display:block}
+.brand small{font:500 10px/1.3 var(--mono);color:var(--dim);letter-spacing:.1em;display:block;margin-top:3px}
+.clock{font-family:var(--mono);line-height:1.2}
+.clock b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.clock small{display:block;font-size:10px;color:var(--dim);letter-spacing:.1em}
+.speed{display:flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.speed button{background:var(--panel2);border:0;border-right:1px solid var(--line2);padding:6px 10px;cursor:pointer;font:600 11px/1 var(--mono);color:var(--dim);min-width:38px}
+.speed button:last-child{border-right:0}
+.speed button.on{background:var(--accent);color:var(--accent-ink)}
+.vitals{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.vital{display:grid;gap:3px;min-width:96px;padding:5px 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.vital .lbl{font-size:9px}
+.vital b{font:600 15px/1 var(--mono);font-variant-numeric:tabular-nums}
+.vital i{display:block;height:3px;background:var(--bg);border-radius:2px;overflow:hidden}
+.vital i s{display:block;height:100%;background:currentColor}
+.alert{display:flex;align-items:center;gap:8px;border:1px solid currentColor;border-radius:var(--r);padding:6px 10px;font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;background:transparent;cursor:pointer}
+.alert i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.al-STABLE{color:var(--ok)} .al-MARGINAL{color:var(--warn)} .al-UNREST{color:var(--warn)} .al-JW{color:var(--crit)} .al-AJ{color:var(--mal)}
+.al-JW i,.al-AJ i{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.ticker{background:var(--accent-soft);border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap}
+.ticker-in{display:flex;gap:10px;align-items:center;padding-block:6px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ticker .lbl{color:var(--accent);flex:none}
+#tick{font:500 12.5px/1.3 var(--mono);overflow:hidden;text-overflow:ellipsis;min-width:0}
+#tick.hot{color:#f6b1aa}
+
+/* shell */
+.shell{display:grid;grid-template-columns:190px minmax(0,1fr)}
+nav{border-right:1px solid var(--line);background:var(--panel);padding:12px 0 12px max(0px,env(safe-area-inset-left,0px));min-height:calc(100vh - 110px)}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 16px;color:var(--dim);text-decoration:none;font:600 11.5px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;border-left:2px solid transparent}
+nav a:hover{color:var(--fg);background:var(--panel2)}
+nav a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft)}
+nav a em{font-style:normal;font-size:10.5px;color:var(--faint)}
+nav a em.hot{color:var(--crit)}
+main{min-width:0;padding-block:18px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (min-width:901px){main{padding-left:22px;padding-right:max(22px,env(safe-area-inset-right,0px))}}
+@media (max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);min-height:0;padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+  nav a{border-left:0;border-bottom:2px solid transparent;white-space:nowrap;padding:11px 10px}
+  nav a.on{border-bottom-color:var(--accent)}
+  .top{position:static}
+  .vitals{margin-left:0;width:100%}
+  .vital{flex:1;min-width:72px}
+}
+.vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.vhead p{margin-top:4px;color:var(--dim);max-width:76ch}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);background:var(--panel2);border-radius:var(--r);padding:7px 12px;cursor:pointer;font:600 11.5px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.pri:hover{filter:brightness(1.1);color:var(--accent-ink)}
+.btn.bad{border-color:rgba(226,73,63,.5);color:var(--crit)}
+.btn.bad:hover{background:rgba(226,73,63,.12)}
+.btn.sm{padding:4px 8px;font-size:10.5px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.inp{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:var(--r);padding:7px 10px;min-width:0}
+.inp:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.f{display:grid;gap:5px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:1px 7px;border-radius:var(--r);font:600 10px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor;white-space:nowrap}
+.st-LOYALIST{color:var(--accent)} .st-CITIZEN{color:var(--fg)} .st-PROBATIONARY{color:var(--warn)} .st-ANTI-CITIZEN{color:var(--crit)}
+.sev1{color:var(--dim)} .sev2{color:var(--warn)} .sev3{color:var(--crit)} .sev4{color:var(--accent-ink);background:var(--crit);border-color:var(--crit)}
+.chip{display:inline-block;padding:1px 7px;border-radius:var(--r);background:var(--raise);font-size:12px}
+.chip.hot{background:rgba(226,73,63,.16);color:#f2a29b}
+.panel{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);min-width:0}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.panel-b{padding:14px;display:grid;gap:12px}
+
+/* tables */
+.tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font:600 10px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel2);white-space:nowrap;position:sticky;top:0;z-index:1}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--panel2)}
+tr.sel td{background:var(--accent-soft)}
+td.id{font:600 12.5px var(--mono);color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{padding:22px;text-align:center;color:var(--dim)}
+
+/* command view */
+.cmd{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1150px){.cmd{grid-template-columns:minmax(0,1fr)}}
+.map{width:100%;max-width:100%;display:block;aspect-ratio:600/380;background:var(--bg)}
+.map .sec{fill:var(--panel2);stroke:var(--line2);stroke-width:1}
+.map .sec.cover{fill:#12283a}
+.map .sname{fill:var(--dim);font:600 9.5px var(--mono);letter-spacing:.1em}
+.map .ucnt{fill:var(--faint);font:500 9px var(--mono)}
+.map .inc{cursor:pointer}
+.map .inc circle.ring{fill:none;stroke-width:1.5;animation:ping 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ping{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
+.map .unit rect{stroke:var(--bg);stroke-width:1}
+.map .route{stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
+.queue{max-height:330px}
+.meter{height:6px;background:var(--bg);border:1px solid var(--line2);border-radius:2px;overflow:hidden}
+.meter s{display:block;height:100%;background:var(--accent)}
+.post{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media (max-width:520px){.post{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.post label{display:grid;gap:2px;border:1px solid var(--line2);border-radius:var(--r);padding:7px 8px;cursor:pointer;background:var(--bg)}
+.post label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.post label:has(input:disabled){opacity:.4;cursor:not-allowed}
+.post input{position:absolute;opacity:0;pointer-events:none}
+.post b{font:600 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.post span{font-size:11.5px;color:var(--dim);line-height:1.3}
+.ulist{display:grid;gap:4px;max-height:300px;overflow:auto}
+.ulist label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;font-size:12.5px}
+.ulist label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.ulist label.busy{opacity:.45;cursor:not-allowed}
+.estimate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg)}
+
+/* stats */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:12px;display:grid;gap:4px;align-content:start}
+.tile b{font:600 22px/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--dim)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+.spark{width:100%;height:auto;display:block}
+.spark .grid{stroke:var(--line);stroke-width:1}
+.spark .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.spark .ar{fill:var(--accent);opacity:.12}
+.spark .ref{stroke:var(--warn);stroke-width:1;stroke-dasharray:4 3}
+.spark text{fill:var(--dim);font:500 10px var(--mono)}
+.spark .dot{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.spark .hit{fill:transparent}
+.spark .hit:hover + .hv{opacity:1}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.chart{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:12px;display:grid;gap:6px}
+.chart .row b{font:600 15px var(--mono)}
+.dist{display:flex;height:14px;border-radius:2px;overflow:hidden;gap:2px;background:var(--bg)}
+.dist s{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* ration controls */
+.policy{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1000px){.policy{grid-template-columns:minmax(0,1fr)}}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;flex-wrap:wrap}
+.seg label{flex:1;text-align:center;padding:7px 8px;cursor:pointer;font:600 11px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;border-right:1px solid var(--line2);background:var(--panel2);min-width:80px}
+.seg label:last-child{border-right:0}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.chk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;cursor:pointer}
+.chk input{margin-top:4px;accent-color:var(--accent)}
+.wchart{max-width:460px}
+.proj{display:grid;gap:8px}
+.proj div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px;font-size:13px}
+.proj div b{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.warnbox{border:1px solid rgba(227,164,61,.5);background:rgba(227,164,61,.08);color:#f0c98a;padding:10px 12px;border-radius:var(--r);font-size:13px}
+.critbox{border:1px solid rgba(226,73,63,.5);background:rgba(226,73,63,.1);color:#f6b1aa;padding:10px 12px;border-radius:var(--r);font-size:13px}
+.okbox{border:1px solid rgba(93,192,142,.45);background:rgba(93,192,142,.08);color:#a6e3c3;padding:10px 12px;border-radius:var(--r);font-size:13px}
+
+/* citizens */
+.cgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1150px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.clist{max-height:calc(100vh - 250px)}
+@media (max-width:1150px){.clist{max-height:360px}}
+.hb{display:inline-block;width:46px;height:6px;background:var(--bg);border:1px solid var(--line2);border-radius:2px;vertical-align:middle;overflow:hidden}
+.hb s{display:block;height:100%}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px}
+.kv div{min-width:0}
+.kv b{display:block;font-weight:500;overflow-wrap:anywhere}
+.kv .lbl{font-size:9.5px}
+.cond{display:grid;gap:6px}
+.cond div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;font-size:13px}
+.cond div span:first-child{color:var(--dim)}
+.log{font:12.5px/1.55 var(--mono);max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:10px 12px}
+.log div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.log time{color:var(--faint);white-space:nowrap}
+.log .u{color:var(--accent)} .log .ow{color:var(--warn)} .log .x{color:var(--crit)}
+
+/* overlays */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(2,8,12,.75);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{width:min(720px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--panel2);position:sticky;top:0}
+.sheet-b{padding:16px;display:grid;gap:14px}
+#toast{position:fixed;z-index:150;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;width:min(500px,calc(100% - 32px))}
+.toast{background:var(--raise);border:1px solid var(--line2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:var(--r);font:500 12.5px/1.4 var(--mono);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast.err{border-left-color:var(--crit)}
+.start{position:fixed;inset:0;z-index:120;background:var(--bg);overflow:auto;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+.start-box{width:min(680px,100%);display:grid;gap:18px}
+.start-box h1{font-size:30px;letter-spacing:.12em;text-transform:uppercase}
+.brief{font:13px/1.65 var(--mono);color:var(--fg);border:1px solid var(--line);background:var(--panel);padding:14px 16px;border-radius:var(--r);display:grid;gap:10px}
+.brief b{color:var(--accent);font-weight:600}
+.disclaim{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+.manual{display:grid;gap:14px;max-width:90ch}
+.manual h3{margin-top:6px}
+.manual p,.manual li{color:var(--fg);line-height:1.6}
+.manual code{font-family:var(--mono);font-size:12.5px;background:var(--raise);padding:1px 5px;border-radius:2px}
+.manual ul{margin:0;padding-left:20px;display:grid;gap:4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<!--HEAD-END-->
+</head>
+<body>
+<!--BODY-START-->
+<div id="start" class="start">
+  <div class="start-box">
+    <div class="row" style="gap:14px">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><circle cx="32" cy="32" r="11"/></g><circle cx="32" cy="32" r="4" fill="var(--accent)"/></svg>
+      <div><h1>Overwatch Dispatch</h1><div class="lbl">City 15 · Sector administration terminal</div></div>
+    </div>
+    <div class="brief">
+      <p>You are <b>Overwatch Dispatch</b> for City 15. Civil Protection units are yours to deploy, the ration supply is yours to set, and every citizen in the residential blocks is yours to keep fed, working and compliant.</p>
+      <p>Each citizen is simulated: weight, metabolism, water, micronutrients, illness, fear and resentment. Rations cost credits. Workers fill the Factory 3 quota, and hungry or sick workers produce less. Cut rations and you save credits today, then pay for it in collapses, epidemics and unrest. Use too much force and resentment turns into resistance cells.</p>
+      <p>The Civil Administration measures you by one number, <b>Overwatch confidence</b>. If it reaches zero you are relieved of duty and given a permanent off-world assignment. Serve a full <b>30-day term</b> to earn a commendation.</p>
+    </div>
+    <div class="row">
+      <div class="f" style="min-width:220px;flex:1"><label class="lbl" for="diff">Quota pressure</label>
+        <select class="inp" id="diff"><option value="standard">Standard: quota +3 units per day</option><option value="harsh">Harsh: quota +6 units per day, fewer credits</option></select></div>
+    </div>
+    <div class="row"><button class="btn pri" id="begin">Begin new term</button><button class="btn" id="resume" hidden>Resume term</button></div>
+    <p class="disclaim">Fan-made game in the Half-Life 2 setting. Not affiliated with Valve. Progress is saved in this browser.</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top"><div class="top-in">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="3"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><circle cx="32" cy="32" r="11"/></g><circle cx="32" cy="32" r="4" fill="var(--accent)"/></svg>
+      <div><b>Overwatch Dispatch</b><small>CITY 15 // SECTOR ADMIN</small></div>
+    </div>
+    <div class="clock"><b id="clk">D1 06:00</b><small id="clk2">TERM DAY 1 OF 30</small></div>
+    <div class="speed" role="group" aria-label="Simulation speed">
+      <button data-sp="0" title="Pause (Space)">❚❚</button><button data-sp="1" title="Normal">1×</button><button data-sp="2" title="Fast">2×</button><button data-sp="3" title="Faster">4×</button><button data-sp="4" title="Fastest">8×</button>
+    </div>
+    <button class="alert" id="alertpill" title="Alert level: open Directives"><i></i><span></span></button>
+    <div class="vitals" id="vitals"></div>
+  </div></header>
+  <div class="ticker"><div class="ticker-in"><span class="lbl">Overwatch</span><span id="tick"></span></div></div>
+  <div class="shell"><nav id="nav" aria-label="Terminal sections"></nav><main id="view"></main></div>
+</div>
+
+<div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <div class="sheet-h"><h3 id="mtitle"></h3><button class="btn sm" id="mclose">Close</button></div>
+  <div class="sheet-b" id="mbody"></div>
+</div></div>
+<div id="toast" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   OVERWATCH DISPATCH — City 15 simulation
+   Time: G.t = game minutes since Day 1 00:00. One tick = 100 ms real time.
+   Every citizen runs a daily metabolic model:
+     BMR (Mifflin–St Jeor) × activity factor = daily energy need (TDEE)
+     weight change (kg) = (intake − TDEE) / 7700 kcal
+     adaptive thermogenesis lowers TDEE up to 15 % when underweight
+   plus water balance, micronutrient reserve, SIR-style contagion per block,
+   injuries, fear, resentment and resistance recruitment.
+   ===================================================================== */
+const KEY = "c15_overwatch_sim_v1";
+const TERM = 30;
+const SPEEDS = [0, 3, 6, 12, 24];          // game minutes per 100 ms tick
+const KCAL_PRICE = 0.011;                  // credits per kcal distributed
+
+/* ---------------- helpers ---------------- */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const chance = p => Math.random() < p;
+const gauss = (m=0, s=1) => { let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return m + s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const wpick = o => { const t = Object.values(o).reduce((a,b)=>a+b,0); let r = Math.random()*t; for(const [k,v] of Object.entries(o)){ if((r-=v) < 0) return k; } return Object.keys(o)[0]; };
+const shuffle = a => { for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const pad = n => String(n).padStart(2,"0");
+const fmtT = t => `D${Math.floor(t/1440)+1} ${pad(Math.floor(t%1440/60))}:${pad(t%60)}`;
+const fmtDur = m => m >= 60 ? `${Math.floor(m/60)}h ${pad(Math.round(m%60))}m` : `${Math.round(m)}m`;
+const n0 = v => Math.round(v).toLocaleString("en-US");
+const n1 = v => (Math.round(v*10)/10).toFixed(1);
+
+/* ---------------- world tables ---------------- */
+const SECT = {
+  S1:{n:"Nexus / Civil Administration",s:"NEXUS",x:210,y:75,poly:"120,20 300,20 300,130 120,130"},
+  S2:{n:"Trainstation Plaza",s:"TRAINSTATION",x:450,y:75,poly:"310,20 590,20 590,130 310,130"},
+  S3:{n:"Residential Blocks A–D",s:"RESIDENTIAL",x:260,y:205,poly:"120,140 400,140 400,270 120,270"},
+  S4:{n:"Industrial / Factory 3",s:"FACTORY 3",x:500,y:250,poly:"410,140 590,140 590,360 410,360"},
+  S5:{n:"Canals & Waterworks",s:"CANALS",x:260,y:320,poly:"120,280 400,280 400,360 120,360"},
+  S6:{n:"Outlands Perimeter",s:"PERIMETER",x:60,y:190,poly:"10,20 110,20 110,360 10,360"}
+};
+const travel = (a, b) => a === b ? 6 : Math.round(Math.hypot(SECT[a].x-SECT[b].x, SECT[a].y-SECT[b].y)/5 + 8);
+const BLOCKS = ["A-1","A-2","A-3","B-1","B-2","B-3","C-1","C-2","C-3","D-1","D-2","D-3"];
+const JOBS = {
+  factory:{n:"Factory 3, assembly",sec:"S4",act:1.75,out:12},
+  canal:{n:"Canal works",sec:"S5",act:1.75,out:6},
+  sanit:{n:"CWU sanitation",sec:"S3",act:1.6,out:0},
+  ration:{n:"Ration distribution",sec:"S2",act:1.5,out:0},
+  cmu:{n:"CMU medical station",sec:"S1",act:1.45,out:0},
+  none:{n:"Unassigned",sec:"S3",act:1.3,out:0},
+  exempt:{n:"Exempt (age)",sec:"S3",act:1.25,out:0}
+};
+const STATUSES = ["LOYALIST","CITIZEN","PROBATIONARY","ANTI-CITIZEN"];
+const RANKS = ["RCT","i5","i4","i3","i2","i1","OfC","EpU","DvL","OTA"];
+const STR = {RCT:1,i5:1.2,i4:1.35,i3:1.5,i2:1.7,i1:1.9,OfC:2.2,EpU:2.8,DvL:3,OTA:5};
+const DIVS = {UNION:"Patrol and enforcement",HELIX:"Medical",GRID:"Engineering and scanners",JURY:"Interrogation",VICE:"Riot suppression",OTA:"Overwatch Transhuman Arm"};
+const AL = {
+  STABLE:  {n:"Stable",           fear:0,  res:0,   prod:1,    lethal:false, d:"Standard procedure. No field verdicts."},
+  MARGINAL:{n:"Marginal",         fear:2,  res:0.4, prod:1,    lethal:false, d:"Spot checks and stricter curfew. Fear rises slowly."},
+  UNREST:  {n:"Unrest procedure", fear:4,  res:1,   prod:0.97, lethal:false, d:"Assemblies dispersed on sight. Workplace checks slow production 3%."},
+  JW:      {n:"Judgment waiver",  fear:7,  res:2,   prod:0.95, lethal:true,  d:"Capital prosecution is discretionary. Units may use lethal force."},
+  AJ:      {n:"Autonomous judgment",fear:11,res:3,  prod:0.88, lethal:true,  d:"Sentencing is discretionary. Lockdown costs 12% production. OTA squads may be requested."}
+};
+const ALINES = {
+  STABLE:"Attention residents: sociostability is maintained. Cooperation with your Civil Protection team permits full ration reward.",
+  MARGINAL:"Attention residents: sociostability alert level marginal. Report anti-civil activity to your Civil Protection team immediately.",
+  UNREST:"Attention all ground protection teams: unrest procedure codes are now in effect. Code: INOCULATE, SHIELD, PACIFY.",
+  JW:"Attention all ground protection teams: judgment waiver now in effect. Capital prosecution is discretionary.",
+  AJ:"Attention all ground protection teams: autonomous judgment is now in effect. Sentencing is now discretionary. Code: AMPUTATE, ZERO, CONFIRM."
+};
+const DIS = {
+  flu:{n:"Influenza-like illness",beta:.45,dur:7,mort:.006},
+  dys:{n:"Dysentery",beta:.3,dur:9,mort:.012},
+  tb:{n:"Tuberculosis",beta:.06,dur:35,mort:.004}
+};
+// incident types. diff = force needed; threat = danger to units; exp = hours before it escalates or lapses
+const IT = {
+  curfew:  {n:"Curfew violation",code:"C15-01",sev:1,diff:1,threat:0,exp:3,work:20},
+  theft:   {n:"Ration theft",code:"C15-06",sev:1,diff:1.2,threat:.2,exp:4,work:30},
+  market:  {n:"Black-market trading",code:"C15-09",sev:1,diff:2,threat:.3,exp:6,work:40},
+  graffiti:{n:"Lambda graffiti",code:"C15-07",sev:2,diff:1.2,threat:0,exp:8,work:45},
+  assembly:{n:"Unsanctioned assembly",code:"C15-04",sev:2,diff:3,threat:.5,exp:3,work:30},
+  riot:    {n:"Civil disturbance",code:"AC",sev:4,diff:6,threat:2,exp:0,work:60,noWarn:true},
+  collapse:{n:"Citizen collapsed",code:"MED",sev:2,diff:1,threat:0,exp:3,work:30,medical:true},
+  body:    {n:"Deceased citizen in residence",code:"MED",sev:1,diff:1,threat:0,exp:12,work:30,medical:true},
+  sabotage:{n:"Sabotage at Factory 3",code:"51b",sev:3,diff:2.5,threat:1,exp:4,work:60},
+  ambush:  {n:"11-99 Unit under attack",code:"243",sev:4,diff:4,threat:3,exp:2,work:30,noWarn:true},
+  escape:  {n:"Escape attempt toward the Outlands",code:"C15-15",sev:2,diff:2,threat:.5,exp:4,work:30},
+  xenian:  {n:"Xenian sighting: headcrabs",code:"C15-11",sev:3,diff:3,threat:2,exp:6,work:40,noWarn:true,noDetain:true},
+  arrest:  {n:"Arrest order",code:"ORD",sev:2,diff:2,threat:.5,exp:0,work:30},
+  raid:    {n:"Block raid",code:"ORD",sev:2,diff:3,threat:1,exp:0,work:90}
+};
+const POSTURES = {
+  warn:{n:"Warn",d:"Verbal warning. Little fear."},
+  detain:{n:"Detain",d:"Arrest and hold in cells."},
+  pacify:{n:"Pacify",d:"Stunsticks, then detain. Injures."},
+  lethal:{n:"Amputate",d:"Lethal field verdict."},
+  medical:{n:"Medical",d:"Stabilise and transport to the CMU."},
+  clear:{n:"Neutralise",d:"Eliminate the hostile lifeforms."}
+};
+const FIRST_M = ["Marek","Dmitri","Tomasz","Yusuf","Kasimir","Gideon","Abel","Pavel","Ivo","Lukas","Anton","Bogdan","Emil","Felix","Gregor","Henrik","Jakub","Karel","Leon","Milan","Nikolai","Oskar","Radek","Stefan","Viktor","Zoran","Aleksei","Benedikt","Cyril","Danilo","Erik","Filip","Igor","Jonas","Konrad","Ludvik","Matej","Rafael","Samuel","Teodor"];
+const FIRST_F = ["Ilsa","Noor","Adelheid","Petra","Lena","Mirela","Vera","Agata","Bozena","Clara","Dana","Elena","Greta","Hana","Irena","Jana","Katya","Lidia","Marta","Nadia","Olga","Paula","Renata","Sabina","Tamara","Ursula","Vesna","Zofia","Alma","Beata","Daria","Eva","Ida","Kira","Lea","Mila","Nina","Rosa","Sonja","Yara"];
+const LAST = ["Vasko","Brandt","Halloran","Achterberg","Reyn","Moraes","Odule","Lindqvist","Karadag","Oszkar","Fairweather","Sato","Ritter","Kowalczyk","Novak","Horvat","Dvorak","Petrov","Kovacs","Weber","Jansen","Moreau","Rossi","Nowak","Ivanov","Popescu","Hadzic","Lund","Berger","Kral","Marin","Sokol","Varga","Zielinski","Tamm","Ozols","Bauer","Frey","Lang","Mazur","Orlov","Pavlic","Rusu","Stein","Toma","Ulrich","Vidal","Wolff","Yilmaz","Zeman"];
+const ORIGINS = ["Registered at City 15 founding","Relocated from City 17","Relocated from City 8","Relocated from City 11","Relocated from City 4","Born under occupation, City 15"];
+const AMBIENT = [
+  "Citizen reminder: inaction is conspiracy. Report counter-behaviour to a Civil Protection team immediately.",
+  "Attention residents: miscount detected in your block. Cooperation with your Civil Protection team permits full ration reward.",
+  "Citizen notice: failure to cooperate will result in permanent off-world relocation.",
+  "Attention please: unidentified person of interest, confirm your civil status with your local protection team immediately."
+];
+const PA = [
+  {id:"inaction",n:"Inaction is conspiracy",t:"Citizen reminder: inaction is conspiracy. Report counter-behaviour to a Civil Protection team immediately.",d:"Fear +3 citywide. Informant tips twice as likely for 24 hours. Resentment +1."},
+  {id:"reward",n:"Ration reward reminder",t:"Attention residents: cooperation with your Civil Protection team permits full ration reward.",d:"Fed citizens (intake ≥ 90% of need) gain loyalty +3. Hungry citizens gain resentment +2."},
+  {id:"inspect",n:"Assume inspection positions",t:"Attention please: all citizens in local residential block, assume your inspection positions.",d:"Fear +6 citywide. Black market −8. Today's production −4%."},
+  {id:"relocate",n:"Off-world relocation warning",t:"Citizen notice: failure to cooperate will result in permanent off-world relocation.",d:"Fear +4. Escape attempts halved for 24 hours. Resentment +2."}
+];
+
+/* ---------------- state ---------------- */
+let G = null;
+let VIEW = "command", lastRefresh = 0, dirty = true, pinned = null, amb = 0;
+const DSEL = {inc:null, units:new Set(), posture:null};
+let CSEL = null, CQ = {q:"", f:""};
+
+/* ---------------- citizens ---------------- */
+const bmi = c => c.w / ((c.h/100)**2);
+const bmr = c => 10*c.w + 6.25*c.h - 5*c.age + (c.sex === "M" ? 5 : -161);
+function tdee(c){
+  const act = c.det ? 1.2 : JOBS[c.job].act;
+  let e = bmr(c) * act; const b = bmi(c);
+  if(b < 18.5) e *= 1 - Math.min(.15, (18.5-b)*.05);   // adaptive thermogenesis
+  return e;
+}
+const waterNeed = c => 2.2 + (!c.det && JOBS[c.job].act >= 1.6 ? .6 : 0);
+function calcHealth(c){
+  const b = bmi(c); let h = 100;
+  if(b < 18.5) h -= (18.5-b)*11;
+  if(b > 30) h -= (b-30)*2;
+  h -= c.hyd*22;
+  if(c.micro < 40) h -= (40-c.micro)*.6;
+  if(c.sick) h -= c.sev*40;
+  h -= c.injury*.6;
+  if(c.age > 55) h -= (c.age-55)*.5;
+  return clamp(h, 0, 100);
+}
+const living = () => G.citizens.filter(c => c.alive && !c.gone);
+const free = () => G.citizens.filter(c => c.alive && !c.gone && !c.det);
+const byCid = cid => G.citizens.find(c => c.cid === cid);
+function genCid(){ let c; do{ c = String(rnd(10000, 99999)); }while(G && G.citizens.some(x => x.cid === c)); return c; }
+function genCit(o={}){
+  const sex = chance(.5) ? "M" : "F";
+  const age = o.age ?? Math.round(clamp(19 + Math.abs(gauss(0,17)) + rnd(0,8), 18, 79));
+  const h = Math.round(sex === "M" ? gauss(176,7) : gauss(163,6.5));
+  const b = clamp(gauss(o.bmi ?? 20.6, 1.7), 16.3, 27);
+  const w = Math.round(b*(h/100)**2*10)/10;
+  const status = o.status || wpick({LOYALIST:8,CITIZEN:72,PROBATIONARY:15,"ANTI-CITIZEN":5});
+  const loyalty = {LOYALIST:rnd(40,90),CITIZEN:rnd(-10,40),PROBATIONARY:rnd(-30,10),"ANTI-CITIZEN":rnd(-80,-30)}[status];
+  const resent = status === "ANTI-CITIZEN" ? rnd(50,80) : rnd(5,38);
+  const c = {cid:o.cid || genCid(), name:`${pick(sex==="M"?FIRST_M:FIRST_F)} ${pick(LAST)}`, sex, age, h, w, w0:w,
+    block:o.block || pick(BLOCKS), apt:`Unit ${rnd(1,4)}${pad(rnd(1,20))}`, job:o.job || "none", status, loyalty, resent, fear:rnd(15,45),
+    res:false, revealed:false, micro:clamp(gauss(64,10),25,95), hyd:0, sick:false, dis:null, sev:0, sickDay:0, treated:false, immune:{},
+    injury:0, health:80, alive:true, gone:false, det:false, cause:"", died:null, inc:null, ate:0, drank:0, i3:0, lastAte:0, missed:0,
+    wh:[w], origin:o.origin || pick(ORIGINS), arrived:o.arrived ?? 0, viol:[], notes:[]};
+  c.res = status === "ANTI-CITIZEN" ? chance(.55) : (resent > 30 && chance(.12));
+  c.i3 = tdee(c) * .85; c.health = calcHealth(c);
+  return c;
+}
+
+/* ---------------- new game ---------------- */
+function newGame(diff){
+  G = {v:1, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+    policy:{kcal:1800, water:"open", supp:false, add:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
+    med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
+    citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
+    today:null, deaths:[], over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
+  resetToday();
+  const pool = [...Array(30).fill("factory"),...Array(7).fill("canal"),...Array(7).fill("sanit"),...Array(6).fill("ration"),...Array(5).fill("cmu"),...Array(10).fill("none")];
+  const cits = BLOCKS.flatMap(b => Array.from({length:6}, () => genCit({block:b})));
+  cits.sort((a,b) => b.age - a.age);
+  let exemptLeft = 72 - pool.length; shuffle(pool);
+  cits.forEach(c => { c.job = (c.age >= 66 && exemptLeft-- > 0) ? "exempt" : (pool.pop() || "none"); c.i3 = tdee(c)*.85; c.arrived = -rnd(20,6000)*1440; });
+  G.citizens = shuffle(cits);
+  const U = (div,rank,num,post,duty) => ({id:G.seq++, des:`C15.${div}.${rank}-${num}`, div, rank, post, loc:post, duty, task:null, hp:100, alive:true});
+  G.units = [
+    U("UNION","DvL","0007","S1","standby"), U("UNION","OfC","0117","S3","patrol"), U("HELIX","OfC","0301","S1","standby"),
+    U("JURY","i1","0042","S1","standby"), U("UNION","i3","4471","S3","patrol"), U("UNION","i4","2210","S3","patrol"),
+    U("HELIX","i2","0915","S3","patrol"), U("GRID","i3","6602","S4","patrol"), U("VICE","i2","1808","S2","ration"),
+    U("UNION","i5","3390","S2","ration"), U("UNION","RCT","5521","S2","ration"), U("UNION","i4","7734","S5","patrol")
+  ];
+  G.hist = []; computeStability(); snapshot();
+  logLine("OVERWATCH", "Term of service begins. Dispatch authority transferred to this terminal.", "ow");
+  pinned = {until:G.t+180, x:"Attention: Overwatch Dispatch City 15 is now active. Sociostability is your responsibility."};
+  save();
+}
+function resetToday(){ G.today = {deaths:0, causes:{}, unitsLost:0, resist:0, incidents:0, resolved:0, kcal:0, rationCost:0, served:0, missed:0, arrivals:0, lethal:0, detained:0}; G.prodToday = 0; }
+
+/* ---------------- logging ---------------- */
+function logLine(u, x, cls=""){ G.log.unshift({t:G.t, u, x, cls}); if(G.log.length > 400) G.log.length = 400; }
+function say(x, hot=false){ pinned = {until:G.t + 120, x, hot}; logLine("OVERWATCH", x, hot ? "x" : "ow"); }
+
+/* ---------------- units ---------------- */
+const strength = u => STR[u.rank] * (.4 + .6*u.hp/100);
+const available = u => u.alive && (!u.task || (u.task.k === "move" && !u.task.inc && !u.task.then));
+const unitPos = u => {
+  if(u.task && u.task.k === "move"){ const a = SECT[u.task.from], b = SECT[u.task.to]; const f = clamp((G.t-u.task.start)/(u.task.end-u.task.start),0,1); return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f, moving:true}; }
+  return {x:SECT[u.loc].x, y:SECT[u.loc].y, moving:false};
+};
+const curSector = u => u.task && u.task.k === "move" ? (G.t - u.task.start < (u.task.end - u.task.start)/2 ? u.task.from : u.task.to) : u.loc;
+function moveUnit(u, to, extra={}){
+  const from = curSector(u);
+  u.task = {k:"move", from, to, start:G.t, end:G.t + travel(from, to), ...extra};
+}
+function cover(sec){ return G.units.filter(u => u.alive && !u.task && u.loc === sec && (u.duty === "patrol" || u.duty === "ration")).length; }
+const pmod = sec => 1 / (1 + .45*cover(sec));
+function escorts(){ return G.units.filter(u => u.alive && !u.task && u.loc === "S2" && u.duty === "ration").length; }
+function hurt(u, d, why){
+  if(!u.alive) return;
+  if(u.rank === "OTA") d *= .3;
+  u.hp -= d;
+  if(u.hp <= 0){
+    u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4;
+    say(`Lost biosignal for protection team unit ${u.des}. Remaining units contain. ${why}`, true);
+  } else if(u.hp < 35 && (!u.task || u.task.k !== "recover")){
+    logLine(u.des, `Injured (${Math.round(u.hp)}%). Withdrawing to Nexus for HELIX treatment.`, "x");
+    u.task = null; moveUnit(u, "S1", {then:{k:"recover"}});
+  }
+}
+
+/* ---------------- incidents ---------------- */
+function addInc(type, o={}){
+  const T = IT[type];
+  const i = {id:G.seq++, type, sec:o.sec || "S3", cid:o.cid || null, hidden:o.hidden || [], cids:o.cids || [], block:o.block || null,
+    t:G.t, exp:T.exp ? G.t + T.exp*60 : null, diff:o.diff || T.diff, threat:o.threat ?? T.threat, note:o.note || "", posture:null, workEnd:null};
+  if(i.cid){ const c = byCid(i.cid); if(c) c.inc = i.id; }
+  G.inc.push(i); G.today.incidents++; dirty = true;
+  if(T.sev >= 3) logLine("OVERWATCH", `${T.n} reported in ${SECT[i.sec].n}.`, "x");
+  return i;
+}
+function closeInc(i){
+  G.inc = G.inc.filter(x => x !== i);
+  [i.cid, ...i.cids, ...i.hidden].forEach(cid => { const c = byCid(cid); if(c && c.inc === i.id) c.inc = null; });
+  G.units.forEach(u => { if(u.task && u.task.inc === i.id){ if(u.task.k === "move"){ u.task.inc = null; } else u.task = null; } });
+  if(DSEL.inc === i.id){ DSEL.inc = null; DSEL.units.clear(); }
+  dirty = true;
+}
+function postures(i){
+  const T = IT[i.type];
+  if(T.medical) return ["medical"];
+  if(i.type === "xenian") return ["clear"];
+  const p = [];
+  if(!T.noWarn) p.push("warn");
+  p.push("detain","pacify");
+  if(AL[G.alert].lethal) p.push("lethal");
+  return p;
+}
+function successP(i, units, posture){
+  const T = IT[i.type];
+  let power = units.reduce((s,u) => s + strength(u), 0);
+  if(T.medical && units.some(u => u.div === "HELIX")) power *= 2;
+  const pm = {warn:.8, detain:1, pacify:1.3, lethal:1.6, medical:1, clear:1.3}[posture] || 1;
+  const diff = i.type === "riot" ? i.diff + i.cids.length*.25 : i.diff;
+  return {p: clamp(power*pm/diff*.85, .08, .97), power: power*pm, diff};
+}
+function dispatch(i, units, posture){
+  i.posture = posture;
+  units.forEach(u => { u.task = null; moveUnit(u, i.sec, {inc:i.id}); });
+  logLine("DISPATCH", `${units.length} unit(s) to ${IT[i.type].n}, ${SECT[i.sec].n}. Posture: ${POSTURES[posture].n}. ETA ${fmtDur(Math.max(...units.map(u => u.task.end - G.t)))}.`, "u");
+  dirty = true;
+}
+function blockFx(block, fear, res){ free().forEach(c => { if(c.block === block){ c.fear = clamp(c.fear + fear, 0, 100); c.resent = clamp(c.resent + res, 0, 100); } }); }
+function violation(c, code, disp){ c.viol.push({t:G.t, code, disp}); }
+function detain(c, why){
+  if(living().filter(x => x.det).length >= 10){ c.fear += 6; violation(c, why, "Warned (cells full)"); logLine("DISPATCH", `Holding cells full. #${c.cid} released with a warning.`); return false; }
+  c.det = true; c.detT = G.t; c.inc = null; G.today.detained++; violation(c, why, "Detained"); return true;
+}
+function kill(c, cause, home=false){
+  if(!c.alive) return;
+  c.alive = false; c.cause = cause; c.died = G.t; c.det = false; c.sick = false;
+  G.today.deaths++; G.today.causes[cause] = (G.today.causes[cause]||0) + 1;
+  G.deaths.unshift({cid:c.cid, name:c.name, t:G.t, cause, block:c.block});
+  blockFx(c.block, 1, 2);
+  if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && i.cid === c.cid && i.type !== "body") closeInc(i); }
+  if(home) addInc("body", {cid:c.cid, block:c.block, sec:"S3", note:`Residents of Block ${c.block} report #${c.cid} unresponsive. Cause pending.`});
+}
+function applyPosture(c, posture, code, inc){
+  if(!c || !c.alive) return;
+  if(posture === "warn"){ c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+2,0,100); violation(c, code, "Warning"); }
+  else if(posture === "detain"){ c.resent = clamp(c.resent+6,0,100); blockFx(c.block, 4, 2); detain(c, code); }
+  else if(posture === "pacify"){ c.injury = clamp(c.injury + rnd(20,50), 0, 100); c.resent = clamp(c.resent+10,0,100); blockFx(c.block, 6, 3); detain(c, code); }
+  else if(posture === "lethal"){
+    blockFx(c.block, 14, c.res ? 6 : 11); free().forEach(x => x.fear = clamp(x.fear+1.5,0,100));
+    violation(c, code, "Amputated"); G.today.lethal++; G.conf += c.res ? 1 : -.7;
+    kill(c, "Amputated: field verdict");
+  }
+}
+function reveal(c){ if(c && c.res && !c.revealed){ c.revealed = true; c.notes.push({t:G.t, x:"Identified as an anti-citizen resistance member."}); if(c.status !== "ANTI-CITIZEN") c.status = "ANTI-CITIZEN"; } }
+
+function resolveInc(i){
+  const T = IT[i.type];
+  const on = G.units.filter(u => u.alive && u.task && u.task.k === "work" && u.task.inc === i.id);
+  if(!on.length){ i.workEnd = null; return; }
+  const {p, power, diff} = successP(i, on, i.posture);
+  if(i.threat > 0) on.forEach(u => { const d = Math.random()*i.threat*14*Math.max(.15, 1 - power/diff/2); if(d > 2) hurt(u, d, `${T.n}.`); });
+  const alive = on.filter(u => u.alive);
+  alive.forEach(u => u.task = null);
+  if(!alive.length){ i.workEnd = null; dirty = true; return; }
+  if(!chance(p)){
+    i.workEnd = null; i.fails = (i.fails||0) + 1;
+    logLine("DISPATCH", `${T.n}: units could not resolve the situation. Reinforce and redeploy.`, "x");
+    if(i.type === "arrest" || i.type === "escape"){ const c = byCid(i.cid); if(c && c.res && chance(.35)){ c.gone = true; c.cause = "Escaped to the Outlands"; G.conf -= 1.5; logLine("DISPATCH", `#${c.cid} evaded units and fled the city.`, "x"); closeInc(i); } }
+    dirty = true; return;
+  }
+  G.today.resolved++;
+  const P = i.posture, code = T.code;
+  const tgt = i.cid ? byCid(i.cid) : null;
+  let msg = `${T.n} resolved.`;
+  switch(i.type){
+    case "curfew": case "theft": case "escape": case "arrest":
+      applyPosture(tgt, P, code, i); if(tgt && tgt.res && P !== "warn") reveal(tgt);
+      if(i.type === "theft") G.bm = clamp(G.bm - 2, 0, 100);
+      msg = `${T.n}: #${i.cid} ${({warn:"warned",detain:"detained",pacify:"pacified and detained",lethal:"amputated"})[P]}.`; break;
+    case "market":
+      G.bm = clamp(G.bm - 15, 0, 100);
+      if(tgt) applyPosture(tgt, P, code, i);
+      msg = `Black-market stall broken up. Market activity −15.${tgt ? ` Dealer #${tgt.cid} ${P === "warn" ? "warned" : "processed"}.` : ""}`; break;
+    case "graffiti": case "sabotage": {
+      const culprit = i.hidden.map(byCid).find(c => c && c.alive && !c.det);
+      if(culprit && chance(.6 + cover(i.sec)*.1)){ reveal(culprit); applyPosture(culprit, P, code, i); msg = `${T.n}: culprit identified as #${culprit.cid} ${culprit.name}.`; }
+      else msg = `${T.n}: scene secured. No suspect identified.`;
+      if(i.block) blockFx(i.block, 3, 1);
+      break; }
+    case "assembly": case "riot": {
+      const ppl = i.cids.map(byCid).filter(c => c && c.alive && !c.det);
+      shuffle(ppl).sort((a,b) => (b.res?1:0) - (a.res?1:0));
+      if(P === "warn"){ ppl.forEach(c => { c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+1,0,100); }); }
+      else if(P === "detain"){ ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); ppl.slice(2).forEach(c => c.fear = clamp(c.fear+6,0,100)); }
+      else if(P === "pacify"){ ppl.forEach(c => { if(chance(.45)) c.injury = clamp(c.injury + rnd(15,45),0,100); c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+4,0,100); }); ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); }
+      else if(P === "lethal"){ ppl.slice(0, rnd(1,3)).forEach(c => applyPosture(c,"lethal",code,i)); ppl.forEach(c => { if(c.alive) c.fear = clamp(c.fear+12,0,100); }); }
+      msg = `${T.n} dispersed (${ppl.length} participants).`; break; }
+    case "collapse":
+      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); tgt.injury = Math.max(0, tgt.injury - 10); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
+      msg = `#${i.cid} stabilised and transported to the CMU.`; break;
+    case "body":
+      msg = `Remains of #${i.cid} removed from Block ${i.block}.`; break;
+    case "ambush": {
+      const att = i.hidden.map(byCid).filter(c => c && c.alive && !c.det);
+      att.slice(0, rnd(1, Math.max(1,att.length))).forEach(c => { reveal(c); applyPosture(c, P, "243", i); });
+      msg = `Attack repelled. ${att.length ? "Attackers engaged." : "Attackers fled."}`; break; }
+    case "xenian":
+      msg = "Xenian lifeforms neutralised in the canals."; break;
+    case "raid": {
+      const res = free().filter(c => c.block === i.block);
+      let found = 0;
+      res.forEach(c => { if(c.res && chance(.5)){ reveal(c); applyPosture(c, P === "warn" ? "detain" : P, "AC", i); found++; } });
+      blockFx(i.block, 10, 6); G.bm = clamp(G.bm - 8, 0, 100);
+      msg = `Raid on Block ${i.block} complete. ${found ? `${found} anti-citizen(s) found.` : "No anti-citizens found."} Contraband seized.`; break; }
+  }
+  logLine("DISPATCH", msg);
+  closeInc(i);
+}
+
+function expireInc(i){
+  const T = IT[i.type], c = i.cid ? byCid(i.cid) : null;
+  switch(i.type){
+    case "curfew": G.bm += 1; break;
+    case "theft": G.bm += 3; G.credits -= 40; break;
+    case "market": G.bm += 5; break;
+    case "graffiti": if(i.block) blockFx(i.block, 0, 4); G.today.resist++; break;
+    case "assembly": {
+      const r = addInc("riot", {sec:i.sec, cids:i.cids, block:i.block, note:"The assembly was not dispersed and has turned violent."});
+      say(`Attention ground units: civil disturbance in ${SECT[i.sec].n}. Code: ASSEMBLE, CLAMP, CONTAIN.`, true);
+      if(DSEL.inc === i.id) DSEL.inc = r.id; break; }
+    case "collapse": if(c && c.alive) kill(c, worstCondition(c)); break;
+    case "body": seedDisease(i.block); blockFx(i.block, 0, 2); break;
+    case "ambush": break;
+    case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
+    case "xenian": { const v = free().filter(x => x.job === "canal"); const vic = v.length ? pick(v) : null;
+      if(vic){ if(chance(.35)) kill(vic, "Xenian attack (headcrab)"); else { vic.injury = clamp(vic.injury+50,0,100); vic.notes.push({t:G.t, x:"Injured by a headcrab in the canals."}); } } break; }
+  }
+  if(T.sev >= 2 && i.type !== "assembly") G.conf -= .5;
+  logLine("OVERWATCH", `${T.n} in ${SECT[i.sec].n} went unanswered.`, "x");
+  closeInc(i);
+}
+function worstCondition(c){
+  const b = bmi(c);
+  if(c.hyd >= 2) return "Dehydration";
+  if(b < 14.5) return "Starvation (severe acute malnutrition)";
+  if(c.sick) return DIS[c.dis].n;
+  if(c.injury > 60) return "Untreated injuries";
+  return "Cardiac failure";
+}
+
+/* ---------------- disease ---------------- */
+function infect(c, d){ c.sick = true; c.dis = d; c.sickDay = 0; const b = bmi(c); c.sev = clamp(.22 + Math.random()*.35 + (b<17?.2:0) + (c.micro<30?.12:0), .1, 1); c.treated = false; }
+function seedDisease(block){ const t = free().filter(c => c.block === block && !c.sick); if(t.length) infect(pick(t), chance(.6) ? "dys" : "flu"); }
+const waterRisk = () => ({open:1, restricted:1.7, shut:2.6})[G.policy.water];
+function sanitFactor(){ const L = living().length, s = free().filter(c => c.job === "sanit" && c.injury < 50).length; return 1 + Math.max(0, 1 - s/(L/12))*2; }
+function cmuCapacity(){
+  const staff = free().filter(c => c.job === "cmu" && c.injury < 50 && !(c.sick && c.sev > .5)).length;
+  const helix = G.units.filter(u => u.alive && u.div === "HELIX" && !u.task && u.loc === "S1").length;
+  return staff*3 + helix*4;
+}
+
+/* ---------------- main loop ---------------- */
+function step(){
+  G.t++;
+  tasks();
+  if(G.t % 60 === 0) hourly();
+  if(G.t % 1440 === 0) daily();
+}
+function tasks(){
+  for(const u of G.units){
+    if(!u.alive) continue;
+    const k = u.task && u.task.k;
+    if(k === "move" && G.t >= u.task.end){
+      u.loc = u.task.to; const inc = u.task.inc, then = u.task.then; u.task = null;
+      if(inc){ const i = G.inc.find(x => x.id === inc); if(i){ u.task = {k:"work", inc}; if(!i.workEnd) i.workEnd = G.t + IT[i.type].work; } }
+      else if(then){ u.task = {...then, end: then.dur ? G.t + then.dur : null}; }
+      dirty = true;
+    } else if(k === "interrogate" && G.t >= u.task.end){ finishInterrogation(u); }
+    else if(!u.task && u.loc !== u.post){ moveUnit(u, u.post); }
+  }
+  for(const i of [...G.inc]) if(i.workEnd && G.t >= i.workEnd) resolveInc(i);
+  for(const p of [...G.pending]) if(G.t >= p.at){ G.pending = G.pending.filter(x => x !== p); G.units.push(p.unit); logLine(p.unit.des, "Arrived by train at the Trainstation. Reporting for duty.", "u"); dirty = true; }
+  G.units.forEach(u => { if(u.alive && u.rank === "OTA" && u.leave && G.t >= u.leave && !u.task){ u.alive = false; u.gone = true; logLine(u.des, "OTA squad recalled to the Nexus.", "u"); } });
+}
+function hourly(){
+  const hr = (G.t/60) % 24;
+  const P = G.policy;
+  // production
+  if(hr >= 8 && hr < 18){
+    const riotS4 = G.inc.some(i => i.type === "riot" && i.sec === "S4");
+    let out = 0;
+    free().forEach(c => { const J = JOBS[c.job]; if(!J.out || c.injury >= 60 || (c.sick && c.sev > .55)) return;
+      const r = clamp(c.i3 / tdee(c), 0, 1);
+      out += J.out/10 * (c.health/100) * (.5 + .5*r) * (P.add ? .85 : 1) * (1 - c.resent/300); });
+    out *= AL[G.alert].prod * (riotS4 ? .5 : 1) * (G.paFx.inspect > G.t ? .96 : 1);
+    G.prodToday += out; G.credits += out*5;
+  }
+  if(P.times.includes(hr)) distribute();
+  // unit recovery
+  G.units.forEach(u => { if(u.alive && u.task && u.task.k === "recover"){ u.hp = Math.min(100, u.hp + (G.med > 0 ? 3 : 1.5)); if(u.hp >= 85){ u.task = null; logLine(u.des, "Cleared by HELIX. Returning to post."); } } });
+  generate(hr);
+  for(const i of [...G.inc]){
+    if(i.exp && G.t >= i.exp && !i.workEnd && !G.units.some(u => u.task && u.task.inc === i.id)) expireInc(i);
+    else if(i.type === "riot") riotTick(i);
+  }
+  computeStability();
+  if(hr % 3 === 0) save();
+}
+function riotTick(i){
+  G.credits -= 60;
+  const ppl = i.cids.map(byCid).filter(c => c && c.alive && !c.det);
+  if(ppl.length && chance(.4)){ const v = pick(ppl); v.injury = clamp(v.injury + rnd(10,30), 0, 100); }
+  if(chance(.2)){ const j = free().filter(c => c.resent > 45 && !i.cids.includes(c.cid)); if(j.length){ i.cids.push(pick(j).cid); } }
+  if(G.t - i.t > 360) G.conf -= .4;
+}
+function generate(hr){
+  const F = free(), L = F.length; if(!L) return;
+  const night = hr >= 22 || hr < 6, day = hr >= 8 && hr < 20;
+  const R = F.filter(c => c.res), bmMul = 1 + G.bm/100;
+  const cand = (fn) => { const a = F.filter(c => !c.inc && fn(c)); return a.length ? pick(a) : null; };
+  const scale = L/72;
+  if(night && chance(.05*(1+G.hunger*2)*pmod("S3")*scale*(G.alert==="STABLE"?1:.8))){ const c = cand(c => c.resent > 15 || chance(.3)); if(c) addInc("curfew",{cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} seen outside Block ${c.block} after curfew.`}); }
+  if(day && chance((.01 + G.hunger*.12)*pmod("S2")*scale)){ const c = cand(c => c.i3/tdee(c) < .85); if(c) addInc("theft",{cid:c.cid, sec:"S2", block:c.block, note:`#${c.cid} took a second ration pack from the dispenser line.`}); }
+  if(chance(G.bm/100*.06*pmod("S3"))){ const c = cand(c => c.resent > 25); addInc("market",{cid:c?c.cid:null, sec:chance(.5)?"S3":"S2", note:"Scanner footage shows goods changing hands outside the ration terminal."}); }
+  if(R.length && chance(R.length*.005*(night?2:1)*pmod("S3"))){ const c = pick(R); addInc("graffiti",{sec:"S3", block:c.block, hidden:[c.cid], note:`Fresh lambda symbol painted in the Block ${c.block} stairwell.`}); }
+  if(day && chance(Math.max(0, G.avgRes-35)/100*.09*pmod("S3")*(G.alert==="UNREST"||G.alert==="JW"||G.alert==="AJ"?.6:1))){
+    const ppl = shuffle(F.filter(c => c.resent > 40 && !c.inc)).slice(0, rnd(3,8));
+    if(ppl.length >= 3) addInc("assembly",{sec:chance(.6)?"S3":"S2", cids:ppl.map(c=>c.cid), block:ppl[0].block, note:`${ppl.length} citizens gathered without sanction. Disperse before it escalates.`});
+  }
+  F.forEach(c => { if(!c.inc && c.health < 22 && chance(.03)) addInc("collapse",{cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} collapsed in Block ${c.block}. Condition: ${conditionLine(c)}.`}); });
+  if(hr >= 8 && hr < 18 && R.length && chance(R.length*.0015*bmMul*pmod("S4"))){
+    const f = R.filter(c => c.job === "factory"); const c = f.length ? pick(f) : null;
+    G.prodToday = Math.max(0, G.prodToday - 25); G.today.resist++;
+    addInc("sabotage",{sec:"S4", hidden:c?[c.cid]:[], note:"A conveyor drive was disabled. 25 units of output lost."});
+  }
+  if(R.length >= 3) G.units.forEach(u => { if(u.alive && !u.task && u.duty === "patrol" && chance(R.length*.0008*bmMul*(u.loc==="S1"?.2:1))){
+    const att = shuffle([...R]).slice(0, rnd(1,3)); G.today.resist++;
+    hurt(u, rnd(20,50), "Ambushed on patrol.");
+    addInc("ambush",{sec:u.loc, hidden:att.map(c=>c.cid), note:`${u.des} ambushed on patrol. Attackers armed with pipes and a scavenged pistol.`});
+    say(`Attention ground units: anti-citizen reported in this community. Code: LOCK, CAUTERIZE, STABILIZE.`, true);
+  }});
+  if(night){ const esc = G.paFx.relocate > G.t ? .5 : 1; F.forEach(c => { if(!c.inc && (c.resent > 72 || c.revealed) && chance(.003*esc)) addInc("escape",{cid:c.cid, sec:"S5", block:c.block, note:`Biometric scanner flagged #${c.cid} near the canal grate.`}); }); }
+  if(chance(.005)) addInc("xenian",{sec:"S5", note:"Canal workers report headcrabs near pump house 2."});
+}
+function distribute(){
+  const P = G.policy, n = P.times.length;
+  const F = free();
+  const workers = F.filter(c => c.job === "ration" && c.injury < 50 && !(c.sick && c.sev > .6)).length;
+  const esc = escorts(), need = Math.ceil(F.length/30);
+  const cap = workers*15 + esc*6;
+  const broke = G.credits <= 0;
+  if(broke) logLine("OVERWATCH", "Civil Administration deficit: ration shipment cut to half allotment until credits are restored.", "x");
+  const order = [...F].sort((a,b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || Math.random() - .5);
+  let served = 0, kcal = 0;
+  for(const c of order){
+    const k = P.kcal * (P.tier[c.status] ?? 1) / n * (broke ? .5 : 1);
+    if(served >= cap || k <= 0){ c.missed++; G.today.missed++; continue; }
+    c.ate += k; c.drank += .5; kcal += k; served++;
+  }
+  const cost = kcal*KCAL_PRICE + served*.5*.4;
+  G.credits -= cost; G.today.kcal += kcal; G.today.rationCost += cost; G.today.served += served;
+  if(served < F.length) logLine("OVERWATCH", `Ration distribution short: ${F.length - served} citizens received nothing. ${workers} ration workers on shift.`, "x");
+  if(esc < need && chance(clamp(G.hunger*1.4 + G.avgRes/200, 0, .9) * (1 - esc/need))){
+    const ppl = shuffle(F.filter(c => c.resent > 30)).slice(0, rnd(4,9));
+    if(ppl.length >= 3){ addInc("riot",{sec:"S2", cids:ppl.map(c=>c.cid), note:`Ration line overran the dispensers. Escort strength ${esc} of ${need} required.`}); say("Attention ground units: civil disturbance at the ration terminal. Code: INOCULATE, SHIELD, PACIFY.", true); }
+  }
+}
+function computeStability(){
+  const F = free(); if(!F.length){ G.stab = 0; return; }
+  G.avgRes = F.reduce((s,c) => s + c.resent, 0)/F.length;
+  G.avgFear = F.reduce((s,c) => s + c.fear, 0)/F.length;
+  G.hunger = clamp(F.reduce((s,c) => s + Math.max(0, 1 - c.i3/tdee(c)), 0)/F.length, 0, 1);
+  const R = F.filter(c => c.res).length;
+  const severe = G.inc.filter(i => IT[i.type].sev >= 3).length, riots = G.inc.filter(i => i.type === "riot").length;
+  G.stab = clamp(100 - G.avgRes*.75 - R/F.length*120 - severe*5 - riots*8 + G.avgFear*.12, 0, 100);
+}
+
+/* ---------------- the daily metabolic + social pass ---------------- */
+function daily(){
+  const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
+  const F = free(), L = living();
+  // detainees eat prison rations
+  L.filter(c => c.det).forEach(c => { c.ate += 700; c.drank += 1.5; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
+  // black market food
+  F.forEach(c => { if(G.bm > 0) c.ate += G.bm/100 * 350 * Math.random() * (c.status === "LOYALIST" ? .3 : 1); });
+  // tap water
+  const tap = {open:1, restricted:.55, shut:0}[P.water];
+  L.forEach(c => { if(!c.det) c.drank += waterNeed(c) * tap; });
+  // medical triage
+  const cap = cmuCapacity(); let slots = Math.min(cap, Math.floor(G.med));
+  const patients = L.filter(c => c.sick || c.injury > 30).sort((a,b) => ((b.prio||0) > G.t) - ((a.prio||0) > G.t) || STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || (b.sev + b.injury/100) - (a.sev + a.injury/100));
+  patients.forEach(c => { c.treated = slots > 0; if(slots > 0){ slots--; G.med -= 1; } });
+  // contagion per block (SIR-style)
+  const groups = {}; L.forEach(c => { const g = c.det ? "CELLS" : c.block; (groups[g] = groups[g] || []).push(c); });
+  const cityI = {}; Object.keys(DIS).forEach(d => cityI[d] = L.filter(c => c.sick && c.dis === d).length);
+  const wr = waterRisk(), sf = sanitFactor();
+  L.forEach(c => {
+    if(c.sick) return;
+    const g = groups[c.det ? "CELLS" : c.block];
+    const imm = clamp(c.health/100*.6 + c.micro/100*.4, 0, 1), sus = 1.4 - imm;
+    for(const d of Object.keys(DIS)){
+      if(c.immune[d] && c.immune[d] > day) continue;
+      const Ib = g.filter(x => x.sick && x.dis === d).length;
+      let lam = DIS[d].beta*(Ib/g.length + .12*cityI[d]/L.length) * sus;
+      if(d === "dys") lam *= wr*sf;
+      let spont = d === "flu" ? .002 : d === "dys" ? .0015*wr*sf : .0003*(bmi(c) < 17 ? 3 : 1);
+      if(chance(1 - Math.exp(-lam) + spont)){ infect(c, d); break; }
+    }
+  });
+  // per-citizen physiology
+  L.forEach(c => {
+    const need = tdee(c);
+    c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
+    c.w = Math.max(25, c.w + (c.ate - need)/7700);
+    const wn = waterNeed(c), ratio = c.drank/wn;
+    if(ratio < .35) c.hyd += 1; else if(ratio < .6) c.hyd += .5; else if(ratio < .85) c.hyd += .2; else c.hyd = Math.max(0, c.hyd - 1);
+    c.lastDrank = c.drank;
+    c.micro = clamp(c.micro + (P.supp ? 4 : c.ate < 1400 ? -2.5 : c.ate < 2000 ? -1.2 : -.4), 0, 100);
+    if(c.sick){
+      c.sickDay++;
+      c.sev = clamp(c.sev + (c.treated ? -.08 : (bmi(c) < 17 || c.micro < 30 ? .05 : -.02)), .1, 1);
+      if(c.dis === "dys") c.hyd += c.treated ? .1 : .3;
+      if(c.sickDay >= DIS[c.dis].dur*(c.treated ? .7 : 1)){ c.sick = false; c.immune[c.dis] = day + 30; c.sev = 0; }
+    }
+    c.injury = Math.max(0, c.injury - (c.treated ? 10 : 3));
+    c.health = calcHealth(c);
+    c.wh.push(Math.round(c.w*10)/10); if(c.wh.length > 90) c.wh.shift();
+    c.ate = 0; c.drank = 0;
+  });
+  // mortality
+  L.forEach(c => {
+    const b = bmi(c); let p = 0, cause = null, best = 0;
+    const add = (q, why) => { if(q > 0){ if(q > best){ best = q; cause = why; } p = 1 - (1-p)*(1-q); } };
+    add(b < 12.5 ? .45 : b < 13.5 ? .12 : b < 14.5 ? .03 : b < 15.5 ? .006 : 0, "Starvation (severe acute malnutrition)");
+    add(c.hyd >= 3 ? .45 : c.hyd >= 2 ? .1 : c.hyd >= 1.5 ? .02 : 0, "Dehydration");
+    if(c.sick) add(DIS[c.dis].mort * c.sev * (1 + Math.max(0, 18.5-b)*.6) * (c.micro < 30 ? 1.5 : 1) * (c.age > 60 ? 2 : 1) * (c.treated ? .3 : 1), DIS[c.dis].n);
+    add(c.injury > 85 ? .25 : c.injury > 65 ? .05 : 0, "Untreated injuries");
+    if(c.age > 62) add((c.age-62)*.0003*(c.health < 40 ? 3 : 1), "Cardiac failure");
+    if(chance(p)) kill(c, cause, !c.det);
+  });
+  // social dynamics
+  const A = AL[G.alert];
+  const tipBoost = G.paFx.inaction > G.t ? 2 : 1;
+  free().forEach(c => {
+    const r = c.i3 / tdee(c);
+    let dr = (r < .9 ? (.9 - r)*20 : -2) + (c.hyd > 0 ? 6 : 0) + (c.micro < 30 ? 1 : 0) + A.res + (c.missed ? 3 : 0) + (c.injury > 30 ? 2 : 0);
+    if(P.add && dr > 0) dr *= .5;
+    c.resent = clamp(c.resent + dr - 1, 0, 100);
+    c.fear = clamp(c.fear*.85 + A.fear, 0, 100);
+    c.loyalty = clamp(c.loyalty + (r >= 1 ? 1.5 : r < .8 ? -(.8 - r)*10 : 0) - c.resent/60 + (c.status === "LOYALIST" ? .5 : 0), -100, 100);
+    c.missed = 0;
+    if(!c.res && c.resent > 50 && chance((c.resent - 50)/250 * (1 - c.fear/140) * (P.add ? .5 : 1) * (1 + G.bm/200))) c.res = true;
+    else if(c.res && !c.revealed && c.resent < 22 && chance(.1)) c.res = false;
+  });
+  // informants
+  free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost)){
+    const t = free().filter(x => x.res && !x.revealed && (x.block === c.block || chance(.3)));
+    if(t.length){ const s = pick(t); reveal(s); logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}, Block ${s.block}.`, "u"); c.loyalty += 3; }
+  }});
+  // black market drift
+  const totalCover = G.units.filter(u => u.alive && !u.task && u.duty === "patrol").length;
+  G.bm = clamp(G.bm + G.hunger*7 - totalCover*.6 - 1, 0, 100);
+  // detainees idle in cells too long
+  L.filter(c => c.det && G.t - c.detT > 3*1440).forEach(c => { c.resent = clamp(c.resent+3,0,100); });
+  computeStability();
+  // economy
+  const units = G.units.filter(u => u.alive && !u.gone);
+  const ledger = {
+    allocation: G.diff === "harsh" ? 200 : 300,
+    production: G.prodToday*5,
+    upkeep: -units.reduce((s,u) => s + (u.rank === "OTA" ? 120 : 25), 0),
+    water: -L.length*({open:1,restricted:.4,shut:0}[P.water]),
+    supplements: P.supp ? -L.length*3 : 0,
+    additive: P.add ? -L.length*1 : 0,
+    rations: -G.today.rationCost
+  };
+  G.credits += ledger.allocation + ledger.upkeep + ledger.water + ledger.supplements + ledger.additive;
+  // Overwatch evaluation
+  const qr = G.prodToday / G.quota, why = [];
+  let dc = 0;
+  const addC = (v, t) => { dc += v; why.push([v, t]); };
+  addC(qr >= 1 ? Math.min(3, (qr-1)*15 + 1.5) : -Math.min(8, (1-qr)*20), `Production ${n0(G.prodToday)} of ${n0(G.quota)} quota (${Math.round(qr*100)}%)`);
+  addC((G.stab - 60)/10, `Sociostability index ${Math.round(G.stab)}`);
+  addC(-(1 + day*.05), "Overwatch scrutiny (rises with each day of the term)");
+  if(G.today.deaths) addC(-Math.min(6, G.today.deaths*.35), `${G.today.deaths} citizen death(s): census miscount`);
+  const open = G.inc.filter(i => G.t - i.t > 180 && IT[i.type].sev >= 2).length;
+  if(open) addC(-open, `${open} incident(s) open for over 3 hours`);
+  if(G.today.resist) addC(-G.today.resist*.5, `${G.today.resist} resistance action(s)`);
+  if(G.credits < 0) addC(-6, "Civil Administration deficit");
+  if(P.kcal > 2000) addC(-(P.kcal - 2000)/250, "Ration allotment above Universal Union standard (2,000 kcal)");
+  if((G.alert === "JW" || G.alert === "AJ") && G.stab > 65) addC(-2, "Disproportionate alert level");
+  if(G.today.unitsLost) why.push([-4*G.today.unitsLost, `${G.today.unitsLost} unit(s) lost (already applied)`]);
+  G.conf = clamp(G.conf + dc, 0, 100);
+  const snap = snapshot();
+  const rep = {day: day, ledger, why, dc, qr, snap, deaths:G.today.deaths, causes:{...G.today.causes}, resolved:G.today.resolved, incidents:G.today.incidents, missed:G.today.missed, served:G.today.served};
+  G.reports.unshift(rep);
+  logLine("OVERWATCH", `Day ${day} evaluation: confidence ${dc >= 0 ? "+" : ""}${n1(dc)}. Production ${Math.round(qr*100)}% of quota. Deaths ${G.today.deaths}.`, "ow");
+  // next day setup
+  G.quota += G.qinc;
+  resetToday();
+  if((day + 1) % 4 === 0) trainArrival();
+  if(G.paFx) Object.keys(G.paFx).forEach(k => { if(G.paFx[k] < G.t) delete G.paFx[k]; });
+  // end conditions
+  if(G.conf <= 0) gameOver("relieved");
+  else if(living().length < 25) gameOver("collapse");
+  else if(day >= TERM && !G.commended){ G.commended = true; showCommendation(); }
+  save(); dirty = true;
+}
+function trainArrival(){
+  const n = rnd(3,7), arr = [];
+  for(let k=0;k<n;k++){ const c = genCit({bmi:19.2, status:"PROBATIONARY", origin:`Relocated from City ${pick([4,8,11,17,24])}`, arrived:G.t, job:pick(["factory","factory","factory","canal","none","sanit"])}); c.micro = clamp(gauss(50,12),15,90); c.resent = rnd(15,40); c.fear = rnd(30,60); G.citizens.push(c); arr.push(c); }
+  G.today.arrivals = n;
+  say(`Relocation train arrived at the Trainstation. ${n} new residents processed: ${arr.map(c => "#"+c.cid).join(", ")}.`);
+}
+function snapshot(push=true){
+  const L = living(), F = free();
+  const avg = (a, f) => a.length ? a.reduce((s,c) => s + f(c), 0)/a.length : 0;
+  const s = {day: Math.floor(G.t/1440), pop:L.length, dead:G.citizens.filter(c => !c.alive).length, gone:G.citizens.filter(c => c.gone).length,
+    bmi:avg(L, bmi), under:L.length ? L.filter(c => bmi(c) < 18.5).length/L.length*100 : 0, sick:L.filter(c => c.sick).length,
+    intake:avg(F, c => c.i3), need:avg(F, tdee), health:avg(L, c => c.health), stab:G.stab, conf:G.conf, credits:G.credits,
+    prod:G.prodToday, quota:G.quota, res:G.avgRes, fear:G.avgFear, micro:avg(L, c => c.micro)};
+  if(push){ G.hist.push(s); if(G.hist.length > 120) G.hist.shift(); }
+  return s;
+}
+
+/* ---------------- interrogation & detention actions ---------------- */
+function startInterrogation(c){
+  const cand = G.units.filter(available).sort((a,b) => (b.div === "JURY") - (a.div === "JURY") || travel(curSector(a),"S1") - travel(curSector(b),"S1"));
+  if(!cand.length){ toast("No unit is free to conduct the interrogation.", true); return; }
+  const u = cand[0]; u.task = null;
+  moveUnit(u, "S1", {then:{k:"interrogate", cid:c.cid, dur: u.div === "JURY" ? 90 : 150}});
+  c.interro = u.id;
+  logLine("DISPATCH", `${u.des} assigned to interrogate #${c.cid}.`, "u"); dirty = true;
+}
+function finishInterrogation(u){
+  const c = byCid(u.task.cid); u.task = null; dirty = true;
+  if(!c || !c.alive || !c.det){ return; }
+  c.interro = null;
+  const skill = u.div === "JURY" ? .8 : .5;
+  c.injury = clamp(c.injury + rnd(5,15), 0, 100); c.resent = clamp(c.resent + 10, 0, 100); c.fear = clamp(c.fear + 12, 0, 100);
+  if(c.res && chance(skill)){
+    reveal(c);
+    const others = free().filter(x => x.res && !x.revealed).sort((a,b) => (b.block === c.block) - (a.block === c.block)).slice(0, chance(skill) ? 2 : 1);
+    others.forEach(reveal);
+    logLine(u.des, `Interrogation of #${c.cid}: confirmed resistance member.${others.length ? ` Named ${others.map(x => "#"+x.cid).join(", ")}.` : ""}`, "u");
+    c.notes.push({t:G.t, x:`Interrogated by ${u.des}. Confessed.`});
+  } else {
+    logLine(u.des, `Interrogation of #${c.cid}: no actionable intelligence.`, "u");
+    c.notes.push({t:G.t, x:`Interrogated by ${u.des}. Nothing found.`});
+    if(!c.res) c.loyalty -= 10;
+  }
+}
+function release(c){ c.det = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); c.notes.push({t:G.t, x:"Released from holding cells."}); logLine("DISPATCH", `#${c.cid} released from holding.`); dirty = true; }
+function relocate(c){
+  c.det = false; c.gone = true; c.cause = "Permanent off-world relocation (Nova Prospekt)"; blockFx(c.block, 8, 4);
+  G.conf += c.revealed ? 1 : -.3;
+  say(`Citizen #${c.cid} transferred to Nova Prospekt. Permanent off-world relocation.`); dirty = true;
+}
+function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf += c.revealed ? 1 : -.7; G.today.lethal++; violation(c, "AC", "Amputated"); kill(c, "Amputated: judicial verdict"); say(`Individual #${c.cid}: verdict administered. Code: AMPUTATE, ZERO, CONFIRM.`); dirty = true; }
+
+/* ---------------- persistence ---------------- */
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v === 1) return d; } }catch(e){} return null; }
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+function toast(msg, err=false){ const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg; $("#toast").appendChild(el); setTimeout(() => el.remove(), 3800); }
+function openModal(title, html, onReady){ $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").hidden = false; if(onReady) onReady($("#mbody")); }
+function closeModal(){ $("#modal").hidden = true; $("#mbody").innerHTML = ""; }
+$("#mclose").onclick = closeModal;
+$("#modal").addEventListener("click", e => { if(e.target.id === "modal") closeModal(); });
+let wasSpeed = 1;
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && !$("#modal").hidden) closeModal();
+  if(e.key === " " && G && !G.over && !$("#app").hidden && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); setSpeed(G.speed ? 0 : (wasSpeed || 1)); }
+});
+function setSpeed(s){ if(G.speed) wasSpeed = G.speed; G.speed = s; $$(".speed button").forEach(b => b.classList.toggle("on", +b.dataset.sp === s)); }
+$$(".speed button").forEach(b => b.onclick = () => setSpeed(+b.dataset.sp));
+$("#alertpill").onclick = () => { location.hash = "#directives"; };
+
+function vitals(){
+  const L = living().length;
+  const v = (l, val, pct, col, title) => `<div class="vital" title="${esc(title)}" style="color:${col}"><span class="lbl">${l}</span><b>${val}</b><i><s style="width:${clamp(pct,0,100)}%"></s></i></div>`;
+  const sc = G.stab >= 70 ? "var(--ok)" : G.stab >= 45 ? "var(--warn)" : "var(--crit)";
+  const cc = G.conf >= 50 ? "var(--ok)" : G.conf >= 25 ? "var(--warn)" : "var(--crit)";
+  const qp = G.prodToday/G.quota*100;
+  $("#vitals").innerHTML =
+    v("Stability", Math.round(G.stab), G.stab, sc, "Sociostability index, 0 to 100") +
+    v("Confidence", Math.round(G.conf), G.conf, cc, "Overwatch confidence. You are relieved at 0.") +
+    v("Quota today", `${Math.round(qp)}%`, qp, qp >= 100 ? "var(--ok)" : "var(--accent)", `${n0(G.prodToday)} of ${n0(G.quota)} units`) +
+    v("Credits", n0(G.credits), clamp(G.credits/60,0,100), G.credits < 0 ? "var(--crit)" : "var(--fg)", "Civil Administration credits") +
+    v("Population", L, L/0.9, "var(--fg)", `${living().filter(c=>c.det).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
+  const day = Math.floor(G.t/1440) + 1;
+  $("#clk").textContent = fmtT(G.t);
+  $("#clk2").textContent = G.commended ? `TERM DAY ${day} · EXTENDED SERVICE` : `TERM DAY ${day} OF ${TERM}`;
+  const p = $("#alertpill"); p.className = "alert al-" + G.alert; $("span", p).textContent = AL[G.alert].n;
+  if(pinned && G.t < pinned.until){ $("#tick").textContent = pinned.x; $("#tick").className = pinned.hot ? "hot" : ""; }
+  else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
+}
+
+const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Units"],["cells","Holding cells"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+function renderNav(){
+  const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
+  const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(c=>c.det).length], reports:[G.reports.length]};
+  const html = VIEWS.map(([k,l]) => `<a href="#${k}" class="${k===VIEW?"on":""}">${l}${cnt[k] ? `<em class="tab${cnt[k][1]?" hot":""}">${cnt[k][0]}</em>` : ""}</a>`).join("");
+  if($("#nav").innerHTML !== html) $("#nav").innerHTML = html;
+}
+function route(){
+  const h = (location.hash || "#command").slice(1);
+  VIEW = VIEWS.some(([k]) => k === h) ? h : "command";
+  renderNav(); RENDER[VIEW](true); lastRefresh = performance.now(); dirty = false;
+}
+window.addEventListener("hashchange", () => { if(G && !$("#app").hidden) route(); });
+const hovering = el => el && el.matches(":hover");
+function refresh(force){
+  if(!G) return;
+  vitals();
+  const now = performance.now();
+  const ae = document.activeElement, typing = ae && $("#view").contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
+  if(force || ((dirty || now - lastRefresh > 900) && !typing)){
+    renderNav(); RENDER[VIEW](!!force); lastRefresh = now; dirty = false;
+  } else if(VIEW === "command") drawMap();
+}
+
+/* ---------------- COMMAND ---------------- */
+function vCommand(full){
+  if(full || !$("#cmd")){
+    $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Command</h2><p>Select an incident on the map or in the queue, choose units and a posture, then dispatch. Units return to their posts when the job is done.</p></div></div>
+    <div class="cmd" id="cmd">
+      <div style="display:grid;gap:14px;min-width:0">
+        <div class="panel"><div class="panel-h"><span class="lbl">City 15 · live sector map</span><span class="lbl" id="mapcap"></span></div><svg class="map" id="map" viewBox="0 0 600 380" role="img" aria-label="Sector map with unit and incident positions"></svg></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">Incident queue</span><span class="lbl" id="qcap"></span></div><div class="tbl-wrap queue" id="queue" style="border:0"></div></div>
+      </div>
+      <div style="display:grid;gap:14px;min-width:0">
+        <div class="panel" id="dpanel"></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">Active operations</span></div><div class="tbl-wrap" id="ops" style="border:0;max-height:260px"></div></div>
+      </div>
+    </div>`;
+  }
+  drawMap();
+  if(!hovering($("#queue"))) drawQueue();
+  const dp = $("#dpanel");
+  if(!hovering(dp) || full || dp.dataset.inc !== String(DSEL.inc)) drawDispatch();
+  if(!hovering($("#ops"))) drawOps();
+}
+function hashOff(id, k){ const s = Math.sin(id*12.9898 + k*78.233)*43758.5453; return (s - Math.floor(s)); }
+function drawMap(){
+  const m = $("#map"); if(!m) return;
+  let s = "";
+  for(const [k, S] of Object.entries(SECT)){
+    const cv = cover(k);
+    s += `<polygon class="sec${cv?" cover":""}" points="${S.poly}"/>`;
+    const [x0,y0] = S.poly.split(" ")[0].split(",").map(Number);
+    s += `<text class="sname" x="${x0+8}" y="${y0+15}">${k} ${S.s}</text>`;
+    if(cv) s += `<text class="ucnt" x="${x0+8}" y="${y0+27}">PATROL COVER ${cv}</text>`;
+  }
+  G.units.forEach(u => { if(u.alive && u.task && u.task.k === "move"){ const a = SECT[u.task.from], b = SECT[u.task.to]; s += `<line class="route" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`; } });
+  G.inc.forEach(i => {
+    const S = SECT[i.sec], T = IT[i.type];
+    const x = S.x + (hashOff(i.id,1)-.5)*90, y = S.y + (hashOff(i.id,2)-.5)*50 + 8;
+    const col = T.sev >= 4 ? "var(--crit)" : T.sev === 3 ? "var(--crit)" : T.sev === 2 ? "var(--warn)" : "var(--dim)";
+    const sel = DSEL.inc === i.id;
+    s += `<g class="inc" data-inc="${i.id}" tabindex="0" role="button" aria-label="${esc(T.n)}"><title>${esc(T.n)}</title>
+      <circle class="ring" cx="${x}" cy="${y}" r="10" style="stroke:${col}"/>
+      <circle cx="${x}" cy="${y}" r="${sel?8:6}" style="fill:${col};stroke:${sel?"var(--fg)":"var(--bg)"};stroke-width:2"/>
+      <circle cx="${x}" cy="${y}" r="16" fill="transparent"/></g>`;
+  });
+  const slots = {};
+  G.units.forEach(u => {
+    if(!u.alive || u.gone) return;
+    const p = unitPos(u); let x = p.x, y = p.y;
+    if(!p.moving){ const k = u.loc; slots[k] = (slots[k]||0) + 1; const n = slots[k]-1; x += (n%6)*11 - 28; y += 26 + Math.floor(n/6)*11; }
+    const col = u.task && u.task.k === "recover" ? "var(--warn)" : u.task && (u.task.k === "work" || u.task.inc) ? "var(--accent)" : u.rank === "OTA" ? "var(--mal)" : "var(--ok)";
+    s += `<g class="unit"><title>${esc(u.des)}: ${esc(unitState(u))}</title><rect x="${x-4}" y="${y-4}" width="8" height="8" style="fill:${col}"/></g>`;
+  });
+  m.innerHTML = s;
+  $$(".inc", m).forEach(g => { const go = () => { selectInc(+g.dataset.inc); }; g.onclick = go; g.onkeydown = e => { if(e.key === "Enter") go(); }; });
+  const busy = G.units.filter(u => u.alive && u.task).length;
+  $("#mapcap").textContent = `${G.units.filter(u=>u.alive&&!u.gone).length} units · ${busy} tasked`;
+}
+function selectInc(id){ if(DSEL.inc !== id){ DSEL.inc = id; DSEL.units.clear(); DSEL.posture = null; } drawDispatch(); drawMap(); drawQueue(); }
+function unitState(u){
+  if(!u.alive) return u.gone ? "Recalled" : "Biosignal lost";
+  if(!u.task) return u.loc === u.post ? ({patrol:"Patrolling",ration:"Ration escort",standby:"Standby"})[u.duty] + " · " + u.loc : "At " + u.loc;
+  const t = u.task;
+  if(t.k === "move"){ const i = t.inc && G.inc.find(x => x.id === t.inc); return i ? `En route to ${IT[i.type].n} · ETA ${fmtDur(t.end-G.t)}` : t.then ? `En route to ${t.to} (${t.then.k}) · ${fmtDur(t.end-G.t)}` : `Returning to ${t.to} · ${fmtDur(t.end-G.t)}`; }
+  if(t.k === "work"){ const i = G.inc.find(x => x.id === t.inc); return i ? `On scene: ${IT[i.type].n}` : "On scene"; }
+  if(t.k === "interrogate") return `Interrogating #${t.cid} · ${fmtDur(t.end-G.t)}`;
+  if(t.k === "recover") return `HELIX treatment · ${Math.round(u.hp)}%`;
+  return "";
+}
+function drawQueue(){
+  const q = $("#queue"); if(!q) return;
+  const list = [...G.inc].sort((a,b) => IT[b.type].sev - IT[a.type].sev || a.t - b.t);
+  $("#qcap").textContent = `${list.length} open`;
+  q.innerHTML = list.length ? `<table><thead><tr><th>Sev</th><th>Incident</th><th>Sector</th><th>Age</th><th>Escalates</th><th>Units</th></tr></thead><tbody>${list.map(i => {
+    const T = IT[i.type], n = G.units.filter(u => u.alive && u.task && u.task.inc === i.id).length;
+    const left = i.exp ? i.exp - G.t : null;
+    return `<tr class="click${DSEL.inc===i.id?" sel":""}" data-i="${i.id}" tabindex="0"><td><span class="pill sev${T.sev}">${T.sev}</span></td><td>${esc(T.n)}${i.cid?` <span class="mono dim">#${esc(i.cid)}</span>`:""}</td>
+      <td class="mono">${i.sec}</td><td class="num dim">${fmtDur(G.t-i.t)}</td><td class="num ${left!==null&&left<60?"crit":"dim"}">${left===null?"—":fmtDur(Math.max(0,left))}</td><td class="num">${n?`<span class="ok">${n}</span>`:"—"}</td></tr>`; }).join("")}</tbody></table>`
+    : `<div class="empty">No open incidents. Sociostability is maintained.</div>`;
+  $$("tr[data-i]", q).forEach(tr => { const go = () => selectInc(+tr.dataset.i); tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
+}
+function drawDispatch(){
+  const box = $("#dpanel"); if(!box) return;
+  const i = G.inc.find(x => x.id === DSEL.inc);
+  if(!i) DSEL.inc = null;
+  box.dataset.inc = String(DSEL.inc);
+  if(!i){ box.innerHTML = `<div class="panel-h"><span class="lbl">Dispatch</span></div><div class="empty">Select an incident to plan a response.<br><span class="mono">Space pauses the simulation.</span></div>`; return; }
+  const T = IT[i.type], pos = postures(i);
+  if(!DSEL.posture || !pos.includes(DSEL.posture)) DSEL.posture = pos.includes("detain") ? "detain" : pos[0];
+  const assigned = G.units.filter(u => u.alive && u.task && u.task.inc === i.id);
+  const avail = G.units.filter(u => u.alive && !u.gone).map(u => ({u, eta: travel(curSector(u), i.sec), ok: available(u)})).sort((a,b) => b.ok - a.ok || a.eta - b.eta);
+  [...DSEL.units].forEach(id => { if(!avail.some(a => a.u.id === id && a.ok)) DSEL.units.delete(id); });
+  const chosen = avail.filter(a => DSEL.units.has(a.u.id)).map(a => a.u);
+  const est = successP(i, [...assigned, ...chosen], DSEL.posture);
+  const tgt = i.cid ? byCid(i.cid) : null;
+  const left = i.exp ? i.exp - G.t : null;
+  box.innerHTML = `
+    <div class="panel-h"><span class="lbl">Dispatch · ${esc(T.code)}</span><span class="pill sev${T.sev}">Severity ${T.sev}</span></div>
+    <div class="panel-b">
+      <div><h3>${esc(T.n)}</h3><p class="dim" style="margin-top:4px">${esc(i.note)}</p></div>
+      <div class="kv">
+        <div><span class="lbl">Sector</span><b>${esc(SECT[i.sec].n)}</b></div>
+        <div><span class="lbl">Reported</span><b class="mono">${fmtT(i.t)}</b></div>
+        <div><span class="lbl">Escalates in</span><b class="mono ${left!==null&&left<60?"crit":""}">${left===null?"Does not lapse":fmtDur(Math.max(0,left))}</b></div>
+        ${tgt?`<div><span class="lbl">Citizen</span><b><a href="#citizens" data-cit="${esc(tgt.cid)}" style="color:var(--accent)">#${esc(tgt.cid)} ${esc(tgt.name)}</a></b></div>`:""}
+        ${i.cids.length?`<div><span class="lbl">Participants</span><b class="mono">${i.cids.length}</b></div>`:""}
+        ${assigned.length?`<div><span class="lbl">Already assigned</span><b class="mono">${assigned.length} unit(s)</b></div>`:""}
+      </div>
+      <div class="f"><span class="lbl">Posture</span><div class="post">${(pos.includes("medical") || pos.includes("clear") ? pos : ["warn","detain","pacify","lethal"]).map(k => {
+        const ok = pos.includes(k), why = k === "lethal" && !AL[G.alert].lethal ? "Needs Judgment Waiver" : !ok ? "Not applicable" : POSTURES[k].d;
+        return `<label><input type="radio" name="pst" value="${k}" ${DSEL.posture===k?"checked":""} ${ok?"":"disabled"}><b>${POSTURES[k].n}</b><span>${esc(why)}</span></label>`; }).join("")}</div></div>
+      <div class="f"><span class="lbl">Units (${chosen.length} selected)</span><div class="ulist">${avail.map(({u,eta,ok}) =>
+        `<label class="${ok?"":"busy"}"><input type="checkbox" data-u="${u.id}" ${DSEL.units.has(u.id)?"checked":""} ${ok?"":"disabled"}><span><span class="mono" style="color:var(--accent)">${esc(u.des)}</span><br><span class="dim" style="font-size:11.5px">${esc(unitState(u))} · HP ${Math.round(u.hp)}</span></span><span class="mono dim">${ok?fmtDur(eta):"busy"}</span></label>`).join("")}</div></div>
+      <div class="estimate"><span class="lbl">Force ${n1(est.power)} vs required ${n1(est.diff)}</span><b class="mono ${est.p>=.75?"ok":est.p>=.45?"warn":"crit"}">${Math.round(est.p*100)}% success</b>
+        <div class="meter" style="grid-column:1/-1"><s style="width:${est.p*100}%;background:${est.p>=.75?"var(--ok)":est.p>=.45?"var(--warn)":"var(--crit)"}"></s></div>
+        ${i.threat>=1?`<span class="crit" style="grid-column:1/-1;font-size:12.5px">Hostile: units can be injured or killed. Send more force than required.</span>`:""}</div>
+      <div class="row between"><button class="btn sm" id="d-clear">Clear selection</button><button class="btn pri" id="d-go" ${chosen.length?"":"disabled"}>Dispatch ${chosen.length||""} unit${chosen.length===1?"":"s"}</button></div>
+    </div>`;
+  $$("[name=pst]", box).forEach(r => r.onchange = () => { DSEL.posture = r.value; drawDispatch(); });
+  $$("[data-u]", box).forEach(cb => cb.onchange = () => { const id = +cb.dataset.u; cb.checked ? DSEL.units.add(id) : DSEL.units.delete(id); drawDispatch(); });
+  $("#d-clear").onclick = () => { DSEL.units.clear(); drawDispatch(); };
+  $("#d-go").onclick = () => { dispatch(i, chosen, DSEL.posture); DSEL.units.clear(); toast(`${chosen.length} unit(s) dispatched.`); drawDispatch(); drawQueue(); drawOps(); drawMap(); };
+  const cl = $("[data-cit]", box); if(cl) cl.onclick = () => { CSEL = cl.dataset.cit; };
+}
+function drawOps(){
+  const box = $("#ops"); if(!box) return;
+  const us = G.units.filter(u => u.alive && !u.gone && u.task);
+  box.innerHTML = us.length ? `<table><tbody>${us.map(u => `<tr><td class="id">${esc(u.des)}</td><td style="font-size:12.5px">${esc(unitState(u))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">All units at their posts.</div>`;
+}
+
+/* ---------------- CITY STATUS ---------------- */
+function spark(data, key, o={}){
+  const W = 300, H = 90, pl = 30, pr = 8, pt = 8, pb = 18;
+  const vals = data.map(d => d[key]);
+  if(vals.length < 2) return `<p class="dim" style="font-size:12px">Trend appears after the first full day.</p>`;
+  let lo = o.min ?? Math.min(...vals, o.ref ?? Infinity), hi = o.max ?? Math.max(...vals, o.ref ?? -Infinity);
+  if(hi - lo < 1e-6){ hi += 1; lo -= 1; }
+  const X = k => pl + k*(W-pl-pr)/(vals.length-1), Y = v => pt + (1-(v-lo)/(hi-lo))*(H-pt-pb);
+  const pts = vals.map((v,k) => `${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const fmt = o.fmt || (v => n0(v));
+  let s = `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||key)} by day">`;
+  [hi, (hi+lo)/2, lo].forEach(v => { s += `<line class="grid" x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pl-4}" y="${Y(v)+3}" text-anchor="end">${fmt(v)}</text>`; });
+  if(o.ref !== undefined) s += `<line class="ref" x1="${pl}" x2="${W-pr}" y1="${Y(o.ref)}" y2="${Y(o.ref)}"/>`;
+  s += `<polygon class="ar" points="${pl},${H-pb} ${pts} ${X(vals.length-1)},${H-pb}"/><polyline class="ln" points="${pts}"/>`;
+  s += `<circle class="dot" cx="${X(vals.length-1)}" cy="${Y(vals[vals.length-1])}" r="4"/>`;
+  s += `<text x="${pl}" y="${H-4}">D${data[0].day}</text><text x="${W-pr}" y="${H-4}" text-anchor="end">D${data[data.length-1].day}</text>`;
+  const bw = (W-pl-pr)/(vals.length-1);
+  vals.forEach((v,k) => { s += `<rect class="hit" x="${X(k)-bw/2}" y="${pt}" width="${bw}" height="${H-pt-pb}"><title>Day ${data[k].day}: ${fmt(v)}</title></rect>`; });
+  return s + `</svg>`;
+}
+function vCity(){
+  const L = living(), F = free(), H = G.hist;
+  const avg = (a,f) => a.length ? a.reduce((s,c) => s+f(c),0)/a.length : 0;
+  const bands = [["Severe (<16)",c=>bmi(c)<16,"var(--mal)"],["Moderate (16–17)",c=>bmi(c)>=16&&bmi(c)<17,"var(--crit)"],["Mild (17–18.5)",c=>bmi(c)>=17&&bmi(c)<18.5,"var(--warn)"],["Normal (18.5–25)",c=>bmi(c)>=18.5&&bmi(c)<25,"var(--ok)"],["Over (25+)",c=>bmi(c)>=25,"var(--accent)"]];
+  const hb = [["Fit (≥75)",c=>c.health>=75,"var(--ok)"],["Fair (50–75)",c=>c.health>=50&&c.health<75,"var(--accent)"],["Poor (25–50)",c=>c.health>=25&&c.health<50,"var(--warn)"],["Critical (<25)",c=>c.health<25,"var(--crit)"]];
+  const dist = (b) => `<div class="dist">${b.map(([n,f,col]) => { const k = L.filter(f).length; return k ? `<s style="width:${k/L.length*100}%;background:${col}" title="${esc(n)}: ${k}"></s>` : ""; }).join("")}</div>
+    <div class="legend">${b.map(([n,f,col]) => `<span><i style="background:${col}"></i>${esc(n)} <b class="mono">${L.filter(f).length}</b></span>`).join("")}</div>`;
+  const sickBy = Object.keys(DIS).map(d => [DIS[d].n, L.filter(c => c.sick && c.dis === d).length]);
+  const intake = avg(F, c => c.i3), need = avg(F, tdee);
+  const hyd = L.filter(c => c.hyd >= 1).length, defic = L.filter(c => c.micro < 30).length;
+  const R = G.citizens.filter(c => c.revealed && c.alive && !c.gone).length;
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>City status</h2><p>Live population health and social indicators. Trends update at the end of each day.</p></div></div>
+    <div class="tiles">
+      <div class="tile"><span class="lbl">Living population</span><b>${L.length}</b><span>${L.filter(c=>c.det).length} detained · ${G.citizens.filter(c=>!c.alive).length} deceased · ${G.citizens.filter(c=>c.gone&&c.alive).length} gone</span></div>
+      <div class="tile"><span class="lbl">Avg intake / need</span><b class="${intake/need<.8?"crit":intake/need<.95?"warn":"ok"}">${Math.round(intake/need*100)}%</b><span>${n0(intake)} of ${n0(need)} kcal per day (3-day average)</span></div>
+      <div class="tile"><span class="lbl">Mean BMI</span><b class="${avg(L,bmi)<18.5?"warn":""}">${n1(avg(L,bmi))}</b><span>${L.filter(c=>bmi(c)<18.5).length} underweight (BMI below 18.5)</span></div>
+      <div class="tile"><span class="lbl">Sick</span><b class="${L.filter(c=>c.sick).length>8?"crit":""}">${L.filter(c=>c.sick).length}</b><span>CMU capacity ${cmuCapacity()} per day · ${Math.floor(G.med)} med. supplies</span></div>
+      <div class="tile"><span class="lbl">Dehydrated</span><b class="${hyd?"crit":""}">${hyd}</b><span>Tap water: ${G.policy.water}</span></div>
+      <div class="tile"><span class="lbl">Micronutrient deficient</span><b class="${defic>5?"warn":""}">${defic}</b><span>Reserve below 30 (scurvy, beriberi signs)</span></div>
+      <div class="tile"><span class="lbl">Resentment / fear</span><b>${Math.round(G.avgRes)} / ${Math.round(G.avgFear)}</b><span>City average, 0 to 100</span></div>
+      <div class="tile"><span class="lbl">Known anti-citizens</span><b class="${R?"crit":""}">${R}</b><span>Black-market activity ${Math.round(G.bm)} / 100</span></div>
+    </div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="panel"><div class="panel-h"><span class="lbl">Nutritional status (BMI)</span></div><div class="panel-b">${dist(bands)}</div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Health condition</span></div><div class="panel-b">${dist(hb)}</div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Disease</span></div><div class="panel-b"><div class="cond">${sickBy.map(([n,k]) => `<div><span>${esc(n)}</span><span class="mono">${k} case${k===1?"":"s"}</span></div>`).join("")}<div><span>Sanitation</span><span class="mono">${free().filter(c=>c.job==="sanit").length} workers · risk ×${n1(sanitFactor())}</span></div></div></div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
+    </div>
+    <h3 class="lbl" style="margin:20px 0 10px">Daily trends</h3>
+    <div class="charts">
+      <div class="chart"><div class="row between"><span class="lbl">Overwatch confidence</span><b>${Math.round(G.conf)}</b></div>${spark(H,"conf",{min:0,max:100,label:"Confidence"})}</div>
+      <div class="chart"><div class="row between"><span class="lbl">Sociostability index</span><b>${Math.round(G.stab)}</b></div>${spark(H,"stab",{min:0,max:100,label:"Stability"})}</div>
+      <div class="chart"><div class="row between"><span class="lbl">Production vs quota</span><b>${n0(G.prodToday)}</b></div>${spark(H.filter(h=>h.prod>0),"prod",{label:"Production"})}<span class="dim" style="font-size:12px">Units of output per completed day</span></div>
+      <div class="chart"><div class="row between"><span class="lbl">Mean BMI</span><b>${n1(avg(L,bmi))}</b></div>${spark(H,"bmi",{ref:18.5,fmt:n1,label:"Mean BMI"})}<span class="dim" style="font-size:12px">Dashed line: underweight threshold 18.5</span></div>
+      <div class="chart"><div class="row between"><span class="lbl">Living population</span><b>${L.length}</b></div>${spark(H,"pop",{label:"Population"})}</div>
+      <div class="chart"><div class="row between"><span class="lbl">Sick citizens</span><b>${L.filter(c=>c.sick).length}</b></div>${spark(H,"sick",{min:0,label:"Sick"})}</div>
+      <div class="chart"><div class="row between"><span class="lbl">Avg resentment</span><b>${Math.round(G.avgRes)}</b></div>${spark(H,"res",{min:0,max:100,label:"Resentment"})}</div>
+      <div class="chart"><div class="row between"><span class="lbl">Credits</span><b>${n0(G.credits)}</b></div>${spark(H,"credits",{ref:0,label:"Credits"})}</div>
+    </div>`;
+}
+
+/* ---------------- RATIONS ---------------- */
+function projection(P){
+  const F = free(); if(!F.length) return null;
+  let cost = 0, gap = 0, wk = 0, und = 0;
+  F.forEach(c => { const k = P.kcal*(P.tier[c.status] ?? 1); cost += k*KCAL_PRICE; const need = tdee(c); gap += k/need; const d = (k + G.bm/100*175 - need)*7/7700; wk += d;
+    const target = 18.5*(c.h/100)**2; if(d < 0 && c.w > target) und += 0; });
+  const avgNeed = F.reduce((s,c) => s + tdee(c), 0)/F.length;
+  const L = living().length;
+  const extra = L*({open:1,restricted:.4,shut:0}[P.water]) + (P.supp ? L*3 : 0) + (P.add ? L : 0);
+  // days until the average citizen becomes underweight
+  const avgW = F.reduce((s,c) => s + c.w, 0)/F.length, avgH = F.reduce((s,c) => s + c.h, 0)/F.length;
+  const target = 18.5*(avgH/100)**2, perDay = wk/F.length/7;
+  const days = perDay < 0 && avgW > target ? (avgW - target)/(-perDay) : null;
+  return {cost, extra, total:cost+extra, cover:gap/F.length, wk:wk/F.length, avgNeed, days};
+}
+function vRations(full){
+  const P = G.policy;
+  if(full || !$("#rform")){
+    const tiers = STATUSES.map(s => `<div class="f"><label class="lbl" for="t-${s}">${s}</label><select class="inp" id="t-${s}">${[0,.5,.75,.85,1,1.1,1.25,1.5].map(v => `<option value="${v}"${P.tier[s]===v?" selected":""}>${Math.round(v*100)}%</option>`).join("")}</select></div>`).join("");
+    $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Rations &amp; supply</h2><p>Changes apply from the next distribution. Ration packs contain a nutrient bar and a 0.5 L water can. Effects on bodies take days and weeks; effects on mood start tomorrow.</p></div></div>
+    <div class="policy">
+      <form class="panel" id="rform" onsubmit="return false">
+        <div class="panel-h"><span class="lbl">Ration policy</span></div>
+        <div class="panel-b">
+          <div class="f"><div class="row between"><label class="lbl" for="kcal">Daily ration per citizen</label><b class="mono" id="kcalv"></b></div>
+            <input type="range" id="kcal" min="0" max="3200" step="100" value="${P.kcal}">
+            <div class="row between dim mono" style="font-size:11px"><span>0</span><span>800 starvation</span><span>1,800 Combine std.</span><span>3,200</span></div></div>
+          <div class="f"><span class="lbl">Distributions per day</span><div class="seg">${[[[12],"1 · 12:00"],[[8,18],"2 · 08 & 18"],[[7,13,19],"3 · 07, 13, 19"]].map(([t,l]) => `<label><input type="radio" name="times" value="${t.join(",")}" ${P.times.join(",")===t.join(",")?"checked":""}>${l}</label>`).join("")}</div>
+            <p class="dim" style="font-size:12px">More distributions mean more chances for trouble at the terminal. Each needs ration escorts at the Trainstation.</p></div>
+          <div class="f"><span class="lbl">Tap water to residential blocks</span><div class="seg">${[["open","Open"],["restricted","Restricted"],["shut","Shut off"]].map(([v,l]) => `<label><input type="radio" name="water" value="${v}" ${P.water===v?"checked":""}>${l}</label>`).join("")}</div></div>
+          <div class="f"><span class="lbl">Additives</span>
+            <label class="chk"><input type="checkbox" id="supp" ${P.supp?"checked":""}> <span>Micronutrient supplement in ration bars <span class="dim">(3 cr per citizen per day)</span></span></label>
+            <label class="chk"><input type="checkbox" id="add" ${P.add?"checked":""}> <span>Pacification additive in the water supply <span class="dim">(1 cr per citizen per day: resentment growth halved, productivity −15%)</span></span></label></div>
+          <div class="f"><span class="lbl">Ration tier by civil status</span><div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">${tiers}</div>
+            <p class="dim" style="font-size:12px">Loyalists are served first. When ration workers are short, the lowest tiers go without.</p></div>
+        </div>
+      </form>
+      <div style="display:grid;gap:14px">
+        <div class="panel"><div class="panel-h"><span class="lbl">Projection</span></div><div class="panel-b" id="proj"></div></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">Medical supplies</span><span class="mono" id="medv"></span></div><div class="panel-b">
+          <p class="dim">The CMU treats one patient per supply per day. Treatment cuts disease mortality by 70%, shortens illness by 30% and heals injuries faster.</p>
+          <div class="row"><button class="btn" data-med="10">Order 10 · 130 cr</button><button class="btn" data-med="30">Order 30 · 360 cr</button></div></div></div>
+      </div>
+    </div>`;
+    const f = $("#rform");
+    const apply = () => {
+      P.kcal = +$("#kcal").value; P.times = $("[name=times]:checked").value.split(",").map(Number);
+      const w = $("[name=water]:checked").value;
+      if(w !== P.water){ P.water = w; logLine("DISPATCH", `Tap water policy: ${w}.`); }
+      P.supp = $("#supp").checked; P.add = $("#add").checked;
+      STATUSES.forEach(s => P.tier[s] = +$("#t-"+s).value);
+      drawProj(); save();
+    };
+    f.addEventListener("input", apply); f.addEventListener("change", apply);
+    $$("[data-med]").forEach(b => b.onclick = () => { const n = +b.dataset.med, cost = n === 10 ? 130 : 360; if(G.credits < cost){ toast("Not enough credits for this order.", true); return; } G.credits -= cost; G.med += n; logLine("DISPATCH", `Ordered ${n} medical supplies.`); drawProj(); vitals(); });
+  }
+  drawProj();
+}
+function drawProj(){
+  const P = G.policy, pr = projection(P); const box = $("#proj"); if(!box || !pr) return;
+  $("#kcalv").textContent = `${n0(P.kcal)} kcal`;
+  $("#medv").textContent = `${Math.floor(G.med)} in stock`;
+  const cov = pr.cover, wk = pr.wk;
+  let msg;
+  if(P.kcal === 0) msg = `<div class="critbox">Rations stopped. Healthy adults survive roughly 6–10 weeks without food, but collapse, riots and theft start within days. Black-market food is the only intake.</div>`;
+  else if(cov < .55) msg = `<div class="critbox">Starvation rations: about ${Math.round(cov*100)}% of energy need. Average loss ${n1(-wk)} kg per week. Expect work output to fall, immunity to weaken and the thinnest citizens to reach severe malnutrition within weeks.</div>`;
+  else if(cov < .85) msg = `<div class="warnbox">Below need: ${Math.round(cov*100)}% of energy need. Average loss ${n1(-wk)} kg per week. Hunger raises resentment and theft every day it lasts.</div>`;
+  else if(cov <= 1.1) msg = `<div class="okbox">Adequate: ${Math.round(cov*100)}% of energy need. Weight roughly stable (${wk>=0?"+":""}${n1(wk)} kg per week).</div>`;
+  else msg = `<div class="okbox">Generous: ${Math.round(cov*100)}% of energy need. Citizens regain weight (+${n1(wk)} kg per week) and loyalty rises, at a high cost.</div>`;
+  const water = P.water === "shut" ? `<div class="critbox">Water shut off. Citizens get only the ration cans (${P.times.length*0.5} L a day against a need of 2.2–2.8 L). Dehydration becomes fatal within about a week, and dysentery risk rises sharply.</div>` : P.water === "restricted" ? `<div class="warnbox">Restricted water: about 55% of need from the tap plus ration cans. Mild dehydration for labourers and a higher dysentery risk.</div>` : "";
+  box.innerHTML = `${msg}${water}
+    <div class="proj">
+      <div><span>Average energy need (TDEE)</span><b>${n0(pr.avgNeed)} kcal</b></div>
+      <div><span>Ration cost per day</span><b>${n0(pr.cost)} cr</b></div>
+      <div><span>Water and additives per day</span><b>${n0(pr.extra)} cr</b></div>
+      <div><span>Total supply cost per day</span><b>${n0(pr.total)} cr</b></div>
+      <div><span>Yesterday's production income</span><b>${G.reports[0] ? n0(G.reports[0].ledger.production + G.reports[0].ledger.allocation) : "—"} cr</b></div>
+      <div><span>Average citizen underweight in</span><b>${pr.days === null ? "Not on this ration" : pr.days < 1 ? "Already" : `~${Math.round(pr.days)} days`}</b></div>
+      <div><span>Ration staff capacity</span><b>${free().filter(c=>c.job==="ration").length*15 + escorts()*6} of ${free().length} citizens</b></div>
+    </div>`;
+}
+
+/* ---------------- CITIZENS ---------------- */
+function conditionLine(c){
+  const b = bmi(c), parts = [];
+  if(b < 16) parts.push("severe malnutrition"); else if(b < 17) parts.push("moderate malnutrition"); else if(b < 18.5) parts.push("underweight");
+  if(c.hyd >= 2) parts.push("severe dehydration"); else if(c.hyd >= .5) parts.push("dehydrated");
+  if(c.sick) parts.push(DIS[c.dis].n.toLowerCase());
+  if(c.micro < 30) parts.push("micronutrient deficiency");
+  if(c.injury > 30) parts.push("injured");
+  return parts.join(", ") || "no acute findings";
+}
+const hcol = h => h >= 75 ? "var(--ok)" : h >= 50 ? "var(--accent)" : h >= 25 ? "var(--warn)" : "var(--crit)";
+function vCitizens(full){
+  if(full || !$("#clist")){
+    $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15 with live medical and compliance data. Compliance is an estimate from patrol observation.</p></div></div>
+    <div class="row" style="margin-bottom:12px">
+      <input class="inp mono" id="cq" placeholder="CID, name, block…" style="max-width:280px" value="${esc(CQ.q)}" aria-label="Search citizens">
+      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
+    </div>
+    <div class="cgrid"><div class="tbl-wrap clist" id="clist"></div><div class="panel" id="dossier"></div></div>`;
+    $("#cq").oninput = e => { CQ.q = e.target.value; drawCList(); };
+    $("#cf").onchange = e => { CQ.f = e.target.value; drawCList(); };
+  }
+  if(!hovering($("#clist")) || full) drawCList();
+  if(!hovering($("#dossier")) || full) drawDossier();
+}
+function drawCList(){
+  const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
+  const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
+    det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone}[CQ.f];
+  const rows = G.citizens.filter(c => fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
+  $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
+    <td class="id">#${c.cid}</td><td>${esc(c.name)}${c.sick?` <span class="chip hot" title="${esc(DIS[c.dis].n)}">sick</span>`:""}${c.det?` <span class="chip">cell</span>`:""}${c.revealed?` <span class="chip hot">AC</span>`:""}</td>
+    <td class="mono dim">${esc(c.block)}</td>
+    <td>${c.alive?`<span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span>`:`<span class="dim">${c.gone?"Gone":"Deceased"}</span>`}</td>
+    <td class="num ${bmi(c)<16?"crit":bmi(c)<18.5?"warn":""}">${n1(bmi(c))}</td><td><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No citizen matches.</div>`;
+  $$("tr[data-c]").forEach(tr => { const go = () => { CSEL = tr.dataset.c; drawCList(); drawDossier(); if(innerWidth <= 1150) $("#dossier").scrollIntoView({behavior:"smooth", block:"start"}); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
+}
+function wsvg(c){
+  const d = c.wh; if(d.length < 2) return `<p class="dim" style="font-size:12px">Weight history builds daily.</p>`;
+  return spark(d.map((w,k) => ({day:k+1, w})), "w", {ref:18.5*(c.h/100)**2, fmt:n1, label:"Weight in kg"});
+}
+function drawDossier(){
+  const box = $("#dossier"); if(!box) return;
+  const c = CSEL && byCid(CSEL);
+  if(!c){ box.innerHTML = `<div class="panel-h"><span class="lbl">Dossier</span></div><div class="empty">Select a citizen to open their file.</div>`; return; }
+  const need = tdee(c), b = bmi(c), comp = c.loyalty*.4 + c.fear*.5 - c.resent*.8 + (Math.sin(+c.cid)*8);
+  const compL = comp > 20 ? ["High","ok"] : comp > -5 ? ["Moderate","warn"] : ["Low","crit"];
+  const hydL = c.hyd >= 2 ? ["Severe dehydration","crit"] : c.hyd >= 1 ? ["Moderate dehydration","crit"] : c.hyd >= .5 ? ["Mild dehydration","warn"] : ["Adequate","ok"];
+  const microL = c.micro < 15 ? ["Severe deficiency: scurvy, poor wound healing","crit"] : c.micro < 30 ? ["Deficient: bleeding gums, fatigue","warn"] : c.micro < 50 ? ["Low reserve","warn"] : ["Adequate","ok"];
+  const bmiL = b < 16 ? "severe malnutrition" : b < 17 ? "moderate malnutrition" : b < 18.5 ? "underweight" : b < 25 ? "normal" : "overweight";
+  const tgt = c.inc && G.inc.find(i => i.id === c.inc);
+  const alive = c.alive && !c.gone;
+  box.innerHTML = `
+    <div class="panel-h"><span class="lbl">Citizen file</span><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></div>
+    <div class="panel-b">
+      <div class="row between"><div><div class="mono" style="font:600 26px/1 var(--mono);color:var(--accent)">#${c.cid}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
+        <p class="dim" style="font-size:12.5px">${c.sex}, ${c.age} · ${c.h} cm · Block ${esc(c.block)} ${esc(c.apt)} · ${esc(JOBS[c.job].n)}</p></div>
+        ${alive?`<div style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 26px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div>`:`<div class="critbox">${esc(c.cause || "Deceased")}${c.died!==null?` · ${fmtT(c.died)}`:""}</div>`}</div>
+      ${tgt?`<div class="warnbox">Open incident: ${esc(IT[tgt.type].n)}. <a href="#command" data-goinc="${tgt.id}" style="color:inherit">Open in Command</a></div>`:""}
+      <div class="cond">
+        <div><span>Weight</span><span class="mono">${n1(c.w)} kg (${c.w-c.w0>=0?"+":""}${n1(c.w-c.w0)} kg since registration)</span></div>
+        <div><span>BMI</span><span class="mono ${b<17?"crit":b<18.5?"warn":""}">${n1(b)} · ${bmiL}</span></div>
+        <div><span>Energy need</span><span class="mono">${n0(need)} kcal/day (BMR ${n0(bmr(c))} × ${c.det?1.2:JOBS[c.job].act}${b<18.5?", adapted":""})</span></div>
+        <div><span>Intake</span><span class="mono ${c.i3/need<.8?"crit":c.i3/need<.95?"warn":""}">${n0(c.i3)} kcal/day 3-day avg (${Math.round(c.i3/need*100)}%) · yesterday ${n0(c.lastAte)}</span></div>
+        <div><span>Hydration</span><span class="${hydL[1]}">${hydL[0]}${c.lastDrank!==undefined?` · ${n1(c.lastDrank)} of ${n1(waterNeed(c))} L`:""}</span></div>
+        <div><span>Micronutrients</span><span class="${microL[1]}">${Math.round(c.micro)} · ${microL[0]}</span></div>
+        <div><span>Illness</span><span class="${c.sick?"crit":""}">${c.sick?`${esc(DIS[c.dis].n)}, day ${c.sickDay+1}, severity ${Math.round(c.sev*100)}% · ${c.treated?"under CMU treatment":"untreated"}`:"None"}</span></div>
+        <div><span>Injuries</span><span class="${c.injury>50?"crit":c.injury>20?"warn":""}">${c.injury>0?`${Math.round(c.injury)}%`:"None"}</span></div>
+        <div><span>Compliance (est.)</span><span class="${compL[1]}">${compL[0]} · loyalty ${Math.round(c.loyalty)}</span></div>
+        ${c.revealed?`<div><span>Intelligence</span><span class="crit">Confirmed anti-citizen resistance member</span></div>`:""}
+      </div>
+      <div class="wchart"><span class="lbl">Weight (kg) by day · dashed line: BMI 18.5</span>${wsvg(c)}</div>
+      ${alive?`<div class="row">
+        ${!c.det?`<button class="btn pri" data-act="arrest" ${c.inc?"disabled":""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>`:`<a class="btn" href="#cells">Holding cells</a>`}
+        <select class="inp" id="setstat" style="width:auto" aria-label="Civil status">${STATUSES.map(s => `<option${s===c.status?" selected":""}>${s}</option>`).join("")}</select>
+        <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).map(([k,J]) => `<option value="${k}"${k===c.job?" selected":""}>${esc(J.n)}</option>`).join("")}</select>
+      </div>`:""}
+      ${c.viol.length?`<div><span class="lbl">Violations</span><div class="cond" style="margin-top:6px">${[...c.viol].reverse().slice(0,8).map(v => `<div><span class="mono">${fmtT(v.t)}</span><span>${esc(v.code)} · ${esc(v.disp)}</span></div>`).join("")}</div></div>`:""}
+      ${c.notes.length?`<div><span class="lbl">Notes</span><div class="cond" style="margin-top:6px">${[...c.notes].reverse().slice(0,6).map(n => `<div><span class="mono">${fmtT(n.t)}</span><span>${esc(n.x)}</span></div>`).join("")}</div></div>`:""}
+    </div>`;
+  const a = $("[data-act=arrest]", box); if(a) a.onclick = () => { const i = addInc("arrest",{cid:c.cid, sec:"S3", block:c.block, diff:c.revealed?3:2, threat:c.revealed?1.2:.4, note:`Dispatch order: detain #${c.cid} ${c.name} at Block ${c.block} ${c.apt}.`}); DSEL.inc = i.id; DSEL.units.clear(); location.hash = "#command"; };
+  const r = $("[data-act=raid]", box); if(r) r.onclick = () => { if(G.inc.some(i => i.type === "raid" && i.block === c.block)){ toast("A raid on this block is already ordered.", true); return; } const i = addInc("raid",{sec:"S3", block:c.block, note:`Dispatch order: search every apartment in Block ${c.block}. All residents will resent it.`}); DSEL.inc = i.id; DSEL.units.clear(); location.hash = "#command"; };
+  const ss = $("#setstat", box); if(ss) ss.onchange = () => { const old = c.status; c.status = ss.value; c.loyalty += ({LOYALIST:15,CITIZEN:0,PROBATIONARY:-10,"ANTI-CITIZEN":-30})[c.status]; c.resent = clamp(c.resent + (STATUSES.indexOf(c.status) > STATUSES.indexOf(old) ? 8 : -4), 0, 100); logLine("DISPATCH", `#${c.cid} civil status ${old} → ${c.status}.`); drawDossier(); drawCList(); };
+  const sj = $("#setjob", box); if(sj) sj.onchange = () => { c.job = sj.value; logLine("DISPATCH", `#${c.cid} reassigned to ${JOBS[c.job].n}.`); drawDossier(); };
+  const gi = $("[data-goinc]", box); if(gi) gi.onclick = () => { DSEL.inc = +gi.dataset.goinc; DSEL.units.clear(); };
+}
+
+/* ---------------- UNITS ---------------- */
+function vUnits(full){
+  if(!full && hovering($("#utable"))) return;
+  const list = G.units.filter(u => !u.gone).sort((a,b) => b.alive - a.alive || RANKS.indexOf(b.rank) - RANKS.indexOf(a.rank));
+  const need = Math.ceil(free().length/30), esc_ = escorts();
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Units</h2><p>Set each unit's post and standing duty. Patrols suppress incidents and the black market in their sector but can be ambushed. Ration escorts at the Trainstation keep distributions orderly.</p></div>
+      <div class="row"><button class="btn" id="req" title="Arrives by train in 6 hours">Request CP unit · 350 cr</button><button class="btn bad" id="ota" ${G.alert==="AJ"?"":"disabled"} title="Autonomous judgment only">Request OTA squad · 1,200 cr</button></div></div>
+    <div class="${esc_<need?"warnbox":"okbox"}" style="margin-bottom:12px">Ration escorts at the Trainstation: ${esc_} of ${need} needed for ${free().length} citizens.${G.pending.length?` ${G.pending.length} unit(s) on the incoming train.`:""}</div>
+    <div class="tbl-wrap" id="utable"><table><thead><tr><th>Designation</th><th>Division</th><th class="num">Force</th><th>Biosignal</th><th>Current task</th><th>Post</th><th>Duty</th></tr></thead><tbody>
+    ${list.map(u => `<tr${u.alive?"":` style="opacity:.5"`}><td class="id">${esc(u.des)}</td><td class="mono" title="${esc(DIVS[u.div])}">${u.div}</td><td class="num">${n1(strength(u))}</td>
+      <td>${u.alive?`<span class="hb"><s style="width:${u.hp}%;background:${hcol(u.hp)}"></s></span> <span class="mono dim">${Math.round(u.hp)}</span>`:`<span class="crit mono">LOST</span>`}</td>
+      <td style="font-size:12.5px">${esc(unitState(u))}</td>
+      <td>${u.alive?`<select class="inp" data-post="${u.id}" aria-label="Post for ${esc(u.des)}">${Object.keys(SECT).map(k => `<option value="${k}"${u.post===k?" selected":""}>${k} ${SECT[k].s}</option>`).join("")}</select>`:""}</td>
+      <td>${u.alive?`<select class="inp" data-duty="${u.id}" aria-label="Duty for ${esc(u.des)}">${[["patrol","Patrol"],["ration","Ration escort"],["standby","Standby"]].map(([k,l]) => `<option value="${k}"${u.duty===k?" selected":""}>${l}</option>`).join("")}</select>`:""}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  $$("[data-post]").forEach(s => s.onchange = () => { const u = G.units.find(x => x.id === +s.dataset.post); u.post = s.value; if(!u.task) moveUnit(u, u.post); logLine("DISPATCH", `${u.des} posted to ${SECT[u.post].n}.`); dirty = true; });
+  $$("[data-duty]").forEach(s => s.onchange = () => { const u = G.units.find(x => x.id === +s.dataset.duty); u.duty = s.value; if(u.duty === "ration" && u.post !== "S2"){ u.post = "S2"; if(!u.task) moveUnit(u, "S2"); } dirty = true; });
+  $("#req").onclick = () => { if(G.credits < 350){ toast("Not enough credits.", true); return; } G.credits -= 350;
+    const rank = pick(["RCT","i5","i5","i4"]); G.pending.push({at:G.t+360, unit:{id:G.seq++, des:`C15.UNION.${rank}-${rnd(1000,9999)}`, div:"UNION", rank, post:"S2", loc:"S2", duty:"patrol", task:null, hp:100, alive:true}});
+    logLine("DISPATCH", "Requested one Civil Protection unit. Arrival in 6 hours."); dirty = true; };
+  $("#ota").onclick = () => { if(G.credits < 1200){ toast("Not enough credits.", true); return; } G.credits -= 1200;
+    G.pending.push({at:G.t+180, unit:{id:G.seq++, des:`OTA.ECHO-${rnd(10,99)}`, div:"OTA", rank:"OTA", post:"S3", loc:"S2", duty:"patrol", task:null, hp:100, alive:true, leave:G.t+180+48*60}});
+    say("Overwatch Transhuman Arm squad deployed to City 15. Arrival in 3 hours. Deployment: 48 hours.", true); dirty = true; };
+}
+
+/* ---------------- CELLS ---------------- */
+function vCells(full){
+  if(!full && hovering($("#cells"))) return;
+  const D = living().filter(c => c.det);
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and 1.5 L of water a day. Each day in a cell raises their fear and resentment.</p></div><span class="lbl">${D.length} of 10 occupied</span></div>
+    <div class="tbl-wrap" id="cells">${D.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Held</th><th>Health</th><th>Intelligence</th><th>Actions</th></tr></thead><tbody>${D.map(c => {
+      const busy = G.units.some(u => u.alive && u.task && (u.task.cid === c.cid || (u.task.then && u.task.then.cid === c.cid)));
+      return `<tr><td class="id">#${c.cid}</td><td>${esc(c.name)}<div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
+      <td><span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span></td>
+      <td>${c.revealed?`<span class="crit">Confirmed anti-citizen</span>`:busy?`<span class="warn">Interrogation in progress</span>`:`<span class="dim">Unknown</span>`}</td>
+      <td><div class="row"><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""}>Interrogate</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
+    <div class="panel" style="margin-top:14px"><div class="panel-b">
+      <p><b>Interrogate:</b> sends the nearest free unit (JURY units are faster and more reliable). A resistance member may confess and name others. Innocent detainees lose loyalty.</p>
+      <p><b>Nova Prospekt:</b> permanent removal by train. Their block grows afraid and resentful. Overwatch approves only when the detainee is a confirmed anti-citizen.</p>
+      <p><b>Amputate:</b> execution. Large fear and resentment in their block; heavy resentment if they were innocent.</p></div></div>`;
+  $$("[data-x]").forEach(b => b.onclick = () => { const c = byCid(b.dataset.c); if(!c) return;
+    ({interro:startInterrogation, release, relocate, amp:amputate})[b.dataset.x](c); refresh(true); });
+}
+
+/* ---------------- DIRECTIVES ---------------- */
+function vDirectives(full){
+  if(!full && hovering($("#view"))) return;
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Directives</h2><p>Alert level sets daily fear and resentment pressure on every citizen. Public announcements have short-lived effects and a 3-hour cooldown.</p></div></div>
+    <div class="grid2">
+      <div class="panel"><div class="panel-h"><span class="lbl">Sociostability alert level</span></div><div class="panel-b">${Object.entries(AL).map(([k,a]) => `
+        <button class="btn" data-al="${k}" style="justify-content:flex-start;text-align:left;text-transform:none;letter-spacing:0;font-family:var(--sans);padding:10px 12px;${G.alert===k?"border-color:var(--accent);background:var(--accent-soft)":""}">
+        <span style="display:grid;gap:2px"><b class="mono al-${k}" style="letter-spacing:.1em;text-transform:uppercase;font-size:12px">${a.n}</b><span class="dim" style="font-size:12.5px">${a.d} Fear +${a.fear}/day, resentment +${a.res}/day.</span></span></button>`).join("")}</div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Public announcements</span></div><div class="panel-b">${PA.map(p => { const cd = (G.paCool[p.id]||0) - G.t; return `
+        <button class="btn" data-pa="${p.id}" ${cd>0?"disabled":""} style="justify-content:flex-start;text-align:left;text-transform:none;letter-spacing:0;font-family:var(--sans);padding:10px 12px">
+        <span style="display:grid;gap:2px"><b class="mono" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">${esc(p.n)}${cd>0?` · ${fmtDur(cd)}`:""}</b><span class="mono dim" style="font-size:12px">“${esc(p.t)}”</span><span style="font-size:12.5px">${esc(p.d)}</span></span></button>`; }).join("")}</div></div>
+    </div>`;
+  $$("[data-al]").forEach(b => b.onclick = () => { if(G.alert === b.dataset.al) return; G.alert = b.dataset.al; say(ALINES[G.alert], G.alert === "JW" || G.alert === "AJ"); refresh(true); });
+  $$("[data-pa]").forEach(b => b.onclick = () => {
+    const p = PA.find(x => x.id === b.dataset.pa); G.paCool[p.id] = G.t + 180; say(p.t);
+    const F = free();
+    if(p.id === "inaction"){ F.forEach(c => { c.fear = clamp(c.fear+3,0,100); c.resent = clamp(c.resent+1,0,100); }); G.paFx.inaction = G.t + 1440; }
+    if(p.id === "reward"){ F.forEach(c => { if(c.i3/tdee(c) >= .9) c.loyalty += 3; else c.resent = clamp(c.resent+2,0,100); }); }
+    if(p.id === "inspect"){ F.forEach(c => c.fear = clamp(c.fear+6,0,100)); G.bm = clamp(G.bm-8,0,100); G.paFx.inspect = G.t + 1440 - G.t%1440; }
+    if(p.id === "relocate"){ F.forEach(c => { c.fear = clamp(c.fear+4,0,100); c.resent = clamp(c.resent+2,0,100); }); G.paFx.relocate = G.t + 1440; }
+    computeStability(); refresh(true);
+  });
+}
+
+/* ---------------- REPORTS ---------------- */
+function vReports(full){
+  if(!full && hovering($("#view"))) return;
+  const R = G.reports;
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Reports</h2><p>Overwatch evaluations at the end of each day, the death register and the dispatch log.</p></div></div>
+    <div class="grid2">
+      <div style="display:grid;gap:12px">${R.length ? R.slice(0,10).map(r => `
+        <div class="panel"><div class="panel-h"><span class="lbl">Day ${r.day} evaluation</span><b class="mono ${r.dc>=0?"ok":"crit"}">Confidence ${r.dc>=0?"+":""}${n1(r.dc)}</b></div><div class="panel-b">
+          <div class="cond">${r.why.map(([v,t]) => `<div><span class="mono ${v>=0?"ok":"crit"}">${v>=0?"+":""}${n1(v)}</span><span>${esc(t)}</span></div>`).join("")}</div>
+          <div class="cond">${Object.entries(r.ledger).map(([k,v]) => `<div><span>${k[0].toUpperCase()+k.slice(1)}</span><span class="mono ${v<0?"crit":"ok"}">${v>=0?"+":""}${n0(v)} cr</span></div>`).join("")}</div>
+          <p class="dim" style="font-size:12.5px">Ration packs handed out ${r.served}${r.missed?`, ${r.missed} missed`:""}. Incidents ${r.incidents}, resolved ${r.resolved}. ${r.deaths ? `Deaths: ${Object.entries(r.causes).map(([k,v]) => `${v} × ${k}`).join("; ")}.` : "No deaths."}</p>
+        </div></div>`).join("") : `<div class="panel"><div class="empty">The first evaluation arrives at midnight.</div></div>`}</div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="panel"><div class="panel-h"><span class="lbl">Death register</span><span class="mono dim">${G.deaths.length}</span></div><div class="tbl-wrap" style="border:0;max-height:300px">${G.deaths.length ? `<table><tbody>${G.deaths.slice(0,80).map(d => `<tr><td class="id">#${d.cid}</td><td>${esc(d.name)}<div class="dim" style="font-size:12px">${esc(d.cause)}</div></td><td class="mono dim">${fmtT(d.t)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No deaths recorded.</div>`}</div></div>
+        <div><span class="lbl">Dispatch log</span><div class="log" style="margin-top:6px">${G.log.slice(0,150).map(l => `<div><time>${fmtT(l.t)}</time><span><span class="${l.cls==="ow"?"ow":l.cls==="x"?"x":"u"}">${esc(l.u)}</span> ${esc(l.x)}</span></div>`).join("")}</div></div>
+      </div>
+    </div>`;
+}
+
+/* ---------------- MANUAL ---------------- */
+function vManual(full){
+  if(!full) return;
+  $("#view").innerHTML = `<div class="manual">
+    <div class="vhead"><div><h2>Field manual</h2><p>How the City 15 simulation works.</p></div></div>
+    <div class="panel"><div class="panel-b">
+    <h3>Time</h3><p>At 1× one game hour passes every 2 seconds and a day takes 48 seconds; 8× runs a day in 6 seconds. Space pauses. Evaluations run at midnight.</p>
+    <h3>Body model</h3><ul>
+      <li>Energy need is the Mifflin–St Jeor basal rate, <code>10×kg + 6.25×cm − 5×age ± sex</code>, times an activity factor: 1.75 for factory and canal labour, down to 1.25 for the elderly and 1.2 in a cell.</li>
+      <li>Weight changes by <code>(intake − need) ÷ 7,700 kcal</code> per kg each day. Below BMI 18.5 metabolism slows by up to 15%, which is why starvation is slow and then sudden.</li>
+      <li>Mortality from starvation begins below BMI 15.5 and becomes likely below 13.5. Dehydration kills within days: ration cans hold 0.5 L each and labourers need about 2.8 L.</li>
+      <li>Micronutrient reserve falls on poor rations and recovers with the supplement. Below 30 citizens show deficiency, lose health and resist disease less.</li>
+      <li>Illness spreads within each block in proportion to how many neighbours are sick and how weak each citizen is. Dysentery rises when water is restricted and sanitation workers are short. The CMU treats one patient per medical supply per day, up to 3 per CMU worker plus 4 per HELIX unit idle at the Nexus.</li></ul>
+    <h3>Society</h3><ul>
+      <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
+      <li>Citizens with resentment above 50 can join the resistance, less often when they are afraid. Members paint graffiti, sabotage Factory 3, ambush patrols and try to escape.</li>
+      <li>Loyalists inform on resistance members. Interrogation and block raids also expose them. Exposed members can be arrested from their file.</li>
+      <li>Hunger feeds the black market. It adds a little food to people's diets but funds the resistance. Patrols suppress it.</li></ul>
+    <h3>Economy</h3><ul>
+      <li>Income: a daily allocation plus 5 credits per unit of production. Costs: 0.011 credits per kcal of rations, water, additives and unit upkeep.</li>
+      <li>Workers produce in proportion to health, recent food intake and their resentment. Hungry workers produce about 30% less within days.</li>
+      <li>If credits fall below zero, ration shipments are cut to half until the deficit is repaid. Overwatch also penalises any ration above the 2,000 kcal Union standard.</li>
+      <li>The quota rises every day. A relocation train brings 3–7 new citizens every 4 days.</li></ul>
+    <h3>Overwatch confidence</h3><p>Moves daily with the quota, sociostability, a rising baseline of Overwatch scrutiny, deaths, unresolved incidents, resistance actions and deficits. Each lost unit costs 4 immediately. At 0 you are relieved of duty. The term ends at day ${TERM}, and you may keep serving after it.</p>
+    <h3>Dispatch</h3><p>Success depends on total unit force against the incident's difficulty, scaled by posture. Hostile incidents can injure or kill units; units below 35% withdraw to the Nexus for treatment. Lethal force needs Judgment Waiver or Autonomous Judgment.</p>
+    </div></div></div>`;
+}
+
+const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, directives:vDirectives, reports:vReports, manual:vManual};
+
+/* ---------------- end states ---------------- */
+function summary(){
+  const dead = G.citizens.filter(c => !c.alive).length, gone = G.citizens.filter(c => c.gone && c.alive).length;
+  return `<div class="cond">
+    <div><span>Days served</span><span class="mono">${Math.floor(G.t/1440)}</span></div>
+    <div><span>Living population</span><span class="mono">${living().length}</span></div>
+    <div><span>Deaths</span><span class="mono">${dead}</span></div>
+    <div><span>Relocated or escaped</span><span class="mono">${gone}</span></div>
+    <div><span>Units lost</span><span class="mono">${G.units.filter(u => !u.alive && !u.gone).length}</span></div>
+    <div><span>Final credits</span><span class="mono">${n0(G.credits)}</span></div></div>`;
+}
+function gameOver(kind){
+  G.over = kind; G.speed = 0; save();
+  const t = kind === "relieved" ? "Relieved of duty" : "City 15 is no longer viable";
+  const msg = kind === "relieved" ? "Overwatch confidence has reached zero. Your dispatch authority is revoked. Report to the Nexus for permanent off-world assignment." : "Fewer than 25 citizens remain. Overwatch has declared City 15 non-viable and ordered its evacuation.";
+  openModal(t, `<div class="critbox">${msg}</div>${summary()}<div class="row"><button class="btn pri" id="again">Begin a new term</button><button class="btn" id="review">Review the city</button></div>`, () => {
+    $("#again").onclick = () => { closeModal(); try{ localStorage.removeItem(KEY); }catch(e){} G = null; showStart(); };
+    $("#review").onclick = closeModal;
+  });
+}
+function showCommendation(){
+  const sp = G.speed; setSpeed(0);
+  openModal("Term complete: commendation", `<div class="okbox">Overwatch acknowledges ${TERM} days of service. City 15 remains under control. You may continue in extended service.</div>${summary()}<div class="row"><button class="btn pri" id="cont">Continue serving</button></div>`, () => { $("#cont").onclick = () => { closeModal(); setSpeed(sp || 1); }; });
+}
+
+/* ---------------- boot ---------------- */
+function showStart(){
+  $("#app").hidden = true; $("#start").hidden = false;
+  const s = loadSave();
+  const r = $("#resume");
+  if(s && !s.over){ r.hidden = false; r.textContent = `Resume term · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
+}
+$("#begin").onclick = () => { newGame($("#diff").value); enter(); };
+function enter(){
+  $("#start").hidden = true; $("#app").hidden = false;
+  setSpeed(G.over ? 0 : 1); if(!location.hash) location.hash = "#command";
+  route(); vitals();
+}
+setInterval(() => {
+  if(!G || $("#app").hidden) return;
+  if(G.speed && !G.over){ const n = SPEEDS[G.speed]; for(let k=0;k<n && !G.over;k++) step(); }
+  refresh(false);
+}, 100);
+window.__ow = {fast(days){ for(let k=0;k<days*1440 && !G.over;k++) step(); refresh(true); return snapshot(false); }, get G(){ return G; }};
+showStart();
+</script>
+<!--BODY-END-->
+</body>
+</html>
