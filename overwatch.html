@@ -272,6 +272,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <div class="speed" role="group" aria-label="Simulation speed">
       <button data-sp="0" title="Pause (Space)">❚❚</button><button data-sp="1" title="Normal">1×</button><button data-sp="2" title="Fast">2×</button><button data-sp="3" title="Faster">4×</button><button data-sp="4" title="Fastest">8×</button>
     </div>
+    <button class="btn sm" id="autopause" title="Pause automatically when a severity 3 or 4 incident is reported">Auto-pause: on</button>
     <button class="alert" id="alertpill" title="Alert level: open Directives"><i></i><span></span></button>
     <div class="vitals" id="vitals"></div>
   </div></header>
@@ -521,7 +522,10 @@ function addInc(type, o={}){
     t:G.t, exp:T.exp ? G.t + T.exp*60 : null, diff:o.diff || T.diff, threat:o.threat ?? T.threat, note:o.note || "", posture:null, workEnd:null};
   if(i.cid){ const c = byCid(i.cid); if(c) c.inc = i.id; }
   G.inc.push(i); G.today.incidents++; dirty = true;
-  if(T.sev >= 3) logLine("OVERWATCH", `${T.n} reported in ${SECT[i.sec].n}.`, "x");
+  if(T.sev >= 3){
+    logLine("OVERWATCH", `${T.n} reported in ${SECT[i.sec].n}.`, "x");
+    if(G.autoPause !== false && G.speed && !$("#app").hidden){ setSpeed(0); DSEL.inc = i.id; DSEL.units.clear(); toast(`Paused: ${T.n} in ${SECT[i.sec].n}.`); }
+  }
   return i;
 }
 function closeInc(i){
@@ -1007,6 +1011,7 @@ document.addEventListener("keydown", e => {
 });
 function setSpeed(s){ if(G.speed) wasSpeed = G.speed; G.speed = s; $$(".speed button").forEach(b => b.classList.toggle("on", +b.dataset.sp === s)); }
 $$(".speed button").forEach(b => b.onclick = () => setSpeed(+b.dataset.sp));
+$("#autopause").onclick = () => { G.autoPause = G.autoPause === false; $("#autopause").textContent = `Auto-pause: ${G.autoPause ? "on" : "off"}`; };
 $("#alertpill").onclick = () => { location.hash = "#directives"; };
 
 function vitals(){
@@ -1043,14 +1048,22 @@ function route(){
 }
 window.addEventListener("hashchange", () => { if(G && !$("#app").hidden) route(); });
 const hovering = el => el && el.matches(":hover");
+// Never rebuild the page while the player is pressing, has just pressed, or has a control focused:
+// a click only counts if the element under mousedown is still there at mouseup.
+let ptrDown = false, ptrT = 0, lastMap = 0;
+document.addEventListener("pointerdown", () => { ptrDown = true; ptrT = performance.now(); }, true);
+["pointerup","pointercancel"].forEach(ev => document.addEventListener(ev, () => { ptrDown = false; ptrT = performance.now(); }, true));
+document.addEventListener("change", e => { if(e.target.tagName === "SELECT" && $("#view").contains(e.target)) setTimeout(() => e.target.blur(), 0); });
+const interacting = () => ptrDown || performance.now() - ptrT < 600;
 function refresh(force){
   if(!G) return;
   vitals();
+  if(!force && interacting()) return;
   const now = performance.now();
-  const ae = document.activeElement, typing = ae && $("#view").contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
-  if(force || ((dirty || now - lastRefresh > 900) && !typing)){
-    renderNav(); RENDER[VIEW](!!force); lastRefresh = now; dirty = false;
-  } else if(VIEW === "command") drawMap();
+  const ae = document.activeElement, typing = ae && $("#view").contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) && ae.type !== "checkbox" && ae.type !== "radio";
+  if(force || (now - lastRefresh > (dirty ? 500 : 1200) && !typing)){
+    renderNav(); RENDER[VIEW](!!force); lastRefresh = now; lastMap = now; dirty = false;
+  } else if(VIEW === "command" && now - lastMap > 250 && !hovering($("#map"))){ drawMap(); lastMap = now; }
 }
 
 /* ---------------- COMMAND ---------------- */
@@ -1069,11 +1082,11 @@ function vCommand(full){
       </div>
     </div>`;
   }
-  drawMap();
-  if(!hovering($("#queue"))) drawQueue();
+  if(full || !hovering($("#map"))) drawMap();
+  if(full || !hovering($("#queue"))) drawQueue();
   const dp = $("#dpanel");
   if(!hovering(dp) || full || dp.dataset.inc !== String(DSEL.inc)) drawDispatch();
-  if(!hovering($("#ops"))) drawOps();
+  if(full || !hovering($("#ops"))) drawOps();
 }
 function hashOff(id, k){ const s = Math.sin(id*12.9898 + k*78.233)*43758.5453; return (s - Math.floor(s)); }
 function drawMap(){
@@ -1417,7 +1430,7 @@ function drawDossier(){
 
 /* ---------------- UNITS ---------------- */
 function vUnits(full){
-  if(!full && hovering($("#utable"))) return;
+  if(!full && hovering($("#view"))) return;
   const list = G.units.filter(u => !u.gone).sort((a,b) => b.alive - a.alive || RANKS.indexOf(b.rank) - RANKS.indexOf(a.rank));
   const need = Math.ceil(free().length/30), esc_ = escorts();
   $("#view").innerHTML = `
@@ -1443,7 +1456,7 @@ function vUnits(full){
 
 /* ---------------- CELLS ---------------- */
 function vCells(full){
-  if(!full && hovering($("#cells"))) return;
+  if(!full && hovering($("#view"))) return;
   const D = living().filter(c => c.det);
   $("#view").innerHTML = `
     <div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and 1.5 L of water a day. Each day in a cell raises their fear and resentment.</p></div><span class="lbl">${D.length} of 10 occupied</span></div>
@@ -1512,7 +1525,7 @@ function vManual(full){
   $("#view").innerHTML = `<div class="manual">
     <div class="vhead"><div><h2>Field manual</h2><p>How the City 15 simulation works.</p></div></div>
     <div class="panel"><div class="panel-b">
-    <h3>Time</h3><p>At 1× one game hour passes every 2 seconds and a day takes 48 seconds; 8× runs a day in 6 seconds. Space pauses. Evaluations run at midnight.</p>
+    <h3>Time</h3><p>At 1× one game hour passes every 2 seconds and a day takes 48 seconds; 8× runs a day in 6 seconds. Space pauses. Auto-pause stops the clock whenever a severity 3 or 4 incident is reported and opens it in Command. Evaluations run at midnight.</p>
     <h3>Body model</h3><ul>
       <li>Energy need is the Mifflin–St Jeor basal rate, <code>10×kg + 6.25×cm − 5×age ± sex</code>, times an activity factor: 1.75 for factory and canal labour, down to 1.25 for the elderly and 1.2 in a cell.</li>
       <li>Weight changes by <code>(intake − need) ÷ 7,700 kcal</code> per kg each day. Below BMI 18.5 metabolism slows by up to 15%, which is why starvation is slow and then sudden.</li>
@@ -1571,12 +1584,13 @@ function showStart(){
 $("#begin").onclick = () => { newGame($("#diff").value); enter(); };
 function enter(){
   $("#start").hidden = true; $("#app").hidden = false;
+  $("#autopause").textContent = `Auto-pause: ${G.autoPause === false ? "off" : "on"}`;
   setSpeed(G.over ? 0 : 1); if(!location.hash) location.hash = "#command";
   route(); vitals();
 }
 setInterval(() => {
   if(!G || $("#app").hidden) return;
-  if(G.speed && !G.over){ const n = SPEEDS[G.speed]; for(let k=0;k<n && !G.over;k++) step(); }
+  if(G.speed && !G.over){ const n = SPEEDS[G.speed]; for(let k=0;k<n && !G.over && G.speed;k++) step(); }
   refresh(false);
 }, 100);
 window.__ow = {fast(days){ for(let k=0;k<days*1440 && !G.over;k++) step(); refresh(true); return snapshot(false); }, get G(){ return G; }};
