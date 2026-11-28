@@ -420,6 +420,7 @@ const IT = {
   theft:   {n:"Ration theft",code:"C15-06",sev:1,diff:1.2,threat:.2,exp:4,work:30},
   market:  {n:"Black-market trading",code:"C15-09",sev:1,diff:2,threat:.3,exp:6,work:40},
   graffiti:{n:"Lambda graffiti",code:"C15-07",sev:2,diff:1.2,threat:0,exp:8,work:45},
+  mental:{n:"Disturbance by mentally unfit",code:"10-103m",sev:2,diff:1,threat:.3,exp:4,work:30,medical:true},
   assembly:{n:"Unsanctioned assembly",code:"C15-04",sev:2,diff:3,threat:.5,exp:3,work:30},
   riot:    {n:"Civil disturbance",code:"AC",sev:4,diff:6,threat:2,exp:0,work:60,noWarn:true},
   collapse:{n:"Citizen collapsed",code:"MED",sev:2,diff:1,threat:0,exp:3,work:30,medical:true},
@@ -469,6 +470,7 @@ function tdee(c){
   const act = c.det ? 1.2 : JOBS[c.job].act;
   let e = bmr(c) * act; const b = bmi(c);
   if(b < 18.5) e *= 1 - Math.min(.15, (18.5-b)*.05);   // adaptive thermogenesis
+  if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }   // cold thermogenesis
   return e;
 }
 const waterNeed = c => 2.2 + (!c.det && JOBS[c.job].act >= 1.6 ? .6 : 0);
@@ -524,7 +526,7 @@ function injure(c, amt, kind="stunstick"){
   if(c.org) c.health = calcHealth(c);
 }
 function healParts(c, rate){
-  for(const k in c.parts){ const P = c.parts[k]; if(P.hp < 100){ const slow = P.wound && /fracture/i.test(P.wound) ? .5 : 1; P.hp = clamp(P.hp + rate*slow, 0, 100); if(P.hp >= 95) P.wound = null; } }
+  for(const k in c.parts){ const P = c.parts[k]; if(P.hp < 100 && !P.inf){ const slow = P.wound && /fracture/i.test(P.wound) ? .5 : 1; P.hp = clamp(P.hp + rate*slow, 0, 100); if(P.hp >= 95) P.wound = null; } }
   recomputeInjury(c);
 }
 // Body composition: Forbes partition. Share of weight change that is lean tissue = 10.4 / (10.4 + fat kg);
@@ -543,20 +545,286 @@ function updateOrgans(c){
   const sick = c.sick ? c.dis : null, sev = c.sev || 0;
   const starve = Math.max(0, 16.5 - b), fatLow = fatPct(c) < essentialFat(c)*1.3 ? 1 : 0;
   const fever = sick === "tb" ? sev*.5 : sick ? sev : 0;
-  approach(c,"heart", 100 - age*.6 - starve*12 - fatLow*15 - c.hyd*12 - (c.micro < 20 ? (20 - c.micro)*.8 : 0) - (c.fear > 70 ? (c.fear - 70)*.2 : 0) - fever*8);
-  approach(c,"brain", 100 - age*.5 - c.hyd*16 - Math.max(0, 15.5 - b)*10 - (100 - P.head.hp)*.6 - (c.micro < 15 ? 10 : 0) - (add ? 6 : 0) - fever*12 - Math.max(0, 5 - c.sleep)*3, .3, .08);
+  approach(c,"heart", 100 - age*.6 - starve*12 - fatLow*15 - c.hyd*12 - (nv(c,"b1") < 25 ? (25 - nv(c,"b1"))*1.4 : 0) - ((c.phos ?? 100) < 40 ? (40 - c.phos)*.8 : 0) - (nv(c,"iron") < 20 ? 6 : 0) - (c.fear > 70 ? (c.fear - 70)*.2 : 0) - fever*8);
+  approach(c,"brain", 100 - age*.5 - c.hyd*16 - Math.max(0, 15.5 - b)*10 - (100 - P.head.hp)*.6 - (nv(c,"b1") < 12 ? (12 - nv(c,"b1"))*2.5 : 0) - (nv(c,"b3") < 15 ? (15 - nv(c,"b3"))*1.5 : 0) - Math.max(0, 35 - (c.core ?? 37))*12 - (add ? 6 : 0) - fever*12 - Math.max(0, 5 - c.sleep)*3, .3, .08);
   if(sick === "tb") c.orgMax.lungs = Math.max(55, c.orgMax.lungs - sev*.6);
   approach(c,"lungs", Math.min(c.orgMax.lungs, 100 - age*.4 - (sick === "flu" ? sev*55 : 0) - (sick === "tb" ? 20 + sev*45 : 0) - (100 - P.torso.hp)*.3), .3, .06);
   approach(c,"liver", 100 - age*.3 - starve*7 - (add ? 8 : 0) - (sick === "dys" ? sev*12 : 0), .2, .12);
   if(c.hyd >= 2) c.orgMax.kidneys = Math.max(40, c.orgMax.kidneys - 2.5);
   approach(c,"kidneys", Math.min(c.orgMax.kidneys, 100 - age*.4 - c.hyd*28 - (sick === "dys" ? sev*15 : 0) - (100 - P.torso.hp)*.15), .35, .04);
-  approach(c,"gut", 100 - (sick === "dys" ? sev*65 : 0) - Math.max(0, 17.5 - b)*9 - (c.lastAte < 600 ? 10 : 0), .3, .1);
-  approach(c,"blood", 100 - (c.micro < 40 ? (40 - c.micro)*1.1 : 0) - c.injury*.35 - (sick === "tb" ? 12 : 0) - starve*5, .15, .05);
-  approach(c,"immune", 100 - age*.6 - Math.max(0, 18.5 - b)*8 - (c.micro < 45 ? (45 - c.micro)*.9 : 0) - Math.max(0, 6.5 - c.sleep)*5 - c.fear*.08 - E.grief*.06, .3, .08);
+  approach(c,"gut", 100 - (nv(c,"b3") < 20 ? (20 - nv(c,"b3"))*1.5 : 0) - (sick === "dys" ? sev*65 : 0) - Math.max(0, 17.5 - b)*9 - (c.lastAte < 600 ? 10 : 0), .3, .1);
+  approach(c,"blood", 100 - (nv(c,"iron") < 40 ? (40 - nv(c,"iron"))*1.2 : 0) - (nv(c,"vitc") < 15 ? 8 : 0) - c.injury*.35 - (sick === "tb" ? 12 : 0) - starve*5, .15, .05);
+  approach(c,"immune", 100 - age*.6 - Math.max(0, 18.5 - b)*8 - (c.micro < 45 ? (45 - c.micro)*.6 : 0) - (nv(c,"protein") < 40 ? (40 - nv(c,"protein"))*.6 : 0) - Math.max(0, 12 - indoorTemp(c))*.5 - Math.max(0, 6.5 - c.sleep)*5 - c.fear*.08 - E.grief*.06, .3, .08);
   const limbs = (P.lleg.hp + P.rleg.hp + P.larm.hp + P.rarm.hp)/4;
   c.org.muscle = clamp(c.lean/c.lean0*100 - age*.5 - (100 - limbs)*.4, 0, 100);
-  c.org.bones = clamp(c.org.bones - (c.micro < 30 ? .12 : 0) - (b < 16 ? .1 : 0) + (c.micro > 60 && b > 18.5 ? .03 : 0), 30, 100);
-  approach(c,"skin", 100 - (c.micro < 25 ? (25 - c.micro)*2 : 0) - c.hyd*8 - c.injury*.25 - starve*4, .3, .1);
+  c.org.bones = clamp(c.org.bones - (nv(c,"vitd") < 30 ? .15 : 0) - (b < 16 ? .1 : 0) + (nv(c,"vitd") > 55 && b > 18.5 ? .03 : 0), 30, 100);
+  approach(c,"skin", 100 - (nv(c,"vitc") < 25 ? (25 - nv(c,"vitc"))*1.8 : 0) - (nv(c,"b3") < 25 ? (25 - nv(c,"b3"))*1.5 : 0) - Math.max(0, 50 - (c.hyg ?? 60))*.2 - c.hyd*8 - c.injury*.25 - starve*4, .3, .1);
+}
+/* ---------------- deep health: nutrients, environment, chronic illness, diagnoses ---------------- */
+// Reserves 0–100. rate = points lost per day with zero intake, tuned to clinical timelines:
+// thiamine stores last ~2–3 weeks, vitamin C ~1–3 months, niacin ~2 months, iron and vitamin D several months.
+const NUTR = {
+  vitc:{n:"Vitamin C", rate:1.2}, b1:{n:"Thiamine (B1)", rate:2.0}, b3:{n:"Niacin (B3)", rate:.8},
+  iron:{n:"Iron & folate", rate:.35}, vitd:{n:"Vitamin D & calcium", rate:.4}, protein:{n:"Protein (albumin)", rate:1.5}
+};
+// Ration bar formulations. mic = share of the daily requirement supplied by 1,800 kcal of bars; prot = grams per 1,000 kcal.
+const FORMS = {
+  standard:{n:"Standard nutrient bar", cost:0, prot:40, mic:{vitc:.35, b1:.75, b3:.65, iron:.5, vitd:.2}, d:"The Combine standard. Low in vitamin C and vitamin D; deficiencies appear after several weeks."},
+  filler:{n:"Starch filler bar", cost:-.0015, prot:20, mic:{vitc:.05, b1:.25, b3:.3, iron:.25, vitd:0}, d:"Cheaper. Almost no vitamins and little protein: beriberi within about three weeks, then scurvy and pellagra."},
+  fortified:{n:"Fortified bar", cost:.001, prot:45, mic:{vitc:.9, b1:1, b3:1, iron:.9, vitd:.6}, d:"Near-complete micronutrients. Prevents most deficiency disease on its own."},
+  protein:{n:"Protein-enriched bar", cost:.002, prot:70, mic:{vitc:.4, b1:.7, b3:.8, iron:.8, vitd:.3}, d:"Protects muscle and prevents protein malnutrition and oedema. Vitamins still short."}
+};
+const HEAT = {off:{n:"Off", indoor:9, cost:0}, minimal:{n:"Minimal", indoor:14, cost:.3}, standard:{n:"Standard", indoor:19, cost:.9}};
+const CHRONIC = {
+  t1d:{n:"Type 1 diabetes", med:"Insulin", per:1, p:c => .012},
+  t2d:{n:"Type 2 diabetes", med:"Glucose-control tablets", per:3, p:c => c.age > 40 && bmi(c) > 23.5 ? .15 : .02},
+  htn:{n:"Hypertension", med:"Blood-pressure tablets", per:3, p:c => c.age > 40 ? .22 : .04},
+  asthma:{n:"Asthma", med:"Inhaler", per:5, p:c => .07},
+  epilepsy:{n:"Epilepsy", med:"Anticonvulsants", per:2, p:c => .012},
+  copd:{n:"COPD", med:"Bronchodilator", per:4, p:c => c.age > 50 ? .08 : 0},
+  cad:{n:"Coronary heart disease", med:"Nitrate tablets", per:3, p:c => c.age > 55 ? .1 : c.age > 45 ? .03 : 0}
+};
+const DX = {
+  scurvy:{n:"Scurvy", k:"phys", sx:["fatigue and aching legs","bleeding, swollen gums","bruising and old wounds reopening"]},
+  beriberi:{n:"Beriberi", k:"phys", sx:["numb, tingling feet","calf pain and weak legs","racing heart and swollen legs (wet beriberi)"]},
+  wernicke:{n:"Wernicke encephalopathy", k:"phys", sx:["confusion","unsteady gait","abnormal eye movements"]},
+  pellagra:{n:"Pellagra", k:"phys", sx:["cracked, darkened skin","diarrhoea","memory loss and confusion"]},
+  anaemia:{n:"Iron-deficiency anaemia", k:"phys", sx:["pallor and fatigue","breathless on the stairs","brittle, spoon-shaped nails"]},
+  osteomalacia:{n:"Osteomalacia", k:"phys", sx:["aching bones","weak thigh muscles","fractures from minor falls"]},
+  marasmus:{n:"Marasmus (severe wasting)", k:"phys", sx:["visible ribs, hollow temples","constantly cold","muscle wasting"]},
+  kwash:{n:"Protein malnutrition with oedema", k:"phys", sx:["swollen ankles","puffy face","fluid hiding weight loss"]},
+  refeeding:{n:"Refeeding syndrome", k:"phys", sx:["low phosphate","palpitations","fluid overload, heart strain"]},
+  hypothermia:{n:"Hypothermia", k:"phys", sx:["violent shivering","slurred speech, clumsiness","slow heart, drowsiness"]},
+  sepsis:{n:"Sepsis", k:"phys", sx:["fever and shaking chills","racing heart, low blood pressure","confusion, failing kidneys"]},
+  pneumonia:{n:"Pneumonia", k:"phys", sx:["wet cough","breathlessness","chest pain on breathing"]},
+  dka:{n:"Diabetic ketoacidosis", k:"phys", sx:["extreme thirst, frequent urination","deep, rapid breathing","drowsiness"]},
+  depression:{n:"Major depressive episode", k:"mind", sx:["low mood most of the day","no interest in anything","poor appetite, early waking"]},
+  anxiety:{n:"Anxiety disorder with panic attacks", k:"mind", sx:["constant worry","racing heart, tight chest","panic attacks"]},
+  ptsd:{n:"Post-traumatic stress disorder", k:"mind", sx:["nightmares","hypervigilance near Civil Protection","flashbacks"]},
+  starvation:{n:"Semi-starvation syndrome", k:"mind", sx:["preoccupied with food","irritable","apathetic and withdrawn"]},
+  helpless:{n:"Learned helplessness", k:"mind", sx:["passive","stopped trying to change anything","flat, automatic compliance"]},
+  insomnia:{n:"Chronic insomnia", k:"mind", sx:["cannot fall asleep","wakes before dawn","exhausted all day"]},
+  grief:{n:"Prolonged grief", k:"mind", sx:["intense longing","cannot accept the loss","emotional numbness"]},
+  psychosis:{n:"Brief psychotic episode", k:"mind", sx:["hallucinations","disorganised speech","paranoia"]}
+};
+const nv = (c, k) => c.nut ? c.nut[k] : (c.micro ?? 60);
+const indoorTemp = c => c && c.det ? 16 : (G && G.wx ? G.wx.indoor : 18);
+function updateWeather(keepOut){
+  const d = Math.floor(G.t/1440);
+  const out = keepOut && G.wx ? G.wx.out : Math.round((2 - d*.12 + gauss(0, 2.5))*10)/10;
+  G.wx = {out, indoor:Math.round((HEAT[G.policy.heat || "minimal"].indoor + Math.min(0, out)*.15)*10)/10};
+}
+function initHealth(c){
+  const base = c.micro ?? 64;
+  c.nut = {}; Object.keys(NUTR).forEach(k => c.nut[k] = clamp(gauss(base, 9), 20, 100));
+  c.chronic = {};
+  for(const [k,C] of Object.entries(CHRONIC)) if(chance(C.p(c))) c.chronic[k] = {since:c.arrived || 0, missed:0, due:Math.random()};
+  if(c.chronic.copd) c.orgMax.lungs = 78;
+  if(c.chronic.cad) c.org.heart = Math.min(c.org.heart, 80);
+  c.dx = {}; c.mc = {}; c.hyg = clamp(gauss(62, 10), 30, 95); c.phos = 100; c.core = 37; c.edema = 0; c.starveDays = 0; c.support = 0; c.mh = []; c.sleepLow = 0;
+  c.predisp = chance(.12);
+}
+function hist(c, x){ c.mh = c.mh || []; c.mh.push({t:G.t, x}); if(c.mh.length > 30) c.mh.shift(); }
+function setDx(c, k, sev){
+  const had = c.dx[k];
+  if(sev > 0){ if(!had){ c.dx[k] = {sev, since:G.t}; hist(c, `Diagnosed: ${DX[k].n}.`); } else had.sev = sev; }
+  else if(had){ delete c.dx[k]; hist(c, `Resolved: ${DX[k].n}.`); }
+}
+const amenorrhea = c => c.sex === "F" && c.age >= 15 && c.age <= 50 && (fatPct(c) < 17 || bmi(c) < 17.5 || (c.emo && c.emo.despair > 80));
+function updateNutrients(c){
+  const P = G.policy, F = FORMS[P.form || "standard"], R = c.ateR || 0, O = c.ateO || 0;
+  const menstruating = c.sex === "F" && c.age >= 15 && c.age <= 50 && !amenorrhea(c);
+  const bleeding = c.injury > 30 || (c.sick && (c.dis === "tb" || c.dis === "dys")) || !!c.dx.scurvy;
+  const outdoor = !c.det && (c.job === "canal" || c.job === "ration" || c.job === "sanit");
+  for(const [k,N] of Object.entries(NUTR)){
+    const f = k === "protein" ? (R/1000*F.prot + O/1000*25)/(.8*c.w) : R/1800*F.mic[k] + (P.supp && R > 0 ? 1 : 0) + O/1000*.3 + (k === "vitd" && outdoor ? .25 : 0);
+    let rate = N.rate;
+    if(k === "iron") rate *= (menstruating ? 1.7 : 1)*(bleeding ? 1.5 : 1);
+    if(k === "b1" && (c.dep || {}).moonshine > .3) rate *= 1.8;
+    if(k === "protein" && (c.sick || Object.values(c.parts).some(p => p.inf))) rate *= 1.4;
+    c.nut[k] = clamp(c.nut[k] + (f < 1 ? (f - 1)*rate : Math.min(f - 1, 1)*rate*.6), 0, 100);
+  }
+  c.micro = (c.nut.vitc + c.nut.b1 + c.nut.b3 + c.nut.iron + c.nut.vitd)/5;
+}
+function refeedCheck(c, prevI3, need){
+  c.starveDays = prevI3 < need*.5 ? (c.starveDays || 0) + 1 : Math.max(0, (c.starveDays || 0) - 1);
+  const starving = bmi(c) < 16 || c.starveDays >= 7;
+  if(starving && c.ate > 1200 && c.ate > prevI3*1.6){
+    c.phos = clamp((c.phos ?? 100) - Math.min(70, (c.ate/Math.max(300, prevI3) - 1)*35)*(c.treated ? .4 : 1), 0, 100);
+    if(c.phos < 45){ hist(c, `Refeeding syndrome: intake jumped from about ${n0(prevI3)} to ${n0(c.ate)} kcal after prolonged starvation.`); journal(c, "First full meal in weeks. Now my heart flutters and my ankles are swelling.", true); }
+  } else c.phos = clamp((c.phos ?? 100) + (c.treated ? 25 : 10), 0, 100);
+}
+function healthEvent(c, text, collapse=true){ hist(c, text); if(collapse && !c.det && c.alive && !c.inc) addInc("collapse", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid}: ${text}`}); }
+function dailyHealth(c){
+  const P = G.policy, b = bmi(c), ind = indoorTemp(c), E = c.emo;
+  c.hyg = clamp((c.hyg ?? 60) + (c.det ? -6 : ({open:8, restricted:1, shut:-8})[P.water]) - (c.sick && c.dis === "dys" ? 10 : 0) - (E.despair > 70 ? 4 : 0) - 2, 5, 95);
+  const cold = Math.max(0, 16 - ind)*(1 - Math.min(.6, fatPct(c)/40))*(c.age > 70 ? 1.4 : 1)*(b < 16 ? 1.5 : 1)*(c.hyd > 1 ? 1.2 : 1);
+  c.core = clamp(37 - cold*.18 - (nv(c,"b1") < 10 ? .3 : 0), 28, 37.2);
+  setDx(c, "hypothermia", c.core < 35.5 ? clamp((35.5 - c.core)/4, .1, 1) : 0);
+  c.edema = nv(c,"protein") < 30 && b >= 15.5 ? Math.round((30 - nv(c,"protein"))*.12*10)/10 : 0;
+  if(nv(c,"protein") < 30){ c.lean = Math.max(15, c.lean - (30 - nv(c,"protein"))*.004); c.w = c.fat + c.lean; }
+  setDx(c, "scurvy", nv(c,"vitc") < 22 ? clamp((22 - nv(c,"vitc"))/20, .1, 1) : 0);
+  setDx(c, "beriberi", nv(c,"b1") < 25 ? clamp((25 - nv(c,"b1"))/22, .1, 1) : 0);
+  setDx(c, "wernicke", nv(c,"b1") < 10 || (nv(c,"b1") < 18 && (c.dep || {}).moonshine > .5) ? clamp((14 - nv(c,"b1"))/12, .2, 1) : 0);
+  setDx(c, "pellagra", nv(c,"b3") < 22 ? clamp((22 - nv(c,"b3"))/20, .1, 1) : 0);
+  setDx(c, "anaemia", nv(c,"iron") < 30 || c.org.blood < 60 ? clamp(Math.max((30 - nv(c,"iron"))/28, (60 - c.org.blood)/50), .1, 1) : 0);
+  setDx(c, "osteomalacia", nv(c,"vitd") < 22 ? clamp((22 - nv(c,"vitd"))/20, .1, 1) : 0);
+  setDx(c, "marasmus", b < 16 ? clamp((16 - b)/3.5, .1, 1) : 0);
+  setDx(c, "kwash", c.edema > .3 ? clamp(c.edema/3, .1, 1) : 0);
+  setDx(c, "refeeding", (c.phos ?? 100) < 45 ? clamp((45 - c.phos)/40, .1, 1) : 0);
+  setDx(c, "pneumonia", c.sick && c.dis === "flu" && c.org.lungs < 60 ? clamp((60 - c.org.lungs)/40, .1, 1) : 0);
+  if(c.dx.scurvy) E.pain = clamp(E.pain + c.dx.scurvy.sev*12, 0, 100);
+  if(c.dx.osteomalacia) E.pain = clamp(E.pain + c.dx.osteomalacia.sev*10, 0, 100);
+  if(c.dx.beriberi) E.pain = clamp(E.pain + c.dx.beriberi.sev*6, 0, 100);
+  // wound infection and sepsis
+  let infected = 0;
+  for(const [k,Pt] of Object.entries(c.parts)){
+    if(Pt.inf){ infected++; Pt.infD = (Pt.infD || 0) + 1;
+      if(c.treated && chance(.55)){ Pt.inf = false; Pt.infD = 0; infected--; hist(c, `${PARTS[k].n} wound infection cleared with CMU antibiotics.`); } }
+    else if(Pt.wound && Pt.hp < 80 && chance(.05*(1.3 - c.hyg/100)*(1.6 - c.org.immune/100)*(c.treated ? .25 : 1)*(nv(c,"vitc") < 25 ? 1.8 : 1))){
+      Pt.inf = true; Pt.infD = 0; infected++; hist(c, `${PARTS[k].n} wound became infected (${Pt.wound.toLowerCase()}).`); }
+  }
+  const maxInfD = Math.max(0, ...Object.values(c.parts).map(Pt => Pt.inf ? Pt.infD : 0));
+  setDx(c, "sepsis", infected > 0 && maxInfD >= 3 && c.org.immune < 85 ? clamp((maxInfD - 2)/5*(1.3 - c.org.immune/100), .15, 1) : 0);
+  if(infected > 0){ E.pain = clamp(E.pain + 8*infected, 0, 100); c.org.immune -= 3*infected; }
+  if(c.dx.sepsis){ const v = c.dx.sepsis.sev; c.org.kidneys -= v*8; c.org.heart -= v*5; c.org.brain -= v*4; c.org.lungs -= v*3; }
+  if(c.dx.refeeding) c.org.heart -= c.dx.refeeding.sev*14;
+  if(c.dx.hypothermia){ c.org.heart -= c.dx.hypothermia.sev*10; c.org.brain -= c.dx.hypothermia.sev*6; }
+  for(const k of Object.keys(c.org)) c.org[k] = clamp(c.org[k], 0, 100);
+  chronicDay(c);
+}
+function chronicDay(c){
+  const ch = c.chronic || {}, b = bmi(c), stress = (c.fear + c.emo.pain + c.emo.hunger)/3, cold = Math.max(0, 16 - indoorTemp(c));
+  for(const [k,st] of Object.entries(ch)){
+    if(!c.alive) return;
+    const C = CHRONIC[k];
+    st.remit = (k === "t2d" && b < 23) || (k === "htn" && b < 18.5);
+    if(st.remit){ if(!st.remitNoted){ st.remitNoted = true; hist(c, k === "t2d" ? "Type 2 diabetes in remission after weight loss. Medication stopped." : "Blood pressure normalised by weight loss. Medication stopped."); } st.missed = 0; continue; }
+    st.due = (st.due || 0) + 1/C.per;
+    if(st.due >= 1){ if(G.med >= .5){ G.med -= .5; st.due -= 1; st.missed = 0; } else { st.missed++; if(st.missed === 1) hist(c, `No ${C.med.toLowerCase()} available: CMU stock exhausted.`); } }
+    const m = st.missed;
+    if(k === "t1d"){
+      setDx(c, "dka", m >= 2 ? clamp((m - 1)/3, .2, 1) : 0);
+      if(c.dx.dka){ c.hyd += .4*c.dx.dka.sev; c.org.kidneys = clamp(c.org.kidneys - 8*c.dx.dka.sev, 0, 100); c.org.brain = clamp(c.org.brain - 6*c.dx.dka.sev, 0, 100); if(c.dx.dka.sev > .5 && chance(.4)) healthEvent(c, "Collapsed with diabetic ketoacidosis after days without insulin."); }
+      if(!m && c.lastAte < 800 && chance(.2)){ c.org.brain = clamp(c.org.brain - 6, 0, 100); if(chance(.06)){ kill(c, "Hypoglycaemia (insulin with no food)", !c.det); return; } healthEvent(c, "Hypoglycaemia: took insulin with almost nothing to eat. Found confused and sweating."); }
+    } else if(k === "asthma"){
+      if(chance(.012*(1 + cold*.08)*(1 + stress/60)*(m ? 3 : 1)*(c.job === "factory" ? 1.3 : 1))){ c.org.lungs = clamp(c.org.lungs - 15, 0, 100); if(m && chance(.07)){ kill(c, "Fatal asthma attack (no inhaler)", !c.det); return; } healthEvent(c, `Asthma attack${m ? " with no inhaler" : ""}.`, !!m); }
+    } else if(k === "epilepsy"){
+      if(chance((m ? .15 : .02)*(c.sleep < 5 ? 2 : 1)*(nv(c,"b1") < 20 ? 1.5 : 1))){ c.org.brain = clamp(c.org.brain - 4, 0, 100); if(chance(.3)) injure(c, rnd(5,15), "work");
+        if(m && chance(.05)){ kill(c, "Status epilepticus (no anticonvulsants)", !c.det); return; } healthEvent(c, "Generalised seizure."); }
+    } else if(k === "cad"){
+      if(chance(.002*(1 + stress/40)*(1 + cold*.04)*(m ? 2 : 1)*(c.org.heart < 60 ? 2 : 1)*(c.dx.anaemia ? 1.5 : 1))){ c.org.heart = clamp(c.org.heart - 35, 0, 100); if(chance(.35)){ kill(c, "Myocardial infarction", !c.det); return; } healthEvent(c, "Heart attack. Survived with damage to the heart muscle."); }
+    } else if(k === "htn"){
+      if(m > 3 && chance(.0015*(1 + stress/40)*(c.age > 60 ? 2 : 1))){ c.org.brain = clamp(c.org.brain - 40, 0, 100); if(chance(.3)){ kill(c, "Stroke", !c.det); return; } healthEvent(c, "Stroke: weakness down one side and slurred speech."); }
+    } else if(k === "copd"){
+      c.orgMax.lungs = Math.min(c.orgMax.lungs, 78);
+      if(chance(.01*(1 + cold*.1)*(m ? 2.5 : 1))){ c.org.lungs = clamp(c.org.lungs - 12, 0, 100); healthEvent(c, "COPD flare-up: severe breathlessness.", !!m); }
+    } else if(k === "t2d" && m > 2){ c.org.kidneys = clamp(c.org.kidneys - .3, 0, 100); c.org.heart = clamp(c.org.heart - .15, 0, 100); }
+  }
+}
+function socialSupport(c){
+  let sum = 0;
+  for(const r of c.rel || []){ const x = byCid(r.cid); if(!x || !x.alive || x.gone) continue; sum += (r.t === "friend" ? .5 : 1)*(x.det ? .3 : x.dx && x.dx.depression ? .5 : 1); }
+  return clamp(sum, 0, 3);
+}
+function psychDx(c, E, T){
+  c.mc = c.mc || {}; c.dx = c.dx || {};
+  c.support = socialSupport(c);
+  const tick = (k, cond, onset, sevFn) => {
+    c.mc[k] = cond ? (c.mc[k] || 0) + 1 : Math.max(0, (c.mc[k] || 0) - (c.support > 1 ? 2 : 1));
+    if(c.mc[k] >= onset) setDx(c, k, clamp(sevFn(), .15, 1));
+    else if(c.mc[k] === 0) setDx(c, k, 0);
+  };
+  const loss = 1 - c.w/c.w0;
+  tick("depression", E.despair > 60 && E.hope < 35, c.predisp ? 9 : 14, () => (E.despair - 45)/50);
+  tick("anxiety", c.fear > 60, 10, () => (c.fear - 45)/50);
+  tick("ptsd", (c.trauma || 0) > 30, 7, () => ((c.trauma || 0) - 20)/60);
+  tick("helpless", c.fear > 55 && E.hope < 20 && E.despair > 50, 14, () => (E.despair - 40)/50);
+  tick("insomnia", c.sleep < 5, 7, () => (6 - c.sleep)/4);
+  tick("grief", E.grief > 65, 14, () => (E.grief - 50)/50);
+  setDx(c, "starvation", loss > .1 ? clamp((loss - .08)/.17, .15, 1) : 0);
+  c.sleepLow = c.sleep < 3.5 ? (c.sleepLow || 0) + 1 : 0;
+  const trigger = c.sleepLow >= 2 || ((c.trauma || 0) > 70 && c.sleep < 4) || (c.dx.pellagra && c.dx.pellagra.sev > .7) || (c.dx.wernicke && c.dx.wernicke.sev > .6);
+  if(trigger && !c.dx.psychosis && chance(.35)){
+    setDx(c, "psychosis", .6); c.dx.psychosis.days = rnd(3,7);
+    if(!c.det && !c.inc) addInc("mental", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is shouting at people who are not there in Block ${c.block}. Neighbours are frightened.`});
+  } else if(c.dx.psychosis){ c.dx.psychosis.days -= (c.prio || 0) > G.t ? 2 : 1; if(c.dx.psychosis.days <= 0) setDx(c, "psychosis", 0); }
+  const D = c.dx;
+  if(D.depression){ E.hope = clamp(E.hope - 2*D.depression.sev, 0, 100); E.fatigue = clamp(E.fatigue + 10*D.depression.sev, 0, 100); }
+  if(D.anxiety){ c.sleep = clamp(c.sleep - .8*D.anxiety.sev, 1, 9); if(chance(.15*D.anxiety.sev)){ hist(c, "Panic attack."); journal(c, "My heart hammered and I couldn't breathe. I was sure I was dying. Then it passed.", true); } }
+  if(D.ptsd){ c.sleep = clamp(c.sleep - 1.5*D.ptsd.sev, 1, 9); c.fear = clamp(c.fear + (cover(c.det ? "S1" : "S3") ? 4 : 1)*D.ptsd.sev, 0, 100); c.resent = clamp(c.resent + T.temper*2*D.ptsd.sev, 0, 100); }
+  if(D.starvation){ c.resent = clamp(c.resent + 1.5*D.starvation.sev, 0, 100); E.despair = clamp(E.despair + 1.5*D.starvation.sev, 0, 100); }
+  if(D.helpless) c.resent = clamp(c.resent - 2*D.helpless.sev, 0, 100);
+  if(D.insomnia) E.fatigue = clamp(E.fatigue + 8*D.insomnia.sev, 0, 100);
+  if(c.support > 1){ E.despair = clamp(E.despair - c.support*.8, 0, 100); E.hope = clamp(E.hope + c.support*.4, 0, 100); }
+  else if(!c.support) E.despair = clamp(E.despair + 1, 0, 100);
+}
+function glucoseOf(c, j){
+  let g = 88 - Math.max(0, 1 - c.lastAte/tdee(c))*25 - (bmi(c) < 16 ? 10 : 0) + j*6;
+  const t1 = c.chronic && c.chronic.t1d, t2 = c.chronic && c.chronic.t2d;
+  if(t1){ if(t1.missed >= 1) g = 220 + t1.missed*90; else if(c.lastAte < 800) g = 55 - (800 - c.lastAte)/40; }
+  if(t2 && !t2.remit) g += t2.missed > 2 ? 90 : 25;
+  return Math.round(clamp(g, 25, 600));
+}
+function cognition(c){
+  const E = c.emo, D = c.dx || {}, O = c.org, glu = glucoseOf(c, .5);
+  const base = O.brain*.6 + clamp(c.sleep/8, 0, 1)*25 + (glu < 65 ? -15 : 0) + 15;
+  return {
+    mem:clamp(base - (D.depression ? 12*D.depression.sev : 0) - (D.wernicke ? 30*D.wernicke.sev : 0) - (D.ptsd ? 8 : 0) - (nv(c,"b1") < 25 ? 8 : 0) - ((c.core ?? 37) < 35.5 ? 15 : 0), 0, 100),
+    att:clamp(base - E.hunger*.15 - E.pain*.15 - (D.anxiety ? 12 : 0) - (D.anaemia ? 8*D.anaemia.sev : 0) - Math.max(0, 6 - c.sleep)*6, 0, 100),
+    speed:clamp(base - (D.depression ? 15*D.depression.sev : 0) - (D.hypothermia ? 20 : 0) - (D.anaemia ? 10*D.anaemia.sev : 0) - (G.policy.add ? 8 : 0) - E.fatigue*.1, 0, 100),
+    exec:clamp(base - (D.starvation ? 15*D.starvation.sev : 0) - (D.psychosis ? 40 : 0) - (D.pellagra ? 25*D.pellagra.sev : 0) - E.despair*.08, 0, 100)
+  };
+}
+function prodHealth(c){
+  const D = c.dx || {}, ind = indoorTemp(c), cg = cognition(c), cav = (cg.mem + cg.att + cg.speed + cg.exec)/4;
+  return (D.depression ? 1 - .25*D.depression.sev : 1)*(D.anaemia ? 1 - .2*D.anaemia.sev : 1)*(D.beriberi ? 1 - .25*D.beriberi.sev : 1)*(D.helpless ? .88 : 1)*(D.osteomalacia ? 1 - .1*D.osteomalacia.sev : 1)*(1 - Math.max(0, 12 - ind)*.012)*(D.psychosis ? .2 : 1)*Math.min(1, .9 + .1*cav/75);
+}
+function healthDeaths(c, add){
+  const D = c.dx || {};
+  if(D.scurvy && nv(c,"vitc") < 4) add(.02, "Scurvy (internal haemorrhage)");
+  if(D.beriberi && nv(c,"b1") < 8) add(.04*D.beriberi.sev*(JOBS[c.job].act > 1.5 ? 1.5 : 1), "Wet beriberi (heart failure)");
+  if(D.wernicke && D.wernicke.sev > .7) add(.02, "Wernicke encephalopathy");
+  if(D.pellagra && nv(c,"b3") < 5) add(.015, "Pellagra");
+  if(D.hypothermia) add(c.core < 32 ? .3 : c.core < 33.5 ? .06 : c.core < 34.5 ? .01 : 0, "Hypothermia");
+  if(D.sepsis) add(.06*D.sepsis.sev*(c.treated ? .35 : 1), "Sepsis from an infected wound");
+  if(D.refeeding) add(.12*D.refeeding.sev*(c.treated ? .3 : 1), "Refeeding syndrome (cardiac arrhythmia)");
+  if(D.dka) add(.2*D.dka.sev*(c.treated ? .5 : 1), "Diabetic ketoacidosis");
+}
+const dxSymptoms = (k, sev) => DX[k].sx.slice(0, sev > .66 ? 3 : sev > .33 ? 2 : 1).join(", ");
+function healthAlerts(c){
+  const a = [], D = c.dx || {};
+  for(const [k,d] of Object.entries(D)) if(DX[k] && DX[k].k === "phys") a.push([d.sev > .55 ? "crit" : "warn", `${DX[k].n}: ${dxSymptoms(k, d.sev)}`]);
+  for(const [k,st] of Object.entries(c.chronic || {})) if(st.missed && !st.remit) a.push([st.missed > 2 ? "crit" : "warn", `${CHRONIC[k].n}: ${st.missed} day(s) without ${CHRONIC[k].med.toLowerCase()}`]);
+  for(const [k,Pt] of Object.entries(c.parts || {})) if(Pt.inf) a.push(["crit", `${PARTS[k].n}: infected wound, day ${(Pt.infD || 0) + 1}`]);
+  if(c.edema) a.push(["warn", `Oedema: about ${n1(c.edema)} kg of fluid is masking true weight loss`]);
+  return a;
+}
+function labs(c){
+  const j = n => Math.sin(+c.cid*1.37 + n*2.91 + Math.floor(G.t/1440)*.7)*.5;
+  const D = c.dx || {}, O = c.org, b = bmi(c), sick = c.sick ? c.dis : null, sev = c.sev || 0, female = c.sex === "F";
+  const inf = Object.values(c.parts || {}).some(p => p.inf), need = tdee(c), v = vitalSigns(c);
+  return [
+    ["Sodium", 140 + c.hyd*4 - (sick === "dys" ? 5*sev : 0) - (D.kwash ? 3 : 0) + j(1)*3, "mmol/L", 135, 145, 0],
+    ["Potassium", 4.2 - (sick === "dys" ? 1.2*sev : 0) - (D.refeeding ? .9*D.refeeding.sev : 0) - (b < 16 ? .3 : 0) + (O.kidneys < 40 ? 1 : 0) + (D.dka ? .8 : 0) + j(2)*.4, "mmol/L", 3.5, 5.1, 1],
+    ["Phosphate", .75 + (c.phos ?? 100)/100*.55 + j(3)*.1, "mmol/L", .8, 1.5, 2],
+    ["Glucose", glucoseOf(c, j(4) + .5)/18, "mmol/L", 3.9, 7.8, 1],
+    ["Ketones", (c.i3 < need*.6 ? 1 + (1 - c.i3/need)*3 : .2) + (D.dka ? 4 + 3*D.dka.sev : 0) + j(5)*.1, "mmol/L", 0, .6, 1],
+    ["Albumin", 22 + nv(c,"protein")*.2 - (inf || sick ? 4 : 0) + j(6)*2, "g/L", 35, 50, 0],
+    ["Creatinine", 75*(100/Math.max(12, O.kidneys))*Math.sqrt(c.lean/(female ? 42 : 55)) + c.hyd*15 + j(7)*6, "µmol/L", female ? 45 : 60, female ? 90 : 110, 0],
+    ["Urea", 5 + c.hyd*3 + (100 - O.kidneys)*.08 + (c.i3 < need*.6 ? 1.5 : 0) + j(8), "mmol/L", 2.5, 7.8, 1],
+    ["ALT (liver)", 22 + (100 - O.liver)*2.6 + j(9)*6, "U/L", 0, 45, 0],
+    ["Haemoglobin", v.hb, "g/dL", female ? 12 : 13, female ? 15.5 : 17, 1],
+    ["MCV (red cell size)", 90 - Math.max(0, 30 - nv(c,"iron"))*.7 + j(10)*3, "fL", 80, 100, 0],
+    ["Ferritin", nv(c,"iron")*(female ? 1.5 : 2.2) + (inf || sick ? 40 : 0) + j(11)*5, "µg/L", female ? 15 : 30, female ? 150 : 300, 0],
+    ["White cells", 6.5 + (sick && sick !== "flu" ? 4*sev : 0) - (sick === "flu" ? 1.5 : 0) + (inf ? 5 : 0) + (D.sepsis ? 8*D.sepsis.sev : 0) - (O.immune < 50 ? 2 : 0) - (b < 16 ? 1.5 : 0) + c.fear*.015 + j(12), "×10⁹/L", 4, 11, 1],
+    ["CRP (inflammation)", 3 + (sick ? 70*sev : 0) + (inf ? 60 : 0) + (D.sepsis ? 120*D.sepsis.sev : 0) + c.injury*.4 + Math.abs(j(13))*3, "mg/L", 0, 5, 0],
+    ["Cortisol (morning)", 300 + (c.fear + c.emo.pain + c.emo.hunger)*3 + (D.depression ? 120 : 0) + (b < 16 ? 150 : 0) + j(14)*40, "nmol/L", 140, 690, 0],
+    ["Vitamin C", nv(c,"vitc")*.75 + j(15)*3, "µmol/L", 23, 85, 0],
+    ["Thiamine", 40 + nv(c,"b1")*1.3 + j(16)*5, "nmol/L", 70, 180, 0],
+    ["Vitamin D", nv(c,"vitd")*1.05 + j(17)*4, "nmol/L", 50, 125, 0],
+    ["Core temperature", v.temp, "°C", 36.1, 37.5, 1]
+  ].map(([n,val,u,lo,hi,dp]) => { const x = Math.max(0, val); return {n, v:x, u, lo, hi, dp, flag:x < lo ? "L" : x > hi ? "H" : ""}; });
 }
 function calcHealth(c){
   if(!c.org) return 80;
@@ -567,11 +835,11 @@ function calcHealth(c){
 function vitalSigns(c){
   const b = bmi(c), O = c.org, E = c.emo, j = Math.sin(+c.cid + Math.floor(G.t/360))*.5 + .5;
   const fever = c.sick ? (c.dis === "tb" ? .5 + c.sev*.8 : .8 + c.sev*2.2) : 0;
-  const hr = 72 - Math.max(0, 17.5 - b)*6 + c.hyd*14 + fever*8 + c.fear*.15 + E.pain*.12 + (100 - O.blood)*.25 + (100 - O.heart)*.1 + j*6;
+  const hr = 72 - Math.max(0, 17.5 - b)*6 + c.hyd*14 + fever*8 + c.fear*.15 + E.pain*.12 + (100 - O.blood)*.25 + (100 - O.heart)*.1 + j*6 + (nv(c,"b1") < 20 ? 15 : 0) - Math.max(0, 36 - (c.core ?? 37))*8 + (c.dx && c.dx.anxiety ? 8 : 0) + (c.dx && c.dx.sepsis ? 25*c.dx.sepsis.sev : 0);
   const sys = 118 - Math.max(0, 17.5 - b)*5 - c.hyd*12 + c.fear*.12 + Math.max(0, c.age - 45)*.6 + j*6 - (O.heart < 40 ? (40 - O.heart)*.6 : 0);
-  return {hr:Math.round(hr), sys:Math.round(sys), dia:Math.round(sys*.64), temp:36.7 - Math.max(0, 16.5 - b)*.35 + fever + j*.2,
+  return {hr:Math.round(hr), sys:Math.round(sys), dia:Math.round(sys*.64), temp:36.7 - Math.max(0, 16.5 - b)*.35 + fever + j*.2 + ((c.core ?? 37) - 37) + (c.dx && c.dx.sepsis ? 1.8*c.dx.sepsis.sev : 0) + (Object.values(c.parts || {}).some(p => p.inf) ? .6 : 0),
     rr:Math.round(14 + (100 - O.lungs)*.12 + fever*2 + c.fear*.03), spo2:Math.round(clamp(98.5 - (100 - O.lungs)*.18 - (100 - O.blood)*.03, 70, 100)),
-    hb:(c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100), glu:Math.round(clamp(88 - Math.max(0, 1 - c.lastAte/tdee(c))*25 - (b < 16 ? 10 : 0) + j*6, 45, 130))};
+    hb:(c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100), glu:glucoseOf(c, j)};
 }
 // --- feelings ---
 function updatePsyche(c, A, r){
@@ -600,6 +868,7 @@ function updatePsyche(c, A, r){
     if(d > .25 && !recent){ E.pain = clamp(E.pain + d*18, 0, 100); c.fear = clamp(c.fear + d*8, 0, 100); E.despair = clamp(E.despair + d*6, 0, 100); c.sleep = clamp(c.sleep - d*2, 1, 9); E.fatigue = clamp(E.fatigue + d*12, 0, 100); }
     c.dep[k] = d*.88; if(c.dep[k] < .05) delete c.dep[k];
   }
+  if(c.nut) psychDx(c, E, T);
 }
 function mood(c){
   if(!c.emo) return ["Unknown","dim"];
@@ -673,12 +942,29 @@ const THOUGHTS = {
   flu:["Fever again. The walls move when I close my eyes.","Chills all night under two blankets. My chest rattles."],
   dys:["Up four times before dawn. I can barely stand.","Cramps all night. The water tastes wrong."],
   tb:["Coughing blood into a rag. I have told no one.","Night sweats again. The sheets are soaked through."],
+  scurvy:["My gums bleed when I eat. Old scars on my arm have opened again.","Bruises everywhere, and I don't remember being hit."],
+  beriberi:["My feet are numb. I stumbled on the stairwell twice today.","My heart races just climbing to my unit. My ankles are swollen."],
+  pellagra:["My skin is cracking and dark where the light hits it. My thoughts won't line up."],
+  anaemia:["Out of breath after one flight of stairs. Everyone says I look grey."],
+  cold:["Ice on the inside of the window again. I sleep in my jumpsuit and coat.","I can't stop shivering. My fingers won't work properly."],
+  starvation:["All anyone talks about is food. I read the ration label over and over.","I snapped at {rel} over nothing. I don't recognise myself."],
+  depression:["I didn't get up for the morning count. I couldn't see the point.","Food tastes of nothing. I gave half my ration away."],
+  ptsd:["I dreamt of the interrogation room again. I woke up screaming.","A unit walked past and I froze. I couldn't move my legs."],
+  anxiety:["Every knock on a door sounds like boots.","I check the lock five times before I can sleep."],
+  helpless:["Whatever I do, nothing changes. So I do what I'm told."],
+  psychosis:["They're listening through the walls. The scanners know what I'm thinking.","Voices in the ventilation all night."],
+  dka:["So thirsty. My breath smells strange. Where is the insulin?"],
+  infection:["The wound on my {part} is hot and swollen and it smells."],
   calm:["An ordinary day. Work, ration, curfew. I'm grateful for ordinary.","I traded a button for a pencil stub. I'm writing this with it.","{rel} and I shared the window tonight and said nothing. It was enough."]
 };
 function dailyThought(c){
   const E = c.emo;
   const cand = [["hunger",E.hunger],["thirst",E.thirst],["pain",E.pain],["fatigue",E.fatigue*.8],["fear",c.fear],["resent",c.resent*.9],["grief",c.lastLoss ? E.grief*1.1 : 0],["despair",E.despair*.9],["hope",E.hope > 60 ? E.hope*.8 : 0]];
   if(c.sick) cand.push([c.dis, 60 + c.sev*40]);
+  const DD = c.dx || {};
+  for(const k of ["scurvy","beriberi","pellagra","anaemia","starvation","depression","ptsd","anxiety","helpless","psychosis","dka"]) if(DD[k]) cand.push([k, 45 + DD[k].sev*45]);
+  if(Object.values(c.parts).some(p => p.inf)) cand.push(["infection", 72]);
+  if((c.core ?? 37) < 36.3 || indoorTemp(c) < 11) cand.push(["cold", 40 + (36.8 - (c.core ?? 37))*20]);
   cand.sort((a,b) => b[1] - a[1]);
   let k = cand[0][1] >= 35 ? cand[0][0] : "calm";
   const worst = Object.entries(c.parts).sort((a,b) => a[1].hp - b[1].hp)[0];
@@ -698,10 +984,19 @@ function bar(label, v, inv=false){
   return `<div class="bar"><span>${esc(label)}</span><span class="meter"><s style="width:${clamp(v,0,100)}%;background:${col}"></s></span><b class="mono">${Math.round(v)}</b></div>`;
 }
 function upgradeSave(d){
-  if(d.v >= 2) return d;
+  if(d.v >= 3) return d;
+  if(d.v < 2){
   d.citizens.forEach(c => { if(!c.org){ const inj = c.injury || 0; initBody(c); if(c.w0) c.lean0 = c.lean / clamp(c.w/c.w0, .7, 1.2); if(inj) injure(c, inj, "stunstick"); c.emo.pain = 0; c.health = calcHealth(c); } });
   buildRelations(d.citizens.filter(c => c.alive && !c.gone), false);
-  d.v = 2; return d;
+  d.v = 2; }
+  if(d.v < 3){
+    const prev = G; G = d;
+    d.policy.form = d.policy.form || "standard"; d.policy.heat = d.policy.heat || "minimal";
+    updateWeather();
+    d.citizens.forEach(c => { if(!c.nut && c.org) initHealth(c); });
+    G = prev; d.v = 3;
+  }
+  return d;
 }
 const living = () => G.citizens.filter(c => c.alive && !c.gone);
 const free = () => G.citizens.filter(c => c.alive && !c.gone && !c.det);
@@ -722,19 +1017,19 @@ function genCit(o={}){
     injury:0, health:80, alive:true, gone:false, det:false, cause:"", died:null, inc:null, ate:0, drank:0, i3:0, lastAte:0, missed:0,
     wh:[w], origin:o.origin || pick(ORIGINS), arrived:o.arrived ?? 0, viol:[], notes:[]};
   c.res = status === "ANTI-CITIZEN" ? chance(.55) : (resent > 30 && chance(.12));
-  initBody(c);
+  initBody(c); initHealth(c);
   c.i3 = tdee(c) * .85; c.health = calcHealth(c);
   return c;
 }
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:2, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
-    policy:{kcal:1800, water:"open", supp:false, add:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
+  G = {v:3, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
     today:null, deaths:[], over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
-  resetToday();
+  resetToday(); updateWeather();
   const pool = [...Array(30).fill("factory"),...Array(7).fill("canal"),...Array(7).fill("sanit"),...Array(6).fill("ration"),...Array(5).fill("cmu"),...Array(10).fill("none")];
   const cits = BLOCKS.flatMap(b => Array.from({length:6}, () => genCit({block:b})));
   cits.sort((a,b) => b.age - a.age);
@@ -909,6 +1204,9 @@ function resolveInc(i){
       msg = `#${i.cid} stabilised and transported to the CMU.`; break;
     case "body":
       msg = `Remains of #${i.cid} removed from Block ${i.block}.`; break;
+    case "mental":
+      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; if(tgt.dx && tgt.dx.psychosis) tgt.dx.psychosis.days = Math.min(tgt.dx.psychosis.days, 1); if(tgt.mh) hist(tgt, "Taken to the CMU during a psychotic episode and sedated."); }
+      msg = `#${i.cid} restrained and taken to the CMU psychiatric ward.`; break;
     case "ambush": {
       const att = i.hidden.map(byCid).filter(c => c && c.alive && !c.det);
       att.slice(0, rnd(1, Math.max(1,att.length))).forEach(c => { reveal(c); applyPosture(c, P, "243", i); });
@@ -941,6 +1239,7 @@ function expireInc(i){
     case "collapse": if(c && c.alive) kill(c, worstCondition(c)); break;
     case "body": seedDisease(i.block); blockFx(i.block, 0, 2); break;
     case "ambush": break;
+    case "mental": if(i.block) blockFx(i.block, 3, 1); break;
     case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
     case "xenian": { const v = free().filter(x => x.job === "canal"); const vic = v.length ? pick(v) : null;
       if(vic){ if(chance(.35)) kill(vic, "Xenian attack (headcrab)"); else { injure(vic, 45, "headcrab"); vic.notes.push({t:G.t, x:"Injured by a headcrab in the canals."}); } } break; }
@@ -1001,8 +1300,8 @@ function hourly(){
     let out = 0;
     free().forEach(c => { const J = JOBS[c.job]; if(!J.out || c.injury >= 60 || (c.sick && c.sev > .55)) return;
       const r = clamp(c.i3 / tdee(c), 0, 1);
-      out += J.out/10 * (c.health/100) * (.5 + .5*r) * (P.add ? .85 : 1) * (1 - c.resent/300) * (1 - Math.max(0, c.emo.fatigue - 45)/220) * (1 - Math.max(0, c.emo.despair - 40)/300) * (.7 + .3*c.org.muscle/100); });
-    out *= AL[G.alert].prod * (riotS4 ? .5 : 1) * (G.paFx.inspect > G.t ? .96 : 1);
+      out += J.out/10 * (c.health/100) * (.5 + .5*r) * (P.add ? .85 : 1) * (1 - c.resent/300) * (1 - Math.max(0, c.emo.fatigue - 45)/220) * (1 - Math.max(0, c.emo.despair - 40)/300) * (.7 + .3*c.org.muscle/100) * (c.nut ? prodHealth(c) : 1); });
+    out *= 1.07 * AL[G.alert].prod * (riotS4 ? .5 : 1) * (G.paFx.inspect > G.t ? .96 : 1);
     G.prodToday += out; G.credits += out*5;
   }
   if(P.times.includes(hr)) distribute();
@@ -1065,9 +1364,9 @@ function distribute(){
   for(const c of order){
     const k = P.kcal * (P.tier[c.status] ?? 1) / n * (broke ? .5 : 1);
     if(served >= cap || k <= 0){ c.missed++; G.today.missed++; continue; }
-    c.ate += k; c.drank += .5; kcal += k; served++;
+    c.ate += k; c.ateR = (c.ateR || 0) + k; c.drank += .5; kcal += k; served++;
   }
-  const cost = kcal*KCAL_PRICE + served*.5*.4;
+  const cost = kcal*(KCAL_PRICE + FORMS[P.form || "standard"].cost) + served*.5*.4;
   G.credits -= cost; G.today.kcal += kcal; G.today.rationCost += cost; G.today.served += served;
   if(served < F.length) logLine("OVERWATCH", `Ration distribution short: ${F.length - served} citizens received nothing. ${workers} ration workers on shift.`, "x");
   if(esc < need && chance(clamp(G.hunger*1.4 + G.avgRes/200, 0, .9) * (1 - esc/need))){
@@ -1089,10 +1388,11 @@ function computeStability(){
 function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
   const F = free(), L = living();
+  updateWeather();
   // detainees eat prison rations
-  L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.drank += c.noWater ? 0 : 1.5; c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
+  L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : 700); c.drank += c.noWater ? 0 : 1.5; c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
   // black market food
-  F.forEach(c => { if(G.bm > 0) c.ate += G.bm/100 * 350 * Math.random() * (c.status === "LOYALIST" ? .3 : 1); });
+  F.forEach(c => { if(G.bm > 0){ const k = G.bm/100 * 350 * Math.random() * (c.status === "LOYALIST" ? .3 : 1); c.ate += k; c.ateO = (c.ateO || 0) + k; } });
   // tap water
   const tap = {open:1, restricted:.55, shut:0}[P.water];
   L.forEach(c => { if(!c.det) c.drank += waterNeed(c) * tap; });
@@ -1112,7 +1412,8 @@ function daily(){
       if(c.immune[d] && c.immune[d] > day) continue;
       const Ib = g.filter(x => x.sick && x.dis === d).length;
       let lam = DIS[d].beta*(Ib/g.length + .12*cityI[d]/L.length) * sus;
-      if(d === "dys") lam *= wr*sf;
+      if(d === "dys") lam *= wr*sf*(1 + Math.max(0, 50 - (c.hyg ?? 60))/50);
+      else lam *= 1 + Math.max(0, 16 - indoorTemp(c))*.04;
       let spont = d === "flu" ? .002 : d === "dys" ? .0015*wr*sf : .0003*(bmi(c) < 17 ? 3 : 1);
       if(chance(1 - Math.exp(-lam) + spont)){ infect(c, d); break; }
     }
@@ -1120,23 +1421,29 @@ function daily(){
   // per-citizen physiology
   L.forEach(c => {
     const need = tdee(c);
+    if(c.dx && c.dx.depression){ const f = 1 - .2*c.dx.depression.sev; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
+    if(c.habit === "shares rations with neighbours" && c.ate > 900){ c.ate *= .92; c.ateR = (c.ateR || 0)*.92; }
+    const prevI3 = c.i3;
     c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
+    if(c.nut) refeedCheck(c, prevI3, need);
     updateBody(c, c.ate, need);
     const wn = waterNeed(c), ratio = c.drank/wn;
     if(ratio < .35) c.hyd += 1; else if(ratio < .6) c.hyd += .5; else if(ratio < .85) c.hyd += .2; else c.hyd = Math.max(0, c.hyd - 1);
     c.lastDrank = c.drank;
-    c.micro = clamp(c.micro + (P.supp ? 4 : c.ate < 1400 ? -2.5 : c.ate < 2000 ? -1.2 : -.4), 0, 100);
+    if(c.nut) updateNutrients(c); else c.micro = clamp(c.micro + (P.supp ? 4 : c.ate < 1400 ? -2.5 : c.ate < 2000 ? -1.2 : -.4), 0, 100);
     if(c.sick){
       c.sickDay++;
       c.sev = clamp(c.sev + (c.treated ? -.08 : (bmi(c) < 17 || c.micro < 30 ? .05 : -.02)), .1, 1);
       if(c.dis === "dys") c.hyd += c.treated ? .1 : .3;
       if(c.sickDay >= DIS[c.dis].dur*(c.treated ? .7 : 1)){ c.sick = false; c.immune[c.dis] = day + 30; c.sev = 0; }
     }
-    healParts(c, (c.treated ? 10 : 3) * (.4 + .6*Math.min(1, c.i3/need)) * (c.micro < 30 ? .5 : 1));
+    healParts(c, (c.treated ? 10 : 3) * (.4 + .6*Math.min(1, c.i3/need)) * (nv(c,"vitc") < 25 ? .4 : c.micro < 30 ? .6 : 1) * (nv(c,"protein") < 30 ? .6 : 1));
     updateOrgans(c);
+    if(c.nut) dailyHealth(c);
+    if(!c.alive) return;
     c.health = calcHealth(c);
     c.wh.push(Math.round(c.w*10)/10); if(c.wh.length > 90) c.wh.shift();
-    c.ate = 0; c.drank = 0;
+    c.ate = 0; c.drank = 0; c.ateR = 0; c.ateO = 0;
   });
   // mortality
   L.forEach(c => {
@@ -1153,6 +1460,7 @@ function daily(){
     add(O.lungs < 15 ? .3 : O.lungs < 28 ? .05 : 0, c.dis === "tb" ? "Respiratory failure (tuberculosis)" : "Respiratory failure (pneumonia)");
     add(O.brain < 15 ? .25 : 0, c.parts.head.hp < 40 ? "Traumatic brain injury" : "Cerebral failure");
     add(O.blood < 15 ? .2 : 0, "Severe anaemia");
+    if(c.nut) healthDeaths(c, add);
     if(chance(p)) kill(c, cause, !c.det);
   });
   // social dynamics
@@ -1187,11 +1495,12 @@ function daily(){
     production: G.prodToday*5,
     upkeep: -units.reduce((s,u) => s + (u.rank === "OTA" ? 120 : 25), 0),
     water: -L.length*({open:1,restricted:.4,shut:0}[P.water]),
+    heating: -L.length*HEAT[P.heat || "minimal"].cost,
     supplements: P.supp ? -L.length*3 : 0,
     additive: P.add ? -L.length*1 : 0,
     rations: -G.today.rationCost
   };
-  G.credits += ledger.allocation + ledger.upkeep + ledger.water + ledger.supplements + ledger.additive;
+  G.credits += ledger.allocation + ledger.upkeep + ledger.water + ledger.heating + ledger.supplements + ledger.additive;
   // Overwatch evaluation
   const qr = G.prodToday / G.quota, why = [];
   let dc = 0;
@@ -1278,7 +1587,7 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 
 /* ---------------- persistence ---------------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
-function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && (d.v === 1 || d.v === 2)) return upgradeSave(d); } }catch(e){} return null; }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 3) return upgradeSave(d); } }catch(e){} return null; }
 
 /* =====================================================================
    UI
@@ -1312,7 +1621,7 @@ function vitals(){
     v("Population", L, L/0.9, "var(--fg)", `${living().filter(c=>c.det).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
   const day = Math.floor(G.t/1440) + 1;
   $("#clk").textContent = fmtT(G.t);
-  $("#clk2").textContent = G.commended ? `TERM DAY ${day} · EXTENDED SERVICE` : `TERM DAY ${day} OF ${TERM}`;
+  $("#clk2").textContent = (G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${G.wx.out > 0 ? "+" : ""}${n1(G.wx.out)} °C` : "");
   const p = $("#alertpill"); p.className = "alert al-" + G.alert; $("span", p).textContent = AL[G.alert].n;
   if(pinned && G.t < pinned.until){ $("#tick").textContent = pinned.x; $("#tick").className = pinned.hot ? "hot" : ""; }
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
@@ -1527,6 +1836,17 @@ function vCity(){
       <div class="panel"><div class="panel-h"><span class="lbl">Nutritional status (BMI)</span></div><div class="panel-b">${dist(bands)}</div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Health condition</span></div><div class="panel-b">${dist(hb)}</div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Disease</span></div><div class="panel-b"><div class="cond">${sickBy.map(([n,k]) => `<div><span>${esc(n)}</span><span class="mono">${k} case${k===1?"":"s"}</span></div>`).join("")}<div><span>Sanitation</span><span class="mono">${free().filter(c=>c.job==="sanit").length} workers · risk ×${n1(sanitFactor())}</span></div></div></div></div>
+      ${(() => { const Lh = L.filter(c => c.nut); if(!Lh.length) return "";
+        const rows = Object.entries(DX).map(([k,X]) => [X, Lh.filter(c => c.dx[k]).length]).filter(r => r[1]);
+        const chronicN = Lh.filter(c => Object.keys(c.chronic).length).length, missing = Lh.filter(c => Object.values(c.chronic).some(s => s.missed && !s.remit)).length;
+        const demand = Lh.reduce((s,c) => s + Object.entries(c.chronic).reduce((a,[k,v]) => a + (v.remit ? 0 : .5/CHRONIC[k].per), 0), 0);
+        const avgN = k => Lh.reduce((s,c) => s + c.nut[k], 0)/Lh.length;
+        return `<div class="panel"><div class="panel-h"><span class="lbl">Public health</span><span class="mono dim">${G.wx ? `outdoor ${n1(G.wx.out)} °C · homes ${n1(G.wx.indoor)} °C` : ""}</span></div><div class="panel-b">
+          <div class="cond">${rows.length ? rows.map(([X,n]) => `<div><span class="${X.k === "mind" ? "" : "warn"}">${esc(X.n)}</span><span class="mono">${n} case${n === 1 ? "" : "s"}</span></div>`).join("") : `<div><span>Diagnoses</span><span class="ok">None in the population</span></div>`}
+            <div><span>Chronic patients</span><span class="mono ${missing ? "crit" : ""}">${chronicN}${missing ? ` · ${missing} without medication` : ""} · ${n1(demand)} supplies/day</span></div>
+            <div><span>Average hygiene</span><span class="mono">${Math.round(Lh.reduce((s,c) => s + c.hyg, 0)/Lh.length)} / 100</span></div></div>
+          <div><span class="lbl">Average nutrient reserves</span><div class="bars" style="margin-top:8px">${Object.entries(NUTR).map(([k,N]) => bar(N.n, avgN(k))).join("")}</div></div>
+        </div></div>`; })()}
       <div class="panel"><div class="panel-h"><span class="lbl">Population mood</span><span class="mono dim">avg sleep ${n1(avg(F, c => c.sleep))} h</span></div><div class="panel-b"><div class="bars">${moodBars(F)}</div></div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
     </div>
@@ -1547,11 +1867,11 @@ function vCity(){
 function projection(P){
   const F = free(); if(!F.length) return null;
   let cost = 0, gap = 0, wk = 0, und = 0;
-  F.forEach(c => { const k = P.kcal*(P.tier[c.status] ?? 1); cost += k*KCAL_PRICE; const need = tdee(c); gap += k/need; const d = (k + G.bm/100*175 - need)*7/7700; wk += d;
+  F.forEach(c => { const k = P.kcal*(P.tier[c.status] ?? 1); cost += k*(KCAL_PRICE + FORMS[P.form || "standard"].cost); const need = tdee(c); gap += k/need; const d = (k + G.bm/100*175 - need)*7/7700; wk += d;
     const target = 18.5*(c.h/100)**2; if(d < 0 && c.w > target) und += 0; });
   const avgNeed = F.reduce((s,c) => s + tdee(c), 0)/F.length;
   const L = living().length;
-  const extra = L*({open:1,restricted:.4,shut:0}[P.water]) + (P.supp ? L*3 : 0) + (P.add ? L : 0);
+  const extra = L*({open:1,restricted:.4,shut:0}[P.water]) + (P.supp ? L*3 : 0) + (P.add ? L : 0) + L*HEAT[P.heat || "minimal"].cost;
   // days until the average citizen becomes underweight
   const avgW = F.reduce((s,c) => s + c.w, 0)/F.length, avgH = F.reduce((s,c) => s + c.h, 0)/F.length;
   const target = 18.5*(avgH/100)**2, perDay = wk/F.length/7;
@@ -1574,6 +1894,10 @@ function vRations(full){
           <div class="f"><span class="lbl">Distributions per day</span><div class="seg">${[[[12],"1 · 12:00"],[[8,18],"2 · 08 & 18"],[[7,13,19],"3 · 07, 13, 19"]].map(([t,l]) => `<label><input type="radio" name="times" value="${t.join(",")}" ${P.times.join(",")===t.join(",")?"checked":""}>${l}</label>`).join("")}</div>
             <p class="dim" style="font-size:12px">More distributions mean more chances for trouble at the terminal. Each needs ration escorts at the Trainstation.</p></div>
           <div class="f"><span class="lbl">Tap water to residential blocks</span><div class="seg">${[["open","Open"],["restricted","Restricted"],["shut","Shut off"]].map(([v,l]) => `<label><input type="radio" name="water" value="${v}" ${P.water===v?"checked":""}>${l}</label>`).join("")}</div></div>
+          <div class="f"><label class="lbl" for="form">Ration bar formulation</label><select class="inp" id="form">${Object.entries(FORMS).map(([k,F]) => `<option value="${k}"${(P.form || "standard") === k ? " selected" : ""}>${F.n} (${F.cost > 0 ? "+" : ""}${n1(F.cost*1800)} cr per citizen-day)</option>`).join("")}</select>
+            <p class="dim" style="font-size:12px" id="formd"></p></div>
+          <div class="f"><span class="lbl">Block heating</span><div class="seg">${Object.entries(HEAT).map(([k,H]) => `<label><input type="radio" name="heat" value="${k}" ${(P.heat || "minimal") === k ? "checked" : ""}>${H.n} · ${H.indoor} °C</label>`).join("")}</div>
+            <p class="dim" style="font-size:12px">Cold homes raise energy needs, weaken immunity and spread respiratory infection. Thin and elderly citizens develop hypothermia.</p></div>
           <div class="f"><span class="lbl">Additives</span>
             <label class="chk"><input type="checkbox" id="supp" ${P.supp?"checked":""}> <span>Micronutrient supplement in ration bars <span class="dim">(3 cr per citizen per day)</span></span></label>
             <label class="chk"><input type="checkbox" id="add" ${P.add?"checked":""}> <span>Pacification additive in the water supply <span class="dim">(1 cr per citizen per day: resentment growth halved, productivity −15%)</span></span></label></div>
@@ -1585,7 +1909,7 @@ function vRations(full){
         <div class="panel"><div class="panel-h"><span class="lbl">Projection</span></div><div class="panel-b" id="proj"></div></div>
         <div class="panel"><div class="panel-h"><span class="lbl">Medical supplies</span><span class="mono" id="medv"></span></div><div class="panel-b">
           <p class="dim">The CMU treats one patient per supply per day. Treatment cuts disease mortality by 70%, shortens illness by 30% and heals injuries faster.</p>
-          <div class="row"><button class="btn" data-med="10">Order 10 · 130 cr</button><button class="btn" data-med="30">Order 30 · 360 cr</button></div></div></div>
+          <div class="row"><button class="btn" data-med="10">Order 10 · 110 cr</button><button class="btn" data-med="30">Order 30 · 300 cr</button></div></div></div>
       </div>
     </div>`;
     const f = $("#rform");
@@ -1594,13 +1918,27 @@ function vRations(full){
       const w = $("[name=water]:checked").value;
       if(w !== P.water){ P.water = w; logLine("DISPATCH", `Tap water policy: ${w}.`); }
       P.supp = $("#supp").checked; P.add = $("#add").checked;
+      P.form = $("#form").value; const ht = $("[name=heat]:checked").value; if(ht !== P.heat){ P.heat = ht; updateWeather(true); logLine("DISPATCH", `Block heating set to ${HEAT[ht].n.toLowerCase()}.`); }
       STATUSES.forEach(s => P.tier[s] = +$("#t-"+s).value);
       drawProj(); save();
     };
     f.addEventListener("input", apply); f.addEventListener("change", apply);
-    $$("[data-med]").forEach(b => b.onclick = () => { const n = +b.dataset.med, cost = n === 10 ? 130 : 360; if(G.credits < cost){ toast("Not enough credits for this order.", true); return; } G.credits -= cost; G.med += n; logLine("DISPATCH", `Ordered ${n} medical supplies.`); drawProj(); vitals(); });
+    $$("[data-med]").forEach(b => b.onclick = () => { const n = +b.dataset.med, cost = n === 10 ? 110 : 300; if(G.credits < cost){ toast("Not enough credits for this order.", true); return; } G.credits -= cost; G.med += n; logLine("DISPATCH", `Ordered ${n} medical supplies.`); drawProj(); vitals(); });
   }
   drawProj();
+}
+function deficiencyEta(P){
+  const F = free().filter(c => c.nut); if(!F.length) return "";
+  const Fm = FORMS[P.form || "standard"], disease = {vitc:"Scurvy", b1:"Beriberi", b3:"Pellagra", iron:"Anaemia", vitd:"Osteomalacia", protein:"Protein malnutrition"}, thr = {vitc:22, b1:25, b3:22, iron:30, vitd:22, protein:30};
+  const fd = $("#formd"); if(fd) fd.textContent = Fm.d;
+  const meds = F.reduce((s,c) => s + Object.entries(c.chronic).reduce((a,[k,v]) => a + (v.remit ? 0 : .5/CHRONIC[k].per), 0), 0);
+  return `<div><span class="dim" style="font-size:12px">Deficiency disease for the average citizen at this ration. The most depleted show signs sooner.</span><b></b></div>` + Object.entries(NUTR).map(([k,N]) => {
+    const avg = F.reduce((s,c) => s + c.nut[k], 0)/F.length, w = F.reduce((s,c) => s + c.w, 0)/F.length;
+    const f = k === "protein" ? (P.kcal/1000*Fm.prot)/(.8*w) : P.kcal/1800*Fm.mic[k] + (P.supp && P.kcal > 0 ? 1 : 0);
+    const per = f < 1 ? (1 - f)*N.rate*(k === "iron" ? 1.2 : 1) : 0;
+    const days = per > 0 ? Math.max(0, (avg - thr[k])/per) : null;
+    return `<div><span>${disease[k]} · ${N.n}</span><b class="${days !== null && days < 15 ? "crit" : days !== null && days < 40 ? "warn" : ""}">${days === null ? "Prevented" : days < 1 ? "Now" : `~${Math.round(days)} days`}</b></div>`;
+  }).join("") + `<div><span>Chronic medication demand</span><b>${n1(meds)} supplies/day</b></div><div><span>Heating cost per day</span><b>${n0(living().length*HEAT[P.heat || "minimal"].cost)} cr</b></div>`;
 }
 function drawProj(){
   const P = G.policy, pr = projection(P); const box = $("#proj"); if(!box || !pr) return;
@@ -1622,6 +1960,7 @@ function drawProj(){
       <div><span>Total supply cost per day</span><b>${n0(pr.total)} cr</b></div>
       <div><span>Yesterday's production income</span><b>${G.reports[0] ? n0(G.reports[0].ledger.production + G.reports[0].ledger.allocation) : "—"} cr</b></div>
       <div><span>Average citizen underweight in</span><b>${pr.days === null ? "Not on this ration" : pr.days < 1 ? "Already" : `~${Math.round(pr.days)} days`}</b></div>
+      ${deficiencyEta(P)}
       <div><span>Ration staff capacity</span><b>${free().filter(c=>c.job==="ration").length*15 + escorts()*6} of ${free().length} citizens</b></div>
     </div>`;
 }
@@ -1643,7 +1982,7 @@ function vCitizens(full){
     <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15. Each file holds a full medical scan, vital signs, feelings, personality, family and an inferred inner monologue.</p></div></div>
     <div class="row" style="margin-bottom:12px">
       <input class="inp mono" id="cq" placeholder="CID, name, block…" style="max-width:280px" value="${esc(CQ.q)}" aria-label="Search citizens">
-      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
+      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
     </div>
     <div class="cgrid"><div class="tbl-wrap clist" id="clist"></div><div class="panel" id="dossier"></div></div>`;
     $("#cq").oninput = e => { CQ.q = e.target.value; drawCList(); };
@@ -1655,7 +1994,8 @@ function vCitizens(full){
 function drawCList(){
   const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
   const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
-    det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone}[CQ.f];
+    det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone,
+    phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), chronic:c=>c.alive&&!c.gone&&Object.keys(c.chronic||{}).length>0}[CQ.f];
   const rows = G.citizens.filter(c => fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
   $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Mood</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
     <td class="id">#${c.cid}</td><td>${esc(c.name)}${c.sick?` <span class="chip hot" title="${esc(DIS[c.dis].n)}">sick</span>`:""}${c.det?` <span class="chip">cell</span>`:""}${c.revealed?` <span class="chip hot">AC</span>`:""}</td>
@@ -1744,7 +2084,7 @@ function vitalsHtml(c){
     ${item("Respiration", v.rr, "breaths/min", v.rr > 20 || v.rr < 10)}
     ${item("SpO₂", v.spo2, "%", v.spo2 < 94)}
     ${item("Haemoglobin", v.hb.toFixed(1), "g/dL", v.hb < (c.sex === "M" ? 13 : 12))}
-    ${item("Blood glucose", v.glu, "mg/dL", v.glu < 70)}
+    ${item("Blood glucose", v.glu, "mg/dL", v.glu < 70 || v.glu > 180)}
     ${item("Sleep", n1(c.sleep), "hours last night", c.sleep < 6)}
   </div>`;
 }
@@ -1755,7 +2095,7 @@ function clinicalAlerts(c){
   if(c.sick) a.push(["crit", `${DIS[c.dis].n}, day ${c.sickDay + 1}, ${c.treated ? "under CMU treatment" : "untreated"}`]);
   if(c.hyd >= .5) a.push([c.hyd >= 1.5 ? "crit" : "warn", `Dehydration: ${n1(c.hyd)} days of water deficit`]);
   if(fatPct(c) < essentialFat(c)*1.3) a.push(["crit", `Body fat ${n1(fatPct(c))}%: reserves exhausted, the body is consuming muscle and organ tissue`]);
-  if(c.micro < 30) a.push(["warn", `Micronutrient reserve ${Math.round(c.micro)}: deficiency signs`]);
+  if(c.nut) a.push(...healthAlerts(c)); else if(c.micro < 30) a.push(["warn", `Micronutrient reserve ${Math.round(c.micro)}: deficiency signs`]);
   for(const [k,d] of Object.entries(c.dep || {})) if(d > .25 && SUBST[k]) a.push([d > .8 ? "crit" : "warn", `Dependence on ${SUBST[k].n} (${n1(d)}): withdrawal brings pain, anxiety and insomnia`]);
   if((c.trauma || 0) > 15) a.push([c.trauma > 50 ? "crit" : "warn", `Psychological trauma from custody (${Math.round(c.trauma)}): nightmares, hypervigilance, startle response`]);
   return a;
@@ -1765,6 +2105,25 @@ function alertsHtml(c){
   return a.length ? `<div class="alerts">${a.map(([k,t]) => `<div><i style="background:var(--${k})"></i><span>${esc(t)}</span></div>`).join("")}</div>` : `<p class="ok" style="font-size:13px">No acute findings.</p>`;
 }
 function relStatus(x){ if(!x) return ["Unknown","dim"]; if(!x.alive) return ["Deceased","crit"]; if(x.gone) return [/Escaped/.test(x.cause) ? "Escaped" : "Relocated", "dim"]; if(x.det) return ["Detained","warn"]; return [mood(x)[0], mood(x)[1]]; }
+function dxList(c, kind){
+  const D = Object.entries(c.dx || {}).filter(([k]) => DX[k] && (!kind || DX[k].k === kind));
+  return D.length ? `<div class="cond">${D.map(([k,d]) => `<div><span class="${d.sev > .55 ? "crit" : "warn"}">${esc(DX[k].n)}</span><span>${esc(dxSymptoms(k, d.sev))}<br><span class="dim" style="font-size:12px">Since ${fmtT(d.since)} · severity ${Math.round(d.sev*100)}%</span></span></div>`).join("")}</div>` : `<p class="dim" style="font-size:13px">None.</p>`;
+}
+function dxChips(c){
+  const D = Object.entries(c.dx || {}).filter(([k]) => DX[k]);
+  return D.length ? `<div class="row" style="gap:6px">${D.map(([k,d]) => `<span class="chip${d.sev > .55 ? " hot" : ""}" title="${esc(dxSymptoms(k, d.sev))}">${esc(DX[k].n)}</span>`).join("")}</div>` : `<p class="dim" style="font-size:13px">No diagnoses.</p>`;
+}
+function labsHtml(c){
+  return `<div class="tbl-wrap"><table class="otab"><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${labs(c).map(l => `<tr><td>${esc(l.n)}</td><td class="num ${l.flag ? "crit" : ""}">${l.v.toFixed(l.dp)}</td><td class="dim">${esc(l.u)}</td><td class="dim mono" style="white-space:nowrap">${l.lo}–${l.hi}</td><td class="${l.flag ? "crit" : ""} mono">${l.flag}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function chronicHtml(c){
+  const e = Object.entries(c.chronic || {});
+  return e.length ? `<div class="cond">${e.map(([k,st]) => `<div><span>${esc(CHRONIC[k].n)}</span><span class="${st.remit ? "ok" : st.missed ? "crit" : ""}">${st.remit ? "In remission after weight loss" : st.missed ? `${st.missed} day(s) without ${CHRONIC[k].med.toLowerCase()}` : `Controlled on ${CHRONIC[k].med.toLowerCase()}`}</span></div>`).join("")}</div>` : `<p class="dim" style="font-size:13px">No chronic conditions.</p>`;
+}
+function historyHtml(c){
+  const h = [...(c.mh || [])].reverse().slice(0, 14);
+  return h.length ? `<div class="cond">${h.map(x => `<div><span class="mono">${fmtT(x.t)}</span><span>${esc(x.x)}</span></div>`).join("")}</div>` : `<p class="dim" style="font-size:13px">No medical events recorded.</p>`;
+}
 function dossierTab(c){
   const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
   if(CTAB === "overview"){
@@ -1772,6 +2131,7 @@ function dossierTab(c){
     const feel = [["Hunger",E.hunger],["Thirst",E.thirst],["Pain",E.pain],["Fatigue",E.fatigue],["Fear",c.fear],["Anger",c.resent],["Grief",E.grief],["Despair",E.despair]].sort((x,y) => y[1] - x[1]).slice(0,4);
     return `
       <div><span class="lbl">Vital signs</span><div style="margin-top:6px">${vitalsHtml(c)}</div></div>
+      ${c.nut ? `<div><span class="lbl">Diagnoses</span><div style="margin-top:6px">${dxChips(c)}</div></div>` : ""}
       <div><span class="lbl">Clinical findings</span><div style="margin-top:6px">${alertsHtml(c)}</div></div>
       <div class="grid2" style="gap:14px">
         <div><span class="lbl">Strongest feelings</span><div class="bars" style="margin-top:8px">${feel.map(([l,v]) => bar(l, v, true)).join("")}${bar("Hope", E.hope)}</div></div>
@@ -1794,12 +2154,22 @@ function dossierTab(c){
           <div><span>Intake</span><span class="mono ${c.i3/need < .8 ? "crit" : c.i3/need < .95 ? "warn" : ""}">${n0(c.i3)} kcal/day avg (${Math.round(c.i3/need*100)}%)</span></div>
           <div><span>Fat reserve</span><span class="mono">${reserve === null ? "Energy balance even or positive" : reserve < 1 ? "Exhausted" : `~${Math.round(reserve)} days at this deficit`}</span></div>
           <div><span>Hydration</span><span class="${hydL[1]}">${hydL[0]}${c.lastDrank !== undefined ? ` · ${n1(c.lastDrank)} of ${n1(waterNeed(c))} L` : ""}</span></div>
-          <div><span>Micronutrients</span><span class="mono ${c.micro < 30 ? "warn" : ""}">${Math.round(c.micro)} / 100</span></div>
+          ${c.nut ? `<div><span>Body temperature</span><span class="mono ${c.core < 35.5 ? "crit" : c.core < 36.3 ? "warn" : ""}">core ${n1(c.core)} °C · room ${n1(indoorTemp(c))} °C</span></div>
+          <div><span>Hygiene</span><span class="mono ${c.hyg < 35 ? "warn" : ""}">${Math.round(c.hyg)} / 100</span></div>
+          ${c.edema ? `<div><span>Oedema</span><span class="warn">~${n1(c.edema)} kg fluid; true weight lower</span></div>` : ""}
+          ${c.sex === "F" && c.age >= 15 && c.age <= 50 ? `<div><span>Menstrual cycle</span><span class="${amenorrhea(c) ? "warn" : ""}">${amenorrhea(c) ? "Suppressed (low body fat or extreme stress)" : "Regular"}</span></div>` : ""}
+          <div><span>Starvation</span><span class="mono">${c.starveDays ? `${c.starveDays} days below half of need${bmi(c) < 16 || c.starveDays >= 7 ? " · refeeding risk" : ""}` : "None"}</span></div>` : `<div><span>Micronutrients</span><span class="mono">${Math.round(c.micro)} / 100</span></div>`}
           <div><span>Blood type</span><span class="mono">${esc(c.btype)}</span></div>
         </div>
       </div>
       <div><span class="lbl">Organs and systems</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(ORGANS).map(k => `<tr><td style="white-space:nowrap">${ORGANS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.org[k]}%;background:${ocol(c.org[k])}"></s></span></td><td class="num">${Math.round(c.org[k])}</td><td class="${c.org[k] < 35 ? "crit" : c.org[k] < 60 ? "warn" : "dim"}">${esc(organNote(k, c.org[k], c))}</td></tr>`).join("")}</tbody></table></div></div>
       <div><span class="lbl">Body regions</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(PARTS).map(k => `<tr><td>${PARTS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.parts[k].hp}%;background:${ocol(c.parts[k].hp)}"></s></span></td><td class="num">${Math.round(c.parts[k].hp)}</td><td class="${c.parts[k].wound ? "warn" : "dim"}">${esc(c.parts[k].wound || "Intact")}</td></tr>`).join("")}</tbody></table></div></div>
+      ${c.nut ? `<div class="grid2" style="gap:14px">
+        <div><span class="lbl">Nutrient reserves</span><div class="bars" style="margin-top:8px">${Object.entries(NUTR).map(([k,N]) => bar(N.n, c.nut[k])).join("")}</div></div>
+        <div style="display:grid;gap:12px;align-content:start"><div><span class="lbl">Diagnoses</span><div style="margin-top:6px">${dxList(c, "phys")}</div></div><div><span class="lbl">Chronic conditions</span><div style="margin-top:6px">${chronicHtml(c)}</div></div></div>
+      </div>
+      <div><span class="lbl">Laboratory panel · drawn ${fmtT(Math.floor(G.t/1440)*1440 + 420)}</span><div style="margin-top:6px">${labsHtml(c)}</div></div>
+      <div><span class="lbl">Medical history</span><div style="margin-top:6px">${historyHtml(c)}</div></div>` : ""}
       <div class="wchart"><span class="lbl">Weight (kg) by day · dashed line: BMI 18.5</span>${wsvg(c)}</div>`;
   }
   if(CTAB === "mind"){
@@ -1814,6 +2184,11 @@ function dossierTab(c){
         <div class="vs${c.sleep < 6 ? " bad" : ""}"><span class="lbl">Sleep</span><b>${n1(c.sleep)}</b><small>hours last night</small></div>
         <div class="vs"><span class="lbl">Compliance (est.)</span><b class="${compL[1]}" style="font-size:14px">${compL[0]}</b><small>loyalty ${Math.round(c.loyalty)}</small></div>
       </div>
+      ${c.nut ? (() => { const cg = cognition(c); return `<div class="grid2" style="gap:14px">
+        <div><span class="lbl">Psychiatric assessment</span><div style="margin-top:6px">${dxList(c, "mind")}</div>
+          <p class="dim" style="font-size:12px;margin-top:8px">Social support ${n1(c.support || 0)} / 3 from family and friends.${c.predisp ? " Prior history of depression." : ""}</p></div>
+        <div><span class="lbl">Cognitive assessment</span><div class="bars" style="margin-top:8px">${bar("Memory", cg.mem)}${bar("Attention", cg.att)}${bar("Processing speed", cg.speed)}${bar("Judgement", cg.exec)}</div></div>
+      </div>`; })() : ""}
       <div class="grid2" style="gap:14px">
         <div><span class="lbl">Feelings</span><div class="bars" style="margin-top:8px">
           ${bar("Hunger",E.hunger,true)}${bar("Thirst",E.thirst,true)}${bar("Pain",E.pain,true)}${bar("Fatigue",E.fatigue,true)}${bar("Fear",c.fear,true)}${bar("Anger",c.resent,true)}${bar("Grief",E.grief,true)}${bar("Despair",E.despair,true)}${bar("Hope",E.hope)}${c.trauma > 1 ? bar("Trauma", c.trauma, true) : ""}</div></div>
@@ -2420,11 +2795,21 @@ function vManual(full){
       <li>Organ failure kills: a heart, kidney, lung or brain below about 15% is often fatal within days. Overall health weights every organ and is pulled down hardest by the weakest vital organ.</li>
       <li>Six body regions take wounds from stunsticks, riots, headcrabs, interrogation and work accidents. Fractures heal at half speed; hunger and scurvy slow all healing.</li>
       <li>Vital signs are derived from the body: starvation brings a slow pulse, low blood pressure and low temperature; dehydration a fast pulse and low pressure; infection fever and fast breathing; anaemia low haemoglobin.</li></ul>
+    <h3>Nutrition, environment and chronic illness</h3><ul>
+      <li>Six nutrient reserves deplete at clinical rates: thiamine in about three weeks, vitamin C in one to three months, niacin in about two months, iron and vitamin D over months. Each causes its own disease: beriberi (numb legs, then heart failure), Wernicke encephalopathy, scurvy (bleeding gums, reopened wounds), pellagra (dermatitis, diarrhoea, dementia), anaemia and osteomalacia. Low protein causes muscle loss and oedema, and the fluid hides weight loss on the scales.</li>
+      <li>Ration formulation sets what the bars contain; the supplement covers the gaps. Women of reproductive age lose iron faster until starvation suppresses their cycle. Outdoor workers make some vitamin D. Moonshine dependence blocks thiamine.</li>
+      <li>Refeeding syndrome: citizens who have starved for a week or more, or whose BMI is under 16, can die of heart arrhythmia if their intake suddenly jumps. Raise rations gradually after a famine. CMU care reduces the risk.</li>
+      <li>Winter deepens through the term. Block heating sets home temperature: cold raises energy needs, weakens immunity, spreads respiratory infection and causes hypothermia in thin and elderly citizens.</li>
+      <li>Hygiene follows water policy. Dirty, poorly fed citizens get infected wounds, which can become sepsis without CMU antibiotics.</li>
+      <li>About a third of citizens have a chronic condition: diabetes, hypertension, asthma, epilepsy, COPD or heart disease. Each consumes medical supplies (half a supply per dose); when supplies run out, diabetics go into ketoacidosis, epileptics seize, asthmatics have attacks, and heart patients have heart attacks and strokes. Type 2 diabetes and hypertension go into remission when citizens lose enough weight.</li>
+      <li>Each file has a full blood panel (electrolytes, phosphate, glucose, ketones, kidney and liver function, blood count, iron, inflammation, cortisol, vitamins) derived from the body's state, plus a medical history.</li></ul>
     <h3>Mind</h3><ul>
       <li>Each citizen feels hunger, thirst, pain, fatigue, fear, anger, grief, despair and hope. Sleep falls with hunger, pain, fear and grief; poor sleep raises fatigue and weakens the immune system.</li>
       <li>Five personality traits shape reactions: courage (less fear, more likely to resist), conformity (more likely to inform, less likely to resist), temper (anger grows faster), empathy (feels relatives' losses more) and resilience (recovers from grief and despair).</li>
       <li>Citizens have partners, parents, children, siblings and friends. When one is killed, relocated, detained or beaten, their relatives grieve, grow angry and afraid, and write about it.</li>
-      <li>Fatigue, despair and muscle loss lower work output. Exhausted labourers have work accidents.</li></ul>
+      <li>Fatigue, despair and muscle loss lower work output. Exhausted labourers have work accidents.</li>
+      <li>Persistent states become psychiatric conditions: major depression (despair for two weeks; faster with a prior history), anxiety with panic attacks, PTSD after custody trauma (worse when Civil Protection patrols their block), semi-starvation syndrome after 10% weight loss (food obsession, irritability, apathy), learned helplessness, chronic insomnia and prolonged grief. Two nights under 3.5 hours of sleep, severe trauma, pellagra or Wernicke can trigger a psychotic episode, which neighbours report as a 10-103m disturbance.</li>
+      <li>Depression reduces appetite and output; learned helplessness reduces resistance. Family and friends buffer despair; isolated citizens deteriorate faster. Cognitive tests (memory, attention, processing speed, judgement) reflect brain health, sleep, glucose, thiamine and mental state, and feed into work output.</li></ul>
     <h3>Interrogation</h3><ul>
       <li>Open a detainee in the Interrogation room from Holding cells. Every action spends game time and acts on the subject's real body and mind: pain, wounds, fear, anger, sleep, thirst, hunger and organ function.</li>
       <li>Answers depend on what the subject actually knows and on their state. Will to resist comes from courage, conviction and anger; rapport from loyalty and kindness; clarity falls with exhaustion, pain, brain damage and drugs; suggestibility rises with exhaustion, fragility and drugs.</li>
