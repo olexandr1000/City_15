@@ -389,7 +389,8 @@ const JOBS = {
   ration:{n:"Ration distribution",sec:"S2",act:1.5,out:0},
   cmu:{n:"CMU medical station",sec:"S1",act:1.45,out:0},
   none:{n:"Unassigned",sec:"S3",act:1.3,out:0},
-  exempt:{n:"Exempt (age)",sec:"S3",act:1.25,out:0}
+  exempt:{n:"Exempt (age)",sec:"S3",act:1.25,out:0},
+  cp:{n:"Civil Protection",sec:"S1",act:1.7,out:0}
 };
 const STATUSES = ["LOYALIST","CITIZEN","PROBATIONARY","ANTI-CITIZEN"];
 const RANKS = ["RCT","i5","i4","i3","i2","i1","OfC","EpU","DvL","OTA"];
@@ -470,6 +471,7 @@ function tdee(c){
   const act = c.det ? 1.2 : JOBS[c.job].act;
   let e = bmr(c) * act; const b = bmi(c);
   if(b < 18.5) e *= 1 - Math.min(.15, (18.5-b)*.05);   // adaptive thermogenesis
+  if(c.cp){ const u = unitOf(c); if(u && hasAug(u, "grafts")) e *= 1.12; }
   if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }   // cold thermogenesis
   return e;
 }
@@ -492,6 +494,7 @@ const WOUND_KIND = {
   crowd:{p:{torso:3,lleg:2,rleg:2,larm:1,rarm:1,head:1}, w:{head:"Head wound",torso:"Crush injury to the chest",larm:"Sprained wrist",rarm:"Sprained wrist",lleg:"Trampled: ankle fracture",rleg:"Trampled: ankle fracture"}},
   headcrab:{p:{head:5,larm:1,rarm:1,torso:1}, w:{head:"Headcrab bite wounds to the scalp",torso:"Claw lacerations",larm:"Bite wound",rarm:"Bite wound"}},
   interrogation:{p:{torso:2,head:2,larm:1,rarm:1}, w:{head:"Facial bruising, split lip",torso:"Bruising over the kidneys",larm:"Restraint burns at the wrist",rarm:"Restraint burns at the wrist"}},
+  combat:{p:{torso:3,larm:1.5,rarm:1.5,lleg:1.5,rleg:1.5,head:1}, w:{head:"Pipe blow to the helmet, concussion",torso:"Gunshot wound; the vest stopped most of it",larm:"Gunshot graze to the arm",rarm:"Gunshot graze to the arm",lleg:"Gunshot wound to the thigh",rleg:"Gunshot wound to the thigh"}},
   work:{p:{larm:2,rarm:2,lleg:1,rleg:1,torso:1}, w:{larm:"Crushed fingers",rarm:"Crushed fingers",lleg:"Laceration from machinery",rleg:"Laceration from machinery",torso:"Back strain"}}
 };
 const fatPct = c => c.fat / c.w * 100;
@@ -604,11 +607,13 @@ const DX = {
   starvation:{n:"Semi-starvation syndrome", k:"mind", sx:["preoccupied with food","irritable","apathetic and withdrawn"]},
   helpless:{n:"Learned helplessness", k:"mind", sx:["passive","stopped trying to change anything","flat, automatic compliance"]},
   insomnia:{n:"Chronic insomnia", k:"mind", sx:["cannot fall asleep","wakes before dawn","exhausted all day"]},
+  burnout:{n:"Occupational burnout", k:"mind", sx:["exhaustion","cynicism about the work","mistakes on duty"]},
+  moral:{n:"Moral injury", k:"mind", sx:["guilt over things done on duty","shame and self-disgust","doubts about the Combine"]},
   grief:{n:"Prolonged grief", k:"mind", sx:["intense longing","cannot accept the loss","emotional numbness"]},
   psychosis:{n:"Brief psychotic episode", k:"mind", sx:["hallucinations","disorganised speech","paranoia"]}
 };
 const nv = (c, k) => c.nut ? c.nut[k] : (c.micro ?? 60);
-const indoorTemp = c => c && c.det ? 16 : (G && G.wx ? G.wx.indoor : 18);
+const indoorTemp = c => c && c.det ? 16 : c && c.cp ? 19 : (G && G.wx ? G.wx.indoor : 18);
 function updateWeather(keepOut){
   const d = Math.floor(G.t/1440);
   const out = keepOut && G.wx ? G.wx.out : Math.round((2 - d*.12 + gauss(0, 2.5))*10)/10;
@@ -632,12 +637,12 @@ function setDx(c, k, sev){
 }
 const amenorrhea = c => c.sex === "F" && c.age >= 15 && c.age <= 50 && (fatPct(c) < 17 || bmi(c) < 17.5 || (c.emo && c.emo.despair > 80));
 function updateNutrients(c){
-  const P = G.policy, F = FORMS[P.form || "standard"], R = c.ateR || 0, O = c.ateO || 0;
+  const P = G.policy, F = FORMS[c.cp ? "fortified" : (P.form || "standard")], R = c.ateR || 0, O = c.ateO || 0, supp = P.supp || !!c.cp;
   const menstruating = c.sex === "F" && c.age >= 15 && c.age <= 50 && !amenorrhea(c);
   const bleeding = c.injury > 30 || (c.sick && (c.dis === "tb" || c.dis === "dys")) || !!c.dx.scurvy;
   const outdoor = !c.det && (c.job === "canal" || c.job === "ration" || c.job === "sanit");
   for(const [k,N] of Object.entries(NUTR)){
-    const f = k === "protein" ? (R/1000*F.prot + O/1000*25)/(.8*c.w) : R/1800*F.mic[k] + (P.supp && R > 0 ? 1 : 0) + O/1000*.3 + (k === "vitd" && outdoor ? .25 : 0);
+    const f = k === "protein" ? (R/1000*F.prot + O/1000*25)/(.8*c.w) : R/1800*F.mic[k] + (supp && R > 0 ? 1 : 0) + O/1000*.3 + (k === "vitd" && outdoor ? .25 : 0);
     let rate = N.rate;
     if(k === "iron") rate *= (menstruating ? 1.7 : 1)*(bleeding ? 1.5 : 1);
     if(k === "b1" && (c.dep || {}).moonshine > .3) rate *= 1.8;
@@ -747,7 +752,7 @@ function psychDx(c, E, T){
   const trigger = c.sleepLow >= 2 || ((c.trauma || 0) > 70 && c.sleep < 4) || (c.dx.pellagra && c.dx.pellagra.sev > .7) || (c.dx.wernicke && c.dx.wernicke.sev > .6);
   if(trigger && !c.dx.psychosis && chance(.35)){
     setDx(c, "psychosis", .6); c.dx.psychosis.days = rnd(3,7);
-    if(!c.det && !c.inc) addInc("mental", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is shouting at people who are not there in Block ${c.block}. Neighbours are frightened.`});
+    if(!c.det && !c.inc && !c.cp) addInc("mental", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is shouting at people who are not there in Block ${c.block}. Neighbours are frightened.`});
   } else if(c.dx.psychosis){ c.dx.psychosis.days -= (c.prio || 0) > G.t ? 2 : 1; if(c.dx.psychosis.days <= 0) setDx(c, "psychosis", 0); }
   const D = c.dx;
   if(D.depression){ E.hope = clamp(E.hope - 2*D.depression.sev, 0, 100); E.fatigue = clamp(E.fatigue + 10*D.depression.sev, 0, 100); }
@@ -848,7 +853,7 @@ function updatePsyche(c, A, r){
   E.thirst = clamp((1 - (c.lastDrank ?? waterNeed(c))/waterNeed(c))*130 + c.hyd*20, 0, 100);
   let painP = 0; for(const [k,P] of Object.entries(PARTS)) painP += (100 - c.parts[k].hp)*P.w;
   E.pain = clamp(E.pain*.3 + painP*1.4 + (c.sick ? c.sev*35 : 0) + (100 - c.org.gut)*.15 + (c.micro < 20 ? 10 : 0), 0, 100);
-  c.sleep = clamp(7.6 - E.hunger/45 - E.pain/35 - c.fear/55 - E.grief/60 - (c.sick ? 1 : 0) - (c.det ? 1.5 : 0) - (c.trauma || 0)/40 - (c.sleepDep ? 3 : 0) + gauss(0,.4), 1, 9);
+  c.sleep = clamp(Math.min(c.sleepCap ?? 9, 7.6 - E.hunger/45 - E.pain/35 - c.fear/55 - E.grief/60 - (c.sick ? 1 : 0) - (c.det ? 1.5 : 0) - (c.trauma || 0)/40 - (c.sleepDep ? 3 : 0) + gauss(0,.4)), 1, 9);
   c.sleepDep = false;
   const work = c.det ? 0 : (JOBS[c.job].act - 1.2)*50;
   E.fatigue = clamp(E.fatigue*.35 + work + Math.max(0, 7.5 - c.sleep)*9 + (b < 17 ? 12 : 0) + (100 - c.org.blood)*.25 + (100 - c.org.muscle)*.15 + (c.sick ? c.sev*20 : 0), 0, 100);
@@ -894,7 +899,7 @@ function buildRelations(cits, rename){
   });
   cits.forEach(c => { if(chance(.5)){ const f = pick(cits); if(f !== c) linkRel(c, f, "friend"); } });
 }
-const REL_FX = {death:{grief:45,resent:12,fear:4,hope:-15}, relocated:{grief:30,resent:10,fear:6,hope:-12}, detained:{grief:6,resent:8,fear:8,hope:-5}, injured:{resent:6,fear:3}, escaped:{grief:10,hope:6}};
+const REL_FX = {recruited:{hope:5, fear:3}, death:{grief:45,resent:12,fear:4,hope:-15}, relocated:{grief:30,resent:10,fear:6,hope:-12}, detained:{grief:6,resent:8,fear:8,hope:-5}, injured:{resent:6,fear:3}, escaped:{grief:10,hope:6}};
 function relLine(kind, c, t){
   const nm = c.name.split(" ")[0], who = `${nm}, my ${t},`;
   if(kind === "death"){
@@ -905,6 +910,7 @@ function relLine(kind, c, t){
   if(kind === "detained") return `${nm} was taken to the Nexus. I waited by the window all night.`;
   if(kind === "injured") return `${nm} came back bruised and won't talk about it.`;
   if(kind === "escaped") return `${nm} is gone. I hope they made it past the canals.`;
+  if(kind === "recruited") return `${nm} has joined Civil Protection. I don't know whether to be proud or afraid of them now.`;
   return "";
 }
 function notifyRel(c, kind){
@@ -919,6 +925,7 @@ function notifyRel(c, kind){
     if(fx.hope) x.emo.hope = clamp(x.emo.hope + fx.hope*close, 0, 100);
     if(kind === "death" || kind === "relocated") x.lastLoss = c.name.split(" ")[0];
     journal(x, relLine(kind, c, t), true);
+    if(x.cp && (kind === "detained" || kind === "injured" || kind === "relocated" || (kind === "death" && /Amputated|custody/.test(c.cause || "")))){ const ux = unitOf(x); if(ux){ ux.moral = clamp((ux.moral || 0) + 15, 0, 100); unitRec(ux, `Their ${t} #${c.cid} was ${kind === "death" ? "killed" : kind} by Civil Protection.`); } }
   });
 }
 // --- inner monologue ---
@@ -955,6 +962,11 @@ const THOUGHTS = {
   psychosis:["They're listening through the walls. The scanners know what I'm thinking.","Voices in the ventilation all night."],
   dka:["So thirsty. My breath smells strange. Where is the insulin?"],
   infection:["The wound on my {part} is hot and swollen and it smells."],
+  cp_moral:["The man I struck today looked like my father. I kept the mask on so he couldn't see.","I scrub the mask twice after every shift. It doesn't help.","They called me a traitor in the ration line. They're not wrong."],
+  cp_fatigue:["Third double shift. The HUD swims every time I blink.","I fell asleep standing at the checkpoint. Nobody noticed. Next time someone will."],
+  cp_fear:["Every stairwell could be an ambush. I keep my back to the wall.","Pipe bombs in the canals now. I count my squad twice on every patrol."],
+  cp_loyal:["Order is mercy. Without us they would tear each other apart.","The citizens don't understand what we hold back."],
+  cp_family:["I saw {rel} in the ration line. I looked away before they could recognise the mask.","{rel} asked me to get them extra food. I said no. I lay awake all night."],
   calm:["An ordinary day. Work, ration, curfew. I'm grateful for ordinary.","I traded a button for a pencil stub. I'm writing this with it.","{rel} and I shared the window tonight and said nothing. It was enough."]
 };
 function dailyThought(c){
@@ -984,7 +996,7 @@ function bar(label, v, inv=false){
   return `<div class="bar"><span>${esc(label)}</span><span class="meter"><s style="width:${clamp(v,0,100)}%;background:${col}"></s></span><b class="mono">${Math.round(v)}</b></div>`;
 }
 function upgradeSave(d){
-  if(d.v >= 3) return d;
+  if(d.v >= 4) return d;
   if(d.v < 2){
   d.citizens.forEach(c => { if(!c.org){ const inj = c.injury || 0; initBody(c); if(c.w0) c.lean0 = c.lean / clamp(c.w/c.w0, .7, 1.2); if(inj) injure(c, inj, "stunstick"); c.emo.pain = 0; c.health = calcHealth(c); } });
   buildRelations(d.citizens.filter(c => c.alive && !c.gone), false);
@@ -996,10 +1008,16 @@ function upgradeSave(d){
     d.citizens.forEach(c => { if(!c.nut && c.org) initHealth(c); });
     G = prev; d.v = 3;
   }
+  if(d.v < 4){
+    const prev = G; G = d;
+    d.shift = d.shift || "6h"; d.apps = d.apps || []; d.resArms = d.resArms || 0;
+    d.units.forEach(u => { if(!u.pid && u.alive && !u.gone) makeOfficer(u); });
+    G = prev; d.v = 4;
+  }
   return d;
 }
-const living = () => G.citizens.filter(c => c.alive && !c.gone);
-const free = () => G.citizens.filter(c => c.alive && !c.gone && !c.det);
+const living = () => G.citizens.filter(c => c.alive && !c.gone && !c.cp);
+const free = () => G.citizens.filter(c => c.alive && !c.gone && !c.det && !c.cp);
 const byCid = cid => G.citizens.find(c => c.cid === cid);
 function genCid(){ let c; do{ c = String(rnd(10000, 99999)); }while(G && G.citizens.some(x => x.cid === c)); return c; }
 function genCit(o={}){
@@ -1024,7 +1042,7 @@ function genCit(o={}){
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:3, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+  G = {v:4, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
     policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
@@ -1044,6 +1062,8 @@ function newGame(diff){
     U("HELIX","i2","0915","S3","patrol"), U("GRID","i3","6602","S4","patrol"), U("VICE","i2","1808","S2","ration"),
     U("UNION","i5","3390","S2","ration"), U("UNION","RCT","5521","S2","ration"), U("UNION","i4","7734","S5","patrol")
   ];
+  G.shift = "6h"; G.apps = []; G.resArms = 0;
+  G.units.forEach(u => makeOfficer(u));
   G.hist = []; computeStability(); snapshot();
   logLine("OVERWATCH", "Term of service begins. Dispatch authority transferred to this terminal.", "ow");
   pinned = {until:G.t+180, x:"Attention: Overwatch Dispatch City 15 is now active. Sociostability is your responsibility."};
@@ -1056,8 +1076,27 @@ function logLine(u, x, cls=""){ G.log.unshift({t:G.t, u, x, cls}); if(G.log.leng
 function say(x, hot=false){ pinned = {until:G.t + 120, x, hot}; logLine("OVERWATCH", x, hot ? "x" : "ow"); }
 
 /* ---------------- units ---------------- */
-const strength = u => STR[u.rank] * (.4 + .6*u.hp/100);
-const available = u => u.alive && (!u.task || (u.task.k === "move" && !u.task.inc && !u.task.then));
+const person = u => u && u.pid ? byCid(u.pid) : null;
+const unitOf = c => c && c.cp ? G.units.find(u => u.id === c.cp) : null;
+const hasAug = (u, k) => !!(u && u.aug && u.aug[k] && u.aug[k].integ > 30);
+const restLen = () => G.shift === "double" ? 0 : G.shift === "8h" ? 8 : 6;
+function inRest(u){
+  if(!u.alive || u.rank === "OTA") return false;
+  if(u.duty === "rest") return true;
+  const L = restLen(); if(!L || u.restStart === undefined) return false;
+  return ((Math.floor(G.t/60) % 24) - u.restStart + 24) % 24 < L;
+}
+const returning = u => u.task && u.task.k === "move" && !u.task.inc && !u.task.then;
+const resting = u => inRest(u) && (!u.task || returning(u));
+function unitFit(u){
+  const p = person(u); if(!p || !p.org) return 1;
+  const sk = .9 + ((u.skills || {}).combat || 40)/400;
+  const aug = (hasAug(u,"reflex") ? 1.15 : 1)*(hasAug(u,"grafts") ? 1.25 : 1);
+  const fit = .55 + .25*p.health/100 + .2*p.org.muscle/100;
+  return fit*sk*aug*(1 - Math.max(0, p.emo.fatigue - 50)/160)*(p.dx && p.dx.psychosis ? .5 : 1)*(p.dx && p.dx.burnout ? .9 : 1);
+}
+const strength = u => STR[u.rank] * (.4 + .6*u.hp/100) * unitFit(u);
+const available = u => u.alive && !inRest(u) && (!u.task || returning(u));
 const unitPos = u => {
   if(u.task && u.task.k === "move"){ const a = SECT[u.task.from], b = SECT[u.task.to]; const f = clamp((G.t-u.task.start)/(u.task.end-u.task.start),0,1); return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f, moving:true}; }
   return {x:SECT[u.loc].x, y:SECT[u.loc].y, moving:false};
@@ -1067,16 +1106,19 @@ function moveUnit(u, to, extra={}){
   const from = curSector(u);
   u.task = {k:"move", from, to, start:G.t, end:G.t + travel(from, to), ...extra};
 }
-function cover(sec){ return G.units.filter(u => u.alive && !u.task && u.loc === sec && (u.duty === "patrol" || u.duty === "ration")).length; }
+function cover(sec){ return G.units.filter(u => u.alive && !u.task && !inRest(u) && u.loc === sec && (u.duty === "patrol" || u.duty === "ration")).length; }
 const pmod = sec => 1 / (1 + .45*cover(sec));
-function escorts(){ return G.units.filter(u => u.alive && !u.task && u.loc === "S2" && u.duty === "ration").length; }
+function escorts(){ return G.units.filter(u => u.alive && !u.task && !inRest(u) && u.loc === "S2" && u.duty === "ration").length; }
 function hurt(u, d, why){
   if(!u.alive) return;
   if(u.rank === "OTA") d *= .3;
   u.hp -= d;
+  const pp = person(u);
+  if(pp && pp.alive){ injure(pp, d*.6, "combat"); pp.fear = clamp(pp.fear + d*.4*(1 - (u.cond || 0)/150), 0, 100); pp.trauma = clamp((pp.trauma || 0) + d*.35*(1 - (u.cond || 0)/150), 0, 100); u.stats = u.stats || {}; u.stats.wounds = (u.stats.wounds || 0) + 1; }
   if(u.hp <= 0){
     u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4;
     say(`Lost biosignal for protection team unit ${u.des}. Remaining units contain. ${why}`, true);
+    if(pp && pp.alive) kill(pp, `Killed in action: ${why.replace(/\.$/, "").toLowerCase()}`);
   } else if(u.hp < 35 && (!u.task || u.task.k !== "recover")){
     logLine(u.des, `Injured (${Math.round(u.hp)}%). Withdrawing to Nexus for HELIX treatment.`, "x");
     u.task = null; moveUnit(u, "S1", {then:{k:"recover"}});
@@ -1116,12 +1158,22 @@ function postures(i){
 function successP(i, units, posture){
   const T = IT[i.type];
   let power = units.reduce((s,u) => s + strength(u), 0);
-  if(T.medical && units.some(u => u.div === "HELIX")) power *= 2;
+  if(T.medical) power *= 1 + Math.max(0, ...units.map(u => (u.div === "HELIX" ? 1 : 0) + ((u.skills || {}).medicine || 0)/120));
+  if(units.length >= 2) power *= 1 + Math.max(0, ...units.map(u => (u.skills || {}).leadership || 0))/400;
   const pm = {warn:.8, detain:1, pacify:1.3, lethal:1.6, medical:1, clear:1.3}[posture] || 1;
   const diff = i.type === "riot" ? i.diff + i.cids.length*.25 : i.diff;
   return {p: clamp(power*pm/diff*.85, .08, .97), power: power*pm, diff};
 }
+function refuses(u, posture){
+  const p = person(u); if(!p || !p.traits || hasAug(u,"memory")) return null;
+  if(p.dx && p.dx.psychosis) return "is not responding to orders (psychotic episode)";
+  if(posture === "lethal" && (u.moral || 0) > 40 && chance(.3*p.traits.empathy*(1 - (u.cond || 0)/120))) return "refused to carry out a capital verdict";
+  if(p.resent > 55 && p.loyalty < 15 && chance(.25*(p.traits.temper + .3)*(1 - (u.cond || 0)/120))) return "refused the order";
+  return null;
+}
 function dispatch(i, units, posture){
+  units = units.filter(u => { const why = refuses(u, posture); if(why){ unitRec(u, `Insubordination: ${why}.`, 0, 1); logLine(u.des, `${u.des} ${why}.`, "x"); toast(`${u.des} ${why}.`, true); return false; } return true; });
+  if(!units.length){ dirty = true; return; }
   i.posture = posture;
   units.forEach(u => { u.task = null; moveUnit(u, i.sec, {inc:i.id}); });
   logLine("DISPATCH", `${units.length} unit(s) to ${IT[i.type].n}, ${SECT[i.sec].n}. Posture: ${POSTURES[posture].n}. ETA ${fmtDur(Math.max(...units.map(u => u.task.end - G.t)))}.`, "u");
@@ -1140,6 +1192,7 @@ function kill(c, cause, home=false){
   G.today.deaths++; G.today.causes[cause] = (G.today.causes[cause]||0) + 1;
   G.deaths.unshift({cid:c.cid, name:c.name, t:G.t, cause, block:c.block});
   notifyRel(c, "death");
+  if(c.cp){ const u = unitOf(c); if(u && u.alive){ u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4; say(`Lost biosignal for protection team unit ${u.des}. ${cause}.`, true); } home = false; }
   blockFx(c.block, 1, 2);
   if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && i.cid === c.cid && i.type !== "body") closeInc(i); }
   if(home) addInc("body", {cid:c.cid, block:c.block, sec:"S3", note:`Residents of Block ${c.block} report #${c.cid} unresponsive. Cause pending.`});
@@ -1168,12 +1221,14 @@ function resolveInc(i){
   if(!alive.length){ i.workEnd = null; dirty = true; return; }
   if(!chance(p)){
     i.workEnd = null; i.fails = (i.fails||0) + 1;
+    alive.forEach(u => { u.merit = Math.max(0, (u.merit || 0) - 2); u.stats = u.stats || {}; u.stats.failed = (u.stats.failed || 0) + 1; });
     logLine("DISPATCH", `${T.n}: units could not resolve the situation. Reinforce and redeploy.`, "x");
     if(i.type === "arrest" || i.type === "escape"){ const c = byCid(i.cid); if(c && c.res && chance(.35)){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("DISPATCH", `#${c.cid} evaded units and fled the city.`, "x"); closeInc(i); } }
     dirty = true; return;
   }
   G.today.resolved++;
   const P = i.posture, code = T.code;
+  unitsAfter(alive, i, P);
   const tgt = i.cid ? byCid(i.cid) : null;
   let msg = `${T.n} resolved.`;
   switch(i.type){
@@ -1285,11 +1340,13 @@ function tasks(){
       else if(then){ u.task = {...then, end: then.dur ? G.t + then.dur : null}; }
       dirty = true;
     } else if(k === "interrogate" && G.t >= u.task.end){ finishInterrogation(u); }
-    else if(!u.task && u.loc !== u.post){ moveUnit(u, u.post); }
+    else if(k === "train" && G.t >= u.task.end){ finishTraining(u); }
+    else if(k === "surgery" && G.t >= u.task.end){ finishSurgery(u); }
+    else if(!u.task){ const home = inRest(u) ? "S1" : u.post; if(u.loc !== home) moveUnit(u, home); }
   }
   for(const i of [...G.inc]) if(i.workEnd && G.t >= i.workEnd) resolveInc(i);
-  for(const p of [...G.pending]) if(G.t >= p.at){ G.pending = G.pending.filter(x => x !== p); G.units.push(p.unit); logLine(p.unit.des, "Arrived by train at the Trainstation. Reporting for duty.", "u"); dirty = true; }
-  G.units.forEach(u => { if(u.alive && u.rank === "OTA" && u.leave && G.t >= u.leave && !u.task){ u.alive = false; u.gone = true; logLine(u.des, "OTA squad recalled to the Nexus.", "u"); } });
+  for(const p of [...G.pending]) if(G.t >= p.at){ G.pending = G.pending.filter(x => x !== p); G.units.push(p.unit); if(!p.unit.pid) makeOfficer(p.unit); logLine(p.unit.des, "Arrived by train at the Trainstation. Reporting for duty.", "u"); dirty = true; }
+  G.units.forEach(u => { if(u.alive && u.rank === "OTA" && u.leave && G.t >= u.leave && !u.task){ u.alive = false; u.gone = true; const op = person(u); if(op) op.gone = true; logLine(u.des, "OTA squad recalled to the Nexus.", "u"); } });
 }
 function hourly(){
   const hr = (G.t/60) % 24;
@@ -1307,6 +1364,7 @@ function hourly(){
   if(P.times.includes(hr)) distribute();
   // unit recovery
   G.units.forEach(u => { if(u.alive && u.task && u.task.k === "recover"){ u.hp = Math.min(100, u.hp + (G.med > 0 ? 3 : 1.5)); if(u.hp >= 85){ u.task = null; logLine(u.des, "Cleared by HELIX. Returning to post."); } } });
+  unitHourly();
   generate(hr);
   for(const i of [...G.inc]){
     if(i.exp && G.t >= i.exp && !i.workEnd && !G.units.some(u => u.task && u.task.inc === i.id)) expireInc(i);
@@ -1342,7 +1400,8 @@ function generate(hr){
     G.prodToday = Math.max(0, G.prodToday - 25); G.today.resist++;
     addInc("sabotage",{sec:"S4", hidden:c?[c.cid]:[], note:"A conveyor drive was disabled. 25 units of output lost."});
   }
-  if(R.length >= 3) G.units.forEach(u => { if(u.alive && !u.task && u.duty === "patrol" && chance(R.length*.0008*bmMul*(u.loc==="S1"?.2:1))){
+  const infil = G.units.filter(u => u.alive && !u.gone && person(u) && person(u).res).length, arms = G.resArms || 0;
+  if(R.length >= 3) G.units.forEach(u => { if(u.alive && !u.task && !inRest(u) && u.duty === "patrol" && chance(R.length*.0008*bmMul*(u.loc==="S1"?.2:1)*(1 + infil*.5 + arms*.3))){
     const att = shuffle([...R]).slice(0, rnd(1,3)); G.today.resist++;
     hurt(u, rnd(20,50), "Ambushed on patrol.");
     addInc("ambush",{sec:u.loc, hidden:att.map(c=>c.cid), note:`${u.des} ambushed on patrol. Attackers armed with pipes and a scavenged pistol.`});
@@ -1385,6 +1444,23 @@ function computeStability(){
 }
 
 /* ---------------- the daily metabolic + social pass ---------------- */
+function mortalityOf(c){
+  const b = bmi(c); let p = 0, cause = null, best = 0;
+  const add = (q, why) => { if(q > 0){ if(q > best){ best = q; cause = why; } p = 1 - (1-p)*(1-q); } };
+  add(b < 12.5 ? .45 : b < 13.5 ? .12 : b < 14.5 ? .03 : b < 15.5 ? .006 : 0, "Starvation (severe acute malnutrition)");
+  add(c.hyd >= 3 ? .45 : c.hyd >= 2 ? .1 : c.hyd >= 1.5 ? .02 : 0, "Dehydration");
+  if(c.sick) add(DIS[c.dis].mort * c.sev * (1 + Math.max(0, 18.5-b)*.6) * (c.micro < 30 ? 1.5 : 1) * (c.age > 60 ? 2 : 1) * (c.treated ? .3 : 1), DIS[c.dis].n);
+  add(c.injury > 85 ? .25 : c.injury > 65 ? .05 : 0, "Untreated injuries");
+  if(c.age > 62) add((c.age-62)*.0003*(c.health < 40 ? 3 : 1), "Cardiac failure");
+  const O = c.org;
+  add(O.heart < 12 ? .35 : O.heart < 25 ? .06 : 0, b < 16 ? "Cardiac arrest (starvation cardiomyopathy)" : "Cardiac failure");
+  add(O.kidneys < 12 ? .3 : O.kidneys < 22 ? .05 : 0, "Acute kidney failure");
+  add(O.lungs < 15 ? .3 : O.lungs < 28 ? .05 : 0, c.dis === "tb" ? "Respiratory failure (tuberculosis)" : "Respiratory failure (pneumonia)");
+  add(O.brain < 15 ? .25 : 0, c.parts.head.hp < 40 ? "Traumatic brain injury" : "Cerebral failure");
+  add(O.blood < 15 ? .2 : 0, "Severe anaemia");
+  if(c.nut) healthDeaths(c, add);
+  return {p, cause};
+}
 function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
   const F = free(), L = living();
@@ -1446,23 +1522,7 @@ function daily(){
     c.ate = 0; c.drank = 0; c.ateR = 0; c.ateO = 0;
   });
   // mortality
-  L.forEach(c => {
-    const b = bmi(c); let p = 0, cause = null, best = 0;
-    const add = (q, why) => { if(q > 0){ if(q > best){ best = q; cause = why; } p = 1 - (1-p)*(1-q); } };
-    add(b < 12.5 ? .45 : b < 13.5 ? .12 : b < 14.5 ? .03 : b < 15.5 ? .006 : 0, "Starvation (severe acute malnutrition)");
-    add(c.hyd >= 3 ? .45 : c.hyd >= 2 ? .1 : c.hyd >= 1.5 ? .02 : 0, "Dehydration");
-    if(c.sick) add(DIS[c.dis].mort * c.sev * (1 + Math.max(0, 18.5-b)*.6) * (c.micro < 30 ? 1.5 : 1) * (c.age > 60 ? 2 : 1) * (c.treated ? .3 : 1), DIS[c.dis].n);
-    add(c.injury > 85 ? .25 : c.injury > 65 ? .05 : 0, "Untreated injuries");
-    if(c.age > 62) add((c.age-62)*.0003*(c.health < 40 ? 3 : 1), "Cardiac failure");
-    const O = c.org;
-    add(O.heart < 12 ? .35 : O.heart < 25 ? .06 : 0, b < 16 ? "Cardiac arrest (starvation cardiomyopathy)" : "Cardiac failure");
-    add(O.kidneys < 12 ? .3 : O.kidneys < 22 ? .05 : 0, "Acute kidney failure");
-    add(O.lungs < 15 ? .3 : O.lungs < 28 ? .05 : 0, c.dis === "tb" ? "Respiratory failure (tuberculosis)" : "Respiratory failure (pneumonia)");
-    add(O.brain < 15 ? .25 : 0, c.parts.head.hp < 40 ? "Traumatic brain injury" : "Cerebral failure");
-    add(O.blood < 15 ? .2 : 0, "Severe anaemia");
-    if(c.nut) healthDeaths(c, add);
-    if(chance(p)) kill(c, cause, !c.det);
-  });
+  L.forEach(c => { const r = mortalityOf(c); if(chance(r.p)) kill(c, r.cause, !c.det); });
   // social dynamics
   const A = AL[G.alert];
   const tipBoost = G.paFx.inaction > G.t ? 2 : 1;
@@ -1477,13 +1537,14 @@ function daily(){
     else if(c.res && !c.revealed && c.resent < 22 && chance(.1)) c.res = false;
   });
   // informants
+  officerDaily(A); recruitDaily();
   living().forEach(c => { if(!c.det) dailyThought(c); });
   free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost*(.5 + c.traits.conformity))){
     const t = free().filter(x => x.res && !x.revealed && (x.block === c.block || chance(.3)));
     if(t.length){ const s = pick(t); reveal(s); logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}, Block ${s.block}.`, "u"); c.loyalty += 3; }
   }});
   // black market drift
-  const totalCover = G.units.filter(u => u.alive && !u.task && u.duty === "patrol").length;
+  const totalCover = G.units.filter(u => u.alive && !u.task && !inRest(u) && u.duty === "patrol").length;
   G.bm = clamp(G.bm + G.hunger*7 - totalCover*.6 - 1, 0, 100);
   // detainees idle in cells too long
   L.filter(c => c.det && G.t - c.detT > 3*1440).forEach(c => { c.resent = clamp(c.resent+3,0,100); });
@@ -1561,6 +1622,7 @@ function startInterrogation(c){
 }
 function finishInterrogation(u){
   const c = byCid(u.task.cid); u.task = null; dirty = true;
+  u.stats = u.stats || {}; u.stats.interros = (u.stats.interros || 0) + 1; u.merit = (u.merit || 0) + 2;
   if(!c || !c.alive || !c.det){ return; }
   c.interro = null;
   const skill = u.div === "JURY" ? .8 : .5;
@@ -1587,7 +1649,7 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 
 /* ---------------- persistence ---------------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
-function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 3) return upgradeSave(d); } }catch(e){} return null; }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 4) return upgradeSave(d); } }catch(e){} return null; }
 
 /* =====================================================================
    UI
@@ -1627,7 +1689,7 @@ function vitals(){
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
 }
 
-const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Units"],["cells","Holding cells"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(c=>c.det).length], reports:[G.reports.length]};
@@ -1719,6 +1781,7 @@ function drawMap(){
 function selectInc(id){ if(DSEL.inc !== id){ DSEL.inc = id; DSEL.units.clear(); DSEL.posture = null; } drawDispatch(); drawMap(); drawQueue(); }
 function unitState(u){
   if(!u.alive) return u.gone ? "Recalled" : "Biosignal lost";
+  if(!u.task && inRest(u)) return u.duty === "rest" ? "Off duty · barracks" : "Rest rotation · barracks";
   if(!u.task) return u.loc === u.post ? ({patrol:"Patrolling",ration:"Ration escort",standby:"Standby"})[u.duty] + " · " + u.loc : "At " + u.loc;
   const t = u.task;
   if(t.k === "move"){ const i = t.inc && G.inc.find(x => x.id === t.inc); return i ? `En route to ${IT[i.type].n} · ETA ${fmtDur(t.end-G.t)}` : t.then ? `En route to ${t.to} (${t.then.k}) · ${fmtDur(t.end-G.t)}` : `Returning to ${t.to} · ${fmtDur(t.end-G.t)}`; }
@@ -1726,6 +1789,8 @@ function unitState(u){
   if(t.k === "interrogate") return `Interrogating #${t.cid} · ${fmtDur(t.end-G.t)}`;
   if(t.k === "recover") return `HELIX treatment · ${Math.round(u.hp)}%`;
   if(t.k === "room") return `Interrogation room 2 · #${t.cid}`;
+  if(t.k === "train") return `Training: ${COURSES[t.course].n} · ${fmtDur(t.end - G.t)}`;
+  if(t.k === "surgery") return `Augmentation surgery: ${AUGS[t.aug].n} · ${fmtDur(t.end - G.t)}`;
   return "";
 }
 function drawQueue(){
@@ -1996,7 +2061,7 @@ function drawCList(){
   const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
     det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone,
     phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), chronic:c=>c.alive&&!c.gone&&Object.keys(c.chronic||{}).length>0}[CQ.f];
-  const rows = G.citizens.filter(c => fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
+  const rows = G.citizens.filter(c => !c.cp && fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
   $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Mood</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
     <td class="id">#${c.cid}</td><td>${esc(c.name)}${c.sick?` <span class="chip hot" title="${esc(DIS[c.dis].n)}">sick</span>`:""}${c.det?` <span class="chip">cell</span>`:""}${c.revealed?` <span class="chip hot">AC</span>`:""}</td>
     <td class="mono dim">${esc(c.block)}</td>
@@ -2235,7 +2300,7 @@ function drawDossier(){
       ${alive ? `<div class="row">
         ${!c.det ? `<button class="btn pri" data-act="arrest" ${c.inc ? "disabled" : ""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>` : `<a class="btn" href="#cells">Holding cells</a>`}
         <select class="inp" id="setstat" style="width:auto" aria-label="Civil status">${STATUSES.map(s => `<option${s === c.status ? " selected" : ""}>${s}</option>`).join("")}</select>
-        <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).map(([k,J]) => `<option value="${k}"${k === c.job ? " selected" : ""}>${esc(J.n)}</option>`).join("")}</select>
+        <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).filter(([k]) => k !== "cp").map(([k,J]) => `<option value="${k}"${k === c.job ? " selected" : ""}>${esc(J.n)}</option>`).join("")}</select>
       </div>` : ""}
       <div class="tabs" role="tablist">${tabs.map(([k,l]) => `<button role="tab" aria-selected="${CTAB === k}" class="${CTAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
       ${dossierTab(c)}
@@ -2252,27 +2317,39 @@ function drawDossier(){
 /* ---------------- UNITS ---------------- */
 function vUnits(full){
   if(!full && hovering($("#view"))) return;
-  const list = G.units.filter(u => !u.gone).sort((a,b) => b.alive - a.alive || RANKS.indexOf(b.rank) - RANKS.indexOf(a.rank));
+  const list = G.units.filter(u => !u.gone || u.defected).sort((a,b) => b.alive - a.alive || rankIx(b.rank) - rankIx(a.rank));
   const need = Math.ceil(free().length/30), esc_ = escorts();
+  if(USEL && !G.units.some(u => u.id === USEL)) USEL = null;
+  const active = G.units.filter(u => u.alive && !u.gone), napps = (G.apps || []).filter(a => a.status === "pending").length;
+  const tired = active.filter(u => person(u) && person(u).emo.fatigue > 70).length, resting_ = active.filter(inRest).length;
   $("#view").innerHTML = `
-    <div class="vhead"><div><h2>Units</h2><p>Set each unit's post and standing duty. Patrols suppress incidents and the black market in their sector but can be ambushed. Ration escorts at the Trainstation keep distributions orderly.</p></div>
-      <div class="row"><button class="btn" id="req" title="Arrives by train in 6 hours">Request CP unit · 350 cr</button><button class="btn bad" id="ota" ${G.alert==="AJ"?"":"disabled"} title="Autonomous judgment only">Request OTA squad · 1,200 cr</button></div></div>
-    <div class="${esc_<need?"warnbox":"okbox"}" style="margin-bottom:12px">Ration escorts at the Trainstation: ${esc_} of ${need} needed for ${free().length} citizens.${G.pending.length?` ${G.pending.length} unit(s) on the incoming train.`:""}</div>
-    <div class="tbl-wrap" id="utable"><table><thead><tr><th>Designation</th><th>Division</th><th class="num">Force</th><th>Biosignal</th><th>Current task</th><th>Post</th><th>Duty</th></tr></thead><tbody>
-    ${list.map(u => `<tr${u.alive?"":` style="opacity:.5"`}><td class="id">${esc(u.des)}</td><td class="mono" title="${esc(DIVS[u.div])}">${u.div}</td><td class="num">${n1(strength(u))}</td>
-      <td>${u.alive?`<span class="hb"><s style="width:${u.hp}%;background:${hcol(u.hp)}"></s></span> <span class="mono dim">${Math.round(u.hp)}</span>`:`<span class="crit mono">LOST</span>`}</td>
-      <td style="font-size:12.5px">${esc(unitState(u))}</td>
-      <td>${u.alive?`<select class="inp" data-post="${u.id}" aria-label="Post for ${esc(u.des)}">${Object.keys(SECT).map(k => `<option value="${k}"${u.post===k?" selected":""}>${k} ${SECT[k].s}</option>`).join("")}</select>`:""}</td>
-      <td>${u.alive?`<select class="inp" data-duty="${u.id}" aria-label="Duty for ${esc(u.des)}">${[["patrol","Patrol"],["ration","Ration escort"],["standby","Standby"]].map(([k,l]) => `<option value="${k}"${u.duty===k?" selected":""}>${l}</option>`).join("")}</select>`:""}</td></tr>`).join("")}
-    </tbody></table></div>`;
-  $$("[data-post]").forEach(s => s.onchange = () => { const u = G.units.find(x => x.id === +s.dataset.post); u.post = s.value; if(!u.task) moveUnit(u, u.post); logLine("DISPATCH", `${u.des} posted to ${SECT[u.post].n}.`); dirty = true; });
-  $$("[data-duty]").forEach(s => s.onchange = () => { const u = G.units.find(x => x.id === +s.dataset.duty); u.duty = s.value; if(u.duty === "ration" && u.post !== "S2"){ u.post = "S2"; if(!u.task) moveUnit(u, "S2"); } dirty = true; });
+    <div class="vhead"><div><h2>Civil Protection</h2><p>Every unit is a person under the mask, with a body, a mind, a family and a career. Select a unit to open their service file. Rested, conditioned, well-trained units are stronger in the field.</p></div>
+      <div class="row"><label class="lbl" for="shift">Shift system</label><select class="inp" id="shift" style="width:auto">${[["6h","Rotation · 6 h rest"],["8h","Rotation · 8 h rest"],["double","Double shifts · no rest"]].map(([k,l]) => `<option value="${k}"${(G.shift || "6h") === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+        <button class="btn" id="req" title="Arrives by train in 6 hours">Request CP unit · 350 cr</button><button class="btn bad" id="ota" ${G.alert === "AJ" ? "" : "disabled"} title="Autonomous judgment only">Request OTA squad · 1,200 cr</button></div></div>
+    <div class="row" style="margin-bottom:12px">
+      <div class="${esc_ < need ? "warnbox" : "okbox"}" style="flex:1;min-width:240px">Ration escorts on post: ${esc_} of ${need} needed.${G.pending.length ? ` ${G.pending.length} unit(s) on the incoming train.` : ""}</div>
+      <div class="${tired ? "warnbox" : "okbox"}" style="flex:1;min-width:240px">${active.length} active units · ${resting_} resting now · ${tired} exhausted${G.resArms ? ` · ${G.resArms} defector(s) armed with CP weapons` : ""}</div>
+    </div>
+    <div class="cgrid">
+      <div class="tbl-wrap clist" id="utable"><table><thead><tr><th>Unit</th><th class="num">Force</th><th>Health</th><th>Rested</th><th class="num">Psych</th><th>State</th></tr></thead><tbody>
+      ${list.map(u => { const p = person(u); return `<tr class="click${USEL === u.id ? " sel" : ""}" data-uid="${u.id}" tabindex="0"${u.alive ? "" : ` style="opacity:.5"`}>
+        <td class="id">${esc(u.des)}<div class="dim" style="font-size:11.5px;font-family:var(--sans);font-weight:400">${esc(RANK_N[u.rank] || u.rank)} · ${esc(p ? (hasAug(u,"memory") ? "—" : p.name) : "")}</div></td>
+        <td class="num">${u.alive ? n1(strength(u)) : "—"}</td><td>${p && u.alive ? hbarH(p.health) : "—"}</td><td>${p && u.alive ? hbarH(100 - p.emo.fatigue) : "—"}</td>
+        <td class="num ${p && u.alive && psychScore(u) < 45 ? "crit" : ""}">${p && u.alive ? psychScore(u) : "—"}</td><td style="font-size:12px">${esc(u.defected ? "Defected" : unitState(u))}</td></tr>`; }).join("")}
+      </tbody></table></div>
+      <div class="panel" id="uprof"></div>
+    </div>
+    <div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Applications to join Civil Protection</span><span class="mono dim">${napps} pending</span></div>${appsHtml()}</div>`;
+  $("#shift").onchange = e => { G.shift = e.target.value; logLine("NEXUS", `Shift system: ${e.target.selectedOptions[0].textContent}.`); vUnits(true); };
+  $$("tr[data-uid]").forEach(tr => { const go = () => { USEL = +tr.dataset.uid; $$("tr[data-uid]").forEach(x => x.classList.toggle("sel", x === tr)); drawUnitProfile(); if(innerWidth <= 1150) $("#uprof").scrollIntoView({behavior:"smooth", block:"start"}); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
+  $$("[data-app]").forEach(b => b.onclick = () => { const [k, cid] = b.dataset.app.split(":"); appAction(k, cid); });
   $("#req").onclick = () => { if(G.credits < 350){ toast("Not enough credits.", true); return; } G.credits -= 350;
     const rank = pick(["RCT","i5","i5","i4"]); G.pending.push({at:G.t+360, unit:{id:G.seq++, des:`C15.UNION.${rank}-${rnd(1000,9999)}`, div:"UNION", rank, post:"S2", loc:"S2", duty:"patrol", task:null, hp:100, alive:true}});
-    logLine("DISPATCH", "Requested one Civil Protection unit. Arrival in 6 hours."); dirty = true; };
+    logLine("DISPATCH", "Requested one Civil Protection unit. Arrival in 6 hours."); vUnits(true); };
   $("#ota").onclick = () => { if(G.credits < 1200){ toast("Not enough credits.", true); return; } G.credits -= 1200;
     G.pending.push({at:G.t+180, unit:{id:G.seq++, des:`OTA.ECHO-${rnd(10,99)}`, div:"OTA", rank:"OTA", post:"S3", loc:"S2", duty:"patrol", task:null, hp:100, alive:true, leave:G.t+180+48*60}});
-    say("Overwatch Transhuman Arm squad deployed to City 15. Arrival in 3 hours. Deployment: 48 hours.", true); dirty = true; };
+    say("Overwatch Transhuman Arm squad deployed to City 15. Arrival in 3 hours. Deployment: 48 hours.", true); vUnits(true); };
+  drawUnitProfile();
 }
 
 
@@ -2434,7 +2511,7 @@ function howObtained(E){
 }
 function respond(topic){
   const c = byCid(IS.cid), E = eff(), T = c.traits, K = c.know, u = G.units.find(x => x.id === IS.uid);
-  const jury = u && u.div === "JURY";
+  const jury = u && (u.div === "JURY" || ((u.skills || {}).interrogation || 0) > 55);
   if(E.conscious < 30){ rl("sys", "The subject is unconscious and does not respond."); return; }
   if(E.conscious < 55 || E.clarity < 20 || chance(E.halluc/160)){ rl("sub", fill(pick(E.halluc > 30 ? SUBJ.halluc : SUBJ.incoherent), c)); return; }
   if(topic === "family"){
@@ -2623,6 +2700,7 @@ function endRoom(outcome){
   const c = byCid(IS.cid), u = G.units.find(x => x.id === IS.uid);
   IS.ended = true;
   if(u && u.task && u.task.k === "room") u.task = null;
+  if(u){ u.stats = u.stats || {}; u.stats.interros = (u.stats.interros || 0) + 1; u.merit = (u.merit || 0) + 1 + IS.leads.length; const up = person(u); if(up && up.traits && !hasAug(u,"memory")) u.moral = clamp((u.moral || 0) + IS.coerce*.12*(.4 + up.traits.empathy)*(1 - (u.cond || 0)/200), 0, 100); }
   if(c && c.alive){
     c.trauma = clamp((c.trauma || 0) + IS.coerce*.6*(1.3 - c.traits.resilience), 0, 100);
     c.notes.push({t:G.t, x:`Interrogated by ${u ? u.des : "unit"} for ${fmtDur(IS.minutes)}. Methods: ${IS.methods.size ? [...IS.methods].join(", ") : "questioning only"}. ${IS.leads.length} statement(s) recorded.`});
@@ -2706,6 +2784,486 @@ function actOnLead(l){
     if(G.inc.some(i => i.type === "raid" && i.block === l.block)){ toast("A raid on that block is already ordered.", true); return; }
     const i = addInc("raid", {sec:"S3", block:l.block, note:`Raid on a statement from detainee #${l.src} (${l.how}).`}); i.leadReal = l.real; l.done = true; DSEL.inc = i.id; location.hash = "#command";
   }
+}
+
+
+/* =====================================================================
+   CIVIL PROTECTION PERSONNEL
+   Every unit is a person: a full body and mind (same model as citizens),
+   plus a career (merit, training, certifications, discipline), compliance
+   conditioning, moral injury, shift fatigue, and rank-gated augmentation.
+   ===================================================================== */
+let USEL = null, UTAB = "service";
+const RANK_N = {RCT:"Recruit", i5:"Unit, grade 5", i4:"Unit, grade 4", i3:"Unit, grade 3", i2:"Unit, grade 2", i1:"Unit, grade 1", OfC:"Officer", EpU:"Elite Protection Unit", DvL:"Division Leader", OTA:"Overwatch soldier"};
+const DIV_CERT = {UNION:null, HELIX:"medic", JURY:"interro", VICE:"crowd", GRID:"grid"};
+const SKILL_N = {combat:"Combat", restraint:"Restraint", perception:"Perception", leadership:"Leadership", medicine:"Field medicine", interrogation:"Interrogation"};
+const COURSES = {
+  basic:{n:"Basic Civil Protection training", h:48, cost:150, sk:{combat:12, restraint:10, perception:6}, d:"Required before a recruit can serve as grade 5."},
+  marks:{n:"Marksmanship", h:16, cost:90, sk:{combat:12}, d:"Better outcomes in armed confrontations."},
+  crowd:{n:"Crowd suppression", h:24, cost:120, sk:{restraint:10, combat:6}, d:"VICE certification. Fewer injuries to bystanders."},
+  medic:{n:"Field medicine", h:36, cost:160, sk:{medicine:28}, d:"HELIX certification. Saves collapsed citizens and wounded units."},
+  interro:{n:"Interrogation methods", h:36, cost:160, sk:{interrogation:28, perception:8}, d:"JURY certification. Spots lies; draws out the truth."},
+  grid:{n:"Scanner and manhack operation", h:24, cost:140, sk:{perception:18}, d:"GRID certification."},
+  lead:{n:"Squad leadership", h:36, cost:200, sk:{leadership:28}, min:"i2", d:"Required for grade 1 and Officer. Leaders strengthen joint operations."},
+  cond:{n:"Compliance conditioning session", h:12, cost:80, sk:{}, d:"Restores conditioning: fear and guilt fade, loyalty firms. Side effects: memory gaps, headaches, emotional blunting."}
+};
+const PROMO = {
+  i5:{days:1, merit:10, fit:45, certs:["basic"]},
+  i4:{days:2, merit:25, fit:50},
+  i3:{days:3, merit:45, fit:55, psych:45},
+  i2:{days:4, merit:70, fit:58, psych:50},
+  i1:{days:5, merit:100, fit:60, psych:55, certs:["lead"]},
+  OfC:{days:6, merit:140, fit:62, psych:58, certs:["lead"], aug:"reflex", cap:3},
+  EpU:{days:8, merit:200, fit:72, psych:60, aug:"grafts", cap:2},
+  DvL:{days:10, merit:260, fit:60, psych:65, certs:["lead"], cap:1}
+};
+const MERIT_FLOOR = {RCT:0, i5:10, i4:25, i3:45, i2:70, i1:100, OfC:140, EpU:200, DvL:260, OTA:300};
+const AUGS = {
+  biosignal:{n:"Biosignal implant", min:"RCT", cost:0, surgH:0, risk:0, decay:0, d:"Subdermal telemetry. Overwatch sees vitals and location at all times; death raises an alarm."},
+  mask:{n:"Sealed respirator mask", min:"RCT", cost:0, surgH:0, risk:0, decay:0, d:"Filtered air and HUD. Blocks most airborne infection. Citizens never see the face behind it."},
+  dampener:{n:"Pain dampener", min:"i3", cost:300, surgH:12, risk:.03, decay:.8, maint:1, d:"Spinal implant that halves felt pain. Injuries go unnoticed and heal more slowly. Rejection causes nerve pain."},
+  reflex:{n:"Neural reflex accelerator", min:"i1", cost:600, surgH:18, risk:.05, decay:1, maint:2, d:"+15% force from faster reactions. Costs about an hour of sleep a night and slowly strains the heart. Malfunctions cause seizures."},
+  grafts:{n:"Synthetic muscle grafts", min:"OfC", cost:900, surgH:30, risk:.08, decay:1.2, maint:2, d:"+25% force; muscle cannot waste. Raises energy needs 12%. Rejection inflames the kidneys."},
+  suppressor:{n:"Emotional suppression implant", min:"OfC", cost:700, surgH:18, risk:.04, decay:.9, maint:1, d:"Halves fear, grief, despair and the growth of guilt. Hope and warmth flatten too."},
+  lungs:{n:"Filtration organ", min:"OTA", cost:0, surgH:0, risk:0, decay:0, d:"Transhuman organ lining the lungs. Immune to airborne disease and toxins."},
+  memory:{n:"Memory replacement", min:"OTA", cost:0, surgH:0, risk:0, decay:0, d:"Prior identity erased. No family, no past, no guilt. Loyalty is absolute."}
+};
+const DEMOTE = ["Excessive force","Dereliction of duty","Insubordination","Corruption","Medically unfit","Psychologically unfit","Repeated failure in the field"];
+const rankIx = r => RANKS.indexOf(r);
+const desOf = u => u.rank === "OTA" ? u.des : `C15.${u.div}.${u.rank}-${u.num}`;
+function unitRec(u, x, merit=0, demerit=0){
+  u.record = u.record || []; u.record.push({t:G.t, x}); if(u.record.length > 40) u.record.shift();
+  if(merit) u.merit = Math.max(0, (u.merit || 0) + merit);
+  if(demerit) u.demerits = (u.demerits || 0) + demerit;
+}
+function augLevel(u){
+  const w = {biosignal:.5, mask:.5, dampener:1, reflex:1.5, grafts:2, suppressor:1.5, lungs:2, memory:3};
+  const s = Object.keys(u.aug || {}).reduce((a,k) => a + (w[k] || 1), 0);
+  return s >= 8 ? ["Transhuman", s] : s >= 4.5 ? ["Heavily augmented", s] : s >= 2.5 ? ["Augmented", s] : s >= 1 ? ["Conditioned human", s] : ["Unaugmented", s];
+}
+function makeOfficer(u, c){
+  const fresh = !c;
+  const ota = u.rank === "OTA";
+  if(fresh){ c = genCit({status:"LOYALIST", bmi:22.8, age: ota ? rnd(24,36) : rnd(20,46), origin: pick(["Transferred from City 17 Civil Protection","Transferred from City 8 Civil Protection","Enlisted at City 15 founding","Recruited from the City 15 residential blocks"])}); c.res = false; c.resent = rnd(5,25); c.fear = rnd(8,28); c.loyalty = rnd(45,85); c.traits.conformity = clamp(c.traits.conformity + .2, .05, .95); G.citizens.push(c); ["t1d","epilepsy","copd","cad"].forEach(k => delete c.chronic[k]); }
+  if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i) closeInc(i); c.inc = null; }
+  c.oldBlock = fresh ? null : c.block;
+  c.cp = u.id; c.job = "cp"; c.block = "Nexus barracks"; c.apt = `Bunk ${rnd(1,80)}`; c.det = false;
+  u.pid = c.cid;
+  u.num = u.num || ((u.des || "").match(/-(\d+)$/) || [])[1] || String(rnd(1000,9999));
+  if(!ota) u.des = desOf(u);
+  const ri = Math.max(0, rankIx(u.rank));
+  u.merit = u.merit ?? (fresh ? MERIT_FLOOR[u.rank] + rnd(0,15) : 0);
+  u.demerits = u.demerits || 0;
+  u.sinceRank = u.sinceRank ?? (fresh ? G.t - rnd(1,25)*1440 : G.t);
+  u.enlisted = u.enlisted ?? (fresh ? G.t - rnd(30, 2400)*1440 : G.t);
+  u.skills = u.skills || {combat:25 + ri*6 + rnd(0,10), restraint:20 + ri*4 + rnd(0,10), perception:20 + ri*4 + rnd(0,10), leadership:5 + ri*7 + rnd(0,8),
+    medicine:10 + (u.div === "HELIX" ? 40 : 0) + rnd(0,8), interrogation:10 + (u.div === "JURY" ? 40 : 0) + rnd(0,8)};
+  u.certs = u.certs || [...(ri >= 1 ? ["basic"] : []), ...(DIV_CERT[u.div] ? [DIV_CERT[u.div]] : []), ...(ri >= 5 && u.rank !== "OTA" ? ["lead"] : [])];
+  u.cond = u.cond ?? (ota ? 100 : fresh ? 35 + ri*6 + rnd(0,15) : 20);
+  u.moral = u.moral ?? (fresh ? rnd(0, 20) : 0);
+  u.stats = u.stats || {resolved:0, failed:0, lethal:0, wounds:0, interros:0, force:0};
+  u.record = u.record || [];
+  u.aug = u.aug || {};
+  const give = k => { u.aug[k] = {integ:100, since:u.enlisted}; };
+  give("biosignal"); give("mask");
+  if(ota){ ["dampener","reflex","grafts","suppressor","lungs","memory"].forEach(give); c.name = "[Identity erased]"; c.rel = []; c.journal = []; c.traits.courage = .95; c.traits.conformity = .98; c.loyalty = 100; c.resent = 0; c.org.muscle = 100; }
+  else if(fresh){ if(ri >= 3) give("dampener"); if(ri >= 6) give("reflex"); if(ri >= 7){ give("grafts"); give("suppressor"); } }
+  u.restStart = u.duty === "ration" ? 21 : [23, 2, 13, 16][u.id % 4];
+  if(fresh && !ota && chance(.45)){ const kinC = pick(living()); if(kinC){ const d = Math.abs(kinC.age - c.age); if(d >= 18) linkRel(c, kinC, kinC.age > c.age ? kin(kinC,"father","mother") : kin(kinC,"son","daughter"), kinC.age > c.age ? kin(c,"son","daughter") : kin(c,"father","mother")); else linkRel(c, kinC, kin(kinC,"brother","sister"), kin(c,"brother","sister")); } }
+  if(!u.record.length) unitRec(u, fresh ? `Service file opened. ${c.origin}.` : `Enlisted from Block ${c.oldBlock}.`);
+  return c;
+}
+function fitnessScore(u){ const p = person(u); if(!p) return 0; const cg = cognition(p); return Math.round(clamp(p.health*.45 + p.org.muscle*.25 + (100 - p.emo.fatigue)*.15 + (cg.mem + cg.att + cg.speed + cg.exec)/4*.15 - p.injury*.3, 0, 100)); }
+function psychScore(u){
+  const p = person(u); if(!p || !p.emo) return 0;
+  const E = p.emo, D = p.dx || {};
+  return Math.round(clamp(100 - E.despair*.3 - p.fear*.2 - (u.moral || 0)*.35 - (p.trauma || 0)*.2 - Math.max(0, E.fatigue - 40)*.3 - Object.keys(D).filter(k => DX[k] && DX[k].k === "mind").length*10 - (D.psychosis ? 40 : 0), 0, 100));
+}
+function loyaltyScore(u){ const p = person(u); if(!p) return 0; return Math.round(clamp(50 + p.loyalty*.4 + (u.cond || 0)*.2 - p.resent*.3 - (u.corrupt ? 15 : 0) - (p.res ? 25 : 0), 0, 100)); }
+function promoCheck(u){
+  const next = RANKS[rankIx(u.rank) + 1], R = PROMO[next];
+  if(!R || u.rank === "OTA") return {next:null, items:[], ok:false};
+  const days = (G.t - u.sinceRank)/1440, held = G.units.filter(x => x.alive && !x.gone && x.rank === next).length;
+  const items = [
+    [days >= R.days, `Time in rank: ${n1(days)} of ${R.days} days`],
+    [u.merit >= R.merit, `Merit: ${Math.round(u.merit)} of ${R.merit}`],
+    [fitnessScore(u) >= R.fit, `Physical fitness: ${fitnessScore(u)} (needs ${R.fit})`],
+    ...(R.psych ? [[psychScore(u) >= R.psych, `Psychological evaluation: ${psychScore(u)} (needs ${R.psych})`]] : []),
+    ...(R.certs || []).map(k => [u.certs.includes(k), `Certification: ${COURSES[k].n}`]),
+    ...(R.aug ? [[hasAug(u, R.aug), `Augmentation: ${AUGS[R.aug].n}`]] : []),
+    ...(R.cap ? [[held < R.cap, `Open ${next} posts: ${Math.max(0, R.cap - held)} of ${R.cap}`]] : []),
+    [(u.demerits || 0) < 3, `Disciplinary record: ${u.demerits || 0} demerit(s), 2 allowed`]
+  ];
+  return {next, items, ok:items.every(x => x[0])};
+}
+function promote(u, field){
+  const pc = promoCheck(u); if(!pc.next) return;
+  const old = u.des, p = person(u);
+  u.rank = pc.next; u.des = desOf(u); u.sinceRank = G.t;
+  unitRec(u, `${field ? "Field promotion" : "Promoted"} to ${RANK_N[u.rank]}.${field ? " Requirements waived by Overwatch Dispatch." : ""}`);
+  if(p){ p.loyalty = clamp(p.loyalty + 6, -100, 100); p.emo.hope = clamp(p.emo.hope + 12, 0, 100); journal(p, field ? "Promoted early. I don't know if I'm ready. Nobody asked." : "Promoted today. More rations, more responsibility, more of what I've already done.", true); }
+  if(field){ G.conf -= 1; G.units.filter(x => x !== u && x.alive && !x.gone && rankIx(x.rank) >= rankIx(u.rank) - 1).forEach(x => { const xp = person(x); if(xp) xp.resent = clamp(xp.resent + 4, 0, 100); }); }
+  logLine("NEXUS", `${old} ${field ? "field-promoted" : "promoted"}: now ${u.des}.`, "u"); dirty = true;
+}
+function demote(u, reason){
+  if(rankIx(u.rank) <= 0 || u.rank === "OTA") return;
+  const old = u.des, p = person(u);
+  u.rank = RANKS[rankIx(u.rank) - 1]; u.des = desOf(u); u.sinceRank = G.t; u.merit = Math.floor(u.merit*.6);
+  unitRec(u, `Demoted to ${RANK_N[u.rank]}: ${reason}.`);
+  if(p){ p.resent = clamp(p.resent + 15, 0, 100); p.loyalty = clamp(p.loyalty - 10, -100, 100); p.emo.despair = clamp(p.emo.despair + 10, 0, 100); p.emo.hope = clamp(p.emo.hope - 10, 0, 100); journal(p, `Demoted. "${reason}." They took the stripe off my sleeve in front of the squad.`, true); }
+  logLine("NEXUS", `${old} demoted to ${u.des}: ${reason}.`, "x"); dirty = true;
+}
+function enroll(u, key, free=false){
+  const C = COURSES[key];
+  if(!available(u)){ toast(`${u.des} is not available for training right now.`, true); return; }
+  if(C.min && rankIx(u.rank) < rankIx(C.min)){ toast(`${C.n} needs rank ${C.min} or above.`, true); return; }
+  if(!free){ if(G.credits < C.cost){ toast("Not enough credits.", true); return; } G.credits -= C.cost; }
+  u.task = null; moveUnit(u, "S1", {then:{k:"train", course:key, dur:C.h*60}});
+  unitRec(u, `Enrolled: ${C.n}.`); logLine("NEXUS", `${u.des} enrolled in ${C.n}.`, "u"); dirty = true;
+}
+function finishTraining(u){
+  const C = COURSES[u.task.course], key = u.task.course, p = person(u); u.task = null;
+  for(const [k,v] of Object.entries(C.sk)) u.skills[k] = clamp((u.skills[k] || 0) + v, 0, 100);
+  if(key !== "cond" && key !== "marks" && !u.certs.includes(key)) u.certs.push(key);
+  if(key === "cond"){
+    u.cond = clamp((u.cond || 0) + 28, 0, 100); u.moral = (u.moral || 0)*.65;
+    if(p){ p.fear = p.fear*.7; p.emo.hope = clamp(p.emo.hope - 8, 0, 100); p.emo.pain = clamp(p.emo.pain + 10, 0, 100); p.org.brain = clamp(p.org.brain - 1, 0, 100); hist(p, "Compliance conditioning session: headache, transient memory gaps."); journal(p, pick(["After the session I couldn't remember my sister's face for an hour.","The guilt is gone. I know it should be there. I can feel the shape of where it was."]), true); }
+  }
+  unitRec(u, `Completed ${C.n}.`, 3); logLine("NEXUS", `${u.des} completed ${C.n}.`, "u"); dirty = true;
+}
+function installAug(u, k){
+  const A = AUGS[k];
+  if(!available(u)){ toast(`${u.des} must be free to undergo surgery.`, true); return; }
+  if(G.credits < A.cost){ toast("Not enough credits.", true); return; }
+  G.credits -= A.cost; u.task = null; moveUnit(u, "S1", {then:{k:"surgery", aug:k, dur:A.surgH*60}});
+  unitRec(u, `Scheduled for augmentation: ${A.n}.`); logLine("NEXUS", `${u.des} scheduled for augmentation surgery: ${A.n}.`, "u"); dirty = true;
+}
+function finishSurgery(u){
+  const k = u.task.aug, A = AUGS[k], p = person(u); u.task = null;
+  if(p && chance(A.risk*.25*(p.health < 60 ? 2 : 1))){ unitRec(u, `Died during augmentation surgery (${A.n}).`); kill(p, `Died during augmentation surgery (${A.n.toLowerCase()})`); return; }
+  u.aug[k] = {integ:100, since:G.t};
+  if(p){ injure(p, 14, "combat"); p.parts.torso.wound = "Surgical incision"; if(chance(A.risk*2)){ p.parts.torso.inf = true; p.parts.torso.infD = 0; hist(p, "Post-operative wound infection."); } hist(p, `Augmentation installed: ${A.n}.`); journal(p, k === "suppressor" ? "They say I'll feel calmer. I can't tell yet whether I'm calm or just missing something." : "They opened me up and put the Combine inside. It aches where it joins.", true); }
+  u.hp = Math.min(u.hp, 60); u.task = {k:"recover"};
+  unitRec(u, `Augmentation installed: ${A.n}. Recovering under HELIX care.`); logLine("NEXUS", `${u.des}: ${A.n} installed.`, "u"); dirty = true;
+}
+function audit(u){
+  if(G.credits < 100){ toast("Not enough credits.", true); return; }
+  G.credits -= 100; const p = person(u), jury = G.units.some(x => x.alive && x.div === "JURY" && x !== u);
+  const found = [];
+  if(u.corrupt && chance(.7 + (jury ? .15 : 0))){ found.push("accepting black-market bribes"); u.corruptFound = true; unitRec(u, "Internal investigation: accepting black-market bribes.", 0, 2); }
+  if(p && p.res && chance(.6 + (jury ? .15 : 0))){ found.push("passing information to the resistance"); u.infilFound = true; unitRec(u, "Internal investigation: evidence of contact with the resistance.", 0, 3); }
+  if(!found.length) unitRec(u, "Internal investigation: no wrongdoing found.");
+  if(p){ p.fear = clamp(p.fear + 10, 0, 100); p.resent = clamp(p.resent + (found.length ? 5 : 8), 0, 100); }
+  toast(found.length ? `${u.des}: ${found.join(" and ")}.` : `${u.des}: no wrongdoing found.`, !!found.length); dirty = true;
+}
+function dischargeUnit(u, arrest=false){
+  const p = person(u);
+  G.units = G.units.filter(x => x !== u);
+  if(p && p.alive && u.rank !== "OTA"){
+    p.cp = null; p.job = "none"; p.block = p.oldBlock || pick(BLOCKS); p.apt = `Unit ${rnd(1,4)}${pad(rnd(1,20))}`; p.status = arrest ? "ANTI-CITIZEN" : "CITIZEN";
+    p.loyalty = clamp(p.loyalty - 20, -100, 100); p.resent = clamp(p.resent + 15, 0, 100);
+    hist(p, arrest ? `Arrested and stripped of Civil Protection rank (${u.des}).` : `Discharged from Civil Protection (${u.des}).`);
+    journal(p, arrest ? "They took the mask off me in the interrogation room. Now I'm on the other side of the table." : "Discharged. I have a citizen's jumpsuit and a ration card again. The neighbours remember the mask.", true);
+    if(arrest){ p.det = true; p.detT = G.t; p.revealed = true; }
+    else blockFx(p.block, 0, 2);
+  }
+  if(USEL === u.id) USEL = null;
+  logLine("NEXUS", `${u.des} ${arrest ? "arrested and removed from the roster" : "discharged from Civil Protection"}.`, arrest ? "x" : "u"); dirty = true;
+}
+function defect(u, p){
+  u.alive = false; u.gone = true; u.task = null; u.defected = true; unitRec(u, "Defected to the resistance.");
+  if(p){ p.cp = null; p.gone = true; p.res = true; p.cause = "Defected to the resistance"; hist(p, "Disabled biosignal implant and defected with weapons."); notifyRel(p, "escaped"); }
+  G.resArms = (G.resArms || 0) + 1; G.conf -= 5;
+  say(`Biosignal for unit ${u.des} has been disabled. Suspected defection with weapons.`, true);
+}
+function unitsAfter(units, i, P){
+  const T = IT[i.type], tgt = i.cid ? byCid(i.cid) : null;
+  const innocent = tgt ? !tgt.res : (i.type === "riot" || i.type === "assembly");
+  for(const u of units){
+    const p = person(u); u.stats = u.stats || {};
+    u.stats.resolved = (u.stats.resolved || 0) + 1; u.merit = (u.merit || 0) + 2 + T.sev*1.5;
+    if(P === "lethal") u.stats.lethal = (u.stats.lethal || 0) + 1;
+    if(!p || !p.traits || hasAug(u,"memory")) continue;
+    const blunt = (1 - (u.cond || 0)/200)*(hasAug(u,"suppressor") ? .4 : 1);
+    if((P === "pacify" || P === "lethal") && innocent) u.moral = clamp((u.moral || 0) + (P === "lethal" ? 20 : 6)*(.4 + p.traits.empathy)*blunt, 0, 100);
+    else if(P === "lethal") u.moral = clamp((u.moral || 0) + 6*p.traits.empathy*blunt, 0, 100);
+    if((P === "warn" || P === "detain") && tgt && tgt.alive && chance(.03*(p.traits.temper + .3)*(p.emo.fatigue > 70 ? 2 : 1)*(p.dx && p.dx.burnout ? 1.5 : 1)*(1 - (u.skills.restraint || 30)/150))){
+      injure(tgt, 18, "stunstick"); if(tgt.block && tgt.block !== "Nexus barracks") blockFx(tgt.block, 2, 3); notifyRel(tgt, "injured");
+      u.stats.force = (u.stats.force || 0) + 1; unitRec(u, `Excessive force against #${tgt.cid} during ${T.n.toLowerCase()}.`, -3, 1); logLine(u.des, `${u.des} used excessive force against #${tgt.cid}.`, "x");
+      u.moral = clamp((u.moral || 0) + 4*p.traits.empathy, 0, 100);
+    }
+  }
+}
+function unitHourly(){
+  for(const u of G.units){
+    if(!u.alive || u.gone) continue; const p = person(u); if(!p || !p.emo) continue;
+    if(resting(u)){ u.restH = (u.restH || 0) + 1; p.emo.fatigue = clamp(p.emo.fatigue - 3.5, 0, 100); continue; }
+    const t = u.task && u.task.k;
+    const load = t === "recover" || t === "surgery" ? -1 : t === "work" ? 1.6 : t === "train" ? .3 : t ? 1 : u.duty === "patrol" ? .9 : u.duty === "ration" ? .7 : .45;
+    p.emo.fatigue = clamp(p.emo.fatigue + load*(hasAug(u,"grafts") ? .8 : 1), 0, 100);
+    if(t === "recover" || t === "surgery") u.restH = (u.restH || 0) + .7;
+    if(t === "train") u.restH = (u.restH || 0) + .3;   // the academy keeps a sleep schedule
+  }
+}
+function augDaily(u, p){
+  for(const [k,a] of Object.entries(u.aug || {})){
+    const A = AUGS[k]; if(!A || !A.decay) continue;
+    a.integ = clamp(a.integ - A.decay*(p.org.immune < 60 ? 1.5 : 1), 0, 100);
+    if(a.integ < 70 && G.med >= A.maint){ G.med -= A.maint; a.integ = clamp(a.integ + 35, 0, 100); }
+    if(a.integ < 40){
+      p.org.immune = clamp(p.org.immune - 2, 0, 100); p.emo.pain = clamp(p.emo.pain + 6, 0, 100);
+      if(k === "reflex" && chance(.06)){ p.org.brain = clamp(p.org.brain - 6, 0, 100); unitRec(u, "Reflex accelerator malfunction: seizure on duty."); }
+      if(k === "grafts") p.org.kidneys = clamp(p.org.kidneys - 1.5, 0, 100);
+      if(k === "dampener") p.emo.pain = clamp(p.emo.pain + 10, 0, 100);
+      if(!a.rej){ a.rej = true; hist(p, `${A.n}: tissue rejection (no medical supplies for maintenance).`); }
+    } else a.rej = false;
+  }
+  if(hasAug(u,"reflex")) p.org.heart = clamp(p.org.heart - .08, 0, 100);
+  if(hasAug(u,"grafts")) p.org.muscle = Math.max(p.org.muscle, 85);
+  if(hasAug(u,"lungs")) p.org.lungs = Math.max(p.org.lungs, 90);
+}
+function cpPsych(u, p){
+  const E = p.emo;
+  u.cond = clamp((u.cond ?? 50) - (u.rank === "OTA" ? 0 : .8), 0, 100);
+  const c = u.cond/100;
+  p.fear = clamp(p.fear*(1 - .35*c), 0, 100);
+  u.moral = clamp((u.moral || 0)*.985 - (hasAug(u,"suppressor") ? .8 : 0), 0, 100);
+  p.loyalty = clamp(Math.max(p.loyalty, u.cond - 40) + ((u.moral || 0) > 50 ? -1.5 : .3) - p.resent/80, -100, 100);
+  if(u.moral > 30) E.despair = clamp(E.despair + u.moral*.03*(1 - .5*c), 0, 100);
+  if(hasAug(u,"suppressor")){ p.fear *= .5; E.grief *= .5; E.despair *= .6; E.hope = Math.min(E.hope, 45); }
+  if(hasAug(u,"dampener")) E.pain *= .5;
+  if(hasAug(u,"memory")){ E.grief = 0; E.despair = Math.min(E.despair, 15); E.hope = 20; p.loyalty = 100; p.resent = 0; u.moral = 0; }
+  p.mc = p.mc || {};
+  p.mc.burnout = E.fatigue > 75 ? (p.mc.burnout || 0) + 1 : Math.max(0, (p.mc.burnout || 0) - 1);
+  setDx(p, "burnout", p.mc.burnout >= 4 ? clamp((E.fatigue - 60)/40, .2, 1) : 0);
+  setDx(p, "moral", (u.moral || 0) > 45 ? clamp((u.moral - 35)/50, .2, 1) : 0);
+}
+function cpThought(u, p){
+  if(hasAug(u,"memory")) return;
+  const E = p.emo, relx = (p.rel || []).map(r => byCid(r.cid)).find(x => x && x.alive && !x.gone);
+  const pickT = k => { let l = pick(THOUGHTS[k]); if(/\{rel\}/.test(l)){ if(!relx) return null; l = l.replace("{rel}", relx.name.split(" ")[0]); } return l; };
+  let line = null;
+  if((u.moral || 0) > 40) line = pickT("cp_moral");
+  else if(E.fatigue > 75) line = pickT("cp_fatigue");
+  else if(p.fear > 55) line = pickT("cp_fear");
+  else if(relx && chance(.3)) line = pickT("cp_family");
+  else if(p.loyalty > 60 && chance(.5)) line = pickT("cp_loyal");
+  if(line) journal(p, line); else dailyThought(p);
+}
+function officerDaily(A){
+  const Acp = {...A, fear:A.fear*.3, res:0};
+  const flu = living().filter(c => c.sick && c.dis === "flu").length / Math.max(1, living().length);
+  for(const u of [...G.units]){
+    if(!u.alive || u.gone) continue; const p = person(u); if(!p || !p.alive || !p.nut) continue;
+    const need = tdee(p);
+    p.ate = 2600 + (u.rank === "OTA" ? 700 : 0) + (hasAug(u,"grafts") ? 300 : 0); p.ateR = p.ate; p.drank = waterNeed(p) + 1;
+    const prev = p.i3; p.lastAte = p.ate; p.i3 = (p.i3*2 + p.ate)/3; refeedCheck(p, prev, need);
+    updateBody(p, p.ate, need);
+    p.hyd = Math.max(0, p.hyd - 1); p.lastDrank = p.drank;
+    updateNutrients(p);
+    if(!p.sick && chance(flu*.3*(hasAug(u,"mask") ? .25 : 1)*(hasAug(u,"lungs") ? 0 : 1))) infect(p, "flu");
+    if(p.sick){ p.sickDay++; p.sev = clamp(p.sev - .08, .1, 1); if(p.sickDay >= DIS[p.dis].dur*.7){ p.sick = false; p.sev = 0; p.immune[p.dis] = Math.floor(G.t/1440) + 30; } }
+    p.treated = true;
+    healParts(p, 9*(hasAug(u,"dampener") ? .8 : 1));
+    updateOrgans(p); dailyHealth(p); if(!p.alive) continue;
+    augDaily(u, p);
+    const restSleep = clamp((u.restH || 0)*.9 + 1, 1, 8.5); u.restH = 0;
+    const fat = p.emo.fatigue;
+    p.sleepCap = restSleep - (hasAug(u,"reflex") ? .8 : 0);
+    updatePsyche(p, Acp, 1);
+    delete p.sleepCap;
+    p.sleep = clamp(p.sleep, 1, 9);
+    p.emo.fatigue = clamp(fat + Math.max(0, 6.5 - p.sleep)*6, 0, 100);
+    cpPsych(u, p);
+    p.health = calcHealth(p);
+    p.wh.push(Math.round(p.w*10)/10); if(p.wh.length > 90) p.wh.shift();
+    p.ate = 0; p.drank = 0; p.ateR = 0; p.ateO = 0;
+    const r = mortalityOf(p); if(chance(r.p*.6)){ kill(p, r.cause); continue; }
+    // conduct on and off duty
+    const E = p.emo;
+    if(!u.corrupt && p.loyalty < 15 && G.bm > 25 && chance(.03*(1.2 - p.traits.conformity))) u.corrupt = true;
+    if(u.corrupt) G.bm = clamp(G.bm + 1.5, 0, 100);
+    if(E.fatigue > 85 && !u.task && chance(.25)) unitRec(u, "Dereliction: found asleep at post.", -4, 1);
+    if(p.dx.psychosis && u.duty !== "rest"){ u.prevDuty = u.duty; u.duty = "rest"; unitRec(u, "Psychotic episode on duty. Removed from post by HELIX."); logLine(u.des, `${u.des} removed from duty: psychotic episode.`, "x"); }
+    else if(!p.dx.psychosis && u.prevDuty){ u.duty = u.prevDuty; delete u.prevDuty; unitRec(u, "Cleared by HELIX to return to duty."); }
+    if(!hasAug(u,"memory") && ((p.loyalty < -20 && (u.moral || 0) > 50 && (u.cond || 0) < 40 && chance(.06)) || (p.res && !u.infilFound && chance(.02)))){ defect(u, p); continue; }
+    cpThought(u, p);
+  }
+}
+function evalApp(a){
+  const c = byCid(a.cid); if(!c) return null;
+  const cg = cognition(c), D = c.dx || {}, b = bmi(c);
+  const chronicN = Object.entries(c.chronic || {}).filter(([k,s]) => !s.remit).length;
+  const phys = Math.round(clamp(c.health*.6 + c.org.muscle*.25 + (b >= 18.5 && b < 27 ? 15 : 3) - c.injury*.3 - chronicN*10, 0, 100));
+  const psych = Math.round(clamp(100 - c.emo.despair*.3 - c.fear*.2 - (c.trauma || 0)*.3 - Object.keys(D).filter(k => DX[k] && DX[k].k === "mind").length*12, 0, 100));
+  const cog = Math.round((cg.mem + cg.att + cg.speed + cg.exec)/4);
+  if(a.decl === undefined) a.decl = Math.round(c.res ? rnd(62,82) : clamp(55 + c.loyalty*.35 + rnd(-8,8), 0, 100));
+  const loyal = a.checked ? Math.round(clamp(50 + c.loyalty*.4 - c.resent*.3 - (c.res ? 30 : 0), 0, 100)) : a.decl;
+  const bg = [];
+  for(const r of c.rel || []){ const x = byCid(r.cid); if(!x) continue; if(x.revealed) bg.push(`${r.t} is a known anti-citizen`); else if(x.gone && /Nova/.test(x.cause || "")) bg.push(`${r.t} relocated to Nova Prospekt`); else if(!x.alive && /Amputated/.test(x.cause || "")) bg.push(`${r.t} executed by Civil Protection`); else if(x.det) bg.push(`${r.t} in holding`); }
+  if(c.viol.length) bg.push(`${c.viol.length} violation(s) on file`);
+  Object.entries(c.chronic || {}).forEach(([k,s]) => { if(!s.remit) bg.push(CHRONIC[k].n.toLowerCase()); });
+  const overall = Math.round(phys*.25 + psych*.25 + cog*.2 + loyal*.3 - bg.length*8);
+  return {phys, psych, cog, loyal, bg, overall};
+}
+function recruitDaily(){
+  G.apps = (G.apps || []).filter(a => { const c = byCid(a.cid); return a.status === "pending" && c && c.alive && !c.gone && !c.det && !c.cp; });
+  if(G.apps.length >= 6) return;
+  for(const c of free()){
+    if(G.apps.length >= 6) break;
+    if(c.age < 18 || c.age > 45 || (c.applied || -1e9) > G.t - 6*1440) continue;
+    const hungry = c.emo.hunger > 50;
+    const pr = c.res ? (c.traits.courage > .55 ? .01 : 0) : c.loyalty > 30 && c.health > 55 ? .012 + (hungry ? .02 : 0) + (c.status === "LOYALIST" ? .02 : 0) : 0;
+    if(!chance(pr)) continue;
+    c.applied = G.t;
+    const motive = c.res ? pick(["Says they want to serve the Union.","Says they want to protect their block from anti-citizens."]) : hungry ? "Wants Civil Protection rations for their family." : pick(["Believes in order and the Union.","Wants their family moved up the ration tiers.","Wants out of the factory line.","Was encouraged by a Loyalist relative."]);
+    G.apps.push({cid:c.cid, t:G.t, status:"pending", motive, checked:false});
+    logLine("NEXUS", `Citizen #${c.cid} ${c.name} applied to join Civil Protection.`, "u");
+  }
+}
+function recruitCitizen(c){
+  if(G.units.filter(u => u.alive && !u.gone).length >= 24){ toast("Civil Protection is at full strength (24 units).", true); return false; }
+  if(G.credits < 150){ toast("Recruitment costs 150 credits.", true); return false; }
+  G.credits -= 150;
+  const u = {id:G.seq++, div:"UNION", rank:"RCT", num:String(rnd(1000,9999)), post:"S1", loc:"S1", duty:"standby", task:null, hp:100, alive:true};
+  u.des = desOf(u); G.units.push(u);
+  const oldBlock = c.block;
+  makeOfficer(u, c);
+  c.notes.push({t:G.t, x:`Accepted into Civil Protection as ${u.des}.`}); hist(c, `Enlisted in Civil Protection (${u.des}). Biosignal implant fitted.`);
+  journal(c, "They fitted the biosignal implant today. It itches under the skin. Everyone in the block will know by tonight.", true);
+  notifyRel(c, "recruited"); blockFx(oldBlock, 2, 1);
+  enroll(u, "basic", true);
+  logLine("NEXUS", `#${c.cid} ${c.name} accepted into Civil Protection as ${u.des}.`, "u"); dirty = true;
+  return true;
+}
+function maskSvg(u){
+  const ota = u.rank === "OTA", p = person(u), dead = !u.alive;
+  const lens = ota ? "var(--crit)" : "var(--accent)";
+  return `<svg class="mug" viewBox="0 0 120 150" role="img" aria-label="Unit ${esc(u.des)}">
+    <rect width="120" height="150" style="fill:var(--panel2)"/>
+    <g opacity="${dead ? .35 : 1}">
+      <path d="M14 150c4-30 22-40 46-40s42 10 46 40Z" style="fill:${ota ? "#3a3f45" : "#25323c"}"/>
+      <path d="M28 70c0-30 14-44 32-44s32 14 32 44c0 22-12 38-32 38S28 92 28 70Z" style="fill:${ota ? "#4a5058" : "#2e3b45"};stroke:var(--line2)"/>
+      ${ota ? `<rect x="36" y="58" width="48" height="12" rx="6" style="fill:${lens}"/>` : `<circle cx="46" cy="64" r="9" style="fill:${lens};opacity:.85"/><circle cx="74" cy="64" r="9" style="fill:${lens};opacity:.85"/>`}
+      <rect x="50" y="82" width="20" height="18" rx="4" style="fill:#1b2228;stroke:var(--line2)"/>
+      <path d="M52 88h16M52 93h16" style="stroke:var(--faint)"/>
+    </g>
+    <rect x="14" y="128" width="92" height="16" style="fill:var(--bg);stroke:var(--line2)"/>
+    <text x="60" y="140" text-anchor="middle" style="fill:var(--accent);font:600 8.5px var(--mono)">${esc(u.rank)}-${esc(u.num || "")}</text>
+    ${dead ? `<text x="60" y="80" text-anchor="middle" transform="rotate(-18 60 80)" style="fill:var(--crit);font:700 12px var(--mono);letter-spacing:2px">${u.defected ? "DEFECTED" : "KIA"}</text>` : ""}
+  </svg>`;
+}
+const hbarH = v => `<span class="hb"><s style="width:${clamp(v,0,100)}%;background:${hcol(v)}"></s></span> <span class="mono dim">${Math.round(v)}</span>`;
+function personTab(c, tab){ const saved = CTAB; CTAB = tab; const h = dossierTab(c); CTAB = saved; return h; }
+function unitTab(u, p){
+  if(UTAB === "body" || UTAB === "mind" || UTAB === "social") return p && p.nut ? personTab(p, UTAB) : `<p class="dim">No medical telemetry.</p>`;
+  if(UTAB === "career"){
+    const pc = promoCheck(u);
+    return `
+      <div><span class="lbl">${pc.next ? `Promotion to ${RANK_N[pc.next]}` : "Promotion"}</span>
+        ${pc.next ? `<div class="alerts" style="margin-top:8px">${pc.items.map(([ok,t]) => `<div><i style="background:var(--${ok ? "ok" : "crit"})"></i><span>${esc(t)}</span></div>`).join("")}</div>
+        <div class="row" style="margin-top:10px"><button class="btn pri" data-uact="promote" ${pc.ok && u.alive ? "" : "disabled"}>Promote</button><button class="btn" data-uact="field" ${u.alive ? "" : "disabled"} title="Waive requirements. Costs Overwatch confidence and breeds resentment among peers.">Field promotion</button></div>` : `<p class="dim" style="margin-top:6px">${u.rank === "OTA" ? "Overwatch soldiers are outside the Civil Protection rank structure." : "Highest rank available in City 15."}</p>`}</div>
+      ${u.rank !== "OTA" && rankIx(u.rank) > 0 ? `<div class="f"><span class="lbl">Demotion</span><div class="row"><select class="inp" id="demr" style="width:auto">${DEMOTE.map(d => `<option>${esc(d)}</option>`).join("")}</select><button class="btn bad" data-uact="demote" ${u.alive ? "" : "disabled"}>Demote</button></div></div>` : ""}
+      ${u.rank !== "OTA" ? `<div><span class="lbl">Training at the Nexus academy</span><div class="acts" style="margin-top:8px;max-height:none">${Object.entries(COURSES).map(([k,C]) => { const done = u.certs.includes(k), locked = C.min && rankIx(u.rank) < rankIx(C.min);
+        return `<button class="act" data-course="${k}" ${!u.alive || locked || (done && k !== "cond" && k !== "marks") || !available(u) ? "disabled" : ""}><b>${esc(C.n)} <span class="dim" style="font-weight:400">· ${C.h} h · ${C.cost} cr</span></b><span>${esc(C.d)}${done ? " Completed." : ""}${locked ? ` Needs ${C.min}.` : ""}</span></button>`; }).join("")}</div></div>
+      <div class="f"><span class="lbl">Division transfer</span><div class="row"><select class="inp" id="udiv" style="width:auto">${Object.keys(DIV_CERT).map(d => `<option value="${d}"${u.div === d ? " selected" : ""}${DIV_CERT[d] && !u.certs.includes(DIV_CERT[d]) ? " disabled" : ""}>${d} · ${DIVS[d]}${DIV_CERT[d] && !u.certs.includes(DIV_CERT[d]) ? ` (needs ${COURSES[DIV_CERT[d]].n})` : ""}</option>`).join("")}</select></div></div>` : ""}`;
+  }
+  if(UTAB === "augs"){
+    const lv = augLevel(u);
+    return `
+      <div class="vsg"><div class="vs"><span class="lbl">Classification</span><b style="font-size:14px">${lv[0]}</b><small>augmentation load ${n1(lv[1])}</small></div>
+        <div class="vs"><span class="lbl">Conditioning</span><b>${Math.round(u.cond || 0)}</b><small>decays daily</small></div></div>
+      <div><span class="lbl">Installed</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.entries(u.aug || {}).map(([k,a]) => `<tr><td style="white-space:nowrap"><b>${esc(AUGS[k].n)}</b></td><td style="width:90px">${AUGS[k].decay ? `<span class="meter" style="display:block"><s style="width:${a.integ}%;background:${ocol(a.integ)}"></s></span>` : ""}</td><td class="num">${AUGS[k].decay ? Math.round(a.integ) : ""}</td><td class="${a.rej ? "crit" : "dim"}" style="font-size:12.5px">${a.rej ? "Tissue rejection: needs medical supplies. " : ""}${esc(AUGS[k].d)}</td></tr>`).join("")}</tbody></table></div></div>
+      ${u.rank !== "OTA" ? `<div><span class="lbl">Available procedures</span><div class="acts" style="margin-top:8px;max-height:none">${Object.entries(AUGS).filter(([k,A]) => !u.aug[k] && A.min !== "OTA" && A.surgH).map(([k,A]) => { const ok = rankIx(u.rank) >= rankIx(A.min);
+        return `<button class="act" data-aug="${k}" ${!u.alive || !ok || !available(u) ? "disabled" : ""}><b>${esc(A.n)} <span class="dim" style="font-weight:400">· ${A.cost} cr · ${A.surgH} h surgery · ${Math.round(A.risk*100)}% complication risk</span></b><span>${esc(A.d)}${ok ? "" : ` Requires ${A.min} or above.`}</span></button>`; }).join("")}</div>
+        <p class="dim" style="font-size:12px;margin-top:6px">Implants wear down and need medical supplies for HELIX maintenance. Without it the body rejects them.</p></div>` : ""}`;
+  }
+  // service
+  const S = u.stats || {};
+  return `
+    <div class="kv">
+      <div><span class="lbl">Real name</span><b>${p ? esc(hasAug(u,"memory") ? "Erased" : p.name) : "—"}</b></div>
+      <div><span class="lbl">Citizen ID</span><b class="mono">${p && !hasAug(u,"memory") ? "#" + p.cid : "—"}</b></div>
+      <div><span class="lbl">Enlisted</span><b class="mono">${fmtT(Math.max(0, u.enlisted || 0)).split(" ")[0]}</b></div>
+      <div><span class="lbl">Time in rank</span><b class="mono">${n1((G.t - (u.sinceRank || 0))/1440)} days</b></div>
+      <div><span class="lbl">Combat readiness</span><b class="mono">${Math.round(u.hp)}%</b></div>
+      <div><span class="lbl">Force rating</span><b class="mono">${n1(strength(u))}</b></div>
+    </div>
+    ${u.alive ? `<div class="row">
+      <label class="lbl" for="upost">Post</label><select class="inp" id="upost" style="width:auto">${Object.keys(SECT).map(k => `<option value="${k}"${u.post === k ? " selected" : ""}>${k} ${SECT[k].s}</option>`).join("")}</select>
+      <label class="lbl" for="uduty">Duty</label><select class="inp" id="uduty" style="width:auto">${[["patrol","Patrol"],["ration","Ration escort"],["standby","Standby"],["rest","Off duty (rest)"]].map(([k,l]) => `<option value="${k}"${u.duty === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+    </div>` : ""}
+    <div class="grid2" style="gap:14px">
+      <div><span class="lbl">Evaluations</span><div class="bars" style="margin-top:8px">${bar("Physical fitness", fitnessScore(u))}${bar("Psychological", psychScore(u))}${bar("Loyalty", loyaltyScore(u))}${bar("Conditioning", u.cond || 0)}${bar("Moral injury", u.moral || 0, true)}${p ? bar("Fatigue", p.emo.fatigue, true) : ""}</div></div>
+      <div><span class="lbl">Skills</span><div class="bars" style="margin-top:8px">${Object.entries(SKILL_N).map(([k,n]) => bar(n, (u.skills || {})[k] || 0)).join("")}</div></div>
+    </div>
+    <div class="cond">
+      <div><span>Merit / demerits</span><span class="mono">${Math.round(u.merit || 0)} / <span class="${(u.demerits || 0) >= 3 ? "crit" : ""}">${u.demerits || 0}</span></span></div>
+      <div><span>Incidents</span><span class="mono">${S.resolved || 0} resolved · ${S.failed || 0} failed · ${S.lethal || 0} capital verdicts</span></div>
+      <div><span>Wounds / force</span><span class="mono">${S.wounds || 0} times wounded · ${S.force || 0} excessive-force reports</span></div>
+      <div><span>Interrogations</span><span class="mono">${S.interros || 0}</span></div>
+      <div><span>Certifications</span><span>${(u.certs || []).map(k => COURSES[k].n).join(", ") || "None"}</span></div>
+      ${u.corruptFound ? `<div><span>Investigation</span><span class="crit">Accepting black-market bribes</span></div>` : ""}
+      ${u.infilFound ? `<div><span>Investigation</span><span class="crit">Contact with the resistance</span></div>` : ""}
+    </div>
+    ${u.alive && u.rank !== "OTA" ? `<div class="row"><button class="btn" data-uact="audit">Internal investigation · 100 cr</button>${u.infilFound || u.corruptFound ? `<button class="btn bad" data-uact="arrest">Arrest and strip rank</button>` : ""}<button class="btn bad" data-uact="discharge">Discharge</button></div>` : ""}
+    <div><span class="lbl">Service record</span><div class="cond" style="margin-top:6px">${[...(u.record || [])].reverse().slice(0, 14).map(r => `<div><span class="mono">${fmtT(r.t)}</span><span>${esc(r.x)}</span></div>`).join("") || `<span class="dim">Nothing recorded.</span>`}</div></div>`;
+}
+function drawUnitProfile(){
+  const box = $("#uprof"); if(!box) return;
+  const u = G.units.find(x => x.id === USEL);
+  if(!u){ box.innerHTML = `<div class="panel-h"><span class="lbl">Service file</span></div><div class="empty">Select a unit to open their service file: the person under the mask, their body and mind, career and augmentation.</div>`; return; }
+  const p = person(u), m = p && p.emo ? mood(p) : ["—","dim"];
+  const tabs = [["service","Service"],["career","Career"],["augs","Augmentation"],["body","Body"],["mind","Mind"],["social","Social"]];
+  box.innerHTML = `
+    <div class="panel-h"><span class="lbl">Service file</span><span class="pill">${esc(RANK_N[u.rank] || u.rank)}</span></div>
+    <div class="panel-b">
+      <div class="dhead">${maskSvg(u)}
+        <div style="min-width:0"><div class="mono" style="font:600 19px/1.1 var(--mono);color:var(--accent)">${esc(u.des)}</div>
+          <h3 style="margin-top:6px">${p ? esc(hasAug(u,"memory") ? "Identity erased" : p.name) : "Unknown"}</h3>
+          <p class="dim" style="font-size:12.5px">${p ? `${p.sex === "M" ? "Male" : "Female"}, ${p.age} · ${p.h} cm · ${n1(p.w)} kg · blood ${esc(p.btype)}<br>` : ""}${esc(DIVS[u.div] || "")} · ${augLevel(u)[0]}</p>
+          ${u.alive ? `<p style="font-size:12.5px;margin-top:4px">Mood: <b class="${m[1]}">${m[0]}</b> · ${esc(unitState(u))}</p>` : ""}</div>
+        ${u.alive && p ? `<div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 24px/1 var(--mono);color:${hcol(p.health)}">${Math.round(p.health)}</div></div>` : `<div class="critbox hscore">${esc(u.defected ? "Defected" : p ? p.cause : "Biosignal lost")}</div>`}
+      </div>
+      <div class="tabs" role="tablist">${tabs.map(([k,l]) => `<button role="tab" class="${UTAB === k ? "on" : ""}" data-utab="${k}">${l}</button>`).join("")}</div>
+      ${unitTab(u, p)}
+    </div>`;
+  $$("[data-utab]", box).forEach(b => b.onclick = () => { UTAB = b.dataset.utab; drawUnitProfile(); });
+  const re = () => { vUnits(true); };
+  const up = $("#upost", box); if(up) up.onchange = () => { u.post = up.value; if(!u.task && !inRest(u)) moveUnit(u, u.post); logLine("DISPATCH", `${u.des} posted to ${SECT[u.post].n}.`); re(); };
+  const ud = $("#uduty", box); if(ud) ud.onchange = () => { u.duty = ud.value; if(u.duty === "ration"){ u.post = "S2"; u.restStart = 21; } if(!u.task) moveUnit(u, inRest(u) ? "S1" : u.post); re(); };
+  const dv = $("#udiv", box); if(dv) dv.onchange = () => { u.div = dv.value; const old = u.des; u.des = desOf(u); unitRec(u, `Transferred to ${u.div}.`); logLine("NEXUS", `${old} transferred: now ${u.des}.`, "u"); re(); };
+  $$("[data-course]", box).forEach(b => b.onclick = () => { enroll(u, b.dataset.course); re(); });
+  $$("[data-aug]", box).forEach(b => b.onclick = () => { installAug(u, b.dataset.aug); re(); });
+  $$("[data-uact]", box).forEach(b => b.onclick = () => {
+    const a = b.dataset.uact;
+    if(a === "promote") promote(u, false);
+    else if(a === "field") promote(u, true);
+    else if(a === "demote") demote(u, $("#demr", box).value);
+    else if(a === "audit") audit(u);
+    else if(a === "arrest" || a === "discharge"){ openModal(a === "arrest" ? `Arrest ${u.des}` : `Discharge ${u.des}`, `<div class="warnbox">${a === "arrest" ? "The unit is stripped of rank and placed in the holding cells as an anti-citizen." : "The unit returns to the residential blocks as a citizen. Their neighbours remember the mask."}</div><div class="sheet-f"><button class="btn" id="dc-c">Cancel</button><button class="btn bad" id="dc-g">${a === "arrest" ? "Arrest" : "Discharge"}</button></div>`, () => { $("#dc-c").onclick = closeModal; $("#dc-g").onclick = () => { dischargeUnit(u, a === "arrest"); closeModal(); re(); }; }); return; }
+    re();
+  });
+  $$("[data-goto]", box).forEach(b => b.onclick = () => { const x = byCid(b.dataset.goto); if(x && x.cp){ USEL = x.cp; drawUnitProfile(); } else if(x){ CSEL = x.cid; location.hash = "#citizens"; } });
+}
+function appsHtml(){
+  const apps = (G.apps || []).filter(a => a.status === "pending");
+  if(!apps.length) return `<div class="empty">No pending applications. Loyal citizens apply over time, more often when they are hungry.</div>`;
+  return `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Applicant</th><th>Motive</th><th class="num">Physical</th><th class="num">Psych</th><th class="num">Cognitive</th><th class="num">Loyalty</th><th>Background</th><th class="num">Overall</th><th></th></tr></thead><tbody>${apps.map(a => {
+    const c = byCid(a.cid), ev = evalApp(a); if(!ev) return "";
+    return `<tr><td><b>${esc(c.name)}</b><div class="mono dim" style="font-size:11.5px">#${c.cid} · ${c.sex}, ${c.age} · Block ${esc(c.block)}</div></td><td style="font-size:12.5px;max-width:200px">${esc(a.motive)}</td>
+      <td class="num">${ev.phys}</td><td class="num">${ev.psych}</td><td class="num">${ev.cog}</td><td class="num">${a.checked ? ev.loyal : `<span class="dim" title="Declared, unverified">~${ev.loyal}</span>`}${a.flagged ? ` <span class="pill k-crit" style="color:var(--crit)">Infiltrator?</span>` : ""}</td>
+      <td style="font-size:12px">${ev.bg.length ? `<span class="warn">${esc(ev.bg.join("; "))}</span>` : `<span class="ok">Clean</span>`}</td><td class="num"><b class="${ev.overall >= 65 ? "ok" : ev.overall >= 45 ? "warn" : "crit"}">${ev.overall}</b></td>
+      <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-app="check:${c.cid}" ${a.checked ? "disabled" : ""} title="40 credits. JURY reviews records, neighbours and informants.">Check · 40</button><button class="btn sm pri" data-app="accept:${c.cid}">Accept · 150</button><button class="btn sm" data-app="reject:${c.cid}">Reject</button><button class="btn sm" data-app="file:${c.cid}">File</button></div></td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function appAction(kind, cid){
+  const a = (G.apps || []).find(x => x.cid === cid && x.status === "pending"), c = byCid(cid); if(!a || !c) return;
+  if(kind === "file"){ CSEL = cid; location.hash = "#citizens"; return; }
+  if(kind === "check"){ if(G.credits < 40){ toast("Not enough credits.", true); return; } G.credits -= 40; a.checked = true; const jury = G.units.some(u => u.alive && u.div === "JURY");
+    if(c.res && chance(.65 + (jury ? .15 : 0))){ a.flagged = true; logLine("NEXUS", `Background check on #${cid}: informants link them to anti-citizens.`, "x"); } else logLine("NEXUS", `Background check on #${cid} complete.`, "u"); }
+  if(kind === "accept"){ if(recruitCitizen(c)) a.status = "accepted"; }
+  if(kind === "reject"){ a.status = "rejected"; c.loyalty = clamp(c.loyalty - 4, -100, 100); c.resent = clamp(c.resent + 3, 0, 100); journal(c, "Civil Protection turned me down. I don't know if I'm relieved or ashamed.", true); }
+  vUnits(true);
 }
 
 /* ---------------- CELLS ---------------- */
@@ -2810,6 +3368,15 @@ function vManual(full){
       <li>Fatigue, despair and muscle loss lower work output. Exhausted labourers have work accidents.</li>
       <li>Persistent states become psychiatric conditions: major depression (despair for two weeks; faster with a prior history), anxiety with panic attacks, PTSD after custody trauma (worse when Civil Protection patrols their block), semi-starvation syndrome after 10% weight loss (food obsession, irritability, apathy), learned helplessness, chronic insomnia and prolonged grief. Two nights under 3.5 hours of sleep, severe trauma, pellagra or Wernicke can trigger a psychotic episode, which neighbours report as a 10-103m disturbance.</li>
       <li>Depression reduces appetite and output; learned helplessness reduces resistance. Family and friends buffer despair; isolated citizens deteriorate faster. Cognitive tests (memory, attention, processing speed, judgement) reflect brain health, sleep, glucose, thiamine and mental state, and feed into work output.</li></ul>
+    <h3>Civil Protection</h3><ul>
+      <li>Every unit is a person with the same body and mind as a citizen: organs, nutrients, wounds, feelings, sleep, diagnoses, family. Units eat fortified CP rations in heated barracks, wear masks that block most airborne infection, and get HELIX care. Wounds taken in the field land on their body; deaths are recorded with a cause.</li>
+      <li>Force in the field depends on rank, combat readiness, physical fitness, combat skill, fatigue and augmentation. Squads are stronger with a skilled leader; medical responses with field-medicine skill.</li>
+      <li>Shift system: rotations give each unit 6 or 8 hours of rest a day (they are unavailable while resting). Double shifts keep everyone on duty; within days units are exhausted, then burnt out, and severe sleep loss can trigger psychosis on duty.</li>
+      <li>Careers: merit comes from resolved incidents and interrogations and is lost on failures and misconduct. Promotion needs time in rank, merit, fitness, a psychological evaluation, certifications, augmentation at Officer and Elite rank, open posts, and a clean disciplinary record. Field promotions waive requirements at a cost. Demotion costs morale and loyalty.</li>
+      <li>Training at the Nexus academy grants skills and certifications; division transfers need the division's certification. Compliance conditioning restores loyalty and suppresses fear and guilt, at the cost of memory gaps and emotional blunting. It decays daily.</li>
+      <li>Moral injury grows when units use force on innocent people, carry out executions, interrogate coercively, or see Civil Protection harm their own family. It feeds despair, erodes loyalty, and can lead to refused orders, refusal to execute, and defection with weapons, which strengthens resistance ambushes. Low-loyalty units can turn corrupt and feed the black market. Exhausted or hot-tempered units sometimes use excessive force.</li>
+      <li>Augmentation is rank-gated: pain dampener (grade 3), reflex accelerator (grade 1), muscle grafts and emotional suppression (Officer). Each has surgical risk, side effects and maintenance needs; without medical supplies the body rejects implants. Overwatch soldiers are transhuman: memory replaced, filtration organs, full augmentation.</li>
+      <li>Citizens apply to join, often loyalists or the hungry. Applications show physical, psychological, cognitive and declared loyalty scores and a family background. A background check reveals true loyalty and may expose resistance members trying to infiltrate. Infiltrators who get in raise ambush rates and eventually defect. An internal investigation can expose corrupt units and infiltrators already serving.</li></ul>
     <h3>Interrogation</h3><ul>
       <li>Open a detainee in the Interrogation room from Holding cells. Every action spends game time and acts on the subject's real body and mind: pain, wounds, fear, anger, sleep, thirst, hunger and organ function.</li>
       <li>Answers depend on what the subject actually knows and on their state. Will to resist comes from courage, conviction and anger; rapport from loyalty and kindness; clarity falls with exhaustion, pain, brain damage and drugs; suggestibility rises with exhaustion, fragility and drugs.</li>
