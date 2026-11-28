@@ -266,6 +266,26 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .quote small{display:block;font-style:normal;font:500 10.5px var(--mono);color:var(--faint);margin-bottom:2px}
 .rel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--bg);text-align:left;width:100%}
 .rel:hover{border-color:var(--accent)}
+.sheet.wide{width:min(1180px,100%)}
+.room{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.room{grid-template-columns:minmax(0,1fr)}}
+.room-l{display:grid;gap:12px;align-content:start}
+.room-l .bar{grid-template-columns:104px minmax(0,1fr) 30px}
+.room-c{display:grid;gap:10px;min-width:0}
+.transcript{height:300px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:10px 12px;display:grid;gap:6px;align-content:start;font-size:13px}
+.tl{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px}
+.tl time{font:500 11px/1.6 var(--mono);color:var(--faint)}
+.tl.int span{color:var(--accent)}
+.tl.sub span{color:var(--fg)}
+.tl.sys span{color:var(--dim);font-family:var(--mono);font-size:12px}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:300px;overflow:auto}
+.act{display:grid;gap:3px;text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:var(--r);padding:8px 10px;cursor:pointer;font-size:12.5px;color:var(--fg)}
+.act:hover:not(:disabled){border-color:var(--accent)}
+.act:disabled{opacity:.4;cursor:not-allowed}
+.act b{font-size:12.5px}
+.act span{color:var(--dim);line-height:1.35}
+.act.bad{border-color:rgba(226,73,63,.4)}
+.act.subst{cursor:default}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <!--HEAD-END-->
@@ -559,7 +579,8 @@ function updatePsyche(c, A, r){
   E.thirst = clamp((1 - (c.lastDrank ?? waterNeed(c))/waterNeed(c))*130 + c.hyd*20, 0, 100);
   let painP = 0; for(const [k,P] of Object.entries(PARTS)) painP += (100 - c.parts[k].hp)*P.w;
   E.pain = clamp(E.pain*.3 + painP*1.4 + (c.sick ? c.sev*35 : 0) + (100 - c.org.gut)*.15 + (c.micro < 20 ? 10 : 0), 0, 100);
-  c.sleep = clamp(7.6 - E.hunger/45 - E.pain/35 - c.fear/55 - E.grief/60 - (c.sick ? 1 : 0) - (c.det ? 1.5 : 0) + gauss(0,.4), 2, 9);
+  c.sleep = clamp(7.6 - E.hunger/45 - E.pain/35 - c.fear/55 - E.grief/60 - (c.sick ? 1 : 0) - (c.det ? 1.5 : 0) - (c.trauma || 0)/40 - (c.sleepDep ? 3 : 0) + gauss(0,.4), 1, 9);
+  c.sleepDep = false;
   const work = c.det ? 0 : (JOBS[c.job].act - 1.2)*50;
   E.fatigue = clamp(E.fatigue*.35 + work + Math.max(0, 7.5 - c.sleep)*9 + (b < 17 ? 12 : 0) + (100 - c.org.blood)*.25 + (100 - c.org.muscle)*.15 + (c.sick ? c.sev*20 : 0), 0, 100);
   if(!c.det){
@@ -571,7 +592,8 @@ function updatePsyche(c, A, r){
   }
   E.grief = clamp(E.grief*.94 - T.resilience*.5, 0, 100);
   E.hope = clamp(E.hope + (r >= 1 ? 2 : -(1 - r)*6) + (c.status === "LOYALIST" ? .6 : 0) - E.grief*.03 - c.fear*.015 - E.pain*.02 + (T.resilience - .5)*2 + (c.det ? -3 : 0), 0, 100);
-  E.despair = clamp(E.despair + (100 - E.hope)*.03 + E.grief*.04 + E.pain*.02 + E.hunger*.015 - T.resilience*2.5 - 1, 0, 100);
+  E.despair = clamp(E.despair + (100 - E.hope)*.03 + E.grief*.04 + E.pain*.02 + E.hunger*.015 + (c.trauma || 0)*.03 - T.resilience*2.5 - 1, 0, 100);
+  if(c.trauma){ c.fear = Math.max(c.fear, c.trauma*.45); c.trauma = Math.max(0, c.trauma - .35 - T.resilience*.3); }
 }
 function mood(c){
   if(!c.emo) return ["Unknown","dim"];
@@ -808,6 +830,7 @@ function blockFx(block, fear, res){ free().forEach(c => { if(c.block === block){
 function violation(c, code, disp){ c.viol.push({t:G.t, code, disp}); }
 function detain(c, why){
   if(living().filter(x => x.det).length >= 10){ c.fear += 6; violation(c, why, "Warned (cells full)"); logLine("DISPATCH", `Holding cells full. #${c.cid} released with a warning.`); return false; }
+  if(c.dealer){ c.dealer = false; G.bm = clamp(G.bm - 15, 0, 100); logLine("DISPATCH", `#${c.cid} confirmed as a black-market dealer. Market activity −15.`); }
   c.det = true; c.detT = G.t; c.inc = null; G.today.detained++; violation(c, why, "Detained"); notifyRel(c, "detained"); return true;
 }
 function kill(c, cause, home=false){
@@ -889,6 +912,7 @@ function resolveInc(i){
     case "raid": {
       const res = free().filter(c => c.block === i.block);
       let found = 0;
+      if(i.leadReal){ const r0 = res.find(x => x.res && !x.det); if(r0){ reveal(r0); applyPosture(r0, P === "warn" ? "detain" : P, "AC", i); found++; } G.bm = clamp(G.bm - 15, 0, 100); G.conf += 1; logLine("DISPATCH", `Contraband cache found in Block ${i.block}, where the detainee said it would be.`); }
       res.forEach(c => { if(c.res && chance(.5)){ reveal(c); applyPosture(c, P === "warn" ? "detain" : P, "AC", i); found++; } });
       blockFx(i.block, 10, 6); G.bm = clamp(G.bm - 8, 0, 100);
       msg = `Raid on Block ${i.block} complete. ${found ? `${found} anti-citizen(s) found.` : "No anti-citizens found."} Contraband seized.`; break; }
@@ -1060,7 +1084,7 @@ function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
   const F = free(), L = living();
   // detainees eat prison rations
-  L.filter(c => c.det).forEach(c => { c.ate += 700; c.drank += 1.5; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
+  L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.drank += c.noWater ? 0 : 1.5; c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
   // black market food
   F.forEach(c => { if(G.bm > 0) c.ate += G.bm/100 * 350 * Math.random() * (c.status === "LOYALIST" ? .3 : 1); });
   // tap water
@@ -1255,7 +1279,7 @@ function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = 
    ===================================================================== */
 function toast(msg, err=false){ const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg; $("#toast").appendChild(el); setTimeout(() => el.remove(), 3800); }
 function openModal(title, html, onReady){ $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").hidden = false; if(onReady) onReady($("#mbody")); }
-function closeModal(){ $("#modal").hidden = true; $("#mbody").innerHTML = ""; }
+function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide"); }
 $("#mclose").onclick = closeModal;
 $("#modal").addEventListener("click", e => { if(e.target.id === "modal") closeModal(); });
 let wasSpeed = 1;
@@ -1386,6 +1410,7 @@ function unitState(u){
   if(t.k === "work"){ const i = G.inc.find(x => x.id === t.inc); return i ? `On scene: ${IT[i.type].n}` : "On scene"; }
   if(t.k === "interrogate") return `Interrogating #${t.cid} · ${fmtDur(t.end-G.t)}`;
   if(t.k === "recover") return `HELIX treatment · ${Math.round(u.hp)}%`;
+  if(t.k === "room") return `Interrogation room 2 · #${t.cid}`;
   return "";
 }
 function drawQueue(){
@@ -1725,6 +1750,7 @@ function clinicalAlerts(c){
   if(c.hyd >= .5) a.push([c.hyd >= 1.5 ? "crit" : "warn", `Dehydration: ${n1(c.hyd)} days of water deficit`]);
   if(fatPct(c) < essentialFat(c)*1.3) a.push(["crit", `Body fat ${n1(fatPct(c))}%: reserves exhausted, the body is consuming muscle and organ tissue`]);
   if(c.micro < 30) a.push(["warn", `Micronutrient reserve ${Math.round(c.micro)}: deficiency signs`]);
+  if((c.trauma || 0) > 15) a.push([c.trauma > 50 ? "crit" : "warn", `Psychological trauma from custody (${Math.round(c.trauma)}): nightmares, hypervigilance, startle response`]);
   return a;
 }
 function alertsHtml(c){
@@ -1783,7 +1809,7 @@ function dossierTab(c){
       </div>
       <div class="grid2" style="gap:14px">
         <div><span class="lbl">Feelings</span><div class="bars" style="margin-top:8px">
-          ${bar("Hunger",E.hunger,true)}${bar("Thirst",E.thirst,true)}${bar("Pain",E.pain,true)}${bar("Fatigue",E.fatigue,true)}${bar("Fear",c.fear,true)}${bar("Anger",c.resent,true)}${bar("Grief",E.grief,true)}${bar("Despair",E.despair,true)}${bar("Hope",E.hope)}</div></div>
+          ${bar("Hunger",E.hunger,true)}${bar("Thirst",E.thirst,true)}${bar("Pain",E.pain,true)}${bar("Fatigue",E.fatigue,true)}${bar("Fear",c.fear,true)}${bar("Anger",c.resent,true)}${bar("Grief",E.grief,true)}${bar("Despair",E.despair,true)}${bar("Hope",E.hope)}${c.trauma > 1 ? bar("Trauma", c.trauma, true) : ""}</div></div>
         <div><span class="lbl">Personality</span><div class="bars" style="margin-top:8px">${Object.entries(TRAITS).map(([k,[n,lo,hi]]) => `<div class="bar"><span>${n}</span><span class="meter"><s style="width:${T[k]*100}%;background:var(--accent)"></s></span><b class="mono" style="font-size:11px">${T[k] < .35 ? lo : T[k] > .65 ? hi : "Avg"}</b></div>`).join("")}</div>
           <p class="dim" style="font-size:12px;margin-top:8px">Habit: ${esc(c.habit)}.</p></div>
       </div>
@@ -1867,6 +1893,363 @@ function vUnits(full){
     say("Overwatch Transhuman Arm squad deployed to City 15. Arrival in 3 hours. Deployment: 48 hours.", true); dirty = true; };
 }
 
+
+/* =====================================================================
+   INTERROGATION ROOM
+   Turn-based. Every action spends game minutes and acts on the subject's
+   real body and mind. The subject's answers come from what they actually
+   know, filtered through clarity, stress, pain, suggestibility and rapport.
+   Coercion makes people talk more and makes what they say less reliable.
+   ===================================================================== */
+let IS = null, RTAB = "ask";
+const DOSE = {low:[.5,"Low"], std:[1,"Standard"], high:[1.8,"High"]};
+// Fictional Combine and HELIX compounds. fx act while the dose is active; org is direct organ load per standard dose.
+const SUBST = {
+  veritas:{n:"Veritas-9", k:"Combine compliance serum", d:"Loosens inhibition and raises suggestibility. The subject talks more, but recall blurs and they agree with what is put to them.", dur:90, fx:{rapport:6, sugg:30, clarity:-18, will:-14, stress:-6}, org:{liver:-5, brain:-3}, od:2.2, risk:"Seizures above about two standard doses."},
+  sedative:{n:"Nexus sedative", k:"CP restraint sedative", d:"Calms the subject and lowers resistance. Heavy doses cause unconsciousness and slow, shallow breathing.", dur:120, fx:{stress:-30, will:-8, clarity:-15, conscious:-28}, org:{lungs:-3, brain:-2}, od:1.8, risk:"Respiratory arrest when stacked, worse with suppressor or weak lungs."},
+  stim:{n:"Stimdose", k:"HELIX field stimulant", d:"Counters exhaustion and sedation and sharpens attention. Drives up heart rate and blood pressure.", dur:60, fx:{exhaust:-35, conscious:35, stress:10, clarity:10}, org:{heart:-5}, od:2.6, risk:"Arrhythmia and cardiac arrest, worse with Anxiogen, stress or a weak heart."},
+  suppressor:{n:"Suppressor concentrate", k:"Water-supply additive, concentrated", d:"Flattens emotion and will. Also erodes memory, so what the subject says becomes vague and unreliable.", dur:240, fx:{will:-20, stress:-15, clarity:-30, sugg:15, rapport:-4}, org:{brain:-6, liver:-4}, od:2, risk:"Lasting cognitive damage and coma at high doses."},
+  anxiogen:{n:"Anxiogen-4", k:"Combine neural agent", d:"Induces overwhelming dread. Fear and stress rise sharply. Panicked subjects say whatever they think will end it.", dur:60, fx:{stress:32, will:-8, clarity:-12, rapport:-8}, org:{heart:-5}, od:1.8, risk:"Panic-induced cardiac events, worse with Stimdose."},
+  biogel:{n:"Biogel", k:"HELIX medical gel", d:"Closes wounds and dulls pain. Subjects often read medical care as a kindness.", dur:0, fx:{}, org:{}, od:99, risk:"None."}
+};
+const TOPICS = {
+  whereabouts:{n:"Whereabouts", q:"Where were you between curfew and the morning count?"},
+  contacts:{n:"Contacts", q:"Who do you meet? I want names."},
+  activity:{n:"Anti-civil activity", q:"The lambda in your stairwell. Who painted it?"},
+  cache:{n:"Hidden contraband", q:"Where is the contraband hidden?"},
+  market:{n:"Black market", q:"Who sells on the black market?"},
+  self:{n:"Affiliation", q:"Are you working with the anti-citizens?"},
+  family:{n:"Family", q:"Tell me about your family."}
+};
+const SUBJ = {
+  defiant:["I have nothing to say to you.","Write whatever you like in your file.","You'll get nothing from me.","Do what you want. I'm not talking.","My {reltype} would be ashamed if I talked to you."],
+  silent:["(The subject stares at the floor.)","(No answer. Their breathing is slow and controlled.)","(The subject shakes their head.)","(Silence. Their jaw is set.)"],
+  pleading:["Please. I don't know anything. I just work {job}.","I'll do anything. Just let me go home.","Please, {relname} needs me. Let me go back.","I'm loyal. I swear I'm loyal. Please."],
+  incoherent:["…the trains… they keep coming…","(Mumbles. The words don't connect.)","What day is it? Is it morning?","(Their eyes don't focus. They laugh at nothing.)","Mother? Is that you?"],
+  dontknow:{whereabouts:["I was in my unit. Ask anyone on the stairwell, they heard my radio."],contacts:["I go to work and I go home. I don't know anyone like that."],activity:["I don't know who paints those things. I don't even look at them."],cache:["There's nothing. I don't know of anything hidden."],market:["Everyone trades a little. I don't know who sells. I swear."],self:["No. I'm not with anyone. I just want to get through the day."]},
+  lie:{whereabouts:["I was asleep. In my unit. All night.","At the laundry. Washing my jumpsuit. Ask the attendant."],contacts:["I keep to myself. I don't know anyone.","Only my neighbours. Nobody interesting."],activity:["I've never seen it. Must have been done before my shift."],cache:["You've searched Block {block} a dozen times. There's nothing."],market:["I don't buy anything. Ration only."],self:["I'm a good citizen. Check my record."]},
+  truth:{whereabouts:["I was at the canal grate. I was meeting someone.","I was out. Moving something for a friend. Don't make me say more."],contacts:["{tname}. Block {tblock}. That's who I meet.","Ask {tname} in {tblock}. They know more than me."],activity:["I painted it. In the stairwell. I'd do it again.","It was us. We wanted people to see it."],cache:["Block {tblock}. Under the laundry room floor.","There's a crawlspace in Block {tblock}. Behind the boiler."],market:["{tname} sells batteries and bread behind the laundry. Block {tblock}.","Talk to {tname}. Everybody buys from {tname}."],self:["Yes. I'm with them. Write it down, you've won.","Yes. And there are more of us than you think."]},
+  falsey:{whereabouts:["I… I was home. No, the stairwell. I don't remember. Does it matter?"],contacts:["{tname}! {tname} in Block {tblock}. It was {tname}, not me.","{tname}. Yes. {tname} told me things. Please stop."],activity:["It was me. I painted it. Whatever you want, it was me.","Fine, I did it. Just stop."],cache:["Block {tblock}! It's in Block {tblock}! Please!"],market:["{tname}. {tname} sells things. Yes. Please."],self:["Yes, yes, I'm with them, whatever you say. Just stop."]},
+  family:["{relname} used to sing in the old choir. Before.","My {reltype}, {relname}… is {relname} all right? Has anyone fed them?","Before the war we had a garden. {relname} grew tomatoes.","I haven't seen {relname} since they took me. Please tell me they're safe."],
+  familyNone:["There is no one. Not any more.","Everyone I had is gone. The war, then the trains."],
+  familyGrief:["{loss} is dead. You know that. Your people know that.","Why ask about {loss}? So you can laugh?"],
+  thanks:["(The subject drinks greedily.) …Thank you.","(They eat slowly, watching you.)","(A nod. Something in their face softens.)"],
+  breaking:["(The subject is crying.) Fine. Fine. Ask me.","(Their shoulders drop. Something has given way.)"],
+  harden:["(The subject spits blood and smiles.) Is that all?","(They straighten in the chair. Their eyes are clear.)"]
+};
+const isActive = k => IS && IS.subs[k] && IS.subs[k].until > G.t ? IS.subs[k].dose * Math.min(1, (IS.subs[k].until - G.t)/SUBST[k].dur*1.5) : 0;
+function eff(){
+  const c = byCid(IS.cid), B = IS.base, E = {will:B.will, rapport:B.rapport, stress:B.stress, clarity:B.clarity, sugg:B.sugg, conscious:B.conscious, exhaust:B.exhaust};
+  for(const k of Object.keys(SUBST)){ const a = isActive(k); if(a) for(const [f,v] of Object.entries(SUBST[k].fx)) E[f] += v*a; }
+  E.pain = c.emo.pain; E.fear = c.fear;
+  E.clarity -= E.exhaust*.25 + (100 - c.org.brain)*.5 + Math.max(0, E.pain - 70)*.5;
+  E.conscious -= Math.max(0, E.pain - 88)*2 + Math.max(0, 55 - c.org.brain) + Math.max(0, 70 - c.org.heart)*.5;
+  E.sugg += E.exhaust*.15;
+  for(const k of Object.keys(E)) E[k] = clamp(E[k], 0, 100);
+  return E;
+}
+function knowledge(c){
+  if(c.know && c.know.t > G.t - 5*1440) return c.know;
+  const F = free(), K = {t:G.t, members:[], cache:null, dealer:null};
+  if(c.res){
+    K.members = shuffle(F.filter(x => x.res && x !== c)).sort((a,b) => (b.block === c.block) - (a.block === c.block)).slice(0, rnd(1,3)).map(x => x.cid);
+    if(chance(.6)) K.cache = c.block;
+  } else {
+    const sus = F.filter(x => x.res && x.block === c.block && x !== c);
+    if(sus.length && chance(.3)) K.members = [pick(sus).cid];
+  }
+  const dealers = F.filter(x => x.resent > 30 && x !== c);
+  if(dealers.length && chance(c.res ? .6 : .3 + G.bm/250)) K.dealer = pick(dealers).cid;
+  c.know = K; return K;
+}
+function relInfo(c){
+  const alive = (c.rel || []).map(r => ({r, x:byCid(r.cid)})).filter(o => o.x && o.x.alive && !o.x.gone);
+  return alive.length ? {name:alive[0].x.name.split(" ")[0], type:alive[0].r.t, x:alive[0].x} : null;
+}
+function fill(line, c, extra={}){
+  const ri = relInfo(c);
+  return line.replace(/\{relname\}/g, ri ? ri.name : "my family").replace(/\{reltype\}/g, ri ? ri.type : "family")
+    .replace(/\{job\}/g, JOBS[c.job].n.toLowerCase()).replace(/\{block\}/g, c.block).replace(/\{loss\}/g, c.lastLoss || "They")
+    .replace(/\{tname\}/g, extra.tname || "someone").replace(/\{tblock\}/g, extra.tblock || c.block);
+}
+function rl(who, x){ IS.log.push({t:G.t, who, x}); }
+function advanceRoom(min){
+  const c = byCid(IS.cid);
+  for(let k=0; k<min && !G.over && c.alive; k++) step();
+  const B = IS.base, h = min/60;
+  B.stress += (clamp(20 + c.fear*.4, 0, 100) - B.stress)*Math.min(1, min/180);
+  B.exhaust = clamp(B.exhaust + h*4, 0, 100);
+  B.conscious = clamp(B.conscious + min*.6, 0, 100);
+  IS.minutes += min;
+}
+function startRoom(c, u){
+  setSpeed(0);
+  $("#modal").hidden = false; $(".sheet").classList.add("wide");
+  const from = curSector(u), tt = travel(from, "S1");
+  u.task = {k:"room", cid:c.cid};
+  const T = c.traits;
+  IS = {cid:c.cid, uid:u.id, start:G.t, log:[], subs:{}, cum:{}, leads:[], minutes:0, coerce:0, methods:new Set(), promised:false, strikes:0, ended:false,
+    base:{will:clamp(35 + T.courage*30 + (c.res ? 25 : 0) + c.resent*.2 - c.fear*.2 - T.conformity*15, 5, 100), rapport:clamp(18 + c.loyalty*.2 - c.resent*.15 + T.empathy*8, 0, 60),
+      stress:clamp(25 + c.fear*.45, 0, 100), clarity:clamp(70 + T.resilience*20, 0, 100), sugg:clamp(15 + (1 - T.resilience)*30 + (1 - T.courage)*15, 0, 100), conscious:100, exhaust:clamp(c.emo.fatigue, 0, 100)}};
+  if(from !== "S1"){ rl("sys", `${u.des} travels from ${SECT[from].s} to the Nexus (${fmtDur(tt)}).`); advanceRoom(tt); }
+  u.loc = "S1";
+  knowledge(c);
+  rl("sys", `Interrogation room 2, Nexus detention level. ${u.des} (${u.div}) with #${c.cid} ${c.name}. Recording.`);
+  rl("sub", fill(c.emo.hunger > 60 ? "Is there food? I haven't eaten." : c.fear > 60 ? "What is this? What did I do?" : "(The subject sits down without a word.)", c));
+  logLine("DISPATCH", `${u.des} began interrogating #${c.cid} in room 2.`, "u");
+  RTAB = "ask"; renderRoom();
+}
+function openRoom(c){
+  if(IS){ toast("An interrogation is already in progress.", true); return; }
+  const cand = G.units.filter(available).sort((a,b) => (b.div === "JURY") - (a.div === "JURY") || travel(curSector(a),"S1") - travel(curSector(b),"S1"));
+  if(!cand.length){ toast("No unit is free to conduct an interrogation.", true); return; }
+  openModal(`Choose interrogator for #${c.cid}`, `<p class="hint dim" style="font-size:13px">JURY units read subjects better: lies are spotted more often and resistance is worn down faster. A HELIX unit doubles the chance of saving a subject in a medical crisis.</p>
+    <div class="ulist" style="max-height:360px">${cand.map(u => `<button class="rel" data-pick="${u.id}"><span><span class="mono" style="color:var(--accent)">${esc(u.des)}</span><br><span class="dim" style="font-size:12px">${esc(DIVS[u.div])} · ${esc(unitState(u))}</span></span><span class="mono dim">${fmtDur(travel(curSector(u),"S1"))}</span></button>`).join("")}</div>`, m => {
+      $$("[data-pick]", m).forEach(b => b.onclick = () => { const u = G.units.find(x => x.id === +b.dataset.pick); closeModal(); startRoom(c, u); });
+    });
+}
+function addLead(kind, src, real, how, o){
+  const L = {id:G.seq++, kind, src:src.cid, real, how, t:G.t, done:false, ...o};
+  (G.leads = G.leads || []).unshift(L); IS.leads.push(L.id);
+  if(kind === "dealer" && real){ const d = byCid(o.cid); if(d) d.dealer = true; }
+  return L;
+}
+function howObtained(E){
+  const parts = [];
+  if(isActive("veritas")) parts.push("Veritas-9"); if(isActive("suppressor")) parts.push("suppressor"); if(isActive("anxiogen")) parts.push("Anxiogen-4"); if(isActive("sedative")) parts.push("sedation");
+  if(E.pain > 50) parts.push("in pain"); if(E.stress > 70) parts.push("under extreme stress"); if(E.exhaust > 70) parts.push("sleep-deprived");
+  if(!parts.length) parts.push(E.rapport > 45 ? "voluntary, good rapport" : "voluntary");
+  return parts.join(", ");
+}
+function respond(topic){
+  const c = byCid(IS.cid), E = eff(), T = c.traits, K = c.know, u = G.units.find(x => x.id === IS.uid);
+  const jury = u && u.div === "JURY";
+  if(E.conscious < 30){ rl("sys", "The subject is unconscious and does not respond."); return; }
+  if(E.conscious < 55 || E.clarity < 20){ rl("sub", fill(pick(SUBJ.incoherent), c)); return; }
+  if(topic === "family"){
+    const ri = relInfo(c);
+    if(!ri) rl("sub", fill(pick(c.lastLoss ? SUBJ.familyGrief : SUBJ.familyNone), c));
+    else rl("sub", fill(pick(SUBJ.family), c));
+    IS.base.rapport = clamp(IS.base.rapport + (E.stress < 60 ? 7 : 2), 0, 100); IS.base.will -= 2;
+    return;
+  }
+  const pTalk = clamp((E.rapport*.55 + E.sugg*.3 + E.stress*.2 + E.pain*.15 + (100 - E.will)*.55)/100 - .35 + (jury ? .05 : 0), .03, .95);
+  if(!chance(pTalk)){
+    const kind = E.stress > 70 || E.fear > 70 ? "pleading" : T.courage > .55 && c.resent > 45 ? "defiant" : "silent";
+    rl("sub", fill(pick(SUBJ[kind]), c)); IS.base.will -= jury ? 2 : 1; return;
+  }
+  const has = {whereabouts:true, contacts:K.members.length > 0, activity:c.res, cache:!!K.cache, market:!!K.dealer, self:true}[topic];
+  const pTrue = clamp(E.clarity/100 * (1 - Math.max(0, E.stress - 55)/80) * (1 - Math.max(0, E.pain - 50)/100) * (1 - E.sugg/220) + E.rapport/350, .05, .95);
+  // honest mistakes, plus the pressure to give the questioner something, plus agreeing with whatever is suggested
+  const pFab = clamp(.03 - E.rapport/2500 + Math.max(0, (E.stress + E.pain)/2 - 45)/70 + Math.max(0, E.sugg - 45)/110, .01, .85);
+  const how = howObtained(E);
+  const fabricate = chance(pFab);
+  // 1. the truth, if they know it and can still recall it
+  if(!fabricate && has && chance(pTrue)){
+    if(topic === "contacts"){
+      const given = new Set((G.leads||[]).filter(l => l.src === c.cid && l.kind === "member").map(l => l.cid));
+      const tcid = K.members.find(x => !given.has(x)) || K.members[0], t = byCid(tcid);
+      if(t && t.alive && !t.gone){ rl("sub", fill(pick(SUBJ.truth.contacts), c, {tname:t.name, tblock:t.block})); addLead("member", c, true, how, {cid:t.cid}); }
+      else rl("sub", "The ones I knew are gone. You took them already.");
+    } else if(topic === "cache"){ rl("sub", fill(pick(SUBJ.truth.cache), c, {tblock:K.cache})); addLead("cache", c, true, how, {block:K.cache}); }
+    else if(topic === "market"){ const t = byCid(K.dealer); if(t && t.alive){ rl("sub", fill(pick(SUBJ.truth.market), c, {tname:t.name, tblock:t.block})); addLead("dealer", c, true, how, {cid:t.cid}); } else rl("sub", "The one I knew is gone."); }
+    else if(topic === "activity" || topic === "self"){ rl("sub", fill(pick(SUBJ.truth[topic]), c)); addLead("self", c, true, how, {cid:c.cid}); reveal(c); violation(c, "AC", "Confessed under interrogation"); }
+    else rl("sub", fill(pick(c.res ? SUBJ.truth.whereabouts : SUBJ.dontknow.whereabouts), c));
+    IS.base.will -= 6;
+    return;
+  }
+  // 2. a fabrication, when the pressure to say something is stronger than the memory
+  if(fabricate){
+    if(topic === "contacts" || topic === "market"){
+      const pool = free().filter(x => x !== c && !x.res && !(c.know.members || []).includes(x.cid)).sort((a,b) => (b.block === c.block) - (a.block === c.block));
+      const t = pool.length ? pick(pool.slice(0, 8)) : null;
+      if(t){ rl("sub", fill(pick(SUBJ.falsey[topic]), c, {tname:t.name, tblock:t.block})); addLead(topic === "contacts" ? "member" : "dealer", c, false, how, {cid:t.cid}); }
+      else rl("sub", fill(pick(SUBJ.pleading), c));
+    } else if(topic === "cache"){ const b = pick(BLOCKS); rl("sub", fill(pick(SUBJ.falsey.cache), c, {tblock:b})); addLead("cache", c, false, how, {block:b}); }
+    else if(topic === "activity" || topic === "self"){
+      rl("sub", fill(pick(SUBJ.falsey[topic]), c));
+      if(!c.res){ c.falseConf = true; violation(c, "AC", "Confessed under interrogation"); addLead("self", c, false, how, {cid:c.cid}); }
+      else { reveal(c); addLead("self", c, true, how, {cid:c.cid}); }
+    } else rl("sub", fill(pick(SUBJ.falsey.whereabouts), c));
+    IS.base.will -= 4;
+    return;
+  }
+  // 3. a lie to protect what they know, or an honest "I don't know"
+  if(has){
+    rl("sub", fill(pick(SUBJ.lie[topic]), c));
+    if(chance((jury ? .45 : .25) * (E.clarity < 50 ? 1.3 : 1))) rl("sys", `${u ? u.des : "The unit"} notes inconsistencies in the subject's account: probable deception.`);
+  } else rl("sub", fill(pick(SUBJ.dontknow[topic]), c));
+}
+function acute(){
+  const c = byCid(IS.cid); if(!c.alive) return;
+  const E = eff(), u = G.units.find(x => x.id === IS.uid), helix = u && u.div === "HELIX";
+  const st = isActive("stim"), ax = isActive("anxiogen"), sd = isActive("sedative"), sp = isActive("suppressor"), vt = isActive("veritas");
+  const heart = Math.max(0, (E.stress - 72)/700) + Math.max(0, st - 1)*.03 + ax*.02 + (st && ax ? .05 : 0) + Math.max(0, 60 - c.org.heart)/350 + (c.age > 55 ? .008 : 0) + Math.max(0, E.pain - 80)/1500;
+  const resp = Math.max(0, sd - 1.2)*.09 + (sd && sp ? .04 : 0) + Math.max(0, 55 - c.org.lungs)/450 + (sd && E.pain > 60 ? .01 : 0);
+  const seiz = Math.max(0, vt - 2)*.1 + Math.max(0, sp - 2)*.06;
+  const rescue = (why, organHit) => {
+    const p = clamp((helix ? .6 : .32)*(c.org.heart/100 + .3), .05, .9);
+    rl("sys", `MEDICAL EMERGENCY: ${why}. ${helix ? "The HELIX unit begins resuscitation." : "The unit calls for HELIX and begins compressions."}`);
+    if(chance(p)){ for(const [k,v] of Object.entries(organHit)) c.org[k] = clamp(c.org[k] - v, 0, 100); IS.base.conscious = 5; c.health = calcHealth(c);
+      rl("sys", `Resuscitation successful. Lasting damage: ${Object.keys(organHit).map(k => ORGANS[k].n.toLowerCase()).join(", ")}. The subject is unconscious.`); IS.coerce += 10; }
+    else { rl("sys", "Resuscitation failed. Time of death recorded."); G.conf -= 2; kill(c, `Died in custody: ${why.toLowerCase()} during interrogation`); }
+  };
+  if(chance(heart)) rescue("Cardiac arrest", {heart:25, brain:12});
+  else if(chance(resp)) rescue("Respiratory arrest", {brain:20, lungs:10});
+  else if(chance(seiz)){ c.org.brain = clamp(c.org.brain - 10, 0, 100); IS.base.conscious = 15; rl("sys", "The subject has a seizure. It passes after two minutes; they are barely responsive."); }
+}
+function dose(k, lvl){
+  const c = byCid(IS.cid), S = SUBST[k], [m, name] = DOSE[lvl];
+  if(k === "biogel"){ healParts(c, 22); c.emo.pain = clamp(c.emo.pain - 30, 0, 100); IS.base.rapport = clamp(IS.base.rapport + 8, 0, 100); rl("sys", "HELIX biogel applied to the subject's wounds. Pain eases."); rl("sub", fill(pick(SUBJ.thanks), c)); advanceRoom(10); return; }
+  const cur = IS.subs[k] && IS.subs[k].until > G.t ? IS.subs[k].dose : 0;
+  const total = cur + m, over = total > S.od;
+  IS.subs[k] = {dose:total, until:G.t + S.dur};
+  IS.cum[k] = (IS.cum[k] || 0) + m;
+  for(const [o,v] of Object.entries(S.org)) c.org[o] = clamp(c.org[o] + v*m*(over ? 2.2 : 1), 0, 100);
+  if(k === "anxiogen") c.fear = clamp(c.fear + 18*m, 0, 100);
+  if(k === "stim") c.emo.fatigue = clamp(c.emo.fatigue - 25*m, 0, 100);
+  if(k === "anxiogen" || k === "suppressor") IS.coerce += 6*m;
+  IS.methods.add(S.n);
+  const fx = {veritas:"Pupils dilate. The subject's speech loosens and their gaze drifts.", sedative:"The subject's shoulders slump. Their breathing slows.", stim:"The subject jolts upright. Heart rate climbs.", suppressor:"The subject's expression goes flat.", anxiogen:"The subject begins to shake. They grip the edge of the table."}[k];
+  rl("sys", `${S.n}, ${name.toLowerCase()} dose (${n1(total)}× active). ${fx}${over ? " WARNING: above the safe threshold." : ""}`);
+  c.health = calcHealth(c);
+  advanceRoom(5);
+}
+const ACTIONS = {
+  // rapport
+  water:{g:"rapport", n:"Offer water", d:"A 0.5 L can. Thirst eases, rapport rises.", m:5, f(c){ c.drank += .5; c.hyd = Math.max(0, c.hyd - .15); c.emo.thirst = clamp(c.emo.thirst - 30, 0, 100); IS.base.rapport += 8; IS.base.stress -= 4; rl("int","Drink. Go on."); rl("sub", fill(pick(SUBJ.thanks), c)); }},
+  food:{g:"rapport", n:"Offer a ration bar", d:"400 kcal. Hungry subjects warm to the giver.", m:10, f(c){ c.ate += 400; const h = c.emo.hunger; c.emo.hunger = clamp(h - 35, 0, 100); IS.base.rapport += 6 + h/10; rl("int","Eat. You'll think better."); rl("sub", fill(pick(SUBJ.thanks), c)); }},
+  rest:{g:"rapport", n:"Allow rest (1 h)", d:"Exhaustion and stress fall. Will to resist recovers a little.", m:60, f(c){ IS.base.exhaust -= 25; IS.base.stress -= 12; IS.base.will += 4; IS.base.rapport += 3; c.emo.fatigue = clamp(c.emo.fatigue - 15, 0, 100); rl("int","Rest. We'll continue in an hour."); }},
+  leniency:{g:"rapport", n:"Promise leniency", d:"Rapport rises sharply. Breaking it later costs loyalty in their block.", m:5, f(c){ IS.base.rapport += IS.promised ? 3 : 14; IS.promised = true; rl("int","Cooperate and you go home tonight. You have my word."); rl("sub", IS.base.will > 60 ? "Your word. What is that worth?" : "…Home? Tonight?"); }},
+  tier:{g:"rapport", n:"Offer a better ration tier", d:"Hungry subjects respond strongly.", m:5, f(c){ IS.base.rapport += 6 + c.emo.hunger/8; IS.promisedTier = true; rl("int","Loyal citizens eat better. Your family would eat better."); rl("sub", c.emo.hunger > 50 ? "(The subject swallows hard.) How much better?" : "I don't want your rations."); }},
+  // pressure
+  evidence:{g:"pressure", n:"Present the evidence", d:"Real evidence wears down will. A bluff can backfire on a clear-headed subject.", m:10, f(c, E){
+    const real = c.viol.length > 0 || c.revealed || (G.leads||[]).some(l => l.kind === "member" && l.cid === c.cid);
+    if(real){ IS.base.will -= 12; IS.base.stress += 10; rl("int", `We have your file. ${c.viol.length ? c.viol[c.viol.length-1].code : "Witnesses"}. We know.`); rl("sub", E.will > 70 ? "Then you don't need me to talk." : "(The subject looks at the file for a long time.)"); }
+    else if(chance(E.clarity/130)){ IS.base.will += 6; IS.base.rapport -= 5; rl("int","Your neighbours have already told us everything."); rl("sub","No they haven't. You have nothing. That's why I'm here."); }
+    else { IS.base.will -= 8; IS.base.stress += 8; rl("int","Your neighbours have already told us everything."); rl("sub","(The subject's eyes widen.) Who? What did they say?"); } }},
+  family:{g:"pressure", n:"Threaten their family", d:"Severe stress. Empathetic subjects break; many will say anything. Relatives later hear of it.", m:10, req:c => !!relInfo(c), f(c){
+    const ri = relInfo(c); IS.base.stress += 25; IS.base.will -= 8 + c.traits.empathy*16; IS.base.rapport -= 15; c.resent = clamp(c.resent + 15, 0, 100); c.fear = clamp(c.fear + 12, 0, 100); IS.coerce += 10; IS.methods.add("threats against family");
+    rl("int", `${ri.name} is in Block ${ri.x.block}. Unit ${ri.x.apt}. It would be a shame if ${ri.name} were relocated.`);
+    rl("sub", c.traits.empathy > .5 ? `No. No, leave ${ri.name} out of this. Please.` : `(The subject's face hardens.) Leave ${ri.name} alone.`); }},
+  relocation:{g:"pressure", n:"Threaten Nova Prospekt", d:"Stress and fear rise. Everyone knows nobody comes back.", m:5, f(c){ IS.base.stress += 15; IS.base.will -= 8; c.fear = clamp(c.fear + 8, 0, 100); rl("int","There is a train to Nova Prospekt at dawn. There is a seat on it with your number."); rl("sub", c.fear > 65 ? "(The subject's breathing goes ragged.)" : "Then put me on it."); }},
+  silence:{g:"pressure", n:"Wait in silence (20 min)", d:"Anxious subjects fill silence. Calm ones rest.", m:20, f(c){ IS.base.stress += c.traits.resilience < .45 ? 8 : 1; IS.base.will -= c.traits.resilience < .45 ? 3 : 0; rl("sys","The unit says nothing. The scanner on the wall ticks."); if(c.traits.resilience < .45) rl("sub","Say something. Please. Say something."); }},
+  // conditions
+  stress:{g:"conditions", n:"Stress position (1 h)", d:"Pain, exhaustion and stress climb. Will erodes slowly.", m:60, f(c){ c.emo.pain = clamp(c.emo.pain + 12, 0, 100); IS.base.exhaust += 20; IS.base.stress += 12; IS.base.will -= 6*(1.2 - c.traits.courage); IS.coerce += 5; IS.methods.add("stress positions"); c.emo.fatigue = clamp(c.emo.fatigue + 10, 0, 100); rl("sys","The subject is held in a stress position for an hour."); }},
+  sleep:{g:"conditions", n:"Sleep deprivation (6 h)", d:"Exhaustion, confusion and suggestibility rise sharply. Memory degrades. Weakens immunity.", m:360, f(c){ IS.base.exhaust += 35; IS.base.clarity -= 15; IS.base.sugg += 15; IS.base.will -= 10; IS.base.stress += 10; c.sleepDep = true; c.emo.fatigue = clamp(c.emo.fatigue + 30, 0, 100); IS.coerce += 10; IS.methods.add("sleep deprivation"); rl("sys","Lights on, noise every few minutes. The subject is kept awake for six hours."); }},
+  isolate:{g:"conditions", n:"Isolation cell (4 h)", d:"Stress, despair and suggestibility rise. Fragile subjects suffer most.", m:240, f(c){ IS.base.stress += 12 + (1 - c.traits.resilience)*15; IS.base.sugg += 10; IS.base.will -= 6; c.emo.despair = clamp(c.emo.despair + 10, 0, 100); IS.coerce += 6; IS.methods.add("isolation"); rl("sys","The subject spends four hours alone in a dark isolation cell."); }},
+  nowater:{g:"conditions", n:"Withhold water today", d:"No water until midnight. Dehydration damages the kidneys and brain within days.", m:5, f(c){ c.noWater = true; c.emo.thirst = clamp(c.emo.thirst + 25, 0, 100); IS.base.stress += 6; IS.coerce += 4; IS.methods.add("water withheld"); rl("sys","Water withheld from the subject's cell until further notice."); }},
+  nofood:{g:"conditions", n:"Withhold food today", d:"No ration until midnight. Hunger erodes will slowly and clarity faster.", m:5, f(c){ c.noFood = true; IS.base.stress += 3; IS.coerce += 3; IS.methods.add("food withheld"); rl("sys","The subject's ration is withheld."); }},
+  // force & medical
+  strike:{g:"force", n:"Stunstick", d:"Pain and fear spike; rapport collapses. Some subjects harden. Head injuries can knock them out.", m:5, f(c){
+    injure(c, rnd(8,16), "interrogation"); c.fear = clamp(c.fear + 8, 0, 100); c.resent = clamp(c.resent + 12, 0, 100); IS.base.rapport = Math.max(0, IS.base.rapport - 25); IS.base.stress += 15; IS.strikes++; IS.coerce += 10; IS.methods.add("force");
+    if(c.traits.courage > .65 && chance(.35)){ IS.base.will += 6; rl("sys","The unit strikes the subject."); rl("sub", pick(SUBJ.harden)); }
+    else { IS.base.will -= 9*(1.2 - c.traits.courage); rl("sys","The unit strikes the subject."); if(IS.base.will < 25) rl("sub", pick(SUBJ.breaking)); }
+    if(c.parts.head.hp < 60 && chance(.3)) IS.base.conscious = 10; }},
+  helix:{g:"force", n:"HELIX medical check", d:"Read the subject's true condition and risks.", m:10, f(c){
+    const v = vitalSigns(c), E = eff();
+    rl("sys", `HELIX check: heart rate ${v.hr + Math.round((E.stress-30)*.4 + isActive("stim")*20 - isActive("sedative")*12)}, blood pressure ${v.sys}/${v.dia}, SpO₂ ${Math.round(v.spo2 - isActive("sedative")*4)}%, temperature ${v.temp.toFixed(1)} °C.`);
+    const warn = clinicalAlerts(c).slice(0,4).map(a => a[1]); rl("sys", warn.length ? "Findings: " + warn.join("; ") + "." : "No acute findings.");
+    const risks = Object.keys(SUBST).filter(k => isActive(k) > SUBST[k].od*.8).map(k => SUBST[k].risk); if(risks.length) rl("sys", "Pharmacological risk: " + risks.join(" ")); }}
+};
+function roomAct(id){
+  const c = byCid(IS.cid), A = ACTIONS[id], E = eff();
+  if(!c.alive || (A.req && !A.req(c))){ if(A.req && c.alive) rl("sys", "The subject has no living family to threaten."); renderRoom(); return; }
+  A.f(c, E);
+  for(const k of ["will","rapport","stress","clarity","sugg","exhaust"]) IS.base[k] = clamp(IS.base[k], 0, 100);
+  advanceRoom(A.m);
+  acute(); renderRoom();
+}
+function roomAsk(topic){
+  const c = byCid(IS.cid);
+  rl("int", topic === "family" && relInfo(c) ? `Tell me about ${relInfo(c).name}.` : TOPICS[topic].q);
+  advanceRoom(rnd(8,15));
+  respond(topic); acute(); renderRoom();
+}
+function endRoom(outcome){
+  if(!IS) return;
+  const c = byCid(IS.cid), u = G.units.find(x => x.id === IS.uid);
+  IS.ended = true;
+  if(u && u.task && u.task.k === "room") u.task = null;
+  if(c && c.alive){
+    c.trauma = clamp((c.trauma || 0) + IS.coerce*.6*(1.3 - c.traits.resilience), 0, 100);
+    c.notes.push({t:G.t, x:`Interrogated by ${u ? u.des : "unit"} for ${fmtDur(IS.minutes)}. Methods: ${IS.methods.size ? [...IS.methods].join(", ") : "questioning only"}. ${IS.leads.length} statement(s) recorded.`});
+    if(IS.strikes) notifyRel(c, "injured");
+    if(outcome === "release"){ if(IS.promised) c.loyalty += 8; release(c); }
+    else if(outcome === "relocate"){ if(IS.promised) blockFx(c.block, 2, 4); relocate(c); }
+    else if(outcome === "amputate"){ amputate(c); }
+  }
+  logLine("DISPATCH", `Interrogation of #${IS.cid} ended after ${fmtDur(IS.minutes)}.${IS.leads.length ? ` ${IS.leads.length} lead(s) recorded.` : ""}`, "u");
+  IS = null; closeModal(); dirty = true; refresh(true);
+}
+function roomBar(l, v, inv){ return bar(l, v, inv); }
+function renderRoom(){
+  if(!IS) return;
+  const c = byCid(IS.cid), u = G.units.find(x => x.id === IS.uid);
+  if(!c.alive){ rl("sys", `Subject #${c.cid} is dead.`); }
+  const E = c.alive ? eff() : null, v = vitalSigns(c);
+  const hr = c.alive ? v.hr + Math.round((E.stress - 30)*.4 + isActive("stim")*20 + isActive("anxiogen")*15 - isActive("sedative")*12) : 0;
+  const cons = !c.alive ? ["Deceased","crit"] : E.conscious < 30 ? ["Unconscious","crit"] : E.conscious < 55 ? ["Stuporous","warn"] : E.clarity < 35 ? ["Confused","warn"] : ["Alert","ok"];
+  const subs = Object.keys(SUBST).filter(k => isActive(k) > 0);
+  const tabs = [["ask","Questions"],["rapport","Rapport"],["pressure","Pressure"],["conditions","Conditions"],["force","Force & medical"],["subst","Substances"],["end","End session"]];
+  const down = !c.alive || E.conscious < 30;
+  let panel = "";
+  if(RTAB === "ask") panel = Object.entries(TOPICS).map(([k,T]) => `<button class="act" data-ask="${k}" ${down ? "disabled" : ""}><b>${T.n}</b><span>“${esc(k === "family" && relInfo(c) ? `Tell me about ${relInfo(c).name}.` : T.q)}”</span></button>`).join("");
+  else if(RTAB === "subst") panel = Object.entries(SUBST).map(([k,S]) => `<div class="act subst"><b>${esc(S.n)} <span class="dim" style="font-weight:400">· ${esc(S.k)}</span></b><span>${esc(S.d)}</span><span class="dim">Risk: ${esc(S.risk)}${IS.cum[k] ? ` · Given this session: ${n1(IS.cum[k])}×` : ""}${isActive(k) ? ` · Active: ${n1(isActive(k))}×` : ""}</span>
+      <div class="row">${k === "biogel" ? `<button class="btn sm" data-dose="biogel:std" ${!c.alive ? "disabled" : ""}>Apply</button>` : Object.entries(DOSE).map(([d,[m,l]]) => `<button class="btn sm${(isActive(k) + m) > S.od ? " bad" : ""}" data-dose="${k}:${d}" ${!c.alive ? "disabled" : ""}>${l}</button>`).join("")}</div></div>`).join("");
+  else if(RTAB === "end") panel = `
+      <button class="act" data-end="cell"><b>Return to cell</b><span>End the session. The subject stays in holding.</span></button>
+      <button class="act" data-end="release" ${!c.alive ? "disabled" : ""}><b>Release</b><span>${IS.promised ? "Keeps your promise of leniency: loyalty rises." : "Send them home."}</span></button>
+      <button class="act" data-end="relocate" ${!c.alive ? "disabled" : ""}><b>Nova Prospekt</b><span>Permanent relocation.${IS.promised ? " Breaks your promise; their block hears of it." : ""}</span></button>
+      <button class="act bad" data-end="amputate" ${!c.alive || !AL[G.alert].lethal ? "disabled" : ""}><b>Amputate</b><span>${AL[G.alert].lethal ? "Execution." : "Needs Judgment Waiver."}</span></button>`;
+  else panel = Object.entries(ACTIONS).filter(([k,A]) => A.g === RTAB).map(([k,A]) => { const ok = c.alive && (!A.req || A.req(c)) && !(down && k !== "helix" && k !== "rest");
+      return `<button class="act${A.g === "force" && k === "strike" ? " bad" : ""}" data-act="${k}" ${ok ? "" : "disabled"}><b>${esc(A.n)} <span class="dim" style="font-weight:400">· ${fmtDur(A.m)}</span></b><span>${esc(A.d)}</span></button>`; }).join("");
+  const leads = IS.leads.map(id => (G.leads||[]).find(l => l.id === id)).filter(Boolean);
+  $("#mtitle").textContent = `Interrogation room 2 · #${c.cid} ${c.name}`;
+  $("#mbody").innerHTML = `
+    <div class="room">
+      <div class="room-l">
+        <div class="dhead" style="grid-template-columns:64px minmax(0,1fr)">${mug(c)}<div><b>${esc(c.name)}</b><p class="dim" style="font-size:12px">${c.sex}, ${c.age} · Block ${esc(c.block)}<br>Interrogator ${esc(u ? u.des : "—")}</p></div></div>
+        <div class="cond" style="font-size:12.5px">
+          <div><span>Elapsed</span><span class="mono">${fmtDur(IS.minutes)} · ${fmtT(G.t)}</span></div>
+          <div><span>State</span><span class="${cons[1]}">${cons[0]}</span></div>
+          ${c.alive ? `<div><span>Heart / BP</span><span class="mono ${hr > 120 || hr < 50 ? "crit" : ""}">${hr} bpm · ${v.sys}/${v.dia}</span></div>
+          <div><span>SpO₂ / temp</span><span class="mono">${Math.round(v.spo2 - isActive("sedative")*4)}% · ${v.temp.toFixed(1)} °C</span></div>` : ""}
+        </div>
+        ${c.alive ? `<div><span class="lbl">Subject telemetry (estimated)</span><div class="bars" style="margin-top:6px">
+          ${roomBar("Will to resist", E.will, false)}${roomBar("Rapport", E.rapport, false)}${roomBar("Stress", E.stress, true)}${roomBar("Pain", E.pain, true)}${roomBar("Fear", E.fear, true)}${roomBar("Exhaustion", E.exhaust, true)}${roomBar("Clarity", E.clarity, false)}${roomBar("Suggestibility", E.sugg, true)}${roomBar("Consciousness", E.conscious, false)}</div></div>` : ""}
+        ${subs.length ? `<div><span class="lbl">Active substances</span><div class="cond" style="margin-top:6px;font-size:12.5px">${subs.map(k => `<div><span>${esc(SUBST[k].n)}</span><span class="mono ${isActive(k) > SUBST[k].od ? "crit" : ""}">${n1(isActive(k))}× · ${fmtDur(IS.subs[k].until - G.t)}</span></div>`).join("")}</div></div>` : ""}
+      </div>
+      <div class="room-c">
+        <div class="transcript" id="transcript">${IS.log.map(l => `<div class="tl ${l.who}"><time>${fmtT(l.t).split(" ")[1]}</time><span>${l.who === "int" ? `<b>${esc(u ? u.des.split(".").slice(1).join(".") : "UNIT")}:</b> ` : l.who === "sub" ? `<b>#${esc(c.cid)}:</b> ` : ""}${esc(l.x)}</span></div>`).join("")}</div>
+        <div class="tabs" style="margin:0">${tabs.map(([k,l]) => `<button class="${RTAB === k ? "on" : ""}" data-rtab="${k}">${l}</button>`).join("")}</div>
+        <div class="acts">${panel}</div>
+        ${leads.length ? `<div><span class="lbl">Statements this session · reliability unverified</span><div class="cond" style="margin-top:6px;font-size:12.5px">${leads.map(leadLine).join("")}</div></div>` : ""}
+      </div>
+    </div>`;
+  const tr = $("#transcript"); if(tr) tr.scrollTop = tr.scrollHeight;
+  $$("[data-rtab]").forEach(b => b.onclick = () => { RTAB = b.dataset.rtab; renderRoom(); });
+  $$("[data-ask]").forEach(b => b.onclick = () => roomAsk(b.dataset.ask));
+  $$("[data-act]", $("#mbody")).forEach(b => b.onclick = () => roomAct(b.dataset.act));
+  $$("[data-dose]").forEach(b => b.onclick = () => { const [k,d] = b.dataset.dose.split(":"); dose(k, d); acute(); renderRoom(); });
+  $$("[data-end]").forEach(b => b.onclick = () => endRoom(b.dataset.end));
+}
+function leadLine(l){
+  const t = l.cid ? byCid(l.cid) : null;
+  const what = l.kind === "member" ? `Named #${l.cid} ${t ? t.name : ""} (Block ${t ? t.block : "?"}) as resistance` : l.kind === "dealer" ? `Named #${l.cid} ${t ? t.name : ""} as a black-market dealer` : l.kind === "cache" ? `Contraband hidden in Block ${l.block}` : `Confessed to anti-civil activity`;
+  return `<div><span class="mono">${fmtT(l.t)}</span><span>${esc(what)} <span class="dim">· from #${esc(l.src)}, ${esc(l.how)}</span></span></div>`;
+}
+function actOnLead(l){
+  if(l.kind === "member" || l.kind === "dealer"){
+    const t = byCid(l.cid); if(!t || !t.alive || t.gone){ toast("That citizen is no longer in the city.", true); l.done = true; return; }
+    if(t.det){ toast("Already in holding.", true); return; }
+    const i = addInc("arrest", {cid:t.cid, sec:"S3", block:t.block, diff:2.5, threat:.8, note:`Arrest on a statement from detainee #${l.src} (${l.how}).`}); l.done = true; DSEL.inc = i.id; location.hash = "#command";
+  } else if(l.kind === "cache"){
+    if(G.inc.some(i => i.type === "raid" && i.block === l.block)){ toast("A raid on that block is already ordered.", true); return; }
+    const i = addInc("raid", {sec:"S3", block:l.block, note:`Raid on a statement from detainee #${l.src} (${l.how}).`}); i.leadReal = l.real; l.done = true; DSEL.inc = i.id; location.hash = "#command";
+  }
+}
+
 /* ---------------- CELLS ---------------- */
 function vCells(full){
   if(!full && hovering($("#view"))) return;
@@ -1878,13 +2261,16 @@ function vCells(full){
       return `<tr><td class="id">#${c.cid}</td><td>${esc(c.name)}<div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
       <td><span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span></td>
       <td>${c.revealed?`<span class="crit">Confirmed anti-citizen</span>`:busy?`<span class="warn">Interrogation in progress</span>`:`<span class="dim">Unknown</span>`}</td>
-      <td><div class="row"><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""}>Interrogate</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
+      <td><div class="row"><button class="btn sm pri" data-x="room" data-c="${c.cid}" ${busy||IS?"disabled":""}>Interrogation room</button><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""} title="A unit questions the subject on its own">Quick</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
+    ${(G.leads||[]).length ? `<div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Statements and leads</span><span class="dim" style="font-size:12px">Reliability is not known until you act on them</span></div><div class="tbl-wrap" style="border:0;max-height:320px"><table><tbody>${G.leads.slice(0,40).map(l => `<tr><td style="font-size:12.5px">${leadLine(l).replace(/^<div>|<\/div>$/g,"").replace("</span><span>"," · ")}</td><td>${l.kind === "self" ? `<span class="dim" style="font-size:12px">Confession</span>` : l.done ? `<span class="dim" style="font-size:12px">Acted on</span>` : `<button class="btn sm" data-lead="${l.id}">${l.kind === "cache" ? "Order raid" : "Order arrest"}</button>`}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
     <div class="panel" style="margin-top:14px"><div class="panel-b">
-      <p><b>Interrogate:</b> sends the nearest free unit (JURY units are faster and more reliable). A resistance member may confess and name others. Innocent detainees lose loyalty.</p>
+      <p><b>Interrogation room:</b> conduct the interrogation yourself, turn by turn: questions, rapport, pressure, coercive conditions, force and substances, each acting on the subject's body and mind. Statements are not labelled true or false. Coercion makes subjects talk more and lie, confabulate and accuse innocents more often.</p>
+      <p><b>Quick:</b> a unit questions the subject on its own (JURY units are faster and more reliable).</p>
       <p><b>Nova Prospekt:</b> permanent removal by train. Their block grows afraid and resentful. Overwatch approves only when the detainee is a confirmed anti-citizen.</p>
       <p><b>Amputate:</b> execution. Large fear and resentment in their block; heavy resentment if they were innocent.</p></div></div>`;
   $$("[data-x]").forEach(b => b.onclick = () => { const c = byCid(b.dataset.c); if(!c) return;
-    ({interro:startInterrogation, release, relocate, amp:amputate})[b.dataset.x](c); refresh(true); });
+    ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate})[b.dataset.x](c); if(b.dataset.x !== "room") refresh(true); });
+  $$("[data-lead]").forEach(b => b.onclick = () => { const l = (G.leads||[]).find(x => x.id === +b.dataset.lead); if(l) actOnLead(l); });
 }
 
 /* ---------------- DIRECTIVES ---------------- */
@@ -1956,6 +2342,12 @@ function vManual(full){
       <li>Five personality traits shape reactions: courage (less fear, more likely to resist), conformity (more likely to inform, less likely to resist), temper (anger grows faster), empathy (feels relatives' losses more) and resilience (recovers from grief and despair).</li>
       <li>Citizens have partners, parents, children, siblings and friends. When one is killed, relocated, detained or beaten, their relatives grieve, grow angry and afraid, and write about it.</li>
       <li>Fatigue, despair and muscle loss lower work output. Exhausted labourers have work accidents.</li></ul>
+    <h3>Interrogation</h3><ul>
+      <li>Open a detainee in the Interrogation room from Holding cells. Every action spends game time and acts on the subject's real body and mind: pain, wounds, fear, anger, sleep, thirst, hunger and organ function.</li>
+      <li>Answers depend on what the subject actually knows and on their state. Will to resist comes from courage, conviction and anger; rapport from loyalty and kindness; clarity falls with exhaustion, pain, brain damage and drugs; suggestibility rises with exhaustion, fragility and drugs.</li>
+      <li>The unit hears the truth only when the subject knows it and can still recall it clearly. Stress, pain, sleep loss and drugs make subjects talk more, but also make them fabricate, confess to things they did not do and name innocent neighbours. Statements are never labelled. Rapport produces fewer statements that are far more often true.</li>
+      <li>Substances act for a limited time and stack. Above their threshold they damage organs, and combinations are dangerous: sedative with suppressor depresses breathing, Stimdose with Anxiogen-4 strains the heart. A HELIX interrogator doubles the chance of resuscitation.</li>
+      <li>Coercion leaves lasting trauma: worse sleep, more fear and despair for weeks. Relatives hear when someone comes back beaten.</li></ul>
     <h3>Society</h3><ul>
       <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
       <li>Citizens with resentment above 50 can join the resistance, less often when they are afraid. Members paint graffiti, sabotage Factory 3, ambush patrols and try to escape.</li>
@@ -2008,6 +2400,7 @@ function showStart(){
 $("#begin").onclick = () => { newGame($("#diff").value); enter(); };
 function enter(){
   $("#start").hidden = true; $("#app").hidden = false;
+  G.units.forEach(u => { if(u.task && u.task.k === "room") u.task = null; });
   $("#autopause").textContent = `Auto-pause: ${G.autoPause === false ? "off" : "on"}`;
   setSpeed(G.over ? 0 : 1); if(!location.hash) location.hash = "#command";
   route(); vitals();

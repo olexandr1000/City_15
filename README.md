@@ -13,6 +13,7 @@ You run City 15 as Overwatch Dispatch: deploy Civil Protection units to incident
 - Hunger, thirst and force raise resentment; resentful citizens join the resistance, which paints graffiti, sabotages Factory 3, ambushes patrols and escapes through the canals.
 - Rations cost credits, workers produce credits, and hungry or sick workers produce less. The quota rises every day.
 - Every citizen also has a body and a mind: fat and lean mass (Forbes partition), 11 organs and systems (brain, heart, lungs, liver, kidneys, gut, blood, immune system, muscle, bones, skin) that decline and recover with nutrition, water, illness, wounds, sleep and age, six body regions that take wounds, derived vital signs, nine feelings, sleep, five personality traits, family and friends who react to each other's fate, and an inferred inner monologue.
+- Detainees can be questioned turn by turn in an interrogation room with a dialogue system: questions, rapport, pressure, coercive conditions, force and six fictional Combine and HELIX compounds, all acting on the subject's body and mind. Answers come from what the subject actually knows; coercion and drugs make subjects talk more but lie, confabulate and accuse innocents far more often, and statements are never labelled true or false.
 - The in-game **Field manual** explains every rule and number.
 
 Progress autosaves in the browser.
