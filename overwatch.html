@@ -199,7 +199,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .okbox{border:1px solid rgba(93,192,142,.45);background:rgba(93,192,142,.08);color:#a6e3c3;padding:10px 12px;border-radius:var(--r);font-size:13px}
 
 /* citizens */
-.cgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
+.cgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:14px;align-items:start}
 @media (max-width:1150px){.cgrid{grid-template-columns:minmax(0,1fr)}}
 .clist{max-height:calc(100vh - 250px)}
 @media (max-width:1150px){.clist{max-height:360px}}
@@ -236,6 +236,36 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .manual p,.manual li{color:var(--fg);line-height:1.6}
 .manual code{font-family:var(--mono);font-size:12.5px;background:var(--raise);padding:1px 5px;border-radius:2px}
 .manual ul{margin:0;padding-left:20px;display:grid;gap:4px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;margin:0 -14px;padding:0 14px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 10px;cursor:pointer;font:600 11px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.dhead{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:14px;align-items:start}
+@media (max-width:520px){.dhead{grid-template-columns:72px minmax(0,1fr)}.dhead .hscore{grid-column:1/-1}}
+.mug{width:100%;max-width:100%;aspect-ratio:4/5;display:block;border:1px solid var(--line2);border-radius:2px}
+.bar{display:grid;grid-template-columns:118px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:12.5px}
+.bar > span:first-child{color:var(--dim)}
+.bar b{text-align:right;font-size:12px}
+.bars{display:grid;gap:7px}
+.vsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.vs{border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;background:var(--bg);display:grid;gap:1px}
+.vs .lbl{font-size:9px}
+.vs b{font:600 16px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.vs small{font-size:10.5px;color:var(--faint)}
+.vs.bad{border-color:rgba(226,73,63,.55)}
+.vs.bad b{color:var(--crit)}
+.bodyg{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:560px){.bodyg{grid-template-columns:minmax(0,1fr)}.body-svg{max-width:200px;margin:0 auto}}
+.body-svg{width:100%;display:block}
+.body-svg .bp path,.body-svg .bp ellipse{stroke-width:1.5}
+.body-svg .org{stroke:var(--bg);stroke-width:1.5}
+.otab td{padding:6px 8px;font-size:12.5px}
+.alerts{display:grid;gap:5px}
+.alerts div{display:grid;grid-template-columns:8px minmax(0,1fr);gap:8px;align-items:baseline;font-size:12.5px}
+.alerts i{width:8px;height:8px;border-radius:50%;display:block;transform:translateY(1px)}
+.quote{border-left:2px solid var(--line2);padding:4px 0 4px 12px;font-style:italic;color:var(--fg)}
+.quote small{display:block;font-style:normal;font:500 10.5px var(--mono);color:var(--faint);margin-bottom:2px}
+.rel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--bg);text-align:left;width:100%}
+.rel:hover{border-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <!--HEAD-END-->
@@ -421,16 +451,229 @@ function tdee(c){
   return e;
 }
 const waterNeed = c => 2.2 + (!c.det && JOBS[c.job].act >= 1.6 ? .6 : 0);
+/* ---------------- anatomy, physiology and psyche ---------------- */
+const PARTS = {head:{n:"Head",w:.25}, torso:{n:"Torso",w:.3}, larm:{n:"Left arm",w:.1}, rarm:{n:"Right arm",w:.1}, lleg:{n:"Left leg",w:.125}, rleg:{n:"Right leg",w:.125}};
+const ORGANS = {
+  brain:{n:"Brain",w:.16}, heart:{n:"Heart",w:.18}, lungs:{n:"Lungs",w:.14}, liver:{n:"Liver",w:.07}, kidneys:{n:"Kidneys",w:.1},
+  gut:{n:"Stomach & intestines",w:.07}, blood:{n:"Blood (haemoglobin)",w:.08}, immune:{n:"Immune system",w:.05},
+  muscle:{n:"Skeletal muscle",w:.08}, bones:{n:"Bones",w:.04}, skin:{n:"Skin",w:.03}
+};
+const TRAITS = {courage:["Courage","Timid","Bold"], conformity:["Conformity","Defiant","Obedient"], temper:["Temper","Even","Volatile"], empathy:["Empathy","Detached","Caring"], resilience:["Resilience","Fragile","Resilient"]};
+const PREWAR = ["schoolteacher","bus driver","nurse","electrician","accountant","university student","cook","mechanic","shop owner","postal worker","factory machinist","librarian","police officer","soldier","farmer","dock worker","pharmacist","musician","civil engineer","journalist","tram conductor","seamstress","carpenter","lab technician at a research facility","hotel clerk","translator","miner","radio operator"];
+const SKILLS = ["first aid","welding","radio repair","cooking","reading Old-World script","carpentry","plumbing","lock repair","sewing","mathematics","driving","electrical wiring","a second language","chess","drawing","singing","field dressing"];
+const HABITS = ["hums while working","keeps the window boarded","saves ration wrappers","feeds the pigeons crumbs","counts steps on the stairwell","writes on cigarette papers","never looks at the scanners","whistles old songs under their breath","sleeps in their boots","shares rations with neighbours","keeps a photograph hidden in the mattress","stutters near Civil Protection","prays quietly before meals","collects bottle caps"];
+const MARKS = ["None recorded","Scar on left cheek","Tattoo on forearm","Missing front tooth","Burn scar on right hand","Nose broken and healed crooked","Birthmark on neck","Cracked spectacles","Shrapnel scar on shoulder","Missing tip of a finger"];
+const BLOODTYPES = {"O+":38,"A+":34,"B+":9,"AB+":3,"O-":7,"A-":6,"B-":2,"AB-":1};
+const WOUND_KIND = {
+  stunstick:{p:{torso:3,larm:2,rarm:2,head:1.5,lleg:1,rleg:1}, w:{head:"Concussion and scalp laceration",torso:"Cracked ribs, deep bruising",larm:"Fractured forearm (defensive wound)",rarm:"Fractured forearm (defensive wound)",lleg:"Knee contusion",rleg:"Knee contusion"}},
+  crowd:{p:{torso:3,lleg:2,rleg:2,larm:1,rarm:1,head:1}, w:{head:"Head wound",torso:"Crush injury to the chest",larm:"Sprained wrist",rarm:"Sprained wrist",lleg:"Trampled: ankle fracture",rleg:"Trampled: ankle fracture"}},
+  headcrab:{p:{head:5,larm:1,rarm:1,torso:1}, w:{head:"Headcrab bite wounds to the scalp",torso:"Claw lacerations",larm:"Bite wound",rarm:"Bite wound"}},
+  interrogation:{p:{torso:2,head:2,larm:1,rarm:1}, w:{head:"Facial bruising, split lip",torso:"Bruising over the kidneys",larm:"Restraint burns at the wrist",rarm:"Restraint burns at the wrist"}},
+  work:{p:{larm:2,rarm:2,lleg:1,rleg:1,torso:1}, w:{larm:"Crushed fingers",rarm:"Crushed fingers",lleg:"Laceration from machinery",rleg:"Laceration from machinery",torso:"Back strain"}}
+};
+const fatPct = c => c.fat / c.w * 100;
+const essentialFat = c => c.sex === "M" ? 3 : 12;
+function initBody(c){
+  const b = bmi(c), male = c.sex === "M";
+  const bf = clamp(1.2*b + .23*c.age - 10.8*(male ? 1 : 0) - 5.4, male ? 5 : 14, 45);   // Deurenberg body-fat equation
+  c.fat = Math.round(c.w*bf)/100; c.lean = c.w - c.fat; c.lean0 = c.lean;
+  const ageLoss = Math.max(0, c.age - 40)*.5;
+  c.org = {}; Object.keys(ORGANS).forEach(k => c.org[k] = clamp(100 - ageLoss*(k === "bones" || k === "muscle" ? 1.2 : .6) - Math.abs(gauss(0,4)), 40, 100));
+  c.orgMax = {kidneys:100, lungs:100};
+  c.parts = {}; Object.keys(PARTS).forEach(k => c.parts[k] = {hp:100, wound:null});
+  c.emo = {hunger:20, thirst:5, pain:0, fatigue:30, grief:0, despair:rnd(10,40), hope:rnd(20,60)};
+  c.sleep = 7;
+  c.traits = {}; Object.keys(TRAITS).forEach(k => c.traits[k] = clamp(gauss(.5,.18), .05, .95));
+  c.btype = wpick(BLOODTYPES);
+  c.prewar = c.age >= 36 ? pick(PREWAR) : null;
+  c.skills = shuffle([...SKILLS]).slice(0, rnd(1,3));
+  c.habit = pick(HABITS);
+  c.marks = c.marks || pick(MARKS);
+  c.rel = c.rel || [];
+  c.journal = c.journal || [];
+}
+function recomputeInjury(c){ let s = 0; for(const [k,P] of Object.entries(PARTS)) s += (100 - c.parts[k].hp)*P.w; c.injury = clamp(s*1.6, 0, 100); }
+function injure(c, amt, kind="stunstick"){
+  const K = WOUND_KIND[kind] || WOUND_KIND.stunstick;
+  const p1 = wpick(K.p), p2 = wpick(K.p);
+  const hit = (k, a) => { const P = c.parts[k]; P.hp = clamp(P.hp - a, 0, 100); if(a >= 8) P.wound = K.w[k] || "Wound"; };
+  hit(p1, amt*1.6); if(p2 !== p1) hit(p2, amt*.6);
+  c.emo.pain = clamp(c.emo.pain + amt*.8, 0, 100);
+  recomputeInjury(c);
+  if(c.org) c.health = calcHealth(c);
+}
+function healParts(c, rate){
+  for(const k in c.parts){ const P = c.parts[k]; if(P.hp < 100){ const slow = P.wound && /fracture/i.test(P.wound) ? .5 : 1; P.hp = clamp(P.hp + rate*slow, 0, 100); if(P.hp >= 95) P.wound = null; } }
+  recomputeInjury(c);
+}
+// Body composition: Forbes partition. Share of weight change that is lean tissue = 10.4 / (10.4 + fat kg);
+// fat stores 9,400 kcal/kg, lean tissue 1,800 kcal/kg. Near essential fat the body burns muscle and organs.
+function updateBody(c, intake, need){
+  const dE = intake - need, ess = c.w*essentialFat(c)/100;
+  const leanShare = dE < 0 && c.fat <= ess*1.2 ? .85 : 10.4/(10.4 + Math.max(.5, c.fat));
+  const dM = dE / (9400*(1 - leanShare) + 1800*leanShare);
+  c.fat = Math.max(ess*.6, c.fat + dM*(1 - leanShare));
+  c.lean = Math.max(15, c.lean + dM*leanShare);
+  c.w = c.fat + c.lean;
+}
+function approach(c, k, target, down=.25, up=.05){ const v = c.org[k]; c.org[k] = clamp(v + (clamp(target,0,100) - v)*(target < v ? down : up), 0, 100); }
+function updateOrgans(c){
+  const b = bmi(c), P = c.parts, E = c.emo, age = Math.max(0, c.age - 40)*.5, add = G.policy.add;
+  const sick = c.sick ? c.dis : null, sev = c.sev || 0;
+  const starve = Math.max(0, 16.5 - b), fatLow = fatPct(c) < essentialFat(c)*1.3 ? 1 : 0;
+  const fever = sick === "tb" ? sev*.5 : sick ? sev : 0;
+  approach(c,"heart", 100 - age*.6 - starve*12 - fatLow*15 - c.hyd*12 - (c.micro < 20 ? (20 - c.micro)*.8 : 0) - (c.fear > 70 ? (c.fear - 70)*.2 : 0) - fever*8);
+  approach(c,"brain", 100 - age*.5 - c.hyd*16 - Math.max(0, 15.5 - b)*10 - (100 - P.head.hp)*.6 - (c.micro < 15 ? 10 : 0) - (add ? 6 : 0) - fever*12 - Math.max(0, 5 - c.sleep)*3, .3, .08);
+  if(sick === "tb") c.orgMax.lungs = Math.max(55, c.orgMax.lungs - sev*.6);
+  approach(c,"lungs", Math.min(c.orgMax.lungs, 100 - age*.4 - (sick === "flu" ? sev*55 : 0) - (sick === "tb" ? 20 + sev*45 : 0) - (100 - P.torso.hp)*.3), .3, .06);
+  approach(c,"liver", 100 - age*.3 - starve*7 - (add ? 8 : 0) - (sick === "dys" ? sev*12 : 0), .2, .12);
+  if(c.hyd >= 2) c.orgMax.kidneys = Math.max(40, c.orgMax.kidneys - 2.5);
+  approach(c,"kidneys", Math.min(c.orgMax.kidneys, 100 - age*.4 - c.hyd*28 - (sick === "dys" ? sev*15 : 0) - (100 - P.torso.hp)*.15), .35, .04);
+  approach(c,"gut", 100 - (sick === "dys" ? sev*65 : 0) - Math.max(0, 17.5 - b)*9 - (c.lastAte < 600 ? 10 : 0), .3, .1);
+  approach(c,"blood", 100 - (c.micro < 40 ? (40 - c.micro)*1.1 : 0) - c.injury*.35 - (sick === "tb" ? 12 : 0) - starve*5, .15, .05);
+  approach(c,"immune", 100 - age*.6 - Math.max(0, 18.5 - b)*8 - (c.micro < 45 ? (45 - c.micro)*.9 : 0) - Math.max(0, 6.5 - c.sleep)*5 - c.fear*.08 - E.grief*.06, .3, .08);
+  const limbs = (P.lleg.hp + P.rleg.hp + P.larm.hp + P.rarm.hp)/4;
+  c.org.muscle = clamp(c.lean/c.lean0*100 - age*.5 - (100 - limbs)*.4, 0, 100);
+  c.org.bones = clamp(c.org.bones - (c.micro < 30 ? .12 : 0) - (b < 16 ? .1 : 0) + (c.micro > 60 && b > 18.5 ? .03 : 0), 30, 100);
+  approach(c,"skin", 100 - (c.micro < 25 ? (25 - c.micro)*2 : 0) - c.hyd*8 - c.injury*.25 - starve*4, .3, .1);
+}
 function calcHealth(c){
-  const b = bmi(c); let h = 100;
-  if(b < 18.5) h -= (18.5-b)*11;
-  if(b > 30) h -= (b-30)*2;
-  h -= c.hyd*22;
-  if(c.micro < 40) h -= (40-c.micro)*.6;
-  if(c.sick) h -= c.sev*40;
-  h -= c.injury*.6;
-  if(c.age > 55) h -= (c.age-55)*.5;
-  return clamp(h, 0, 100);
+  if(!c.org) return 80;
+  let s = 0; for(const [k,O] of Object.entries(ORGANS)) s += c.org[k]*O.w;
+  const vital = Math.min(c.org.heart, c.org.brain, c.org.lungs, c.org.kidneys);   // the weakest vital organ drags everything down
+  return clamp(s*.7 + vital*.3 - c.emo.pain*.12 - c.injury*.25 - (c.sick ? c.sev*15 : 0), 0, 100);
+}
+function vitalSigns(c){
+  const b = bmi(c), O = c.org, E = c.emo, j = Math.sin(+c.cid + Math.floor(G.t/360))*.5 + .5;
+  const fever = c.sick ? (c.dis === "tb" ? .5 + c.sev*.8 : .8 + c.sev*2.2) : 0;
+  const hr = 72 - Math.max(0, 17.5 - b)*6 + c.hyd*14 + fever*8 + c.fear*.15 + E.pain*.12 + (100 - O.blood)*.25 + (100 - O.heart)*.1 + j*6;
+  const sys = 118 - Math.max(0, 17.5 - b)*5 - c.hyd*12 + c.fear*.12 + Math.max(0, c.age - 45)*.6 + j*6 - (O.heart < 40 ? (40 - O.heart)*.6 : 0);
+  return {hr:Math.round(hr), sys:Math.round(sys), dia:Math.round(sys*.64), temp:36.7 - Math.max(0, 16.5 - b)*.35 + fever + j*.2,
+    rr:Math.round(14 + (100 - O.lungs)*.12 + fever*2 + c.fear*.03), spo2:Math.round(clamp(98.5 - (100 - O.lungs)*.18 - (100 - O.blood)*.03, 70, 100)),
+    hb:(c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100), glu:Math.round(clamp(88 - Math.max(0, 1 - c.lastAte/tdee(c))*25 - (b < 16 ? 10 : 0) + j*6, 45, 130))};
+}
+// --- feelings ---
+function updatePsyche(c, A, r){
+  const E = c.emo, T = c.traits, need = tdee(c), b = bmi(c);
+  E.hunger = clamp((1 - c.lastAte/need)*110 + (b < 17 ? 15 : 0) + (c.org.gut < 50 ? 10 : 0), 0, 100);
+  E.thirst = clamp((1 - (c.lastDrank ?? waterNeed(c))/waterNeed(c))*130 + c.hyd*20, 0, 100);
+  let painP = 0; for(const [k,P] of Object.entries(PARTS)) painP += (100 - c.parts[k].hp)*P.w;
+  E.pain = clamp(E.pain*.3 + painP*1.4 + (c.sick ? c.sev*35 : 0) + (100 - c.org.gut)*.15 + (c.micro < 20 ? 10 : 0), 0, 100);
+  c.sleep = clamp(7.6 - E.hunger/45 - E.pain/35 - c.fear/55 - E.grief/60 - (c.sick ? 1 : 0) - (c.det ? 1.5 : 0) + gauss(0,.4), 2, 9);
+  const work = c.det ? 0 : (JOBS[c.job].act - 1.2)*50;
+  E.fatigue = clamp(E.fatigue*.35 + work + Math.max(0, 7.5 - c.sleep)*9 + (b < 17 ? 12 : 0) + (100 - c.org.blood)*.25 + (100 - c.org.muscle)*.15 + (c.sick ? c.sev*20 : 0), 0, 100);
+  if(!c.det){
+    let dr = (r < .9 ? (.9 - r)*20 : -2) + (c.hyd > 0 ? 6 : 0) + (c.micro < 30 ? 1 : 0) + A.res + (c.missed ? 3 : 0) + (c.injury > 30 ? 2 : 0) + E.grief*.03;
+    if(dr > 0) dr *= .6 + T.temper*.8;
+    if(G.policy.add && dr > 0) dr *= .5;
+    c.resent = clamp(c.resent + dr - 1, 0, 100);
+    c.fear = clamp(c.fear*.85 + A.fear*(1.3 - T.courage), 0, 100);
+  }
+  E.grief = clamp(E.grief*.94 - T.resilience*.5, 0, 100);
+  E.hope = clamp(E.hope + (r >= 1 ? 2 : -(1 - r)*6) + (c.status === "LOYALIST" ? .6 : 0) - E.grief*.03 - c.fear*.015 - E.pain*.02 + (T.resilience - .5)*2 + (c.det ? -3 : 0), 0, 100);
+  E.despair = clamp(E.despair + (100 - E.hope)*.03 + E.grief*.04 + E.pain*.02 + E.hunger*.015 - T.resilience*2.5 - 1, 0, 100);
+}
+function mood(c){
+  if(!c.emo) return ["Unknown","dim"];
+  const E = c.emo;
+  const s = [["Terrified",c.fear],["Furious",c.resent],["Grieving",E.grief*1.1],["Despairing",E.despair],["Starving",E.hunger*.9],["Parched",E.thirst],["In pain",E.pain],["Exhausted",E.fatigue*.8]].sort((a,b) => b[1] - a[1]);
+  if(s[0][1] < 40) return E.hope > 55 ? ["Hopeful","ok"] : ["Subdued","dim"];
+  return [s[0][0], s[0][1] > 70 ? "crit" : "warn"];
+}
+// --- relationships ---
+function linkRel(a, b, ta, tb){ if(a === b || a.rel.some(r => r.cid === b.cid)) return; a.rel.push({cid:b.cid, t:ta}); b.rel.push({cid:a.cid, t:tb || ta}); }
+const kin = (x, m, f) => x.sex === "M" ? m : f;
+function buildRelations(cits, rename){
+  const byBlock = {}; cits.forEach(c => (byBlock[c.block] = byBlock[c.block] || []).push(c));
+  Object.values(byBlock).forEach(arr => {
+    const pool = shuffle([...arr]);
+    while(pool.length >= 2){
+      const a = pool.pop(); if(chance(.3)) continue;
+      const b = pool.pop(), d = Math.abs(a.age - b.age);
+      if(d >= 18 && chance(.6)){ const [par, ch] = a.age > b.age ? [a,b] : [b,a]; linkRel(par, ch, kin(ch,"son","daughter"), kin(par,"father","mother")); if(rename) ch.name = ch.name.split(" ")[0] + " " + par.name.split(" ")[1]; }
+      else if(d <= 12 && chance(.55)) linkRel(a, b, "partner");
+      else { linkRel(a, b, kin(b,"brother","sister"), kin(a,"brother","sister")); if(rename) b.name = b.name.split(" ")[0] + " " + a.name.split(" ")[1]; }
+    }
+  });
+  cits.forEach(c => { if(chance(.5)){ const f = pick(cits); if(f !== c) linkRel(c, f, "friend"); } });
+}
+const REL_FX = {death:{grief:45,resent:12,fear:4,hope:-15}, relocated:{grief:30,resent:10,fear:6,hope:-12}, detained:{grief:6,resent:8,fear:8,hope:-5}, injured:{resent:6,fear:3}, escaped:{grief:10,hope:6}};
+function relLine(kind, c, t){
+  const nm = c.name.split(" ")[0], who = `${nm}, my ${t},`;
+  if(kind === "death"){
+    const why = /Amputated/.test(c.cause) ? "Civil Protection killed them." : /Starvation/.test(c.cause) ? "Starved. I watched it happen and could do nothing." : /Dehydration/.test(c.cause) ? "Thirst. In a city built on a river." : /Influenza|Dysentery|Tuberculosis|Respiratory/.test(c.cause) ? "The sickness took them." : /Xenian/.test(c.cause) ? "Something in the canals." : "Nobody will tell me how.";
+    return `${who} is dead. ${why}`;
+  }
+  if(kind === "relocated") return `They put ${nm} on the train to Nova Prospekt. Nobody comes back from there.`;
+  if(kind === "detained") return `${nm} was taken to the Nexus. I waited by the window all night.`;
+  if(kind === "injured") return `${nm} came back bruised and won't talk about it.`;
+  if(kind === "escaped") return `${nm} is gone. I hope they made it past the canals.`;
+  return "";
+}
+function notifyRel(c, kind){
+  const fx = REL_FX[kind]; if(!fx || !c.rel) return;
+  c.rel.forEach(r => {
+    const x = byCid(r.cid); if(!x || !x.alive || x.gone || !x.emo) return;
+    const back = (x.rel || []).find(q => q.cid === c.cid), t = back ? back.t : "friend";
+    const close = t === "friend" ? .45 : 1;
+    if(fx.grief) x.emo.grief = clamp(x.emo.grief + fx.grief*close*(.6 + x.traits.empathy*.8), 0, 100);
+    if(fx.resent) x.resent = clamp(x.resent + fx.resent*close*(.6 + x.traits.temper*.8), 0, 100);
+    if(fx.fear) x.fear = clamp(x.fear + fx.fear*close, 0, 100);
+    if(fx.hope) x.emo.hope = clamp(x.emo.hope + fx.hope*close, 0, 100);
+    if(kind === "death" || kind === "relocated") x.lastLoss = c.name.split(" ")[0];
+    journal(x, relLine(kind, c, t), true);
+  });
+}
+// --- inner monologue ---
+function journal(c, text, force=false){
+  if(!text || !c.journal) return;
+  const last = c.journal[c.journal.length - 1];
+  if(!force && last && G.t - last.t < 2*1440) return;
+  if(last && last.x === text) return;
+  c.journal.push({t:G.t, x:text}); if(c.journal.length > 12) c.journal.shift();
+}
+const THOUGHTS = {
+  hunger:["Half a bar since yesterday. I keep counting the hours to the next distribution.","My belt needed a new hole again. I made it with a nail.","I dreamt about bread. Real bread, with a crust.","I saw a man lick the inside of a ration wrapper. Then I did the same."],
+  thirst:["The tap coughs rust and then nothing. I am saving the can for tonight.","My lips have split. Water is all I can think about.","Headache all day. The foreman says I don't drink enough. Drink what?"],
+  pain:["My {part} hasn't healed. I hide it from the foreman so I keep my shift.","I can't lie on my {part}. I stay awake listening to the scanners.","The {part} throbs every time the train passes."],
+  fatigue:["Ten hours on the line. My hands keep shaking after the shift ends.","I fell asleep standing in the ration queue.","The stairwell to my unit feels twice as long as it used to."],
+  fear:["Boots on the stairwell again. Everyone stopped breathing until they passed.","I don't open the door after curfew any more, not even for neighbours.","A scanner followed me home today. I didn't look up."],
+  resent:["They call it a ration. One day someone will make them eat it.","I watched them beat a man for dropping his can. I said nothing. I will not say nothing forever.","Someone painted the lambda on the stairwell. I didn't paint over it."],
+  grief:["{loss}'s bunk is still empty. I can't look at it.","I keep setting out two cups.","I hear {loss}'s voice in the stairwell, then I remember."],
+  despair:["I don't remember what the sky looked like before the Citadel.","What is the point of counting days?","I stopped winding my watch."],
+  hope:["Full ration today. For an hour the block felt almost normal.","{rel} laughed at something tonight. I had forgotten that sound.","The foreman said our line beat quota. Maybe things will get better."],
+  flu:["Fever again. The walls move when I close my eyes.","Chills all night under two blankets. My chest rattles."],
+  dys:["Up four times before dawn. I can barely stand.","Cramps all night. The water tastes wrong."],
+  tb:["Coughing blood into a rag. I have told no one.","Night sweats again. The sheets are soaked through."],
+  calm:["An ordinary day. Work, ration, curfew. I'm grateful for ordinary.","I traded a button for a pencil stub. I'm writing this with it.","{rel} and I shared the window tonight and said nothing. It was enough."]
+};
+function dailyThought(c){
+  const E = c.emo;
+  const cand = [["hunger",E.hunger],["thirst",E.thirst],["pain",E.pain],["fatigue",E.fatigue*.8],["fear",c.fear],["resent",c.resent*.9],["grief",c.lastLoss ? E.grief*1.1 : 0],["despair",E.despair*.9],["hope",E.hope > 60 ? E.hope*.8 : 0]];
+  if(c.sick) cand.push([c.dis, 60 + c.sev*40]);
+  cand.sort((a,b) => b[1] - a[1]);
+  let k = cand[0][1] >= 35 ? cand[0][0] : "calm";
+  const worst = Object.entries(c.parts).sort((a,b) => a[1].hp - b[1].hp)[0];
+  const relx = (c.rel || []).map(r => byCid(r.cid)).find(x => x && x.alive && !x.gone);
+  let line = pick(THOUGHTS[k]);
+  if(/\{rel\}/.test(line) && !relx) line = pick(THOUGHTS.calm.filter(x => !/\{rel\}/.test(x)));
+  line = line.replace("{part}", PARTS[worst[0]].n.toLowerCase()).replace("{loss}", c.lastLoss || "Their").replace("{rel}", relx ? relx.name.split(" ")[0] : "");
+  journal(c, line);
+}
+function moodBars(F){
+  if(!F.length) return "";
+  const avg = f => F.reduce((s,c) => s + f(c), 0)/F.length;
+  return [["Hunger",c=>c.emo.hunger,1],["Thirst",c=>c.emo.thirst,1],["Pain",c=>c.emo.pain,1],["Fatigue",c=>c.emo.fatigue,1],["Fear",c=>c.fear,1],["Anger",c=>c.resent,1],["Grief",c=>c.emo.grief,1],["Despair",c=>c.emo.despair,1],["Hope",c=>c.emo.hope,0]].map(([l,f,inv]) => bar(l, avg(f), inv)).join("");
+}
+function bar(label, v, inv=false){
+  const col = inv ? (v >= 70 ? "var(--crit)" : v >= 45 ? "var(--warn)" : "var(--ok)") : (v >= 75 ? "var(--ok)" : v >= 50 ? "var(--accent)" : v >= 25 ? "var(--warn)" : "var(--crit)");
+  return `<div class="bar"><span>${esc(label)}</span><span class="meter"><s style="width:${clamp(v,0,100)}%;background:${col}"></s></span><b class="mono">${Math.round(v)}</b></div>`;
+}
+function upgradeSave(d){
+  if(d.v >= 2) return d;
+  d.citizens.forEach(c => { if(!c.org){ const inj = c.injury || 0; initBody(c); if(c.w0) c.lean0 = c.lean / clamp(c.w/c.w0, .7, 1.2); if(inj) injure(c, inj, "stunstick"); c.emo.pain = 0; c.health = calcHealth(c); } });
+  buildRelations(d.citizens.filter(c => c.alive && !c.gone), false);
+  d.v = 2; return d;
 }
 const living = () => G.citizens.filter(c => c.alive && !c.gone);
 const free = () => G.citizens.filter(c => c.alive && !c.gone && !c.det);
@@ -451,13 +694,14 @@ function genCit(o={}){
     injury:0, health:80, alive:true, gone:false, det:false, cause:"", died:null, inc:null, ate:0, drank:0, i3:0, lastAte:0, missed:0,
     wh:[w], origin:o.origin || pick(ORIGINS), arrived:o.arrived ?? 0, viol:[], notes:[]};
   c.res = status === "ANTI-CITIZEN" ? chance(.55) : (resent > 30 && chance(.12));
+  initBody(c);
   c.i3 = tdee(c) * .85; c.health = calcHealth(c);
   return c;
 }
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:1, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+  G = {v:2, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
     policy:{kcal:1800, water:"open", supp:false, add:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
@@ -468,6 +712,7 @@ function newGame(diff){
   cits.sort((a,b) => b.age - a.age);
   let exemptLeft = 72 - pool.length; shuffle(pool);
   cits.forEach(c => { c.job = (c.age >= 66 && exemptLeft-- > 0) ? "exempt" : (pool.pop() || "none"); c.i3 = tdee(c)*.85; c.arrived = -rnd(20,6000)*1440; });
+  buildRelations(cits, true);
   G.citizens = shuffle(cits);
   const U = (div,rank,num,post,duty) => ({id:G.seq++, des:`C15.${div}.${rank}-${num}`, div, rank, post, loc:post, duty, task:null, hp:100, alive:true});
   G.units = [
@@ -563,13 +808,14 @@ function blockFx(block, fear, res){ free().forEach(c => { if(c.block === block){
 function violation(c, code, disp){ c.viol.push({t:G.t, code, disp}); }
 function detain(c, why){
   if(living().filter(x => x.det).length >= 10){ c.fear += 6; violation(c, why, "Warned (cells full)"); logLine("DISPATCH", `Holding cells full. #${c.cid} released with a warning.`); return false; }
-  c.det = true; c.detT = G.t; c.inc = null; G.today.detained++; violation(c, why, "Detained"); return true;
+  c.det = true; c.detT = G.t; c.inc = null; G.today.detained++; violation(c, why, "Detained"); notifyRel(c, "detained"); return true;
 }
 function kill(c, cause, home=false){
   if(!c.alive) return;
   c.alive = false; c.cause = cause; c.died = G.t; c.det = false; c.sick = false;
   G.today.deaths++; G.today.causes[cause] = (G.today.causes[cause]||0) + 1;
   G.deaths.unshift({cid:c.cid, name:c.name, t:G.t, cause, block:c.block});
+  notifyRel(c, "death");
   blockFx(c.block, 1, 2);
   if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && i.cid === c.cid && i.type !== "body") closeInc(i); }
   if(home) addInc("body", {cid:c.cid, block:c.block, sec:"S3", note:`Residents of Block ${c.block} report #${c.cid} unresponsive. Cause pending.`});
@@ -578,7 +824,7 @@ function applyPosture(c, posture, code, inc){
   if(!c || !c.alive) return;
   if(posture === "warn"){ c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+2,0,100); violation(c, code, "Warning"); }
   else if(posture === "detain"){ c.resent = clamp(c.resent+6,0,100); blockFx(c.block, 4, 2); detain(c, code); }
-  else if(posture === "pacify"){ c.injury = clamp(c.injury + rnd(20,50), 0, 100); c.resent = clamp(c.resent+10,0,100); blockFx(c.block, 6, 3); detain(c, code); }
+  else if(posture === "pacify"){ injure(c, rnd(20,50), "stunstick"); notifyRel(c, "injured"); c.resent = clamp(c.resent+10,0,100); blockFx(c.block, 6, 3); detain(c, code); }
   else if(posture === "lethal"){
     blockFx(c.block, 14, c.res ? 6 : 11); free().forEach(x => x.fear = clamp(x.fear+1.5,0,100));
     violation(c, code, "Amputated"); G.today.lethal++; G.conf += c.res ? 1 : -.7;
@@ -599,7 +845,7 @@ function resolveInc(i){
   if(!chance(p)){
     i.workEnd = null; i.fails = (i.fails||0) + 1;
     logLine("DISPATCH", `${T.n}: units could not resolve the situation. Reinforce and redeploy.`, "x");
-    if(i.type === "arrest" || i.type === "escape"){ const c = byCid(i.cid); if(c && c.res && chance(.35)){ c.gone = true; c.cause = "Escaped to the Outlands"; G.conf -= 1.5; logLine("DISPATCH", `#${c.cid} evaded units and fled the city.`, "x"); closeInc(i); } }
+    if(i.type === "arrest" || i.type === "escape"){ const c = byCid(i.cid); if(c && c.res && chance(.35)){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("DISPATCH", `#${c.cid} evaded units and fled the city.`, "x"); closeInc(i); } }
     dirty = true; return;
   }
   G.today.resolved++;
@@ -626,11 +872,11 @@ function resolveInc(i){
       shuffle(ppl).sort((a,b) => (b.res?1:0) - (a.res?1:0));
       if(P === "warn"){ ppl.forEach(c => { c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+1,0,100); }); }
       else if(P === "detain"){ ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); ppl.slice(2).forEach(c => c.fear = clamp(c.fear+6,0,100)); }
-      else if(P === "pacify"){ ppl.forEach(c => { if(chance(.45)) c.injury = clamp(c.injury + rnd(15,45),0,100); c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+4,0,100); }); ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); }
+      else if(P === "pacify"){ ppl.forEach(c => { if(chance(.45)) injure(c, rnd(15,45), "stunstick"); c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+4,0,100); }); ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); }
       else if(P === "lethal"){ ppl.slice(0, rnd(1,3)).forEach(c => applyPosture(c,"lethal",code,i)); ppl.forEach(c => { if(c.alive) c.fear = clamp(c.fear+12,0,100); }); }
       msg = `${T.n} dispersed (${ppl.length} participants).`; break; }
     case "collapse":
-      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); tgt.injury = Math.max(0, tgt.injury - 10); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
+      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); healParts(tgt, 10); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
       msg = `#${i.cid} stabilised and transported to the CMU.`; break;
     case "body":
       msg = `Remains of #${i.cid} removed from Block ${i.block}.`; break;
@@ -665,9 +911,9 @@ function expireInc(i){
     case "collapse": if(c && c.alive) kill(c, worstCondition(c)); break;
     case "body": seedDisease(i.block); blockFx(i.block, 0, 2); break;
     case "ambush": break;
-    case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
+    case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
     case "xenian": { const v = free().filter(x => x.job === "canal"); const vic = v.length ? pick(v) : null;
-      if(vic){ if(chance(.35)) kill(vic, "Xenian attack (headcrab)"); else { vic.injury = clamp(vic.injury+50,0,100); vic.notes.push({t:G.t, x:"Injured by a headcrab in the canals."}); } } break; }
+      if(vic){ if(chance(.35)) kill(vic, "Xenian attack (headcrab)"); else { injure(vic, 45, "headcrab"); vic.notes.push({t:G.t, x:"Injured by a headcrab in the canals."}); } } break; }
   }
   if(T.sev >= 2 && i.type !== "assembly") G.conf -= .5;
   logLine("OVERWATCH", `${T.n} in ${SECT[i.sec].n} went unanswered.`, "x");
@@ -725,7 +971,7 @@ function hourly(){
     let out = 0;
     free().forEach(c => { const J = JOBS[c.job]; if(!J.out || c.injury >= 60 || (c.sick && c.sev > .55)) return;
       const r = clamp(c.i3 / tdee(c), 0, 1);
-      out += J.out/10 * (c.health/100) * (.5 + .5*r) * (P.add ? .85 : 1) * (1 - c.resent/300); });
+      out += J.out/10 * (c.health/100) * (.5 + .5*r) * (P.add ? .85 : 1) * (1 - c.resent/300) * (1 - Math.max(0, c.emo.fatigue - 45)/220) * (1 - Math.max(0, c.emo.despair - 40)/300) * (.7 + .3*c.org.muscle/100); });
     out *= AL[G.alert].prod * (riotS4 ? .5 : 1) * (G.paFx.inspect > G.t ? .96 : 1);
     G.prodToday += out; G.credits += out*5;
   }
@@ -743,7 +989,7 @@ function hourly(){
 function riotTick(i){
   G.credits -= 60;
   const ppl = i.cids.map(byCid).filter(c => c && c.alive && !c.det);
-  if(ppl.length && chance(.4)){ const v = pick(ppl); v.injury = clamp(v.injury + rnd(10,30), 0, 100); }
+  if(ppl.length && chance(.4)){ const v = pick(ppl); injure(v, rnd(10,30), "crowd"); }
   if(chance(.2)){ const j = free().filter(c => c.resent > 45 && !i.cids.includes(c.cid)); if(j.length){ i.cids.push(pick(j).cid); } }
   if(G.t - i.t > 360) G.conf -= .4;
 }
@@ -831,7 +1077,7 @@ function daily(){
   L.forEach(c => {
     if(c.sick) return;
     const g = groups[c.det ? "CELLS" : c.block];
-    const imm = clamp(c.health/100*.6 + c.micro/100*.4, 0, 1), sus = 1.4 - imm;
+    const imm = clamp(c.org.immune/100*.7 + c.health/100*.3, 0, 1), sus = 1.4 - imm;
     for(const d of Object.keys(DIS)){
       if(c.immune[d] && c.immune[d] > day) continue;
       const Ib = g.filter(x => x.sick && x.dis === d).length;
@@ -845,7 +1091,7 @@ function daily(){
   L.forEach(c => {
     const need = tdee(c);
     c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
-    c.w = Math.max(25, c.w + (c.ate - need)/7700);
+    updateBody(c, c.ate, need);
     const wn = waterNeed(c), ratio = c.drank/wn;
     if(ratio < .35) c.hyd += 1; else if(ratio < .6) c.hyd += .5; else if(ratio < .85) c.hyd += .2; else c.hyd = Math.max(0, c.hyd - 1);
     c.lastDrank = c.drank;
@@ -856,7 +1102,8 @@ function daily(){
       if(c.dis === "dys") c.hyd += c.treated ? .1 : .3;
       if(c.sickDay >= DIS[c.dis].dur*(c.treated ? .7 : 1)){ c.sick = false; c.immune[c.dis] = day + 30; c.sev = 0; }
     }
-    c.injury = Math.max(0, c.injury - (c.treated ? 10 : 3));
+    healParts(c, (c.treated ? 10 : 3) * (.4 + .6*Math.min(1, c.i3/need)) * (c.micro < 30 ? .5 : 1));
+    updateOrgans(c);
     c.health = calcHealth(c);
     c.wh.push(Math.round(c.w*10)/10); if(c.wh.length > 90) c.wh.shift();
     c.ate = 0; c.drank = 0;
@@ -870,24 +1117,30 @@ function daily(){
     if(c.sick) add(DIS[c.dis].mort * c.sev * (1 + Math.max(0, 18.5-b)*.6) * (c.micro < 30 ? 1.5 : 1) * (c.age > 60 ? 2 : 1) * (c.treated ? .3 : 1), DIS[c.dis].n);
     add(c.injury > 85 ? .25 : c.injury > 65 ? .05 : 0, "Untreated injuries");
     if(c.age > 62) add((c.age-62)*.0003*(c.health < 40 ? 3 : 1), "Cardiac failure");
+    const O = c.org;
+    add(O.heart < 12 ? .35 : O.heart < 25 ? .06 : 0, b < 16 ? "Cardiac arrest (starvation cardiomyopathy)" : "Cardiac failure");
+    add(O.kidneys < 12 ? .3 : O.kidneys < 22 ? .05 : 0, "Acute kidney failure");
+    add(O.lungs < 15 ? .3 : O.lungs < 28 ? .05 : 0, c.dis === "tb" ? "Respiratory failure (tuberculosis)" : "Respiratory failure (pneumonia)");
+    add(O.brain < 15 ? .25 : 0, c.parts.head.hp < 40 ? "Traumatic brain injury" : "Cerebral failure");
+    add(O.blood < 15 ? .2 : 0, "Severe anaemia");
     if(chance(p)) kill(c, cause, !c.det);
   });
   // social dynamics
   const A = AL[G.alert];
   const tipBoost = G.paFx.inaction > G.t ? 2 : 1;
+  living().forEach(c => { if(c.det) updatePsyche(c, A, c.i3 / tdee(c)); });
   free().forEach(c => {
-    const r = c.i3 / tdee(c);
-    let dr = (r < .9 ? (.9 - r)*20 : -2) + (c.hyd > 0 ? 6 : 0) + (c.micro < 30 ? 1 : 0) + A.res + (c.missed ? 3 : 0) + (c.injury > 30 ? 2 : 0);
-    if(P.add && dr > 0) dr *= .5;
-    c.resent = clamp(c.resent + dr - 1, 0, 100);
-    c.fear = clamp(c.fear*.85 + A.fear, 0, 100);
+    const r = c.i3 / tdee(c), T = c.traits;
+    updatePsyche(c, A, r);
+    if((JOBS[c.job].out || c.job === "sanit") && c.emo.fatigue > 65 && chance(.015)){ injure(c, rnd(10,25), "work"); journal(c, "Accident on shift. I was too tired to pull my hand back in time.", true); }
     c.loyalty = clamp(c.loyalty + (r >= 1 ? 1.5 : r < .8 ? -(.8 - r)*10 : 0) - c.resent/60 + (c.status === "LOYALIST" ? .5 : 0), -100, 100);
     c.missed = 0;
-    if(!c.res && c.resent > 50 && chance((c.resent - 50)/250 * (1 - c.fear/140) * (P.add ? .5 : 1) * (1 + G.bm/200))) c.res = true;
+    if(!c.res && c.resent > 50 && chance((c.resent - 50)/250 * (1 - c.fear/140) * (P.add ? .5 : 1) * (1 + G.bm/200) * (.4 + T.courage*1.2) * (1.4 - T.conformity*.8) * (c.emo.despair > 75 ? .5 : 1))) c.res = true;
     else if(c.res && !c.revealed && c.resent < 22 && chance(.1)) c.res = false;
   });
   // informants
-  free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost)){
+  living().forEach(c => { if(!c.det) dailyThought(c); });
+  free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost*(.5 + c.traits.conformity))){
     const t = free().filter(x => x.res && !x.revealed && (x.block === c.block || chance(.3)));
     if(t.length){ const s = pick(t); reveal(s); logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}, Block ${s.block}.`, "u"); c.loyalty += 3; }
   }});
@@ -943,6 +1196,7 @@ function daily(){
 function trainArrival(){
   const n = rnd(3,7), arr = [];
   for(let k=0;k<n;k++){ const c = genCit({bmi:19.2, status:"PROBATIONARY", origin:`Relocated from City ${pick([4,8,11,17,24])}`, arrived:G.t, job:pick(["factory","factory","factory","canal","none","sanit"])}); c.micro = clamp(gauss(50,12),15,90); c.resent = rnd(15,40); c.fear = rnd(30,60); G.citizens.push(c); arr.push(c); }
+  for(let k=0;k+1<arr.length;k+=2) if(chance(.5)){ arr[k+1].block = arr[k].block; arr[k+1].apt = arr[k].apt; linkRel(arr[k], arr[k+1], "partner"); }
   G.today.arrivals = n;
   say(`Relocation train arrived at the Trainstation. ${n} new residents processed: ${arr.map(c => "#"+c.cid).join(", ")}.`);
 }
@@ -971,7 +1225,7 @@ function finishInterrogation(u){
   if(!c || !c.alive || !c.det){ return; }
   c.interro = null;
   const skill = u.div === "JURY" ? .8 : .5;
-  c.injury = clamp(c.injury + rnd(5,15), 0, 100); c.resent = clamp(c.resent + 10, 0, 100); c.fear = clamp(c.fear + 12, 0, 100);
+  injure(c, rnd(5,15), "interrogation"); c.resent = clamp(c.resent + 10, 0, 100); c.fear = clamp(c.fear + 12, 0, 100);
   if(c.res && chance(skill)){
     reveal(c);
     const others = free().filter(x => x.res && !x.revealed).sort((a,b) => (b.block === c.block) - (a.block === c.block)).slice(0, chance(skill) ? 2 : 1);
@@ -986,7 +1240,7 @@ function finishInterrogation(u){
 }
 function release(c){ c.det = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); c.notes.push({t:G.t, x:"Released from holding cells."}); logLine("DISPATCH", `#${c.cid} released from holding.`); dirty = true; }
 function relocate(c){
-  c.det = false; c.gone = true; c.cause = "Permanent off-world relocation (Nova Prospekt)"; blockFx(c.block, 8, 4);
+  c.det = false; c.gone = true; c.cause = "Permanent off-world relocation (Nova Prospekt)"; blockFx(c.block, 8, 4); notifyRel(c, "relocated");
   G.conf += c.revealed ? 1 : -.3;
   say(`Citizen #${c.cid} transferred to Nova Prospekt. Permanent off-world relocation.`); dirty = true;
 }
@@ -994,7 +1248,7 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 
 /* ---------------- persistence ---------------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
-function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v === 1) return d; } }catch(e){} return null; }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && (d.v === 1 || d.v === 2)) return upgradeSave(d); } }catch(e){} return null; }
 
 /* =====================================================================
    UI
@@ -1242,6 +1496,7 @@ function vCity(){
       <div class="panel"><div class="panel-h"><span class="lbl">Nutritional status (BMI)</span></div><div class="panel-b">${dist(bands)}</div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Health condition</span></div><div class="panel-b">${dist(hb)}</div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Disease</span></div><div class="panel-b"><div class="cond">${sickBy.map(([n,k]) => `<div><span>${esc(n)}</span><span class="mono">${k} case${k===1?"":"s"}</span></div>`).join("")}<div><span>Sanitation</span><span class="mono">${free().filter(c=>c.job==="sanit").length} workers · risk ×${n1(sanitFactor())}</span></div></div></div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Population mood</span><span class="mono dim">avg sleep ${n1(avg(F, c => c.sleep))} h</span></div><div class="panel-b"><div class="bars">${moodBars(F)}</div></div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
     </div>
     <h3 class="lbl" style="margin:20px 0 10px">Daily trends</h3>
@@ -1354,7 +1609,7 @@ const hcol = h => h >= 75 ? "var(--ok)" : h >= 50 ? "var(--accent)" : h >= 25 ? 
 function vCitizens(full){
   if(full || !$("#clist")){
     $("#view").innerHTML = `
-    <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15 with live medical and compliance data. Compliance is an estimate from patrol observation.</p></div></div>
+    <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15. Each file holds a full medical scan, vital signs, feelings, personality, family and an inferred inner monologue.</p></div></div>
     <div class="row" style="margin-bottom:12px">
       <input class="inp mono" id="cq" placeholder="CID, name, block…" style="max-width:280px" value="${esc(CQ.q)}" aria-label="Search citizens">
       <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
@@ -1371,56 +1626,214 @@ function drawCList(){
   const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
     det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone}[CQ.f];
   const rows = G.citizens.filter(c => fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
-  $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
+  $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Mood</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
     <td class="id">#${c.cid}</td><td>${esc(c.name)}${c.sick?` <span class="chip hot" title="${esc(DIS[c.dis].n)}">sick</span>`:""}${c.det?` <span class="chip">cell</span>`:""}${c.revealed?` <span class="chip hot">AC</span>`:""}</td>
     <td class="mono dim">${esc(c.block)}</td>
     <td>${c.alive?`<span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span>`:`<span class="dim">${c.gone?"Gone":"Deceased"}</span>`}</td>
-    <td class="num ${bmi(c)<16?"crit":bmi(c)<18.5?"warn":""}">${n1(bmi(c))}</td><td><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No citizen matches.</div>`;
+    <td class="num ${bmi(c)<16?"crit":bmi(c)<18.5?"warn":""}">${n1(bmi(c))}</td><td class="${c.alive&&!c.gone?mood(c)[1]:"dim"}" style="font-size:12.5px;white-space:nowrap">${c.alive&&!c.gone?mood(c)[0]:"—"}</td><td><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No citizen matches.</div>`;
   $$("tr[data-c]").forEach(tr => { const go = () => { CSEL = tr.dataset.c; drawCList(); drawDossier(); if(innerWidth <= 1150) $("#dossier").scrollIntoView({behavior:"smooth", block:"start"}); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
 }
 function wsvg(c){
   const d = c.wh; if(d.length < 2) return `<p class="dim" style="font-size:12px">Weight history builds daily.</p>`;
   return spark(d.map((w,k) => ({day:k+1, w})), "w", {ref:18.5*(c.h/100)**2, fmt:n1, label:"Weight in kg"});
 }
+let CTAB = "overview";
+function mug(c){
+  const n = parseInt(c.cid, 10) || 0, f = c.sex === "F", b = bmi(c);
+  const hair = ["#2a2420","#4a3826","#6b5a3e","#8a6a4a","#3a3a3a","#9a9a96"][c.age > 58 ? 5 : n % 5];
+  const skin = ["#b98e6e","#8d6447","#d2ad8d","#6e4a34","#c49a7a"][n % 5];
+  const rx = clamp(15 + (b - 14)*1.1, 14, 24), hollow = b < 17.5;
+  const ticks = Array.from({length:7}, (_,i) => `<line x1="0" x2="${i%2?6:12}" y1="${18+i*18}" y2="${18+i*18}" style="stroke:var(--line2)"/>`).join("");
+  const gone = !c.alive || c.gone, head = c.parts && c.parts.head;
+  return `<svg class="mug" viewBox="0 0 120 150" role="img" aria-label="Identification photo, CID ${esc(c.cid)}">
+    <rect width="120" height="150" style="fill:var(--panel2)"/>${ticks}
+    <g opacity="${gone ? .35 : 1}">
+      <path d="M${18 + (22-rx)} 150c4-30 20-40 42-40s38 10 42 40Z" style="fill:#2f4f66"/>
+      <path d="M50 102h20v12c-4 4-16 4-20 0Z" fill="${skin}"/>
+      <ellipse cx="60" cy="72" rx="${rx}" ry="${f ? 25 : 27}" fill="${skin}"/>
+      ${hollow ? `<ellipse cx="${60-rx*.55}" cy="80" rx="4" ry="7" fill="#000" opacity=".18"/><ellipse cx="${60+rx*.55}" cy="80" rx="4" ry="7" fill="#000" opacity=".18"/>` : ""}
+      <path d="${f ? `M${60-rx-2} 74c-2-24 8-34 ${rx+2}-34s${rx+4} 10 ${rx+2} 34c-2-14-8-22-${rx+2}-22s-${rx-2} 8-${rx+2} 22Z` : `M${60-rx} 66c0-18 10-26 ${rx}-26s${rx} 8 ${rx} 26c-4-10-10-14-${rx}-14s-${rx-4} 4-${rx} 14Z`}" fill="${hair}"/>
+      <rect x="49" y="70" width="6" height="2" fill="#1b1b1b"/><rect x="65" y="70" width="6" height="2" fill="#1b1b1b"/>
+      ${hollow ? `<path d="M48 67h8M64 67h8" stroke="#000" stroke-opacity=".25"/>` : ""}
+      ${head && head.hp < 80 ? `<ellipse cx="${50 + n%20}" cy="${60 + n%14}" rx="7" ry="5" fill="#6a3a6a" opacity=".55"/>` : ""}
+    </g>
+    <rect x="24" y="128" width="72" height="16" style="fill:var(--bg);stroke:var(--line2)"/>
+    <text x="60" y="140" text-anchor="middle" style="fill:var(--accent);font:600 10px var(--mono)">#${esc(c.cid)}</text>
+    ${gone ? `<text x="60" y="80" text-anchor="middle" transform="rotate(-18 60 80)" style="fill:var(--crit);font:700 12px var(--mono);letter-spacing:2px">${!c.alive ? "DECEASED" : /Escaped/.test(c.cause) ? "ESCAPED" : "RELOCATED"}</text>` : ""}
+  </svg>`;
+}
+const ocol = v => v >= 85 ? "var(--ok)" : v >= 60 ? "var(--accent)" : v >= 35 ? "var(--warn)" : "var(--crit)";
+function organNote(k, v, c){
+  if(v >= 85) return "Normal function";
+  const sv = v < 25 ? "Failing" : v < 50 ? "Severely impaired" : v < 70 ? "Impaired" : "Mildly reduced";
+  const b = bmi(c);
+  const why = {
+    heart: b < 16.5 ? "heart muscle wasting from starvation" : c.hyd >= 1 ? "strain from low blood volume" : c.micro < 20 ? "thiamine deficiency (wet beriberi)" : c.sick ? "fever" : c.age > 60 ? "age-related decline" : "chronic stress",
+    brain: c.parts.head.hp < 70 ? "head trauma" : c.hyd >= 1 ? "dehydration: confusion, headache" : c.sick && c.sev > .5 ? "fever, delirium" : G.policy.add ? "sedation from the water additive" : c.sleep < 5 ? "sleep deprivation" : b < 15.5 ? "starvation" : "age-related decline",
+    lungs: c.dis === "tb" && c.sick ? "tuberculosis: cavitation and haemoptysis" : c.dis === "flu" && c.sick ? "viral pneumonia" : c.orgMax.lungs < 95 ? "scarring from past tuberculosis" : c.parts.torso.hp < 70 ? "chest trauma" : "age-related decline",
+    liver: G.policy.add ? "processing the water additive" : b < 16.5 ? "fatty degeneration from starvation" : c.sick ? "infection" : "age-related decline",
+    kidneys: c.hyd >= .5 ? "acute kidney injury from dehydration" : c.orgMax.kidneys < 95 ? "permanent damage from past dehydration" : c.sick ? "infection" : "age-related decline",
+    gut: c.sick && c.dis === "dys" ? "dysentery: bloody diarrhoea, cramps" : "gut lining atrophied by starvation",
+    blood: c.micro < 40 ? "anaemia from iron and folate deficiency" : c.injury > 30 ? "blood loss from wounds" : "chronic illness",
+    immune: c.micro < 45 ? "micronutrient deficiency" : b < 18.5 ? "malnutrition" : c.sleep < 6 ? "sleep loss and stress" : "age and chronic stress",
+    muscle: c.lean < c.lean0*.97 ? `wasting: ${n1((1 - c.lean/c.lean0)*100)}% of lean mass lost` : "limb injuries or age",
+    bones: c.micro < 30 ? "demineralisation (vitamin D and calcium)" : "low body weight or age",
+    skin: c.micro < 25 ? "scurvy: bruising, bleeding gums, wounds reopen" : c.hyd >= 1 ? "dry, poor turgor from dehydration" : c.injury > 20 ? "wounds" : "thin and fragile"
+  }[k];
+  return `${sv}: ${why}`;
+}
+function bodySvg(c){
+  const P = c.parts, O = c.org;
+  const part = (k, d) => `<g class="bp"><title>${PARTS[k].n}: ${Math.round(P[k].hp)}%${P[k].wound ? ` · ${P[k].wound}` : ""}</title><path d="${d}" style="fill:${ocol(P[k].hp)};fill-opacity:.16;stroke:${ocol(P[k].hp)}"/></g>`;
+  const org = (k, shape) => `<g><title>${ORGANS[k].n}: ${Math.round(O[k])}% · ${organNote(k, O[k], c)}</title>${shape.replace("/>", ` class="org" style="fill:${ocol(O[k])}"/>`)}</g>`;
+  const mir = d => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (m, x, y) => `${200 - +x} ${y}`);
+  const rarm = "M64 78 L46 86 L32 168 L28 216 L42 218 L50 170 L64 122 Z", rleg = "M74 208 L98 208 L96 262 L93 328 L76 328 L73 262 Z";
+  const mark = k => { if(!P[k].wound) return ""; const pos = {head:[100,40],torso:[100,140],rarm:[42,150],larm:[158,150],rleg:[86,270],lleg:[114,270]}[k]; return `<g><title>${esc(P[k].wound)}</title><path d="M${pos[0]-5} ${pos[1]-5}l10 10M${pos[0]+5} ${pos[1]-5}l-10 10" style="stroke:var(--crit);stroke-width:2.5"/></g>`; };
+  return `<svg class="body-svg" viewBox="0 0 200 340" role="img" aria-label="Body condition diagram">
+    ${part("head","M100 10 C116 10 124 24 124 40 C124 58 113 68 100 68 C87 68 76 58 76 40 C76 24 84 10 100 10 Z")}
+    <rect x="91" y="66" width="18" height="10" style="fill:var(--panel2);stroke:var(--line2)"/>
+    ${part("torso","M66 76 Q100 68 134 76 L140 150 Q136 196 128 208 L72 208 Q64 196 60 150 Z")}
+    ${part("rarm", rarm)}${part("larm", mir(rarm))}${part("rleg", rleg)}${part("lleg", mir(rleg))}
+    ${org("brain",'<ellipse cx="100" cy="33" rx="17" ry="14"/>')}
+    ${org("lungs",'<path d="M74 92 Q86 84 96 92 L96 136 Q84 144 74 136 Z M104 92 Q114 84 126 92 L126 136 Q116 144 104 136 Z"/>')}
+    ${org("heart",'<path d="M106 112 c0-6 9-6 9 0 c0-6 9-6 9 0 c0 7-9 12-9 15 c0-3-9-8-9-15 Z"/>')}
+    ${org("liver",'<ellipse cx="86" cy="152" rx="15" ry="8"/>')}
+    ${org("gut",'<path d="M104 146 q14-4 20 6 q-4 10-20 6 Z M80 164 h40 q8 0 8 8 v14 q0 8-8 8 h-40 q-8 0-8-8 v-14 q0-8 8-8 Z"/>')}
+    ${org("kidneys",'<path d="M70 168 q-6 8 0 16 q6 -2 4 -8 q-2-6-4-8 Z M130 168 q6 8 0 16 q-6 -2 -4 -8 q2-6 4-8 Z"/>')}
+    ${["head","torso","rarm","larm","rleg","lleg"].map(mark).join("")}
+  </svg>`;
+}
+function vitalsHtml(c){
+  const v = vitalSigns(c);
+  const item = (l, val, unit, bad) => `<div class="vs${bad ? " bad" : ""}"><span class="lbl">${l}</span><b>${val}</b><small>${unit}</small></div>`;
+  return `<div class="vsg">
+    ${item("Heart rate", v.hr, "bpm · 60–100", v.hr < 50 || v.hr > 100)}
+    ${item("Blood pressure", `${v.sys}/${v.dia}`, "mmHg", v.sys < 90 || v.sys > 140)}
+    ${item("Temperature", v.temp.toFixed(1), "°C", v.temp < 35.5 || v.temp > 37.8)}
+    ${item("Respiration", v.rr, "breaths/min", v.rr > 20 || v.rr < 10)}
+    ${item("SpO₂", v.spo2, "%", v.spo2 < 94)}
+    ${item("Haemoglobin", v.hb.toFixed(1), "g/dL", v.hb < (c.sex === "M" ? 13 : 12))}
+    ${item("Blood glucose", v.glu, "mg/dL", v.glu < 70)}
+    ${item("Sleep", n1(c.sleep), "hours last night", c.sleep < 6)}
+  </div>`;
+}
+function clinicalAlerts(c){
+  const a = [];
+  for(const k of Object.keys(ORGANS)) if(c.org[k] < 60) a.push([c.org[k] < 35 ? "crit" : "warn", `${ORGANS[k].n} ${Math.round(c.org[k])}%: ${organNote(k, c.org[k], c).split(": ").slice(1).join(": ")}`]);
+  for(const k of Object.keys(PARTS)) if(c.parts[k].wound) a.push([c.parts[k].hp < 50 ? "crit" : "warn", `${PARTS[k].n}: ${c.parts[k].wound} (${Math.round(c.parts[k].hp)}%)`]);
+  if(c.sick) a.push(["crit", `${DIS[c.dis].n}, day ${c.sickDay + 1}, ${c.treated ? "under CMU treatment" : "untreated"}`]);
+  if(c.hyd >= .5) a.push([c.hyd >= 1.5 ? "crit" : "warn", `Dehydration: ${n1(c.hyd)} days of water deficit`]);
+  if(fatPct(c) < essentialFat(c)*1.3) a.push(["crit", `Body fat ${n1(fatPct(c))}%: reserves exhausted, the body is consuming muscle and organ tissue`]);
+  if(c.micro < 30) a.push(["warn", `Micronutrient reserve ${Math.round(c.micro)}: deficiency signs`]);
+  return a;
+}
+function alertsHtml(c){
+  const a = clinicalAlerts(c);
+  return a.length ? `<div class="alerts">${a.map(([k,t]) => `<div><i style="background:var(--${k})"></i><span>${esc(t)}</span></div>`).join("")}</div>` : `<p class="ok" style="font-size:13px">No acute findings.</p>`;
+}
+function relStatus(x){ if(!x) return ["Unknown","dim"]; if(!x.alive) return ["Deceased","crit"]; if(x.gone) return [/Escaped/.test(x.cause) ? "Escaped" : "Relocated", "dim"]; if(x.det) return ["Detained","warn"]; return [mood(x)[0], mood(x)[1]]; }
+function dossierTab(c){
+  const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
+  if(CTAB === "overview"){
+    const last = c.journal && c.journal[c.journal.length - 1];
+    const feel = [["Hunger",E.hunger],["Thirst",E.thirst],["Pain",E.pain],["Fatigue",E.fatigue],["Fear",c.fear],["Anger",c.resent],["Grief",E.grief],["Despair",E.despair]].sort((x,y) => y[1] - x[1]).slice(0,4);
+    return `
+      <div><span class="lbl">Vital signs</span><div style="margin-top:6px">${vitalsHtml(c)}</div></div>
+      <div><span class="lbl">Clinical findings</span><div style="margin-top:6px">${alertsHtml(c)}</div></div>
+      <div class="grid2" style="gap:14px">
+        <div><span class="lbl">Strongest feelings</span><div class="bars" style="margin-top:8px">${feel.map(([l,v]) => bar(l, v, true)).join("")}${bar("Hope", E.hope)}</div></div>
+        <div><span class="lbl">Latest inner monologue</span><div style="margin-top:8px">${last ? `<p class="quote"><small>${fmtT(last.t)}</small>“${esc(last.x)}”</p>` : `<p class="dim">Nothing recorded yet.</p>`}</div></div>
+      </div>`;
+  }
+  if(CTAB === "body"){
+    const deficit = need - c.i3, spare = c.fat - c.w*essentialFat(c)/100;
+    const reserve = deficit > 50 ? spare*9400/deficit : null;
+    const hydL = c.hyd >= 2 ? ["Severe dehydration","crit"] : c.hyd >= 1 ? ["Moderate dehydration","crit"] : c.hyd >= .5 ? ["Mild dehydration","warn"] : ["Adequate","ok"];
+    return `
+      <div class="bodyg">
+        <div>${bodySvg(c)}<p class="dim" style="font-size:11.5px;text-align:center">Hover a region or organ for detail. ✕ marks a wound.</p></div>
+        <div class="cond">
+          <div><span>Weight</span><span class="mono">${n1(c.w)} kg (${c.w - c.w0 >= 0 ? "+" : ""}${n1(c.w - c.w0)} since registration)</span></div>
+          <div><span>BMI</span><span class="mono ${b < 17 ? "crit" : b < 18.5 ? "warn" : ""}">${n1(b)}</span></div>
+          <div><span>Body fat</span><span class="mono ${fatPct(c) < essentialFat(c)*1.3 ? "crit" : ""}">${n1(fatPct(c))}% · ${n1(c.fat)} kg</span></div>
+          <div><span>Lean mass</span><span class="mono ${c.lean < c.lean0*.9 ? "warn" : ""}">${n1(c.lean)} kg (${c.lean >= c.lean0 ? "+" : ""}${n1((c.lean/c.lean0 - 1)*100)}%)</span></div>
+          <div><span>Energy need</span><span class="mono">${n0(need)} kcal/day (BMR ${n0(bmr(c))} × ${c.det ? 1.2 : JOBS[c.job].act}${b < 18.5 ? ", adapted" : ""})</span></div>
+          <div><span>Intake</span><span class="mono ${c.i3/need < .8 ? "crit" : c.i3/need < .95 ? "warn" : ""}">${n0(c.i3)} kcal/day avg (${Math.round(c.i3/need*100)}%)</span></div>
+          <div><span>Fat reserve</span><span class="mono">${reserve === null ? "Energy balance even or positive" : reserve < 1 ? "Exhausted" : `~${Math.round(reserve)} days at this deficit`}</span></div>
+          <div><span>Hydration</span><span class="${hydL[1]}">${hydL[0]}${c.lastDrank !== undefined ? ` · ${n1(c.lastDrank)} of ${n1(waterNeed(c))} L` : ""}</span></div>
+          <div><span>Micronutrients</span><span class="mono ${c.micro < 30 ? "warn" : ""}">${Math.round(c.micro)} / 100</span></div>
+          <div><span>Blood type</span><span class="mono">${esc(c.btype)}</span></div>
+        </div>
+      </div>
+      <div><span class="lbl">Organs and systems</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(ORGANS).map(k => `<tr><td style="white-space:nowrap">${ORGANS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.org[k]}%;background:${ocol(c.org[k])}"></s></span></td><td class="num">${Math.round(c.org[k])}</td><td class="${c.org[k] < 35 ? "crit" : c.org[k] < 60 ? "warn" : "dim"}">${esc(organNote(k, c.org[k], c))}</td></tr>`).join("")}</tbody></table></div></div>
+      <div><span class="lbl">Body regions</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(PARTS).map(k => `<tr><td>${PARTS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.parts[k].hp}%;background:${ocol(c.parts[k].hp)}"></s></span></td><td class="num">${Math.round(c.parts[k].hp)}</td><td class="${c.parts[k].wound ? "warn" : "dim"}">${esc(c.parts[k].wound || "Intact")}</td></tr>`).join("")}</tbody></table></div></div>
+      <div class="wchart"><span class="lbl">Weight (kg) by day · dashed line: BMI 18.5</span>${wsvg(c)}</div>`;
+  }
+  if(CTAB === "mind"){
+    const T = c.traits, comp = c.loyalty*.4 + c.fear*.5 - c.resent*.8 + Math.sin(+c.cid)*8;
+    const compL = comp > 20 ? ["High","ok"] : comp > -5 ? ["Moderate","warn"] : ["Low","crit"];
+    const stress = (c.fear + c.resent + E.grief + E.pain + E.hunger)/5;
+    const m = mood(c);
+    return `
+      <div class="vsg">
+        <div class="vs"><span class="lbl">Mood</span><b class="${m[1]}" style="font-size:14px">${m[0]}</b><small>dominant state</small></div>
+        <div class="vs${stress > 60 ? " bad" : ""}"><span class="lbl">Stress</span><b>${Math.round(stress)}</b><small>0 to 100</small></div>
+        <div class="vs${c.sleep < 6 ? " bad" : ""}"><span class="lbl">Sleep</span><b>${n1(c.sleep)}</b><small>hours last night</small></div>
+        <div class="vs"><span class="lbl">Compliance (est.)</span><b class="${compL[1]}" style="font-size:14px">${compL[0]}</b><small>loyalty ${Math.round(c.loyalty)}</small></div>
+      </div>
+      <div class="grid2" style="gap:14px">
+        <div><span class="lbl">Feelings</span><div class="bars" style="margin-top:8px">
+          ${bar("Hunger",E.hunger,true)}${bar("Thirst",E.thirst,true)}${bar("Pain",E.pain,true)}${bar("Fatigue",E.fatigue,true)}${bar("Fear",c.fear,true)}${bar("Anger",c.resent,true)}${bar("Grief",E.grief,true)}${bar("Despair",E.despair,true)}${bar("Hope",E.hope)}</div></div>
+        <div><span class="lbl">Personality</span><div class="bars" style="margin-top:8px">${Object.entries(TRAITS).map(([k,[n,lo,hi]]) => `<div class="bar"><span>${n}</span><span class="meter"><s style="width:${T[k]*100}%;background:var(--accent)"></s></span><b class="mono" style="font-size:11px">${T[k] < .35 ? lo : T[k] > .65 ? hi : "Avg"}</b></div>`).join("")}</div>
+          <p class="dim" style="font-size:12px;margin-top:8px">Habit: ${esc(c.habit)}.</p></div>
+      </div>
+      <div><span class="lbl">Inner monologue · inferred from biometric and audio telemetry</span><div style="display:grid;gap:8px;margin-top:8px">${(c.journal || []).length ? [...c.journal].reverse().map(j => `<p class="quote"><small>${fmtT(j.t)}</small>“${esc(j.x)}”</p>`).join("") : `<p class="dim">Nothing recorded yet. Entries appear every few days and after major events.</p>`}</div></div>`;
+  }
+  if(CTAB === "social"){
+    const rel = (c.rel || []).map(r => ({r, x:byCid(r.cid)}));
+    const neigh = living().filter(x => x.block === c.block && x !== c).length;
+    return `
+      <div><span class="lbl">Family and friends</span><div style="display:grid;gap:6px;margin-top:8px">${rel.length ? rel.map(({r,x}) => { const st = relStatus(x); return `<button class="rel" data-goto="${esc(r.cid)}"><span><b>${x ? esc(x.name) : "Unknown"}</b> <span class="dim">· ${esc(r.t)}${x ? ` · Block ${esc(x.block)}` : ""}</span><br><span class="mono dim" style="font-size:11.5px">#${esc(r.cid)}</span></span><span class="${st[1]}" style="font-size:12.5px">${st[0]}</span></button>`; }).join("") : `<p class="dim">No known family or friends in City 15.</p>`}</div></div>
+      <div class="cond">
+        <div><span>Neighbours</span><span>${neigh} living residents in Block ${esc(c.block)}</span></div>
+        <div><span>Before the war</span><span>${c.prewar ? esc(c.prewar[0].toUpperCase() + c.prewar.slice(1)) : "Too young to remember"}</span></div>
+        <div><span>Skills</span><span>${esc((c.skills || []).join(", "))}</span></div>
+        <div><span>Origin</span><span>${esc(c.origin)}</span></div>
+        <div><span>Distinguishing marks</span><span>${esc(c.marks)}</span></div>
+        ${c.revealed ? `<div><span>Intelligence</span><span class="crit">Confirmed anti-citizen resistance member</span></div>` : ""}
+      </div>`;
+  }
+  return `
+    ${c.viol.length ? `<div><span class="lbl">Violations</span><div class="cond" style="margin-top:6px">${[...c.viol].reverse().map(v => `<div><span class="mono">${fmtT(v.t)}</span><span>${esc(v.code)} · ${esc(v.disp)}</span></div>`).join("")}</div></div>` : `<p class="dim">No violations on file.</p>`}
+    ${c.notes.length ? `<div><span class="lbl">Notes</span><div class="cond" style="margin-top:6px">${[...c.notes].reverse().map(n => `<div><span class="mono">${fmtT(n.t)}</span><span>${esc(n.x)}</span></div>`).join("")}</div></div>` : ""}`;
+}
 function drawDossier(){
   const box = $("#dossier"); if(!box) return;
   const c = CSEL && byCid(CSEL);
   if(!c){ box.innerHTML = `<div class="panel-h"><span class="lbl">Dossier</span></div><div class="empty">Select a citizen to open their file.</div>`; return; }
-  const need = tdee(c), b = bmi(c), comp = c.loyalty*.4 + c.fear*.5 - c.resent*.8 + (Math.sin(+c.cid)*8);
-  const compL = comp > 20 ? ["High","ok"] : comp > -5 ? ["Moderate","warn"] : ["Low","crit"];
-  const hydL = c.hyd >= 2 ? ["Severe dehydration","crit"] : c.hyd >= 1 ? ["Moderate dehydration","crit"] : c.hyd >= .5 ? ["Mild dehydration","warn"] : ["Adequate","ok"];
-  const microL = c.micro < 15 ? ["Severe deficiency: scurvy, poor wound healing","crit"] : c.micro < 30 ? ["Deficient: bleeding gums, fatigue","warn"] : c.micro < 50 ? ["Low reserve","warn"] : ["Adequate","ok"];
-  const bmiL = b < 16 ? "severe malnutrition" : b < 17 ? "moderate malnutrition" : b < 18.5 ? "underweight" : b < 25 ? "normal" : "overweight";
   const tgt = c.inc && G.inc.find(i => i.id === c.inc);
-  const alive = c.alive && !c.gone;
+  const alive = c.alive && !c.gone, m = mood(c);
+  const tabs = [["overview","Overview"],["body","Body"],["mind","Mind"],["social","Social"],["record","Record"]];
   box.innerHTML = `
     <div class="panel-h"><span class="lbl">Citizen file</span><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></div>
     <div class="panel-b">
-      <div class="row between"><div><div class="mono" style="font:600 26px/1 var(--mono);color:var(--accent)">#${c.cid}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
-        <p class="dim" style="font-size:12.5px">${c.sex}, ${c.age} · ${c.h} cm · Block ${esc(c.block)} ${esc(c.apt)} · ${esc(JOBS[c.job].n)}</p></div>
-        ${alive?`<div style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 26px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div>`:`<div class="critbox">${esc(c.cause || "Deceased")}${c.died!==null?` · ${fmtT(c.died)}`:""}</div>`}</div>
-      ${tgt?`<div class="warnbox">Open incident: ${esc(IT[tgt.type].n)}. <a href="#command" data-goinc="${tgt.id}" style="color:inherit">Open in Command</a></div>`:""}
-      <div class="cond">
-        <div><span>Weight</span><span class="mono">${n1(c.w)} kg (${c.w-c.w0>=0?"+":""}${n1(c.w-c.w0)} kg since registration)</span></div>
-        <div><span>BMI</span><span class="mono ${b<17?"crit":b<18.5?"warn":""}">${n1(b)} · ${bmiL}</span></div>
-        <div><span>Energy need</span><span class="mono">${n0(need)} kcal/day (BMR ${n0(bmr(c))} × ${c.det?1.2:JOBS[c.job].act}${b<18.5?", adapted":""})</span></div>
-        <div><span>Intake</span><span class="mono ${c.i3/need<.8?"crit":c.i3/need<.95?"warn":""}">${n0(c.i3)} kcal/day 3-day avg (${Math.round(c.i3/need*100)}%) · yesterday ${n0(c.lastAte)}</span></div>
-        <div><span>Hydration</span><span class="${hydL[1]}">${hydL[0]}${c.lastDrank!==undefined?` · ${n1(c.lastDrank)} of ${n1(waterNeed(c))} L`:""}</span></div>
-        <div><span>Micronutrients</span><span class="${microL[1]}">${Math.round(c.micro)} · ${microL[0]}</span></div>
-        <div><span>Illness</span><span class="${c.sick?"crit":""}">${c.sick?`${esc(DIS[c.dis].n)}, day ${c.sickDay+1}, severity ${Math.round(c.sev*100)}% · ${c.treated?"under CMU treatment":"untreated"}`:"None"}</span></div>
-        <div><span>Injuries</span><span class="${c.injury>50?"crit":c.injury>20?"warn":""}">${c.injury>0?`${Math.round(c.injury)}%`:"None"}</span></div>
-        <div><span>Compliance (est.)</span><span class="${compL[1]}">${compL[0]} · loyalty ${Math.round(c.loyalty)}</span></div>
-        ${c.revealed?`<div><span>Intelligence</span><span class="crit">Confirmed anti-citizen resistance member</span></div>`:""}
+      <div class="dhead">${mug(c)}
+        <div style="min-width:0"><div class="mono" style="font:600 24px/1 var(--mono);color:var(--accent)">#${c.cid}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
+          <p class="dim" style="font-size:12.5px">${c.sex === "M" ? "Male" : "Female"}, ${c.age} · ${c.h} cm · ${n1(c.w)} kg<br>Block ${esc(c.block)} ${esc(c.apt)} · ${esc(JOBS[c.job].n)}</p>
+          ${alive ? `<p style="margin-top:4px;font-size:12.5px">Mood: <b class="${m[1]}">${m[0]}</b>${c.det ? ` · <span class="warn">In holding cells</span>` : ""}</p>` : ""}</div>
+        ${alive ? `<div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 26px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div>` : `<div class="critbox hscore">${esc(c.cause || "Deceased")}${c.died !== null ? ` · ${fmtT(c.died)}` : ""}</div>`}
       </div>
-      <div class="wchart"><span class="lbl">Weight (kg) by day · dashed line: BMI 18.5</span>${wsvg(c)}</div>
-      ${alive?`<div class="row">
-        ${!c.det?`<button class="btn pri" data-act="arrest" ${c.inc?"disabled":""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>`:`<a class="btn" href="#cells">Holding cells</a>`}
-        <select class="inp" id="setstat" style="width:auto" aria-label="Civil status">${STATUSES.map(s => `<option${s===c.status?" selected":""}>${s}</option>`).join("")}</select>
-        <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).map(([k,J]) => `<option value="${k}"${k===c.job?" selected":""}>${esc(J.n)}</option>`).join("")}</select>
-      </div>`:""}
-      ${c.viol.length?`<div><span class="lbl">Violations</span><div class="cond" style="margin-top:6px">${[...c.viol].reverse().slice(0,8).map(v => `<div><span class="mono">${fmtT(v.t)}</span><span>${esc(v.code)} · ${esc(v.disp)}</span></div>`).join("")}</div></div>`:""}
-      ${c.notes.length?`<div><span class="lbl">Notes</span><div class="cond" style="margin-top:6px">${[...c.notes].reverse().slice(0,6).map(n => `<div><span class="mono">${fmtT(n.t)}</span><span>${esc(n.x)}</span></div>`).join("")}</div></div>`:""}
+      ${tgt ? `<div class="warnbox">Open incident: ${esc(IT[tgt.type].n)}. <a href="#command" data-goinc="${tgt.id}" style="color:inherit">Open in Command</a></div>` : ""}
+      ${alive ? `<div class="row">
+        ${!c.det ? `<button class="btn pri" data-act="arrest" ${c.inc ? "disabled" : ""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>` : `<a class="btn" href="#cells">Holding cells</a>`}
+        <select class="inp" id="setstat" style="width:auto" aria-label="Civil status">${STATUSES.map(s => `<option${s === c.status ? " selected" : ""}>${s}</option>`).join("")}</select>
+        <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).map(([k,J]) => `<option value="${k}"${k === c.job ? " selected" : ""}>${esc(J.n)}</option>`).join("")}</select>
+      </div>` : ""}
+      <div class="tabs" role="tablist">${tabs.map(([k,l]) => `<button role="tab" aria-selected="${CTAB === k}" class="${CTAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
+      ${dossierTab(c)}
     </div>`;
+  $$("[data-tab]", box).forEach(b => b.onclick = () => { CTAB = b.dataset.tab; drawDossier(); });
+  $$("[data-goto]", box).forEach(b => b.onclick = () => { if(byCid(b.dataset.goto)){ CSEL = b.dataset.goto; drawCList(); drawDossier(); } });
   const a = $("[data-act=arrest]", box); if(a) a.onclick = () => { const i = addInc("arrest",{cid:c.cid, sec:"S3", block:c.block, diff:c.revealed?3:2, threat:c.revealed?1.2:.4, note:`Dispatch order: detain #${c.cid} ${c.name} at Block ${c.block} ${c.apt}.`}); DSEL.inc = i.id; DSEL.units.clear(); location.hash = "#command"; };
   const r = $("[data-act=raid]", box); if(r) r.onclick = () => { if(G.inc.some(i => i.type === "raid" && i.block === c.block)){ toast("A raid on this block is already ordered.", true); return; } const i = addInc("raid",{sec:"S3", block:c.block, note:`Dispatch order: search every apartment in Block ${c.block}. All residents will resent it.`}); DSEL.inc = i.id; DSEL.units.clear(); location.hash = "#command"; };
   const ss = $("#setstat", box); if(ss) ss.onchange = () => { const old = c.status; c.status = ss.value; c.loyalty += ({LOYALIST:15,CITIZEN:0,PROBATIONARY:-10,"ANTI-CITIZEN":-30})[c.status]; c.resent = clamp(c.resent + (STATUSES.indexOf(c.status) > STATUSES.indexOf(old) ? 8 : -4), 0, 100); logLine("DISPATCH", `#${c.cid} civil status ${old} → ${c.status}.`); drawDossier(); drawCList(); };
@@ -1532,6 +1945,17 @@ function vManual(full){
       <li>Mortality from starvation begins below BMI 15.5 and becomes likely below 13.5. Dehydration kills within days: ration cans hold 0.5 L each and labourers need about 2.8 L.</li>
       <li>Micronutrient reserve falls on poor rations and recovers with the supplement. Below 30 citizens show deficiency, lose health and resist disease less.</li>
       <li>Illness spreads within each block in proportion to how many neighbours are sick and how weak each citizen is. Dysentery rises when water is restricted and sanitation workers are short. The CMU treats one patient per medical supply per day, up to 3 per CMU worker plus 4 per HELIX unit idle at the Nexus.</li></ul>
+    <h3>Anatomy</h3><ul>
+      <li>Weight is split into fat and lean tissue. Starting body fat comes from the Deurenberg equation (BMI, age, sex). When energy runs short the share drawn from lean tissue is <code>10.4 ÷ (10.4 + fat kg)</code> (Forbes), so thin citizens lose muscle and organ mass faster. Fat holds 9,400 kcal per kg, lean tissue 1,800.</li>
+      <li>Eleven organs and systems are tracked from 0 to 100: brain, heart, lungs, liver, kidneys, stomach and intestines, blood, immune system, muscle, bones and skin. Each drifts toward a target set by nutrition, water, micronutrients, illness, injuries, sleep, stress and age. Damage is quick and recovery is slow; severe dehydration and tuberculosis leave permanent kidney and lung damage.</li>
+      <li>Organ failure kills: a heart, kidney, lung or brain below about 15% is often fatal within days. Overall health weights every organ and is pulled down hardest by the weakest vital organ.</li>
+      <li>Six body regions take wounds from stunsticks, riots, headcrabs, interrogation and work accidents. Fractures heal at half speed; hunger and scurvy slow all healing.</li>
+      <li>Vital signs are derived from the body: starvation brings a slow pulse, low blood pressure and low temperature; dehydration a fast pulse and low pressure; infection fever and fast breathing; anaemia low haemoglobin.</li></ul>
+    <h3>Mind</h3><ul>
+      <li>Each citizen feels hunger, thirst, pain, fatigue, fear, anger, grief, despair and hope. Sleep falls with hunger, pain, fear and grief; poor sleep raises fatigue and weakens the immune system.</li>
+      <li>Five personality traits shape reactions: courage (less fear, more likely to resist), conformity (more likely to inform, less likely to resist), temper (anger grows faster), empathy (feels relatives' losses more) and resilience (recovers from grief and despair).</li>
+      <li>Citizens have partners, parents, children, siblings and friends. When one is killed, relocated, detained or beaten, their relatives grieve, grow angry and afraid, and write about it.</li>
+      <li>Fatigue, despair and muscle loss lower work output. Exhausted labourers have work accidents.</li></ul>
     <h3>Society</h3><ul>
       <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
       <li>Citizens with resentment above 50 can join the resistance, less often when they are afraid. Members paint graffiti, sabotage Factory 3, ambush patrols and try to escape.</li>

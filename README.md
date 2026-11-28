@@ -12,6 +12,7 @@ You run City 15 as Overwatch Dispatch: deploy Civil Protection units to incident
 - Every citizen has a body: weight, height, age and job feed a Mifflin–St Jeor energy need; weight changes by (intake − need) / 7,700 kcal per kg, with metabolic slowdown when underweight. Water, micronutrients, injuries and three diseases (influenza, dysentery, tuberculosis) spreading block by block are all simulated.
 - Hunger, thirst and force raise resentment; resentful citizens join the resistance, which paints graffiti, sabotages Factory 3, ambushes patrols and escapes through the canals.
 - Rations cost credits, workers produce credits, and hungry or sick workers produce less. The quota rises every day.
+- Every citizen also has a body and a mind: fat and lean mass (Forbes partition), 11 organs and systems (brain, heart, lungs, liver, kidneys, gut, blood, immune system, muscle, bones, skin) that decline and recover with nutrition, water, illness, wounds, sleep and age, six body regions that take wounds, derived vital signs, nine feelings, sleep, five personality traits, family and friends who react to each other's fate, and an inferred inner monologue.
 - The in-game **Field manual** explains every rule and number.
 
 Progress autosaves in the browser.
