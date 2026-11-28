@@ -286,6 +286,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .act span{color:var(--dim);line-height:1.35}
 .act.bad{border-color:rgba(226,73,63,.4)}
 .act.subst{cursor:default}
+.acts{max-height:380px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <!--HEAD-END-->
@@ -594,6 +595,11 @@ function updatePsyche(c, A, r){
   E.hope = clamp(E.hope + (r >= 1 ? 2 : -(1 - r)*6) + (c.status === "LOYALIST" ? .6 : 0) - E.grief*.03 - c.fear*.015 - E.pain*.02 + (T.resilience - .5)*2 + (c.det ? -3 : 0), 0, 100);
   E.despair = clamp(E.despair + (100 - E.hope)*.03 + E.grief*.04 + E.pain*.02 + E.hunger*.015 + (c.trauma || 0)*.03 - T.resilience*2.5 - 1, 0, 100);
   if(c.trauma){ c.fear = Math.max(c.fear, c.trauma*.45); c.trauma = Math.max(0, c.trauma - .35 - T.resilience*.3); }
+  if(c.dep) for(const [k,d] of Object.entries(c.dep)){
+    const recent = c.lastDose && G.t - (c.lastDose[k] || -1e9) < 1440;
+    if(d > .25 && !recent){ E.pain = clamp(E.pain + d*18, 0, 100); c.fear = clamp(c.fear + d*8, 0, 100); E.despair = clamp(E.despair + d*6, 0, 100); c.sleep = clamp(c.sleep - d*2, 1, 9); E.fatigue = clamp(E.fatigue + d*12, 0, 100); }
+    c.dep[k] = d*.88; if(c.dep[k] < .05) delete c.dep[k];
+  }
 }
 function mood(c){
   if(!c.emo) return ["Unknown","dim"];
@@ -1750,6 +1756,7 @@ function clinicalAlerts(c){
   if(c.hyd >= .5) a.push([c.hyd >= 1.5 ? "crit" : "warn", `Dehydration: ${n1(c.hyd)} days of water deficit`]);
   if(fatPct(c) < essentialFat(c)*1.3) a.push(["crit", `Body fat ${n1(fatPct(c))}%: reserves exhausted, the body is consuming muscle and organ tissue`]);
   if(c.micro < 30) a.push(["warn", `Micronutrient reserve ${Math.round(c.micro)}: deficiency signs`]);
+  for(const [k,d] of Object.entries(c.dep || {})) if(d > .25 && SUBST[k]) a.push([d > .8 ? "crit" : "warn", `Dependence on ${SUBST[k].n} (${n1(d)}): withdrawal brings pain, anxiety and insomnia`]);
   if((c.trauma || 0) > 15) a.push([c.trauma > 50 ? "crit" : "warn", `Psychological trauma from custody (${Math.round(c.trauma)}): nightmares, hypervigilance, startle response`]);
   return a;
 }
@@ -1901,17 +1908,45 @@ function vUnits(full){
    know, filtered through clarity, stress, pain, suggestibility and rapport.
    Coercion makes people talk more and makes what they say less reliable.
    ===================================================================== */
-let IS = null, RTAB = "ask";
+let IS = null, RTAB = "ask", RSCAT = "all";
 const DOSE = {low:[.5,"Low"], std:[1,"Standard"], high:[1.8,"High"]};
-// Fictional Combine and HELIX compounds. fx act while the dose is active; org is direct organ load per standard dose.
+// Fictional Combine, HELIX, xenian and contraband compounds. All effects are game rules, not pharmacology.
+// fx: shifts while the dose is active (scaled by dose and how much of it remains). org: organ load per standard dose.
+// load: contribution to the depressant / stimulant / psychoactive pools that drive interactions.
+// od: active-dose threshold above which organ damage doubles. dep: dependence gained per standard dose.
+const SCAT = {compliance:"Compliance", sedative:"Sedatives", stimulant:"Stimulants", psycho:"Psychoactive", xen:"Xenian", medical:"Medical & antidotes", contraband:"Contraband & toxins"};
 const SUBST = {
-  veritas:{n:"Veritas-9", k:"Combine compliance serum", d:"Loosens inhibition and raises suggestibility. The subject talks more, but recall blurs and they agree with what is put to them.", dur:90, fx:{rapport:6, sugg:30, clarity:-18, will:-14, stress:-6}, org:{liver:-5, brain:-3}, od:2.2, risk:"Seizures above about two standard doses."},
-  sedative:{n:"Nexus sedative", k:"CP restraint sedative", d:"Calms the subject and lowers resistance. Heavy doses cause unconsciousness and slow, shallow breathing.", dur:120, fx:{stress:-30, will:-8, clarity:-15, conscious:-28}, org:{lungs:-3, brain:-2}, od:1.8, risk:"Respiratory arrest when stacked, worse with suppressor or weak lungs."},
-  stim:{n:"Stimdose", k:"HELIX field stimulant", d:"Counters exhaustion and sedation and sharpens attention. Drives up heart rate and blood pressure.", dur:60, fx:{exhaust:-35, conscious:35, stress:10, clarity:10}, org:{heart:-5}, od:2.6, risk:"Arrhythmia and cardiac arrest, worse with Anxiogen, stress or a weak heart."},
-  suppressor:{n:"Suppressor concentrate", k:"Water-supply additive, concentrated", d:"Flattens emotion and will. Also erodes memory, so what the subject says becomes vague and unreliable.", dur:240, fx:{will:-20, stress:-15, clarity:-30, sugg:15, rapport:-4}, org:{brain:-6, liver:-4}, od:2, risk:"Lasting cognitive damage and coma at high doses."},
-  anxiogen:{n:"Anxiogen-4", k:"Combine neural agent", d:"Induces overwhelming dread. Fear and stress rise sharply. Panicked subjects say whatever they think will end it.", dur:60, fx:{stress:32, will:-8, clarity:-12, rapport:-8}, org:{heart:-5}, od:1.8, risk:"Panic-induced cardiac events, worse with Stimdose."},
-  biogel:{n:"Biogel", k:"HELIX medical gel", d:"Closes wounds and dulls pain. Subjects often read medical care as a kindness.", dur:0, fx:{}, org:{}, od:99, risk:"None."}
+  veritas:{cat:"compliance", n:"Veritas-9", k:"Combine compliance serum", d:"Loosens inhibition and raises suggestibility. The subject talks more, but recall blurs and they agree with what is put to them.", dur:90, fx:{rapport:6, sugg:30, clarity:-18, will:-14, stress:-6, hr:6}, org:{liver:-5, brain:-3}, od:2.2, load:{psy:.6}, risk:"Seizures above about two standard doses."},
+  candor:{cat:"compliance", n:"Candor-12", k:"Civil Administration interview aid", d:"A milder disinhibitor. Lowers guardedness with little effect on memory. Works poorly on hostile subjects.", dur:60, fx:{rapport:10, will:-8, sugg:10, clarity:-6, stress:-8}, org:{liver:-2}, od:3, load:{psy:.3}, risk:"Low. Nausea at high doses."},
+  echo:{cat:"compliance", n:"Echo serum", k:"JURY experimental agent", d:"The subject repeats back whatever is suggested to them. Output soars; almost none of it is true.", dur:75, fx:{sugg:45, clarity:-25, will:-18, rapport:4}, org:{brain:-5}, od:1.8, load:{psy:.8}, risk:"Lasting confusion and brain damage when stacked."},
+  sedative:{cat:"sedative", n:"Nexus sedative", k:"CP restraint sedative", d:"Calms the subject and lowers resistance. Heavy doses cause unconsciousness and slow, shallow breathing.", dur:120, fx:{stress:-30, will:-8, clarity:-15, conscious:-28, hr:-10, spo2:-3}, org:{lungs:-3, brain:-2}, od:1.8, load:{dep:1}, risk:"Respiratory arrest when depressants are stacked."},
+  lullium:{cat:"sedative", n:"Lullium", k:"CMU anxiolytic tablet", d:"Takes the edge off panic without much sedation. Panicked subjects become coherent again.", dur:180, fx:{stress:-20, will:-3, conscious:-6, clarity:4, hr:-5}, org:{liver:-1}, od:3, load:{dep:.4}, dep:.15, risk:"Low alone; adds to other depressants."},
+  tranq:{cat:"sedative", n:"Tranq compound", k:"CP field dart load", d:"Fast and short. Drops consciousness within minutes; meant for transport, not talking.", dur:45, fx:{conscious:-60, stress:-20, clarity:-20, hr:-14, spo2:-6}, org:{lungs:-4}, od:1.2, load:{dep:1.6}, risk:"High respiratory risk, especially in weak or starving subjects."},
+  stim:{cat:"stimulant", n:"Stimdose", k:"HELIX field stimulant", d:"Counters exhaustion and sedation and sharpens attention. Drives up heart rate and blood pressure.", dur:60, fx:{exhaust:-35, conscious:35, stress:10, clarity:10, hr:22}, org:{heart:-5}, od:2.6, load:{stim:1}, risk:"Arrhythmia when stimulants are stacked."},
+  wake7:{cat:"stimulant", n:"Wake-7", k:"Factory shift stimulant", d:"Issued to night-shift workers. Holds off sleep for hours, then the subject crashes. Habit-forming.", dur:240, fx:{exhaust:-45, conscious:20, clarity:4, stress:8, hr:14}, org:{heart:-3}, od:2.5, load:{stim:.7}, dep:.3, risk:"Insomnia afterwards; cardiac strain with other stimulants."},
+  otastim:{cat:"stimulant", n:"Overwatch combat stimulant", k:"OTA-grade injector", d:"Built for transhuman soldiers. The subject becomes alert, aggressive and harder to break, not easier.", dur:60, fx:{exhaust:-60, conscious:45, stress:25, will:12, clarity:5, rapport:-10, hr:38, temp:.6}, org:{heart:-10, kidneys:-4}, od:1.2, load:{stim:2}, dep:.3, risk:"Very high cardiac risk in unaugmented humans."},
+  anxiogen:{cat:"psycho", n:"Anxiogen-4", k:"Combine neural agent", d:"Induces overwhelming dread. Panicked subjects say whatever they think will end it.", dur:60, fx:{stress:32, will:-8, clarity:-12, rapport:-8, hr:25}, org:{heart:-5}, od:1.8, load:{stim:.8, psy:.6}, fear:18, risk:"Panic-induced cardiac events."},
+  dreamshade:{cat:"psycho", n:"Dreamshade", k:"Seized street hallucinogen", d:"Vivid hallucinations. Subjects lose track of what is real and describe things that never happened.", dur:180, fx:{halluc:55, clarity:-25, sugg:20, stress:6, will:-6, hr:8, temp:.3}, org:{brain:-3}, od:2, load:{psy:1}, risk:"Psychotic panic and seizures with other psychoactives."},
+  suppressor:{cat:"psycho", n:"Suppressor concentrate", k:"Water-supply additive, concentrated", d:"Flattens emotion and will. Also erodes memory, so what the subject says becomes vague and unreliable.", dur:240, fx:{will:-20, stress:-15, clarity:-30, sugg:15, rapport:-4}, org:{brain:-6, liver:-4}, od:2, load:{dep:.6, psy:.4}, risk:"Lasting cognitive damage; adds to depressants."},
+  lethe:{cat:"psycho", n:"Lethe-3", k:"Memory-disruption compound", d:"Erases recent memory. The subject forgets the session, and may forget what they knew. Intelligence can be lost for good.", dur:120, fx:{clarity:-35, sugg:10, stress:-10, will:-5}, org:{brain:-5}, od:1.5, load:{psy:.5}, special:"amnesia", risk:"Permanent memory loss and brain damage."},
+  spores:{cat:"xen", n:"Xen spore extract", k:"Harvested from border-world flora", d:"Fever, alien hallucinations and a strange openness. Some subjects describe places they have never been.", dur:150, fx:{halluc:60, clarity:-20, sugg:25, will:-10, hr:15, temp:1.6}, org:{lungs:-6, brain:-4, immune:-6}, od:1.6, load:{psy:1}, risk:"Seizures, lung damage, fever."},
+  pheromone:{cat:"xen", n:"Antlion pheromone vapour", k:"Collected from Outlands hives", d:"Triggers primal terror. Stress and fear surge; the subject may become uncontrollable.", dur:45, fx:{stress:40, will:-10, clarity:-15, rapport:-6, hr:30}, org:{heart:-4}, od:1.5, load:{stim:1, psy:.5}, fear:25, risk:"Panic, cardiac events."},
+  vortessence:{cat:"xen", n:"Vortessence tincture", k:"Seized from a captured Vortigaunt", d:"Rare and poorly understood. Subjects become calm and lucid, and speak plainly. JURY records suggest the truth comes easier.", dur:120, fx:{stress:-25, clarity:20, rapport:15, will:-4, halluc:-30, hr:-4}, org:{}, od:3, load:{}, heal:8, risk:"None recorded. Supply is almost non-existent."},
+  biogel:{cat:"medical", n:"Biogel", k:"HELIX medical gel", d:"Closes wounds and dulls pain. Subjects often read medical care as a kindness.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, heal:22, pain:-30, rapport:8, risk:"None."},
+  vial:{cat:"medical", n:"Health vial", k:"Standard medical vial", d:"Restores blood volume and speeds healing.", dur:0, fx:{}, org:{blood:6}, od:99, load:{}, once:true, heal:12, pain:-12, rapport:4, risk:"None."},
+  morphium:{cat:"medical", n:"Morphium-C", k:"CMU analgesic", d:"Strong painkiller. Pain fades and the subject drifts; they may talk to keep the relief coming. Habit-forming.", dur:180, fx:{stress:-15, clarity:-12, conscious:-15, rapport:6, will:-6, hr:-8, spo2:-3}, org:{}, od:2, load:{dep:1}, dep:.5, pain:-50, risk:"Respiratory arrest with other depressants; dependence."},
+  revivex:{cat:"medical", n:"Revivex", k:"HELIX reversal agent", d:"Ends sedatives, tranquillisers and Morphium-C at once and wakes the subject. Pain and anxiety return abruptly.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"reverse", risk:"Sudden withdrawal in dependent subjects."},
+  saline:{cat:"medical", n:"Saline drip", k:"CMU IV fluid", d:"One litre of fluid. Treats dehydration.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"saline", risk:"None."},
+  glucose:{cat:"medical", n:"Glucose drip", k:"CMU IV nutrition", d:"600 kcal by drip. Lifts blood sugar and clears the head of a starving subject.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"glucose", risk:"None."},
+  paste:{cat:"medical", n:"Nutrient paste", k:"Combine ration concentrate", d:"300 kcal. Feeding a starving subject builds rapport.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"paste", rapport:5, risk:"None."},
+  reserve:{cat:"contraband", n:"Breen's Private Reserve (spiked)", k:"City water can, laced", d:"Subjects trust the familiar can. A light dose of suppressor makes them slightly more agreeable.", dur:120, fx:{sugg:12, will:-6, rapport:6, clarity:-6}, org:{brain:-1}, od:3, load:{dep:.2, psy:.2}, special:"water", risk:"Low."},
+  moonshine:{cat:"contraband", n:"Seized moonshine", k:"Black-market spirit", d:"Loosens tongues and judgement. Clarity drops, and so does the gag reflex under sedation.", dur:150, fx:{rapport:10, will:-6, clarity:-15, sugg:10, stress:-10, hr:6}, org:{liver:-6}, od:2.5, load:{dep:.7}, dep:.2, risk:"Vomiting and aspiration with sedatives."},
+  neurotoxin:{cat:"contraband", n:"Poison headcrab venom (diluted)", k:"Extracted from a captured specimen", d:"Agonising paralysis. The subject can barely speak, let alone tell the truth. Often fatal.", dur:60, fx:{conscious:-30, clarity:-30, stress:30, will:-15, hr:30, spo2:-6}, org:{heart:-12, lungs:-8, brain:-6}, od:1, load:{stim:1, dep:1}, pain:60, risk:"Cardiac and respiratory arrest. Lethal at high doses."}
 };
+const DEPRESSANT_REVERSE = ["sedative","tranq","morphium","lullium"];
+const RARE_STOCK = {vortessence:2, spores:4, pheromone:4, neurotoxin:3, dreamshade:6, moonshine:8, otastim:3};
+const MED_COST = {biogel:1, vial:1, saline:1, glucose:1, morphium:1};
+const stockOf = k => { G.pharm = G.pharm || {...RARE_STOCK}; return k in RARE_STOCK ? (G.pharm[k] ?? 0) : null; };
 const TOPICS = {
   whereabouts:{n:"Whereabouts", q:"Where were you between curfew and the morning count?"},
   contacts:{n:"Contacts", q:"Who do you meet? I want names."},
@@ -1925,6 +1960,7 @@ const SUBJ = {
   defiant:["I have nothing to say to you.","Write whatever you like in your file.","You'll get nothing from me.","Do what you want. I'm not talking.","My {reltype} would be ashamed if I talked to you."],
   silent:["(The subject stares at the floor.)","(No answer. Their breathing is slow and controlled.)","(The subject shakes their head.)","(Silence. Their jaw is set.)"],
   pleading:["Please. I don't know anything. I just work {job}.","I'll do anything. Just let me go home.","Please, {relname} needs me. Let me go back.","I'm loyal. I swear I'm loyal. Please."],
+  halluc:["The walls are breathing. Can you see them breathing?","There's a man made of light standing behind you.","(The subject talks to someone who isn't there.)","I've been here before. The tower, the green sky… I remember the green sky.","Why is your mask melting?"],
   incoherent:["…the trains… they keep coming…","(Mumbles. The words don't connect.)","What day is it? Is it morning?","(Their eyes don't focus. They laugh at nothing.)","Mother? Is that you?"],
   dontknow:{whereabouts:["I was in my unit. Ask anyone on the stairwell, they heard my radio."],contacts:["I go to work and I go home. I don't know anyone like that."],activity:["I don't know who paints those things. I don't even look at them."],cache:["There's nothing. I don't know of anything hidden."],market:["Everyone trades a little. I don't know who sells. I swear."],self:["No. I'm not with anyone. I just want to get through the day."]},
   lie:{whereabouts:["I was asleep. In my unit. All night.","At the laundry. Washing my jumpsuit. Ask the attendant."],contacts:["I keep to myself. I don't know anyone.","Only my neighbours. Nobody interesting."],activity:["I've never seen it. Must have been done before my shift."],cache:["You've searched Block {block} a dozen times. There's nothing."],market:["I don't buy anything. Ration only."],self:["I'm a good citizen. Check my record."]},
@@ -1939,15 +1975,16 @@ const SUBJ = {
 };
 const isActive = k => IS && IS.subs[k] && IS.subs[k].until > G.t ? IS.subs[k].dose * Math.min(1, (IS.subs[k].until - G.t)/SUBST[k].dur*1.5) : 0;
 function eff(){
-  const c = byCid(IS.cid), B = IS.base, E = {will:B.will, rapport:B.rapport, stress:B.stress, clarity:B.clarity, sugg:B.sugg, conscious:B.conscious, exhaust:B.exhaust};
-  for(const k of Object.keys(SUBST)){ const a = isActive(k); if(a) for(const [f,v] of Object.entries(SUBST[k].fx)) E[f] += v*a; }
+  const c = byCid(IS.cid), B = IS.base, E = {will:B.will, rapport:B.rapport, stress:B.stress, clarity:B.clarity, sugg:B.sugg, conscious:B.conscious, exhaust:B.exhaust, halluc:0, hr:0, temp:0, spo2:0};
+  for(const k of Object.keys(SUBST)){ const a = isActive(k); if(a) for(const [f,v] of Object.entries(SUBST[k].fx)) E[f] = (E[f] || 0) + v*a; }
   E.pain = c.emo.pain; E.fear = c.fear;
-  E.clarity -= E.exhaust*.25 + (100 - c.org.brain)*.5 + Math.max(0, E.pain - 70)*.5;
+  E.clarity -= E.exhaust*.25 + (100 - c.org.brain)*.5 + Math.max(0, E.pain - 70)*.5 + E.halluc*.2;
   E.conscious -= Math.max(0, E.pain - 88)*2 + Math.max(0, 55 - c.org.brain) + Math.max(0, 70 - c.org.heart)*.5;
   E.sugg += E.exhaust*.15;
-  for(const k of Object.keys(E)) E[k] = clamp(E[k], 0, 100);
+  for(const k of ["will","rapport","stress","clarity","sugg","conscious","exhaust","halluc"]) E[k] = clamp(E[k], 0, 100);
   return E;
 }
+const loadOf = kind => Object.keys(SUBST).reduce((s,k) => s + isActive(k)*((SUBST[k].load || {})[kind] || 0), 0);
 function knowledge(c){
   if(c.know && c.know.t > G.t - 5*1440) return c.know;
   const F = free(), K = {t:G.t, members:[], cache:null, dealer:null};
@@ -2015,9 +2052,8 @@ function addLead(kind, src, real, how, o){
   return L;
 }
 function howObtained(E){
-  const parts = [];
-  if(isActive("veritas")) parts.push("Veritas-9"); if(isActive("suppressor")) parts.push("suppressor"); if(isActive("anxiogen")) parts.push("Anxiogen-4"); if(isActive("sedative")) parts.push("sedation");
-  if(E.pain > 50) parts.push("in pain"); if(E.stress > 70) parts.push("under extreme stress"); if(E.exhaust > 70) parts.push("sleep-deprived");
+  const parts = Object.keys(SUBST).filter(k => isActive(k) > .25 && SUBST[k].dur).map(k => SUBST[k].n);
+  if(E.pain > 50) parts.push("in pain"); if(E.stress > 70) parts.push("under extreme stress"); if(E.exhaust > 70) parts.push("sleep-deprived"); if(E.halluc > 30) parts.push("hallucinating");
   if(!parts.length) parts.push(E.rapport > 45 ? "voluntary, good rapport" : "voluntary");
   return parts.join(", ");
 }
@@ -2025,7 +2061,7 @@ function respond(topic){
   const c = byCid(IS.cid), E = eff(), T = c.traits, K = c.know, u = G.units.find(x => x.id === IS.uid);
   const jury = u && u.div === "JURY";
   if(E.conscious < 30){ rl("sys", "The subject is unconscious and does not respond."); return; }
-  if(E.conscious < 55 || E.clarity < 20){ rl("sub", fill(pick(SUBJ.incoherent), c)); return; }
+  if(E.conscious < 55 || E.clarity < 20 || chance(E.halluc/160)){ rl("sub", fill(pick(E.halluc > 30 ? SUBJ.halluc : SUBJ.incoherent), c)); return; }
   if(topic === "family"){
     const ri = relInfo(c);
     if(!ri) rl("sub", fill(pick(c.lastLoss ? SUBJ.familyGrief : SUBJ.familyNone), c));
@@ -2041,7 +2077,7 @@ function respond(topic){
   const has = {whereabouts:true, contacts:K.members.length > 0, activity:c.res, cache:!!K.cache, market:!!K.dealer, self:true}[topic];
   const pTrue = clamp(E.clarity/100 * (1 - Math.max(0, E.stress - 55)/80) * (1 - Math.max(0, E.pain - 50)/100) * (1 - E.sugg/220) + E.rapport/350, .05, .95);
   // honest mistakes, plus the pressure to give the questioner something, plus agreeing with whatever is suggested
-  const pFab = clamp(.03 - E.rapport/2500 + Math.max(0, (E.stress + E.pain)/2 - 45)/70 + Math.max(0, E.sugg - 45)/110, .01, .85);
+  const pFab = clamp(.03 - E.rapport/2500 + Math.max(0, (E.stress + E.pain)/2 - 45)/70 + Math.max(0, E.sugg - 45)/110 + E.halluc/180, .01, .9);
   const how = howObtained(E);
   const fabricate = chance(pFab);
   // 1. the truth, if they know it and can still recall it
@@ -2083,10 +2119,12 @@ function respond(topic){
 function acute(){
   const c = byCid(IS.cid); if(!c.alive) return;
   const E = eff(), u = G.units.find(x => x.id === IS.uid), helix = u && u.div === "HELIX";
-  const st = isActive("stim"), ax = isActive("anxiogen"), sd = isActive("sedative"), sp = isActive("suppressor"), vt = isActive("veritas");
-  const heart = Math.max(0, (E.stress - 72)/700) + Math.max(0, st - 1)*.03 + ax*.02 + (st && ax ? .05 : 0) + Math.max(0, 60 - c.org.heart)/350 + (c.age > 55 ? .008 : 0) + Math.max(0, E.pain - 80)/1500;
-  const resp = Math.max(0, sd - 1.2)*.09 + (sd && sp ? .04 : 0) + Math.max(0, 55 - c.org.lungs)/450 + (sd && E.pain > 60 ? .01 : 0);
-  const seiz = Math.max(0, vt - 2)*.1 + Math.max(0, sp - 2)*.06;
+  const D = loadOf("dep"), S = loadOf("stim"), P = loadOf("psy");
+  const weak = c.org.lungs < 60 || bmi(c) < 16.5 ? 1.6 : 1;
+  const over = k => Math.max(0, isActive(k) - SUBST[k].od);
+  const heart = Math.max(0, (E.stress - 72)/700) + Math.max(0, S - 1)*.035 + (S > .5 && D > .5 ? .03 : 0) + Math.max(0, 60 - c.org.heart)/350 + (c.age > 55 ? .008 : 0) + Math.max(0, E.pain - 80)/1500 + over("otastim")*.15 + over("neurotoxin")*.2 + isActive("neurotoxin")*.04;
+  const resp = (Math.max(0, D - 1.5)*.06 + (isActive("moonshine") && D > 1 ? .03 : 0) + Math.max(0, 55 - c.org.lungs)/450 + over("tranq")*.08 + isActive("neurotoxin")*.03) * weak;
+  const seiz = Math.max(0, P - 1.5)*.07 + over("veritas")*.1 + over("echo")*.1 + over("spores")*.12 + (isActive("dreamshade") && isActive("anxiogen") ? .04 : 0);
   const rescue = (why, organHit) => {
     const p = clamp((helix ? .6 : .32)*(c.org.heart/100 + .3), .05, .9);
     rl("sys", `MEDICAL EMERGENCY: ${why}. ${helix ? "The HELIX unit begins resuscitation." : "The unit calls for HELIX and begins compressions."}`);
@@ -2097,21 +2135,58 @@ function acute(){
   if(chance(heart)) rescue("Cardiac arrest", {heart:25, brain:12});
   else if(chance(resp)) rescue("Respiratory arrest", {brain:20, lungs:10});
   else if(chance(seiz)){ c.org.brain = clamp(c.org.brain - 10, 0, 100); IS.base.conscious = 15; rl("sys", "The subject has a seizure. It passes after two minutes; they are barely responsive."); }
+  else if(isActive("moonshine") && D > 1.2 && chance(.15)){ c.org.lungs = clamp(c.org.lungs - 12, 0, 100); rl("sys", "The subject vomits while sedated and aspirates. Breathing is wet and laboured."); }
+  else if(P > 1.2 && E.stress > 75 && chance(.12)){ IS.base.stress = clamp(IS.base.stress + 10, 0, 100); injure(c, rnd(4,10), "interrogation"); rl("sys", "Psychotic panic: the subject thrashes against the restraints and injures themselves."); }
 }
+const DOSE_FX = {veritas:"Pupils dilate. The subject's speech loosens and their gaze drifts.", candor:"The subject's posture relaxes slightly.", echo:"The subject's eyes go glassy. They begin to nod along.",
+  sedative:"The subject's shoulders slump. Their breathing slows.", lullium:"The trembling in the subject's hands stops.", tranq:"The subject's head drops within a minute.",
+  stim:"The subject jolts upright. Heart rate climbs.", wake7:"The subject blinks hard and sits up straight.", otastim:"The subject's veins stand out. They pull against the restraints and snarl.",
+  anxiogen:"The subject begins to shake. They grip the edge of the table.", dreamshade:"The subject stares at the corner of the room and smiles.", suppressor:"The subject's expression goes flat.",
+  lethe:"The subject frowns, as if trying to remember where they are.", spores:"The subject flushes with fever. Their pupils are pinpoints.", pheromone:"The subject screams and tries to climb out of the chair.",
+  vortessence:"A faint green shimmer passes over the subject's skin. They breathe out slowly.", morphium:"The subject sighs. The tension leaves their face.",
+  reserve:"The subject drinks the familiar can without hesitation.", moonshine:"The subject coughs, then drinks again.", neurotoxin:"The subject convulses and locks rigid, unable to scream."};
 function dose(k, lvl){
-  const c = byCid(IS.cid), S = SUBST[k], [m, name] = DOSE[lvl];
-  if(k === "biogel"){ healParts(c, 22); c.emo.pain = clamp(c.emo.pain - 30, 0, 100); IS.base.rapport = clamp(IS.base.rapport + 8, 0, 100); rl("sys", "HELIX biogel applied to the subject's wounds. Pain eases."); rl("sub", fill(pick(SUBJ.thanks), c)); advanceRoom(10); return; }
+  const c = byCid(IS.cid), S = SUBST[k], [m, name] = S.once ? [1, "single"] : DOSE[lvl];
+  const st = stockOf(k);
+  if(st !== null && st <= 0){ rl("sys", `${S.n}: none left in the Nexus pharmacy.`); return; }
+  if(MED_COST[k] && G.med < MED_COST[k]){ rl("sys", `${S.n}: no medical supplies left. Order more under Rations & supply.`); return; }
+  if(st !== null) G.pharm[k] = st - 1;
+  if(MED_COST[k]) G.med -= MED_COST[k];
+  IS.methods.add(S.n);
+  c.lastDose = c.lastDose || {}; c.lastDose[k] = G.t;
+  if(S.dep){ c.dep = c.dep || {}; c.dep[k] = clamp((c.dep[k] || 0) + S.dep*m, 0, 3); }
+  if(S.heal) healParts(c, S.heal*m);
+  if(S.pain) c.emo.pain = clamp(c.emo.pain + S.pain*m, 0, 100);
+  if(S.fear) c.fear = clamp(c.fear + S.fear*m, 0, 100);
+  if(S.rapport) IS.base.rapport = clamp(IS.base.rapport + S.rapport, 0, 100);
+  for(const [o,v] of Object.entries(S.org)) c.org[o] = clamp(c.org[o] + v*m, 0, 100);
+  if(S.once){
+    if(S.special === "reverse"){
+      const ended = DEPRESSANT_REVERSE.filter(x => isActive(x));
+      ended.forEach(x => IS.subs[x].until = G.t);
+      IS.base.conscious = clamp(IS.base.conscious + 40, 0, 100); IS.base.stress = clamp(IS.base.stress + 12, 0, 100);
+      const w = ((c.dep || {}).morphium || 0); if(w > .4){ c.emo.pain = clamp(c.emo.pain + w*25, 0, 100); IS.base.stress += 10; }
+      rl("sys", ended.length ? `Revivex administered. ${ended.map(x => SUBST[x].n).join(", ")} reversed. The subject gasps awake${w > .4 ? " and doubles over in withdrawal" : ""}.` : "Revivex administered. Nothing to reverse; the subject's heart rate jumps.");
+    } else if(S.special === "saline"){ c.drank += 1; c.hyd = Math.max(0, c.hyd - .6); c.emo.thirst = clamp(c.emo.thirst - 40, 0, 100); rl("sys", "Saline drip, one litre. The subject's colour improves."); }
+    else if(S.special === "glucose"){ c.ate += 600; c.emo.hunger = clamp(c.emo.hunger - 30, 0, 100); IS.base.clarity = clamp(IS.base.clarity + 8, 0, 100); rl("sys", "Glucose drip, 600 kcal. The subject's eyes focus."); }
+    else if(S.special === "paste"){ c.ate += 300; const h = c.emo.hunger; c.emo.hunger = clamp(h - 25, 0, 100); IS.base.rapport = clamp(IS.base.rapport + h/12, 0, 100); rl("sys", "The subject is given nutrient paste."); rl("sub", fill(pick(SUBJ.thanks), c)); }
+    else { rl("sys", `${S.n} applied.${S.heal ? " Wounds close; pain eases." : ""}`); if(S.rapport) rl("sub", fill(pick(SUBJ.thanks), c)); }
+    c.health = calcHealth(c); advanceRoom(k === "saline" || k === "glucose" ? 30 : 10); return;
+  }
   const cur = IS.subs[k] && IS.subs[k].until > G.t ? IS.subs[k].dose : 0;
   const total = cur + m, over = total > S.od;
   IS.subs[k] = {dose:total, until:G.t + S.dur};
   IS.cum[k] = (IS.cum[k] || 0) + m;
-  for(const [o,v] of Object.entries(S.org)) c.org[o] = clamp(c.org[o] + v*m*(over ? 2.2 : 1), 0, 100);
-  if(k === "anxiogen") c.fear = clamp(c.fear + 18*m, 0, 100);
-  if(k === "stim") c.emo.fatigue = clamp(c.emo.fatigue - 25*m, 0, 100);
-  if(k === "anxiogen" || k === "suppressor") IS.coerce += 6*m;
-  IS.methods.add(S.n);
-  const fx = {veritas:"Pupils dilate. The subject's speech loosens and their gaze drifts.", sedative:"The subject's shoulders slump. Their breathing slows.", stim:"The subject jolts upright. Heart rate climbs.", suppressor:"The subject's expression goes flat.", anxiogen:"The subject begins to shake. They grip the edge of the table."}[k];
-  rl("sys", `${S.n}, ${name.toLowerCase()} dose (${n1(total)}× active). ${fx}${over ? " WARNING: above the safe threshold." : ""}`);
+  if(over) for(const [o,v] of Object.entries(S.org)) c.org[o] = clamp(c.org[o] + v*m*.6, 0, 100);
+  if(S.special === "water"){ c.drank += .5; c.emo.thirst = clamp(c.emo.thirst - 20, 0, 100); }
+  if(S.special === "amnesia"){
+    const K = c.know; let lost = 0;
+    if(K){ K.members = K.members.filter(() => chance(1 - .45*m) || (lost++, false)); if(K.cache && chance(.45*m)){ K.cache = null; lost++; } if(K.dealer && chance(.45*m)){ K.dealer = null; lost++; } }
+    c.trauma = (c.trauma || 0)*(1 - .3*m); IS.coerce *= 1 - .4*m;
+    if(lost) rl("sys", "JURY note: the subject's recall of names and places is degrading. Some intelligence may be unrecoverable.");
+  }
+  if(["anxiogen","pheromone","neurotoxin","otastim","echo","lethe","spores","dreamshade","suppressor"].includes(k)) IS.coerce += 6*m;
+  rl("sys", `${S.n}, ${name.toLowerCase()} dose (${n1(total)}× active). ${DOSE_FX[k] || ""}${over ? " WARNING: above the safe threshold." : ""}`);
   c.health = calcHealth(c);
   advanceRoom(5);
 }
@@ -2148,7 +2223,9 @@ const ACTIONS = {
     if(c.parts.head.hp < 60 && chance(.3)) IS.base.conscious = 10; }},
   helix:{g:"force", n:"HELIX medical check", d:"Read the subject's true condition and risks.", m:10, f(c){
     const v = vitalSigns(c), E = eff();
-    rl("sys", `HELIX check: heart rate ${v.hr + Math.round((E.stress-30)*.4 + isActive("stim")*20 - isActive("sedative")*12)}, blood pressure ${v.sys}/${v.dia}, SpO₂ ${Math.round(v.spo2 - isActive("sedative")*4)}%, temperature ${v.temp.toFixed(1)} °C.`);
+    rl("sys", `HELIX check: heart rate ${v.hr + Math.round((E.stress-30)*.4 + E.hr)}, blood pressure ${v.sys}/${v.dia}, SpO₂ ${Math.round(clamp(v.spo2 + E.spo2, 60, 100))}%, temperature ${(v.temp + E.temp).toFixed(1)} °C.`);
+    const D = loadOf("dep"), S = loadOf("stim"), P = loadOf("psy");
+    if(D > 1 || S > 1 || P > 1) rl("sys", `Pharmacological load: depressant ${n1(D)}, stimulant ${n1(S)}, psychoactive ${n1(P)}.${D > 1.3 ? " Breathing is at risk." : ""}${S > 1 ? " Cardiac strain." : ""}${P > 1.5 ? " Seizure threshold lowered." : ""}`);
     const warn = clinicalAlerts(c).slice(0,4).map(a => a[1]); rl("sys", warn.length ? "Findings: " + warn.join("; ") + "." : "No acute findings.");
     const risks = Object.keys(SUBST).filter(k => isActive(k) > SUBST[k].od*.8).map(k => SUBST[k].risk); if(risks.length) rl("sys", "Pharmacological risk: " + risks.join(" ")); }}
 };
@@ -2188,15 +2265,20 @@ function renderRoom(){
   const c = byCid(IS.cid), u = G.units.find(x => x.id === IS.uid);
   if(!c.alive){ rl("sys", `Subject #${c.cid} is dead.`); }
   const E = c.alive ? eff() : null, v = vitalSigns(c);
-  const hr = c.alive ? v.hr + Math.round((E.stress - 30)*.4 + isActive("stim")*20 + isActive("anxiogen")*15 - isActive("sedative")*12) : 0;
+  const hr = c.alive ? v.hr + Math.round((E.stress - 30)*.4 + E.hr) : 0;
   const cons = !c.alive ? ["Deceased","crit"] : E.conscious < 30 ? ["Unconscious","crit"] : E.conscious < 55 ? ["Stuporous","warn"] : E.clarity < 35 ? ["Confused","warn"] : ["Alert","ok"];
   const subs = Object.keys(SUBST).filter(k => isActive(k) > 0);
   const tabs = [["ask","Questions"],["rapport","Rapport"],["pressure","Pressure"],["conditions","Conditions"],["force","Force & medical"],["subst","Substances"],["end","End session"]];
   const down = !c.alive || E.conscious < 30;
   let panel = "";
   if(RTAB === "ask") panel = Object.entries(TOPICS).map(([k,T]) => `<button class="act" data-ask="${k}" ${down ? "disabled" : ""}><b>${T.n}</b><span>“${esc(k === "family" && relInfo(c) ? `Tell me about ${relInfo(c).name}.` : T.q)}”</span></button>`).join("");
-  else if(RTAB === "subst") panel = Object.entries(SUBST).map(([k,S]) => `<div class="act subst"><b>${esc(S.n)} <span class="dim" style="font-weight:400">· ${esc(S.k)}</span></b><span>${esc(S.d)}</span><span class="dim">Risk: ${esc(S.risk)}${IS.cum[k] ? ` · Given this session: ${n1(IS.cum[k])}×` : ""}${isActive(k) ? ` · Active: ${n1(isActive(k))}×` : ""}</span>
-      <div class="row">${k === "biogel" ? `<button class="btn sm" data-dose="biogel:std" ${!c.alive ? "disabled" : ""}>Apply</button>` : Object.entries(DOSE).map(([d,[m,l]]) => `<button class="btn sm${(isActive(k) + m) > S.od ? " bad" : ""}" data-dose="${k}:${d}" ${!c.alive ? "disabled" : ""}>${l}</button>`).join("")}</div></div>`).join("");
+  else if(RTAB === "subst"){
+    const cats = Object.entries(SCAT).filter(([k]) => Object.values(SUBST).some(S => S.cat === k));
+    panel = `<div class="row" style="grid-column:1/-1;gap:6px">${[["all","All"], ...cats].map(([k,l]) => `<button class="btn sm${RSCAT === k ? " pri" : ""}" data-scat="${k}">${l}</button>`).join("")}</div>
+      <div style="grid-column:1/-1;font-size:12px" class="dim">Load now: depressant <b class="mono">${n1(loadOf("dep"))}</b> · stimulant <b class="mono">${n1(loadOf("stim"))}</b> · psychoactive <b class="mono">${n1(loadOf("psy"))}</b>. Stacked depressants stop breathing; stacked stimulants stop the heart; mixing the two strains the heart; stacked psychoactives cause seizures.</div>` +
+      Object.entries(SUBST).filter(([k,S]) => RSCAT === "all" || S.cat === RSCAT).map(([k,S]) => `<div class="act subst"><b>${esc(S.n)} <span class="dim" style="font-weight:400">· ${esc(S.k)}</span></b><span>${esc(S.d)}</span><span class="dim">${stockOf(k) !== null ? `<b class="${stockOf(k) ? "warn" : "crit"}">${stockOf(k)} in stock.</b> ` : ""}${MED_COST[k] ? "Uses 1 medical supply. " : ""}${S.dur ? `Lasts ${fmtDur(S.dur)}. ` : ""}Risk: ${esc(S.risk)}${S.dep ? " Habit-forming." : ""}${IS.cum[k] ? ` · Given: ${n1(IS.cum[k])}×` : ""}${isActive(k) ? ` · Active: ${n1(isActive(k))}×` : ""}${(c.dep || {})[k] > .3 ? ` · Dependent` : ""}</span>
+      <div class="row">${S.once ? `<button class="btn sm" data-dose="${k}:std" ${!c.alive ? "disabled" : ""}>Administer</button>` : Object.entries(DOSE).map(([d,[m,l]]) => `<button class="btn sm${(isActive(k) + m) > S.od ? " bad" : ""}" data-dose="${k}:${d}" ${!c.alive ? "disabled" : ""}>${l}</button>`).join("")}</div></div>`).join("");
+  }
   else if(RTAB === "end") panel = `
       <button class="act" data-end="cell"><b>Return to cell</b><span>End the session. The subject stays in holding.</span></button>
       <button class="act" data-end="release" ${!c.alive ? "disabled" : ""}><b>Release</b><span>${IS.promised ? "Keeps your promise of leniency: loyalty rises." : "Send them home."}</span></button>
@@ -2214,7 +2296,7 @@ function renderRoom(){
           <div><span>Elapsed</span><span class="mono">${fmtDur(IS.minutes)} · ${fmtT(G.t)}</span></div>
           <div><span>State</span><span class="${cons[1]}">${cons[0]}</span></div>
           ${c.alive ? `<div><span>Heart / BP</span><span class="mono ${hr > 120 || hr < 50 ? "crit" : ""}">${hr} bpm · ${v.sys}/${v.dia}</span></div>
-          <div><span>SpO₂ / temp</span><span class="mono">${Math.round(v.spo2 - isActive("sedative")*4)}% · ${v.temp.toFixed(1)} °C</span></div>` : ""}
+          <div><span>SpO₂ / temp</span><span class="mono ${v.spo2 + E.spo2 < 92 ? "crit" : ""}">${Math.round(clamp(v.spo2 + E.spo2, 60, 100))}% · ${(v.temp + E.temp).toFixed(1)} °C</span></div>` : ""}
         </div>
         ${c.alive ? `<div><span class="lbl">Subject telemetry (estimated)</span><div class="bars" style="margin-top:6px">
           ${roomBar("Will to resist", E.will, false)}${roomBar("Rapport", E.rapport, false)}${roomBar("Stress", E.stress, true)}${roomBar("Pain", E.pain, true)}${roomBar("Fear", E.fear, true)}${roomBar("Exhaustion", E.exhaust, true)}${roomBar("Clarity", E.clarity, false)}${roomBar("Suggestibility", E.sugg, true)}${roomBar("Consciousness", E.conscious, false)}</div></div>` : ""}
@@ -2229,6 +2311,7 @@ function renderRoom(){
     </div>`;
   const tr = $("#transcript"); if(tr) tr.scrollTop = tr.scrollHeight;
   $$("[data-rtab]").forEach(b => b.onclick = () => { RTAB = b.dataset.rtab; renderRoom(); });
+  $$("[data-scat]").forEach(b => b.onclick = () => { RSCAT = b.dataset.scat; renderRoom(); });
   $$("[data-ask]").forEach(b => b.onclick = () => roomAsk(b.dataset.ask));
   $$("[data-act]", $("#mbody")).forEach(b => b.onclick = () => roomAct(b.dataset.act));
   $$("[data-dose]").forEach(b => b.onclick = () => { const [k,d] = b.dataset.dose.split(":"); dose(k, d); acute(); renderRoom(); });
@@ -2346,7 +2429,11 @@ function vManual(full){
       <li>Open a detainee in the Interrogation room from Holding cells. Every action spends game time and acts on the subject's real body and mind: pain, wounds, fear, anger, sleep, thirst, hunger and organ function.</li>
       <li>Answers depend on what the subject actually knows and on their state. Will to resist comes from courage, conviction and anger; rapport from loyalty and kindness; clarity falls with exhaustion, pain, brain damage and drugs; suggestibility rises with exhaustion, fragility and drugs.</li>
       <li>The unit hears the truth only when the subject knows it and can still recall it clearly. Stress, pain, sleep loss and drugs make subjects talk more, but also make them fabricate, confess to things they did not do and name innocent neighbours. Statements are never labelled. Rapport produces fewer statements that are far more often true.</li>
-      <li>Substances act for a limited time and stack. Above their threshold they damage organs, and combinations are dangerous: sedative with suppressor depresses breathing, Stimdose with Anxiogen-4 strains the heart. A HELIX interrogator doubles the chance of resuscitation.</li>
+      <li>The pharmacy holds 27 fictional Combine, HELIX, xenian and contraband compounds in seven groups: compliance agents, sedatives, stimulants, psychoactives, xenian extracts, medical supplies and antidotes, and seized contraband and toxins. Doses stack and wear off. Above a compound's threshold its organ damage doubles.</li>
+      <li>Every compound adds to three pools. Depressants stacked together stop breathing (worse in starving subjects and weak lungs); stimulants stacked together stop the heart; depressants and stimulants together strain the heart; psychoactives stacked together cause seizures and psychotic panic. Revivex reverses sedatives, tranquillisers and Morphium-C. A HELIX interrogator doubles the chance of resuscitation.</li>
+      <li>Medical items (Biogel, health vials, drips, Morphium-C) use the city's medical supplies. Rare compounds are limited: a few doses each of Vortessence, Xen spores, antlion pheromone, poison headcrab venom, Dreamshade, moonshine and the OTA stimulant.</li>
+      <li>Hallucinogens make subjects incoherent and make them describe things that never happened. Lethe-3 erases memory: it softens trauma but can destroy the intelligence you came for. Vortessence is the one compound that makes subjects calmer and clearer.</li>
+      <li>Morphium-C, Wake-7, Lullium, the OTA stimulant and moonshine are habit-forming. Dependent citizens go through withdrawal after a day without a dose: pain, anxiety, insomnia and fatigue, shown in their file.</li>
       <li>Coercion leaves lasting trauma: worse sleep, more fear and despair for weeks. Relatives hear when someone comes back beaten.</li></ul>
     <h3>Society</h3><ul>
       <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
