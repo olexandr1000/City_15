@@ -60,6 +60,8 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);verti
 th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--bg)}
 td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 tr:last-child td{border-bottom:0}
+.credit{font-size:11.5px;color:var(--muted);padding:6px 14px 0;text-decoration:none}
+.credit:hover,.credit:focus-visible{text-decoration:underline}
 .src{font-size:13.5px;font-weight:600;color:var(--accent);text-decoration:none}
 .src:hover,.src:focus-visible{text-decoration:underline}
 .notes{font-size:13px;color:var(--muted);max-width:75ch;display:grid;gap:6px;margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
@@ -123,6 +125,8 @@ const GAMES = [
   { id:"gta-vi", game:"GTA VI", yr:2026, maker:"Bravado", body:"Sports car", seats:"2", drive:"—", top:"Not listed", price:"$24,500 (story mode)",
     r:{speed:6,accel:6.3,handling:5.8},
     link:{href:"https://www.gtabase.com/gta-6/vehicles/banshee",text:"See it on GTA Base"},
+    img:"https://static.wikia.nocookie.net/gtawiki/images/6/64/Banshee-GTAVI-Trailer2.png/revision/latest?cb=20250506212454",
+    credit:{text:"Image: Rockstar Games, GTA VI Trailer 2, via GTA Wiki",href:"https://gta.fandom.com/wiki/File:Banshee-GTAVI-Trailer2.png"},
     changes:["Returns in Leonida as one of the cars on Randy's wishlist","Found on display at the Sunrise Premium Autos showroom in Southside, near Vice City International Airport; you need Randy's key cloner to take it","Driving it out through the showroom window unlocks the Capital Offense trophy, a nod to stealing the Banshee from the showroom in GTA III","New dirt-racing variant, the DriveShaft Banshee, found near Boone Speedway"]},
 ];
 
@@ -132,9 +136,12 @@ const bar=(l,v)=>`<div class="bar"><span class="lbl">${l}</span><span class="tra
 document.getElementById("cards").innerHTML = GAMES.map(g=>`
   <article class="card">
     <div class="shot">
-      <div class="slot"><span>Screenshot goes here</span><code>images/${g.id}.jpg</code></div>
-      <img src="images/${g.id}.jpg" alt="The Banshee in ${esc(g.game)}" loading="lazy" onerror="this.remove()">
+      ${g.img
+        ? `<div class="slot"><span>The image couldn't load here.</span><a class="src" href="${g.img}" target="_blank" rel="noopener">Open the image ↗</a></div>`
+        : `<div class="slot"><span>Screenshot goes here</span><code>images/${g.id}.jpg</code></div>`}
+      <img src="${g.img || `images/${g.id}.jpg`}" alt="The Banshee in ${esc(g.game)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
     </div>
+    ${g.credit ? `<a class="credit" href="${g.credit.href}" target="_blank" rel="noopener">${esc(g.credit.text)}</a>` : ""}
     <div class="body">
       <div class="top"><h3>${esc(g.game)}</h3><span class="yr">${g.yr}</span></div>
       <dl>
