@@ -60,6 +60,8 @@ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);verti
 th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--bg)}
 td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 tr:last-child td{border-bottom:0}
+.src{font-size:13.5px;font-weight:600;color:var(--accent);text-decoration:none}
+.src:hover,.src:focus-visible{text-decoration:underline}
 .notes{font-size:13px;color:var(--muted);max-width:75ch;display:grid;gap:6px;margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
 .notes p{margin:0}
 .notes code{font-family:var(--mono);font-size:12px;color:var(--fg)}
@@ -67,7 +69,7 @@ tr:last-child td{border-bottom:0}
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">Grand Theft Auto · 1997 – 2016 · 9 appearances</div>
+  <div class="eyebrow">Grand Theft Auto · 1997 – 2026 · 10 appearances</div>
   <h1>The <span>Banshee</span><br>through the games</h1>
   <p class="lede">The Banshee is GTA's Viper-style sports car and has appeared in every era of the series. Each card shows how it looks in that game, its in-game stats, and what changed since the game before it.</p>
 </header>
@@ -84,7 +86,8 @@ tr:last-child td{border-bottom:0}
 
 <div class="notes">
   <p><strong>Screenshots.</strong> Each card loads its picture from the <code>images/</code> folder next to this page, using the file name shown in its empty slot (for example <code>images/gta-v.jpg</code>). A 16:9 side or three-quarter view of the car works best.</p>
-  <p><strong>Where the numbers come from.</strong> GTA 1 through Vice City Stories never show speed or price, so those cells say so and the bars are the author's rating within each game. GTA V top speeds are values players measured in the game and change between game updates. Prices are GTA Online store prices.</p>
+  <p><strong>Where the numbers come from.</strong> GTA 1 through Vice City Stories never show speed or price, so those cells say so and the bars are the author's rating within each game. GTA V top speeds are values players measured in the game and change between game updates. GTA V prices are GTA Online store prices. The GTA VI bars and price are the stats GTA Base lists for the car, not the author's rating. GTA VI guides don't all agree on where to find it; the showroom is the location most of them give.</p>
+  <p><strong>GTA VI sources:</strong> <a class="src" href="https://www.gtabase.com/gta-6/vehicles/banshee" target="_blank" rel="noopener">GTA Base</a>, <a class="src" href="https://www.pcgamer.com/games/grand-theft-auto/gta-6-bravado-banshee-location/" target="_blank" rel="noopener">PC Gamer</a>, <a class="src" href="https://kotaku.com/heres-how-to-get-a-banshee-in-gta-6-and-unlock-a-gta-3-inspired-trophy-2001000076" target="_blank" rel="noopener">Kotaku</a>, <a class="src" href="https://game8.co/games/GTA-6/archives/640067" target="_blank" rel="noopener">Game8</a>.</p>
 </div>
 </div>
 
@@ -117,6 +120,10 @@ const GAMES = [
   { id:"gta-online-900r", game:"GTA Online · Banshee 900R", yr:2016, maker:"Bravado", body:"Coupe with large wing", seats:"2", drive:"RWD", top:"≈ 126 mph (measured)", price:"$565,000 upgrade at Benny's",
     r:{speed:7.5,accel:7.5,handling:8},
     changes:["Upgrade of a normal Banshee at Benny's Original Motor Works","Wide body, big rear wing and front splitter","Faster and grippier than the standard GTA V Banshee"]},
+  { id:"gta-vi", game:"GTA VI", yr:2026, maker:"Bravado", body:"Sports car", seats:"2", drive:"—", top:"Not listed", price:"$24,500 (story mode)",
+    r:{speed:6,accel:6.3,handling:5.8},
+    link:{href:"https://www.gtabase.com/gta-6/vehicles/banshee",text:"See it on GTA Base"},
+    changes:["Returns in Leonida as one of the cars on Randy's wishlist","Found on display at the Sunrise Premium Autos showroom in Southside, near Vice City International Airport; you need Randy's key cloner to take it","Driving it out through the showroom window unlocks the Capital Offense trophy, a nod to stealing the Banshee from the showroom in GTA III","New dirt-racing variant, the DriveShaft Banshee, found near Boone Speedway"]},
 ];
 
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
@@ -139,6 +146,7 @@ document.getElementById("cards").innerHTML = GAMES.map(g=>`
       </dl>
       <div class="bars">${bar("Speed",g.r.speed)}${bar("Acceleration",g.r.accel)}${bar("Handling",g.r.handling)}</div>
       <div><div class="label">What changed</div><ul class="diff">${g.changes.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>
+      ${g.link ? `<a class="src" href="${g.link.href}" target="_blank" rel="noopener">${esc(g.link.text)} ↗</a>` : ""}
     </div>
   </article>`).join("");
 

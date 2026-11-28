@@ -14,5 +14,6 @@ loads them by these exact file names (16:9, side or three-quarter view works bes
 | GTA IV | `gta-iv.jpg` |
 | GTA V | `gta-v.jpg` |
 | GTA Online Banshee 900R | `gta-online-900r.jpg` |
+| GTA VI | `gta-vi.jpg` |
 
 A card with no image shows an empty slot with its file name.
