@@ -141,7 +141,9 @@ td.id{font:600 12.5px var(--mono);color:var(--accent);white-space:nowrap;font-va
 .map .route{stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
 .queue{max-height:330px}
 .meter{height:6px;background:var(--bg);border:1px solid var(--line2);border-radius:2px;overflow:hidden}
-.meter s{display:block;height:100%;background:var(--accent)}
+.meter s{display:block;height:100%;background:var(--accent);transition:width .9s ease,background-color .9s}
+.body-svg path,.body-svg ellipse,.body-svg circle{transition:fill .9s,stroke .9s,r .6s}
+.vs b,.cond span,.mono{transition:color .6s}
 .post{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 @media (max-width:520px){.post{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .post label{display:grid;gap:2px;border:1px solid var(--line2);border-radius:var(--r);padding:7px 8px;cursor:pointer;background:var(--bg)}
@@ -3652,7 +3654,7 @@ function vCitizens(full){
     $("#cf").onchange = e => { CQ.f = e.target.value; drawCList(); };
   }
   if(!hovering($("#clist")) || full) drawCList();
-  if(!hovering($("#dossier")) || full) drawDossier();
+  drawDossier();
 }
 function drawCList(){
   const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
@@ -3752,34 +3754,16 @@ function rhythmName(c){
   const P = c.ph; if(!P || !c.alive) return "—";
   return (P.af ? "Atrial fibrillation" : P.hr > 100 ? "Sinus tachycardia" : P.hr < 60 ? "Sinus bradycardia" : "Sinus rhythm") + ((P.miT || -1e9) > G.t - 2880 ? ", ST elevation" : "") + (P.k > 6 ? ", peaked T waves" : "") + (P.temp < 32 ? ", J waves" : "");
 }
-function monitorSvg(c){
-  const P = c.ph, W = 560, secs = 6, px = W/secs;
-  const rnd1 = n => { const x = Math.sin(n*12.9898 + +c.cid*.013 + Math.floor(G.t/30)*.37)*43758.5453; return x - Math.floor(x); };
-  const st = (P.miT || -1e9) > G.t - 2880 ? -.35 : 0, tA = P.k > 6 ? .7 : .3, pw = !P.af;
-  const shape = [[0,0],[.04,pw?-.08:0],[.08,pw?-.11:0],[.12,pw?-.04:0],[.16,0],[.18,.12],[.2,-1],[.22,.32],[.24,st],[.3,st],[.36,-tA*.55+st*.5],[.42,-tA],[.48,-tA*.35],[.54,0]];
-  let ecg = "", pl = "", t = .1, n = 0;
-  const y0 = 46, a = 30, y1 = 108, a1 = 18;
-  ecg += `M0 ${y0}`; pl += `M0 ${y1}`;
-  while(t < secs){
-    const rr = 60/Math.max(15, P.hr)*(P.af ? .6 + rnd1(n)*.8 : 1), k = Math.min(1, rr/.62);
-    for(const [dx, dy] of shape){ const x = (t + dx*k)*px; if(x > W) break; ecg += ` L${x.toFixed(1)} ${(y0 + dy*a + (P.af ? (rnd1(n*7 + dx*100) - .5)*3 : 0)).toFixed(1)}`; }
-    const amp = a1*clamp(P.perf.skin*P.sv/72, .08, 1.2);
-    for(let q = 0; q <= 8; q++){ const f = q/8, x = (t + .2 + f*rr*.95)*px; if(x > W) break; const y = y1 - amp*(f < .25 ? Math.sin(f/.25*Math.PI/2) : f < .45 ? 1 - (f - .25)*1.3 + (f > .38 ? .12 : 0) : Math.max(0, .74 - (f - .45)*1.35)); pl += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
-    t += rr; n++;
-  }
-  let cap = "M0 140", tb = 0; const br = 60/Math.max(2, P.rr), ch = clamp(P.co2/40, .2, 2.5)*10;
-  while(tb < secs){ const x0 = tb*px, x1 = (tb + br*.45)*px, x2 = (tb + br*.55)*px, x3 = (tb + br)*px; cap += ` L${Math.min(W, x0 + 4).toFixed(1)} ${140 - ch} L${Math.min(W, x1).toFixed(1)} ${140 - ch*1.08} L${Math.min(W, x2).toFixed(1)} 140 L${Math.min(W, x3).toFixed(1)} 140`; tb += br; }
-  return `<svg viewBox="0 0 ${W} 150" style="width:100%;background:#050a0c;border:1px solid var(--line2);border-radius:4px" role="img" aria-label="Bedside monitor: ECG, pulse oximetry and capnography">
-    <path d="${ecg}" style="fill:none;stroke:#39d98a;stroke-width:1.6"/><path d="${pl}" style="fill:none;stroke:#4fc3f7;stroke-width:1.5"/><path d="${cap}" style="fill:none;stroke:#e6c35c;stroke-width:1.3"/>
-    <text x="6" y="12" style="fill:#39d98a;font:10px var(--mono)">II · ${esc(rhythmName(c))}</text><text x="6" y="76" style="fill:#4fc3f7;font:10px var(--mono)">PLETH</text><text x="6" y="122" style="fill:#e6c35c;font:10px var(--mono)">CO₂</text></svg>`;
-}
 function monitorHtml(c){
-  const P = c.ph; if(!P || !c.alive) return "";
-  const n = (l, v, u, col, bad) => `<div style="display:grid;gap:0"><span class="lbl" style="color:${col}">${l}</span><b class="mono" style="font-size:22px;color:${bad ? "var(--crit)" : col}">${v}</b><small class="dim">${u}</small></div>`;
-  return `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px"><div style="flex:1 1 320px;min-width:0">${monitorSvg(c)}</div>
-    <div style="display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;flex:0 0 auto">${n("HR", Math.round(P.hr), P.af ? "irregular" : "bpm", "#39d98a", P.hr > 130 || P.hr < 45)}${n("SpO₂", Math.round(P.spo2), "%", "#4fc3f7", P.spo2 < 90)}
-    ${n("NIBP", `${Math.round(P.sys)}/${Math.round(P.dia)}`, `MAP ${Math.round(P.map)}`, "var(--fg)", P.map < 65 || P.sys > 180)}${n("EtCO₂", Math.round(Math.max(0, P.co2 - 4)), `RR ${Math.round(P.rr)}`, "#e6c35c", P.rr < 9 || P.rr > 28)}
-    ${n("TEMP", P.temp.toFixed(1), "°C", "var(--warn)", P.temp < 35 || P.temp > 38.5)}${n("GCS", P.gcs, P.gcs >= 14 ? "alert" : P.gcs > 8 ? "drowsy" : "coma", "var(--fg)", P.gcs <= 8)}</div></div>`;
+  const P = c.ph; if(!P) return "";
+  const dead = !c.alive;
+  const n = (l, k, v, u, uk, col) => `<div style="display:grid;gap:0;min-width:58px;color:${col}"><span class="lbl" style="color:inherit">${l}</span><b class="mono" data-mon="${k}" style="font-size:22px">${v}</b><small class="dim"${uk ? ` data-mon="${uk}"` : ""}>${u}</small></div>`;
+  return `<div data-key="mon" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px">
+    <div style="flex:1 1 320px;min-width:0"><canvas class="bmon" data-cid="${esc(c.cid)}" style="display:block;width:100%;height:150px;border:1px solid var(--line2);border-radius:4px;background:#050a0c" role="img" aria-label="Live bedside monitor: ECG, pulse oximetry and capnography"></canvas></div>
+    <div style="display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;flex:0 0 auto">
+      ${n("HR", "hr", dead ? "---" : Math.round(P.hr), "bpm", "", "#39d98a")}${n("SpO₂", "spo2", dead ? "---" : Math.round(P.spo2), "%", "", "#4fc3f7")}${n("NIBP", "nibp", dead ? "---/---" : `${Math.round(P.sys)}/${Math.round(P.dia)}`, `MAP ${dead ? "---" : Math.round(P.map)}`, "map", "var(--fg)")}
+      ${n("EtCO₂", "co2", dead ? "--" : Math.round(Math.max(0, P.co2 - 4)), `RR ${dead ? "--" : Math.round(P.rr)}`, "rr", "#e6c35c")}${n("TEMP", "temp", P.temp.toFixed(1), "°C", "", "var(--warn)")}${n("GCS", "gcs", dead ? 3 : P.gcs, "Glasgow scale", "", "var(--fg)")}
+    </div></div>`;
 }
 function trendSvg(c){
   const T = (c.ph || {}).tr || []; if(T.length < 3) return "";
@@ -3794,7 +3778,7 @@ function physHtml(c){
   const P = c.ph; if(!P) return "";
   const row = (l, v, bad) => `<div><span>${l}</span><span class="mono ${bad ? "crit" : ""}">${v}</span></div>`;
   const dm = Object.entries(P.dmg).filter(([k,v]) => v >= 1);
-  return `<div><span class="lbl">Circulation, breathing and metabolism</span><div class="grid2" style="gap:14px;margin-top:6px">
+  return `<div><span class="lbl">Circulation, breathing and metabolism</span><div style="margin-top:6px">${monitorHtml(c)}</div><div class="grid2" style="gap:14px;margin-top:6px">
     <div class="cond">
       ${row("Circulating volume", `${Math.round(P.vol*100)}% · blood ${Math.round(c.bloodVol ?? 100)}%${c.hyd > .3 ? " · dehydrated" : ""}${P.fluid > .05 ? ` · IV fluid ${Math.round(P.fluid*100)}%` : ""}`, P.vol < .8)}
       ${row("Cardiac output", `${P.co.toFixed(1)} L/min · stroke ${Math.round(P.sv)} mL · resistance ${Math.round(P.svr*80)} dyn·s/cm⁵`, P.co < 3)}
@@ -4206,6 +4190,93 @@ function dossierTab(c){
     ${c.viol.length ? `<div><span class="lbl">Violations</span><div class="cond" style="margin-top:6px">${[...c.viol].reverse().map(v => `<div><span class="mono">${fmtT(v.t)}</span><span>${esc(v.code)} · ${esc(v.disp)}</span></div>`).join("")}</div></div>` : `<p class="dim">No violations on file.</p>`}
     ${c.notes.length ? `<div><span class="lbl">Notes</span><div class="cond" style="margin-top:6px">${[...c.notes].reverse().map(n => `<div><span class="mono">${fmtT(n.t)}</span><span>${esc(n.x)}</span></div>`).join("")}</div></div>` : ""}`;
 }
+/* ---------------- live files: in-place DOM patching and the real-time bedside monitor ---------------- */
+// Open files are re-rendered as HTML and patched into the page node by node, so values, bars and charts
+// change in place: no flicker, no lost scroll position, focused controls and running monitors untouched.
+function setHTML(box, html, key){
+  if(box.dataset.mkey === key && box.firstElementChild){ const t = document.createElement("div"); t.innerHTML = html; patchKids(box, t); }
+  else { box.innerHTML = html; box.dataset.mkey = key; }
+}
+function patchKids(a, b){
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  for(let i = 0; i < bn.length; i++){ const x = an[i], y = bn[i]; if(!x) a.appendChild(y); else patchNode(a, x, y); }
+  for(let i = bn.length; i < an.length; i++) a.removeChild(an[i]);
+}
+function patchNode(parent, x, y){
+  if(x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && (x.getAttribute("data-key") || "") !== (y.getAttribute("data-key") || ""))){ parent.replaceChild(y, x); return; }
+  if(x.nodeType !== 1){ if(x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+  if(x.nodeName === "CANVAS" || x.hasAttribute("data-mon")) return;               // owned by the animation loop
+  for(const at of [...x.attributes]) if(!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+  for(const at of [...y.attributes]) if(x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+  patchKids(x, y);
+  if(document.activeElement !== x){
+    if(x.nodeName === "SELECT" && x.value !== y.value) x.value = y.value;
+    if(x.nodeName === "INPUT"){ if(x.type === "checkbox" || x.type === "radio") x.checked = y.checked; else if(x.value !== y.value) x.value = y.value; }
+  }
+}
+// ---- bedside monitor: sweeping ECG, plethysmograph and capnograph drawn in real time ----
+const MON = new WeakMap();
+const gss = (t, m, s) => Math.exp(-((t - m)*(t - m))/(2*s*s));
+function monVals(c){ const P = c.ph; return {hr:P.hr, spo2:P.spo2, sys:P.sys, dia:P.dia, map:P.map, rr:P.rr, co2:P.co2, temp:P.temp, gcs:P.gcs, perf:P.perf.skin*P.sv/72}; }
+function ecgAt(c, S, tau, rr){
+  const P = c.ph, k = Math.min(1, rr/.62), q = tau/k;
+  const pw = P.af ? 0 : .13, st = (P.miT || -1e9) > G.t - 2880 ? .22 : 0, tA = P.k > 6 ? .62 : P.k < 3 ? .1 : .27, jw = P.temp < 32 ? .18 : 0;
+  let v = pw*gss(q, .06, .022) - .1*gss(q, .155, .007) + 1.05*gss(q, .172, .009) - .28*gss(q, .19, .008) + jw*gss(q, .205, .01)
+    + st*(q > .2 && q < .33 ? 1 : gss(q, .2, .01)) + tA*gss(q, .35, .042) + (P.k < 3 ? .12*gss(q, .46, .03) : 0);
+  if(P.af) v += .035*Math.sin(S.t*44 + Math.sin(S.t*7)*3);
+  return v + .025*Math.sin(S.t*2*Math.PI*S.v.rr/60) + (Math.random() - .5)*.012;
+}
+function plethAt(S, tau, rr){
+  const q = (tau - .2)/Math.min(1, rr/.7); if(q < 0) return 0;
+  return clamp(S.v.perf, .05, 1.25)*(gss(q, .13, .055) + .32*gss(q, .33, .05));
+}
+function capnoAt(S){
+  const br = 60/Math.max(2, S.v.rr), f = (S.t % br)/br, lvl = clamp(S.v.co2/40, .15, 2.4);
+  return lvl*(f < .06 ? f/.06 : f < .5 ? 1 + (f - .06)*.12 : f < .55 ? (1.05 - (f - .5)/.05*1.05) : 0);
+}
+function monFrame(cv, now){
+  const c = byCid(cv.dataset.cid); if(!c || !c.ph) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if(!W || !H) return;
+  let S = MON.get(cv);
+  if(!S || S.W !== W || S.H !== H){
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#050a0c"; ctx.fillRect(0, 0, W, H);
+    S = {W, H, ctx, x:0, last:now, t:0, beat:0, next:.3, rr:.8, y:null, v:S ? S.v : monVals(c), shown:S ? S.shown : null, nextNum:0, blink:false};
+    MON.set(cv, S);
+  }
+  const dt = Math.min(.1, (now - S.last)/1000); S.last = now; S.t += dt;
+  const dead = !c.alive, tgt = dead ? null : monVals(c);
+  if(tgt) for(const k in tgt) S.v[k] += (tgt[k] - S.v[k])*Math.min(1, dt/1.5);
+  // beats: sinus arrhythmia with breathing, chaos in atrial fibrillation
+  if(!dead && S.t >= S.next){ S.beat = S.next; const base = 60/Math.max(15, S.v.hr); S.rr = c.ph.af ? base*(.6 + Math.random()*.8) : base*(1 + .03*Math.sin(S.t*2*Math.PI*S.v.rr/60) + (Math.random() - .5)*.02); S.next = S.beat + S.rr; }
+  const pxs = W/6, ctx = S.ctx, rows = [[.06, .40, "#39d98a", 1.6], [.46, .72, "#4fc3f7", 1.5], [.76, .97, "#e6c35c", 1.3]];
+  const x0 = S.x, x1 = S.x + dt*pxs;
+  ctx.fillStyle = "#050a0c"; ctx.fillRect(Math.floor(x0) + 1, 0, Math.min(W - x0, x1 - x0 + 14), H);
+  if(x1 + 14 > W) ctx.fillRect(0, 0, x1 + 14 - W, H);
+  const samp = tt => { const tau = tt - S.beat; return dead ? [0, 0, 0] : [ecgAt(c, S, tau, S.rr), plethAt(S, tau, S.rr), capnoAt(S)]; };
+  const ys = samp(S.t).map((v, i) => { const [a, b] = rows[i]; return i === 0 ? H*((a + b)/2 + .06) - v*H*(b - a)*.62 : H*b - v*H*(b - a)*.8; });
+  if(S.y && x1 < W){ rows.forEach(([, , col, lw], i) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, S.y[i]); ctx.lineTo(x1, ys[i]); ctx.stroke(); }); }
+  S.y = ys; S.x = x1 >= W ? 0 : x1; if(x1 >= W) S.y = null;
+  ctx.fillStyle = "#050a0c"; ctx.fillRect(0, 0, 210, 13); ctx.fillRect(0, H*.44, 46, 11); ctx.fillRect(0, H*.74, 30, 11);
+  ctx.font = "10px " + getComputedStyle(cv).fontFamily; ctx.fillStyle = "#39d98a"; ctx.fillText(dead ? "II · ASYSTOLE" : "II · " + rhythmName(c), 4, 10);
+  ctx.fillStyle = "#4fc3f7"; ctx.fillText("PLETH", 4, H*.44 + 9); ctx.fillStyle = "#e6c35c"; ctx.fillText("CO₂", 4, H*.74 + 9);
+  // numbers refresh once a second, like a real monitor, and alarms blink
+  if(now >= S.nextNum){
+    S.nextNum = now + 1000; S.blink = !S.blink;
+    const box = cv.closest("[data-key=mon]"); if(!box) return;
+    const v = S.v, jit = a => (Math.random() - .5)*a;
+    const out = dead ? {hr:"---", spo2:"---", nibp:"---/---", map:"MAP ---", co2:"--", rr:"RR --", temp:c.ph.temp.toFixed(1), gcs:"3"} :
+      {hr:Math.round(v.hr + jit(2)), spo2:Math.round(clamp(v.spo2 + jit(1.2), 0, 100)), nibp:`${Math.round(v.sys)}/${Math.round(v.dia)}`, map:`MAP ${Math.round(v.map)}`, co2:Math.max(0, Math.round(v.co2 - 4 + jit(1.5))), rr:`RR ${Math.round(v.rr)}`, temp:v.temp.toFixed(1), gcs:String(Math.round(v.gcs))};
+    const alarm = dead ? {hr:1, spo2:1, nibp:1, co2:1} : {hr:v.hr > 130 || v.hr < 45, spo2:v.spo2 < 90, nibp:v.map < 65 || v.sys > 180, co2:v.rr < 9 || v.rr > 28, temp:v.temp < 35 || v.temp > 38.5, gcs:v.gcs <= 8};
+    for(const el of box.querySelectorAll("[data-mon]")){ const k = el.dataset.mon; if(out[k] === undefined) continue; el.textContent = out[k]; el.style.color = alarm[k] ? (S.blink ? "var(--crit)" : "") : ""; }
+  }
+}
+function monLoop(now){
+  const list = document.getElementsByClassName("bmon");
+  for(let i = 0; i < list.length; i++) monFrame(list[i], now);
+  requestAnimationFrame(monLoop);
+}
+requestAnimationFrame(monLoop);
 function drawDossier(){
   const box = $("#dossier"); if(!box) return;
   const c = CSEL && byCid(CSEL);
@@ -4213,7 +4284,7 @@ function drawDossier(){
   const tgt = c.inc && G.inc.find(i => i.id === c.inc);
   const alive = c.alive && !c.gone, m = mood(c);
   const tabs = [["overview","Overview"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"],["record","Record"]];
-  box.innerHTML = `
+  setHTML(box, `
     <div class="panel-h"><span class="lbl">Citizen file</span><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></div>
     <div class="panel-b">
       <div class="dhead">${mug(c)}
@@ -4230,7 +4301,7 @@ function drawDossier(){
       </div>` : ""}
       <div class="tabs" role="tablist">${tabs.map(([k,l]) => `<button role="tab" aria-selected="${CTAB === k}" class="${CTAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
       ${dossierTab(c)}
-    </div>`;
+    </div>`, `d${c.cid}|${CTAB}`);
   $$("[data-tab]", box).forEach(b => b.onclick = () => { CTAB = b.dataset.tab; drawDossier(); });
   $$("[data-goto]", box).forEach(b => b.onclick = () => { if(byCid(b.dataset.goto)){ CSEL = b.dataset.goto; drawCList(); drawDossier(); } });
   const a = $("[data-act=arrest]", box); if(a) a.onclick = () => { const i = addInc("arrest",{cid:c.cid, sec:"S3", block:c.block, diff:c.revealed?3:2, threat:c.revealed?1.2:.4, note:`Dispatch order: detain #${c.cid} ${c.name} at Block ${c.block} ${c.apt}.`}); DSEL.inc = i.id; DSEL.units.clear(); location.hash = "#command"; };
@@ -4242,7 +4313,7 @@ function drawDossier(){
 
 /* ---------------- UNITS ---------------- */
 function vUnits(full){
-  if(!full && hovering($("#view"))) return;
+  if(!full && hovering($("#view"))){ if($("#uprof")) drawUnitProfile(); return; }
   const list = G.units.filter(u => !u.gone || u.defected).sort((a,b) => b.alive - a.alive || rankIx(b.rank) - rankIx(a.rank));
   const need = Math.ceil(free().length/30), esc_ = escorts();
   if(USEL && !G.units.some(u => u.id === USEL)) USEL = null;
@@ -5158,7 +5229,7 @@ function drawUnitProfile(){
   if(!u){ box.innerHTML = `<div class="panel-h"><span class="lbl">Service file</span></div><div class="empty">Select a unit to open their service file: the person under the mask, their body and mind, career and augmentation.</div>`; return; }
   const p = person(u), m = p && p.emo ? mood(p) : ["—","dim"];
   const tabs = [["service","Service"],["squad","Squad & ties"],["career","Career"],["augs","Augmentation"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"]];
-  box.innerHTML = `
+  setHTML(box, `
     <div class="panel-h"><span class="lbl">Service file</span><span class="pill">${esc(RANK_N[u.rank] || u.rank)}</span></div>
     <div class="panel-b">
       <div class="dhead">${maskSvg(u)}
@@ -5170,7 +5241,7 @@ function drawUnitProfile(){
       </div>
       <div class="tabs" role="tablist">${tabs.map(([k,l]) => `<button role="tab" class="${UTAB === k ? "on" : ""}" data-utab="${k}">${l}</button>`).join("")}</div>
       ${unitTab(u, p)}
-    </div>`;
+    </div>`, `u${u.id}|${UTAB}`);
   $$("[data-utab]", box).forEach(b => b.onclick = () => { UTAB = b.dataset.utab; drawUnitProfile(); });
   const re = () => { vUnits(true); };
   const up = $("#upost", box); if(up) up.onchange = () => { u.post = up.value; if(!u.task && !inRest(u)) moveUnit(u, u.post); logLine("DISPATCH", `${u.des} posted to ${SECT[u.post].n}.`); re(); };
