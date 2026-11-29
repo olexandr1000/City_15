@@ -267,6 +267,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .rel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--bg);text-align:left;width:100%}
 .rel:hover{border-color:var(--accent)}
 .sheet.wide{width:min(1180px,100%)}
+.sqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.sq{border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:10px 12px;display:grid;gap:8px;align-content:start}
+.sq.ota{border-color:rgba(226,73,63,.45)}
+.sq .bar{grid-template-columns:100px minmax(0,1fr) 30px}
+.chip.sqm{border:1px solid transparent;cursor:pointer;font-family:var(--mono);font-size:11px}
+.chip.sqm:hover{border-color:var(--accent)}
+.chip.sqm.ld{border-color:var(--accent);color:var(--accent)}
+.linkb{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:2px}
+.inp.sm{padding:4px 8px;font-size:12px;width:auto}
 .room{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.room{grid-template-columns:minmax(0,1fr)}}
 .room-l{display:grid;gap:12px;align-content:start}
@@ -421,6 +430,7 @@ const IT = {
   theft:   {n:"Ration theft",code:"C15-06",sev:1,diff:1.2,threat:.2,exp:4,work:30},
   market:  {n:"Black-market trading",code:"C15-09",sev:1,diff:2,threat:.3,exp:6,work:40},
   graffiti:{n:"Lambda graffiti",code:"C15-07",sev:2,diff:1.2,threat:0,exp:8,work:45},
+  cpthreat:{n:"Threat against a CP family",code:"C15-14",sev:2,diff:1.5,threat:.4,exp:6,work:40},
   mental:{n:"Disturbance by mentally unfit",code:"10-103m",sev:2,diff:1,threat:.3,exp:4,work:30,medical:true},
   assembly:{n:"Unsanctioned assembly",code:"C15-04",sev:2,diff:3,threat:.5,exp:3,work:30},
   riot:    {n:"Civil disturbance",code:"AC",sev:4,diff:6,threat:2,exp:0,work:60,noWarn:true},
@@ -730,6 +740,7 @@ function chronicDay(c){
 function socialSupport(c){
   let sum = 0;
   for(const r of c.rel || []){ const x = byCid(r.cid); if(!x || !x.alive || x.gone) continue; sum += (r.t === "friend" ? .5 : 1)*(x.det ? .3 : x.dx && x.dx.depression ? .5 : 1); }
+  if(c.cp && G.ties){ const u = unitOf(c); if(u) for(const [k,t] of Object.entries(G.ties)){ const ids = k.split("-").map(Number); if(!ids.includes(u.id)) continue; const o = G.units.find(x => x.id === (ids[0] === u.id ? ids[1] : ids[0])); if(o && o.alive && !o.gone) sum += t.partner && t.a > 0 ? .8 : t.a > 60 ? .6 : t.a > 30 ? .3 : t.a < -40 ? -.2 : 0; } }
   return clamp(sum, 0, 3);
 }
 function psychDx(c, E, T){
@@ -996,7 +1007,7 @@ function bar(label, v, inv=false){
   return `<div class="bar"><span>${esc(label)}</span><span class="meter"><s style="width:${clamp(v,0,100)}%;background:${col}"></s></span><b class="mono">${Math.round(v)}</b></div>`;
 }
 function upgradeSave(d){
-  if(d.v >= 4) return d;
+  if(d.v >= 5) return d;
   if(d.v < 2){
   d.citizens.forEach(c => { if(!c.org){ const inj = c.injury || 0; initBody(c); if(c.w0) c.lean0 = c.lean / clamp(c.w/c.w0, .7, 1.2); if(inj) injure(c, inj, "stunstick"); c.emo.pain = 0; c.health = calcHealth(c); } });
   buildRelations(d.citizens.filter(c => c.alive && !c.gone), false);
@@ -1013,6 +1024,12 @@ function upgradeSave(d){
     d.shift = d.shift || "6h"; d.apps = d.apps || []; d.resArms = d.resArms || 0;
     d.units.forEach(u => { if(!u.pid && u.alive && !u.gone) makeOfficer(u); });
     G = prev; d.v = 4;
+  }
+  if(d.v < 5){
+    const prev = G; G = d;
+    d.policy.cpFam = d.policy.cpFam ?? true;
+    if(!d.squads) formSquads();
+    G = prev; d.v = 5;
   }
   return d;
 }
@@ -1042,8 +1059,8 @@ function genCit(o={}){
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:4, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
-    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
+  G = {v:5, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
     today:null, deaths:[], over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
@@ -1064,6 +1081,7 @@ function newGame(diff){
   ];
   G.shift = "6h"; G.apps = []; G.resArms = 0;
   G.units.forEach(u => makeOfficer(u));
+  formSquads();
   G.hist = []; computeStability(); snapshot();
   logLine("OVERWATCH", "Term of service begins. Dispatch authority transferred to this terminal.", "ow");
   pinned = {until:G.t+180, x:"Attention: Overwatch Dispatch City 15 is now active. Sociostability is your responsibility."};
@@ -1118,6 +1136,7 @@ function hurt(u, d, why){
   if(u.hp <= 0){
     u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4;
     say(`Lost biosignal for protection team unit ${u.des}. Remaining units contain. ${why}`, true);
+    squadLoss(u);
     if(pp && pp.alive) kill(pp, `Killed in action: ${why.replace(/\.$/, "").toLowerCase()}`);
   } else if(u.hp < 35 && (!u.task || u.task.k !== "recover")){
     logLine(u.des, `Injured (${Math.round(u.hp)}%). Withdrawing to Nexus for HELIX treatment.`, "x");
@@ -1160,6 +1179,9 @@ function successP(i, units, posture){
   let power = units.reduce((s,u) => s + strength(u), 0);
   if(T.medical) power *= 1 + Math.max(0, ...units.map(u => (u.div === "HELIX" ? 1 : 0) + ((u.skills || {}).medicine || 0)/120));
   if(units.length >= 2) power *= 1 + Math.max(0, ...units.map(u => (u.skills || {}).leadership || 0))/400;
+  const bySq = {}; units.forEach(u => { if(u.squad) bySq[u.squad] = (bySq[u.squad] || 0) + 1; });
+  for(const [sid, n] of Object.entries(bySq)) if(n >= 2){ const sq = (G.squads || []).find(x => x.id === +sid); if(sq) power *= 1 + sq.cohesion/500*Math.min(1, n/3); }
+  for(let a = 0; a < units.length; a++) for(let b = a + 1; b < units.length; b++){ const t = peekTie(units[a], units[b]); if(t && t.a < -40) power *= .92; else if(t && t.partner) power *= 1.04; }
   const pm = {warn:.8, detain:1, pacify:1.3, lethal:1.6, medical:1, clear:1.3}[posture] || 1;
   const diff = i.type === "riot" ? i.diff + i.cids.length*.25 : i.diff;
   return {p: clamp(power*pm/diff*.85, .08, .97), power: power*pm, diff};
@@ -1192,7 +1214,7 @@ function kill(c, cause, home=false){
   G.today.deaths++; G.today.causes[cause] = (G.today.causes[cause]||0) + 1;
   G.deaths.unshift({cid:c.cid, name:c.name, t:G.t, cause, block:c.block});
   notifyRel(c, "death");
-  if(c.cp){ const u = unitOf(c); if(u && u.alive){ u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4; say(`Lost biosignal for protection team unit ${u.des}. ${cause}.`, true); } home = false; }
+  if(c.cp){ const u = unitOf(c); if(u && u.alive){ u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4; say(`Lost biosignal for protection team unit ${u.des}. ${cause}.`, true); squadLoss(u); } home = false; }
   blockFx(c.block, 1, 2);
   if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && i.cid === c.cid && i.type !== "body") closeInc(i); }
   if(home) addInc("body", {cid:c.cid, block:c.block, sec:"S3", note:`Residents of Block ${c.block} report #${c.cid} unresponsive. Cause pending.`});
@@ -1259,6 +1281,12 @@ function resolveInc(i){
       msg = `#${i.cid} stabilised and transported to the CMU.`; break;
     case "body":
       msg = `Remains of #${i.cid} removed from Block ${i.block}.`; break;
+    case "cpthreat": {
+      const culprit = i.hidden.map(byCid).find(x => x && x.alive && !x.det);
+      if(culprit && chance(.5)){ reveal(culprit); applyPosture(culprit, P, "C15-14", i); msg = `Threat against CP family resolved: #${culprit.cid} ${culprit.name} identified.`; }
+      else msg = "CP family's door cleaned and a unit posted outside overnight. No suspect identified.";
+      if(tgt){ tgt.fear = clamp(tgt.fear - 10, 0, 100); cpRelatives(tgt).forEach(o => { o.loyalty = clamp(o.loyalty + 3, -100, 100); }); }
+      break; }
     case "mental":
       if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; if(tgt.dx && tgt.dx.psychosis) tgt.dx.psychosis.days = Math.min(tgt.dx.psychosis.days, 1); if(tgt.mh) hist(tgt, "Taken to the CMU during a psychotic episode and sedated."); }
       msg = `#${i.cid} restrained and taken to the CMU psychiatric ward.`; break;
@@ -1295,6 +1323,9 @@ function expireInc(i){
     case "body": seedDisease(i.block); blockFx(i.block, 0, 2); break;
     case "ambush": break;
     case "mental": if(i.block) blockFx(i.block, 3, 1); break;
+    case "cpthreat": if(c && c.alive){ injure(c, rnd(15,35), "crowd"); journal(c, "They came at night because of the mask my family member wears. Nobody on the stairwell opened their door.", true);
+      cpRelatives(c).forEach(o => { const ou = unitOf(o); o.fear = clamp(o.fear + 10, 0, 100); o.loyalty = clamp(o.loyalty + 6, -100, 100); o.emo.grief = clamp(o.emo.grief + 10, 0, 100); journal(o, `They beat ${c.name.split(" ")[0]} because of my mask. Next time I won't be asking questions.`, true);
+        if(ou && chance(.12)){ ou.prevDuty = ou.prevDuty || ou.duty; ou.duty = "rest"; unitRec(ou, "Absent without leave: went to protect their family.", -3, 1); logLine(ou.des, `${ou.des} left post without leave to protect their family.`, "x"); } }); } break;
     case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
     case "xenian": { const v = free().filter(x => x.job === "canal"); const vic = v.length ? pick(v) : null;
       if(vic){ if(chance(.35)) kill(vic, "Xenian attack (headcrab)"); else { injure(vic, 45, "headcrab"); vic.notes.push({t:G.t, x:"Injured by a headcrab in the canals."}); } } break; }
@@ -1345,7 +1376,7 @@ function tasks(){
     else if(!u.task){ const home = inRest(u) ? "S1" : u.post; if(u.loc !== home) moveUnit(u, home); }
   }
   for(const i of [...G.inc]) if(i.workEnd && G.t >= i.workEnd) resolveInc(i);
-  for(const p of [...G.pending]) if(G.t >= p.at){ G.pending = G.pending.filter(x => x !== p); G.units.push(p.unit); if(!p.unit.pid) makeOfficer(p.unit); logLine(p.unit.des, "Arrived by train at the Trainstation. Reporting for duty.", "u"); dirty = true; }
+  for(const p of [...G.pending]) if(G.t >= p.at){ G.pending = G.pending.filter(x => x !== p); G.units.push(p.unit); if(!p.unit.pid) makeOfficer(p.unit); if(!p.unit.squad) joinSquad(p.unit); else { const sq = squadOf(p.unit); if(sq){ sq.keep = false; sq.reelect = true; electLeader(sq); } } logLine(p.unit.des, "Arrived by train at the Trainstation. Reporting for duty.", "u"); dirty = true; }
   G.units.forEach(u => { if(u.alive && u.rank === "OTA" && u.leave && G.t >= u.leave && !u.task){ u.alive = false; u.gone = true; const op = person(u); if(op) op.gone = true; logLine(u.des, "OTA squad recalled to the Nexus.", "u"); } });
 }
 function hourly(){
@@ -1408,6 +1439,8 @@ function generate(hr){
     say(`Attention ground units: anti-citizen reported in this community. Code: LOCK, CAUTERIZE, STABILIZE.`, true);
   }});
   if(night){ const esc = G.paFx.relocate > G.t ? .5 : 1; F.forEach(c => { if(!c.inc && (c.resent > 72 || c.revealed) && chance(.003*esc)) addInc("escape",{cid:c.cid, sec:"S5", block:c.block, note:`Biometric scanner flagged #${c.cid} near the canal grate.`}); }); }
+  if(R.length){ const fam = F.filter(c => !c.inc && isCPFam(c)); if(fam.length && chance(R.length*.001*Math.min(3, fam.length)*(G.policy.cpFam ? 1.5 : 1))){ const c = pick(fam), off = cpRelatives(c)[0], ou = unitOf(off);
+    addInc("cpthreat", {cid:c.cid, sec:"S3", block:c.block, hidden:[pick(R).cid], note:`"COLLABORATOR" painted on the door of #${c.cid} ${c.name}, family of ${ou ? ou.des : "a Civil Protection unit"}. Neighbours say the resistance means it.`}); } }
   if(chance(.005)) addInc("xenian",{sec:"S5", note:"Canal workers report headcrabs near pump house 2."});
 }
 function distribute(){
@@ -1421,7 +1454,8 @@ function distribute(){
   const order = [...F].sort((a,b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || Math.random() - .5);
   let served = 0, kcal = 0;
   for(const c of order){
-    const k = P.kcal * (P.tier[c.status] ?? 1) / n * (broke ? .5 : 1);
+    const tierM = P.cpFam && isCPFam(c) ? Math.max(P.tier[c.status] ?? 1, P.tier.LOYALIST ?? 1.25) : (P.tier[c.status] ?? 1);
+    const k = P.kcal * tierM / n * (broke ? .5 : 1);
     if(served >= cap || k <= 0){ c.missed++; G.today.missed++; continue; }
     c.ate += k; c.ateR = (c.ateR || 0) + k; c.drank += .5; kcal += k; served++;
   }
@@ -1537,7 +1571,7 @@ function daily(){
     else if(c.res && !c.revealed && c.resent < 22 && chance(.1)) c.res = false;
   });
   // informants
-  officerDaily(A); recruitDaily();
+  officerDaily(A); unitSocialDaily(); recruitDaily();
   living().forEach(c => { if(!c.det) dailyThought(c); });
   free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost*(.5 + c.traits.conformity))){
     const t = free().filter(x => x.res && !x.revealed && (x.block === c.block || chance(.3)));
@@ -1649,7 +1683,7 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 
 /* ---------------- persistence ---------------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
-function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 4) return upgradeSave(d); } }catch(e){} return null; }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 5) return upgradeSave(d); } }catch(e){} return null; }
 
 /* =====================================================================
    UI
@@ -1835,8 +1869,10 @@ function drawDispatch(){
       <div class="f"><span class="lbl">Posture</span><div class="post">${(pos.includes("medical") || pos.includes("clear") ? pos : ["warn","detain","pacify","lethal"]).map(k => {
         const ok = pos.includes(k), why = k === "lethal" && !AL[G.alert].lethal ? "Needs Judgment Waiver" : !ok ? "Not applicable" : POSTURES[k].d;
         return `<label><input type="radio" name="pst" value="${k}" ${DSEL.posture===k?"checked":""} ${ok?"":"disabled"}><b>${POSTURES[k].n}</b><span>${esc(why)}</span></label>`; }).join("")}</div></div>
-      <div class="f"><span class="lbl">Units (${chosen.length} selected)</span><div class="ulist">${avail.map(({u,eta,ok}) =>
-        `<label class="${ok?"":"busy"}"><input type="checkbox" data-u="${u.id}" ${DSEL.units.has(u.id)?"checked":""} ${ok?"":"disabled"}><span><span class="mono" style="color:var(--accent)">${esc(u.des)}</span><br><span class="dim" style="font-size:11.5px">${esc(unitState(u))} · HP ${Math.round(u.hp)}</span></span><span class="mono dim">${ok?fmtDur(eta):"busy"}</span></label>`).join("")}</div></div>
+      <div class="f"><span class="lbl">Units (${chosen.length} selected)</span>
+        <div class="row" style="gap:4px">${(G.squads || []).map(sq => [sq, avail.filter(a => a.ok && a.u.squad === sq.id)]).filter(([sq,a]) => a.length).map(([sq,a]) => `<button class="btn sm" data-sqsel="${sq.id}" title="Cohesion ${Math.round(sq.cohesion)}">${esc(sq.call)} · ${a.length}</button>`).join("")}</div>
+        <div class="ulist">${avail.map(({u,eta,ok}) =>
+        `<label class="${ok?"":"busy"}"><input type="checkbox" data-u="${u.id}" ${DSEL.units.has(u.id)?"checked":""} ${ok?"":"disabled"}><span><span class="mono" style="color:var(--accent)">${esc(u.des)}</span>${squadOf(u) ? ` <span class="chip" style="font-size:10.5px">${esc(squadOf(u).call)}</span>` : ""}<br><span class="dim" style="font-size:11.5px">${esc(unitState(u))} · HP ${Math.round(u.hp)}</span></span><span class="mono dim">${ok?fmtDur(eta):"busy"}</span></label>`).join("")}</div></div>
       <div class="estimate"><span class="lbl">Force ${n1(est.power)} vs required ${n1(est.diff)}</span><b class="mono ${est.p>=.75?"ok":est.p>=.45?"warn":"crit"}">${Math.round(est.p*100)}% success</b>
         <div class="meter" style="grid-column:1/-1"><s style="width:${est.p*100}%;background:${est.p>=.75?"var(--ok)":est.p>=.45?"var(--warn)":"var(--crit)"}"></s></div>
         ${i.threat>=1?`<span class="crit" style="grid-column:1/-1;font-size:12.5px">Hostile: units can be injured or killed. Send more force than required.</span>`:""}</div>
@@ -1844,6 +1880,7 @@ function drawDispatch(){
     </div>`;
   $$("[name=pst]", box).forEach(r => r.onchange = () => { DSEL.posture = r.value; drawDispatch(); });
   $$("[data-u]", box).forEach(cb => cb.onchange = () => { const id = +cb.dataset.u; cb.checked ? DSEL.units.add(id) : DSEL.units.delete(id); drawDispatch(); });
+  $$("[data-sqsel]", box).forEach(b => b.onclick = () => { avail.filter(a => a.ok && a.u.squad === +b.dataset.sqsel).forEach(a => DSEL.units.add(a.u.id)); drawDispatch(); });
   $("#d-clear").onclick = () => { DSEL.units.clear(); drawDispatch(); };
   $("#d-go").onclick = () => { dispatch(i, chosen, DSEL.posture); DSEL.units.clear(); toast(`${chosen.length} unit(s) dispatched.`); drawDispatch(); drawQueue(); drawOps(); drawMap(); };
   const cl = $("[data-cit]", box); if(cl) cl.onclick = () => { CSEL = cl.dataset.cit; };
@@ -1965,6 +2002,7 @@ function vRations(full){
             <p class="dim" style="font-size:12px">Cold homes raise energy needs, weaken immunity and spread respiratory infection. Thin and elderly citizens develop hypothermia.</p></div>
           <div class="f"><span class="lbl">Additives</span>
             <label class="chk"><input type="checkbox" id="supp" ${P.supp?"checked":""}> <span>Micronutrient supplement in ration bars <span class="dim">(3 cr per citizen per day)</span></span></label>
+            <label class="chk"><input type="checkbox" id="cpfam" ${P.cpFam?"checked":""}> <span>CP family privileges <span class="dim">(relatives of serving units get Loyalist rations; neighbours resent them and the resistance targets them)</span></span></label>
             <label class="chk"><input type="checkbox" id="add" ${P.add?"checked":""}> <span>Pacification additive in the water supply <span class="dim">(1 cr per citizen per day: resentment growth halved, productivity −15%)</span></span></label></div>
           <div class="f"><span class="lbl">Ration tier by civil status</span><div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">${tiers}</div>
             <p class="dim" style="font-size:12px">Loyalists are served first. When ration workers are short, the lowest tiers go without.</p></div>
@@ -1982,7 +2020,7 @@ function vRations(full){
       P.kcal = +$("#kcal").value; P.times = $("[name=times]:checked").value.split(",").map(Number);
       const w = $("[name=water]:checked").value;
       if(w !== P.water){ P.water = w; logLine("DISPATCH", `Tap water policy: ${w}.`); }
-      P.supp = $("#supp").checked; P.add = $("#add").checked;
+      P.supp = $("#supp").checked; P.add = $("#add").checked; P.cpFam = $("#cpfam").checked;
       P.form = $("#form").value; const ht = $("[name=heat]:checked").value; if(ht !== P.heat){ P.heat = ht; updateWeather(true); logLine("DISPATCH", `Block heating set to ${HEAT[ht].n.toLowerCase()}.`); }
       STATUSES.forEach(s => P.tier[s] = +$("#t-"+s).value);
       drawProj(); save();
@@ -2325,7 +2363,7 @@ function vUnits(full){
   $("#view").innerHTML = `
     <div class="vhead"><div><h2>Civil Protection</h2><p>Every unit is a person under the mask, with a body, a mind, a family and a career. Select a unit to open their service file. Rested, conditioned, well-trained units are stronger in the field.</p></div>
       <div class="row"><label class="lbl" for="shift">Shift system</label><select class="inp" id="shift" style="width:auto">${[["6h","Rotation · 6 h rest"],["8h","Rotation · 8 h rest"],["double","Double shifts · no rest"]].map(([k,l]) => `<option value="${k}"${(G.shift || "6h") === k ? " selected" : ""}>${l}</option>`).join("")}</select>
-        <button class="btn" id="req" title="Arrives by train in 6 hours">Request CP unit · 350 cr</button><button class="btn bad" id="ota" ${G.alert === "AJ" ? "" : "disabled"} title="Autonomous judgment only">Request OTA squad · 1,200 cr</button></div></div>
+        <button class="btn" id="req" title="Arrives by train in 6 hours">Request CP unit · 350 cr</button><button class="btn bad" id="ota" ${G.alert === "AJ" ? "" : "disabled"} title="Autonomous judgment only. Four transhuman soldiers for 48 hours.">Request OTA squad · 1,200 cr</button></div></div>
     <div class="row" style="margin-bottom:12px">
       <div class="${esc_ < need ? "warnbox" : "okbox"}" style="flex:1;min-width:240px">Ration escorts on post: ${esc_} of ${need} needed.${G.pending.length ? ` ${G.pending.length} unit(s) on the incoming train.` : ""}</div>
       <div class="${tired ? "warnbox" : "okbox"}" style="flex:1;min-width:240px">${active.length} active units · ${resting_} resting now · ${tired} exhausted${G.resArms ? ` · ${G.resArms} defector(s) armed with CP weapons` : ""}</div>
@@ -2339,16 +2377,21 @@ function vUnits(full){
       </tbody></table></div>
       <div class="panel" id="uprof"></div>
     </div>
+    ${commandHtml()}
     <div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Applications to join Civil Protection</span><span class="mono dim">${napps} pending</span></div>${appsHtml()}</div>`;
   $("#shift").onchange = e => { G.shift = e.target.value; logLine("NEXUS", `Shift system: ${e.target.selectedOptions[0].textContent}.`); vUnits(true); };
   $$("tr[data-uid]").forEach(tr => { const go = () => { USEL = +tr.dataset.uid; $$("tr[data-uid]").forEach(x => x.classList.toggle("sel", x === tr)); drawUnitProfile(); if(innerWidth <= 1150) $("#uprof").scrollIntoView({behavior:"smooth", block:"start"}); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
   $$("[data-app]").forEach(b => b.onclick = () => { const [k, cid] = b.dataset.app.split(":"); appAction(k, cid); });
+  $$("#view > .panel [data-usel]").forEach(b => b.onclick = () => { USEL = +b.dataset.usel; $$("tr[data-uid]").forEach(x => x.classList.toggle("sel", +x.dataset.uid === USEL)); drawUnitProfile(); $("#uprof").scrollIntoView({behavior:"smooth", block:"start"}); });
+  $$("[data-sqpost]").forEach(sel => sel.onchange = () => { if(!sel.value) return; const sq = (G.squads || []).find(x => x.id === +sel.dataset.sqpost); sqMembers(sq).forEach(u => { u.post = sel.value; if(!u.task && !inRest(u)) moveUnit(u, u.post); }); logLine("DISPATCH", `Squad ${sq.call} posted to ${SECT[sel.value].n}.`); vUnits(true); });
+  $$("[data-sqduty]").forEach(sel => sel.onchange = () => { if(!sel.value) return; const sq = (G.squads || []).find(x => x.id === +sel.dataset.sqduty); sqMembers(sq).forEach(u => { u.duty = sel.value; if(u.duty === "ration"){ u.post = "S2"; u.restStart = 21; } }); logLine("DISPATCH", `Squad ${sq.call} duty: ${sel.selectedOptions[0].textContent}.`); vUnits(true); });
   $("#req").onclick = () => { if(G.credits < 350){ toast("Not enough credits.", true); return; } G.credits -= 350;
     const rank = pick(["RCT","i5","i5","i4"]); G.pending.push({at:G.t+360, unit:{id:G.seq++, des:`C15.UNION.${rank}-${rnd(1000,9999)}`, div:"UNION", rank, post:"S2", loc:"S2", duty:"patrol", task:null, hp:100, alive:true}});
     logLine("DISPATCH", "Requested one Civil Protection unit. Arrival in 6 hours."); vUnits(true); };
   $("#ota").onclick = () => { if(G.credits < 1200){ toast("Not enough credits.", true); return; } G.credits -= 1200;
-    G.pending.push({at:G.t+180, unit:{id:G.seq++, des:`OTA.ECHO-${rnd(10,99)}`, div:"OTA", rank:"OTA", post:"S3", loc:"S2", duty:"patrol", task:null, hp:100, alive:true, leave:G.t+180+48*60}});
-    say("Overwatch Transhuman Arm squad deployed to City 15. Arrival in 3 hours. Deployment: 48 hours.", true); vUnits(true); };
+    const osq = {id:G.seq++, call:`ECHO-${rnd(10,99)}`, leader:null, cohesion:100, formed:G.t, losses:0, ota:true, keep:true}; (G.squads = G.squads || []).push(osq);
+    ["SOLDIER","SOLDIER","SHOTGUNNER","ELITE"].forEach((role, k) => G.pending.push({at:G.t+180, unit:{id:G.seq++, des:`OTA.${osq.call}.${role}-${k + 1}`, num:String(k + 1), div:"OTA", rank:"OTA", post:"S3", loc:"S2", duty:"patrol", task:null, hp:100, alive:true, leave:G.t+180+48*60, squad:osq.id, merit:role === "ELITE" ? 400 : 300}}));
+    say(`Overwatch Transhuman Arm squad ${osq.call} deployed to City 15: four soldiers. Arrival in 3 hours. Deployment: 48 hours. OTA follow Overwatch protocol, not Civil Protection postures.`, true); vUnits(true); };
   drawUnitProfile();
 }
 
@@ -2833,7 +2876,7 @@ const rankIx = r => RANKS.indexOf(r);
 const desOf = u => u.rank === "OTA" ? u.des : `C15.${u.div}.${u.rank}-${u.num}`;
 function unitRec(u, x, merit=0, demerit=0){
   u.record = u.record || []; u.record.push({t:G.t, x}); if(u.record.length > 40) u.record.shift();
-  if(merit) u.merit = Math.max(0, (u.merit || 0) + merit);
+  if(merit){ u.merit = Math.max(0, (u.merit || 0) + merit); u.meritDay = (u.meritDay || 0) + merit; }
   if(demerit) u.demerits = (u.demerits || 0) + demerit;
 }
 function augLevel(u){
@@ -2869,7 +2912,7 @@ function makeOfficer(u, c){
   if(ota){ ["dampener","reflex","grafts","suppressor","lungs","memory"].forEach(give); c.name = "[Identity erased]"; c.rel = []; c.journal = []; c.traits.courage = .95; c.traits.conformity = .98; c.loyalty = 100; c.resent = 0; c.org.muscle = 100; }
   else if(fresh){ if(ri >= 3) give("dampener"); if(ri >= 6) give("reflex"); if(ri >= 7){ give("grafts"); give("suppressor"); } }
   u.restStart = u.duty === "ration" ? 21 : [23, 2, 13, 16][u.id % 4];
-  if(fresh && !ota && chance(.45)){ const kinC = pick(living()); if(kinC){ const d = Math.abs(kinC.age - c.age); if(d >= 18) linkRel(c, kinC, kinC.age > c.age ? kin(kinC,"father","mother") : kin(kinC,"son","daughter"), kinC.age > c.age ? kin(c,"son","daughter") : kin(c,"father","mother")); else linkRel(c, kinC, kin(kinC,"brother","sister"), kin(c,"brother","sister")); } }
+  if(fresh && !ota){ for(let fk = 0, fn = chance(.3) ? 0 : rnd(1,3); fk < fn; fk++){ const kinC = pick(living().filter(x => !(c.rel || []).some(r => r.cid === x.cid))); if(!kinC) break; if(Math.abs(kinC.age - c.age) <= 12 && fk === 0 && chance(.5)){ linkRel(c, kinC, "partner"); continue; } const d = Math.abs(kinC.age - c.age); if(d >= 18) linkRel(c, kinC, kinC.age > c.age ? kin(kinC,"father","mother") : kin(kinC,"son","daughter"), kinC.age > c.age ? kin(c,"son","daughter") : kin(c,"father","mother")); else linkRel(c, kinC, kin(kinC,"brother","sister"), kin(c,"brother","sister")); } }
   if(!u.record.length) unitRec(u, fresh ? `Service file opened. ${c.origin}.` : `Enlisted from Block ${c.oldBlock}.`);
   return c;
 }
@@ -2952,13 +2995,15 @@ function audit(u){
   const found = [];
   if(u.corrupt && chance(.7 + (jury ? .15 : 0))){ found.push("accepting black-market bribes"); u.corruptFound = true; unitRec(u, "Internal investigation: accepting black-market bribes.", 0, 2); }
   if(p && p.res && chance(.6 + (jury ? .15 : 0))){ found.push("passing information to the resistance"); u.infilFound = true; unitRec(u, "Internal investigation: evidence of contact with the resistance.", 0, 3); }
+  if(u.divert && !u.divertFound && chance(.6)){ found.push("diverting CP rations to family"); u.divertFound = true; unitRec(u, `Internal investigation: diverted CP rations to family ${u.divert} times.`, 0, 1); }
   if(!found.length) unitRec(u, "Internal investigation: no wrongdoing found.");
   if(p){ p.fear = clamp(p.fear + 10, 0, 100); p.resent = clamp(p.resent + (found.length ? 5 : 8), 0, 100); }
   toast(found.length ? `${u.des}: ${found.join(" and ")}.` : `${u.des}: no wrongdoing found.`, !!found.length); dirty = true;
 }
 function dischargeUnit(u, arrest=false){
-  const p = person(u);
+  const p = person(u), oldSq = squadOf(u);
   G.units = G.units.filter(x => x !== u);
+  if(oldSq){ oldSq.reelect = oldSq.leader === u.id; electLeader(oldSq); pairPartners(oldSq); }
   if(p && p.alive && u.rank !== "OTA"){
     p.cp = null; p.job = "none"; p.block = p.oldBlock || pick(BLOCKS); p.apt = `Unit ${rnd(1,4)}${pad(rnd(1,20))}`; p.status = arrest ? "ANTI-CITIZEN" : "CITIZEN";
     p.loyalty = clamp(p.loyalty - 20, -100, 100); p.resent = clamp(p.resent + 15, 0, 100);
@@ -2973,15 +3018,21 @@ function dischargeUnit(u, arrest=false){
 function defect(u, p){
   u.alive = false; u.gone = true; u.task = null; u.defected = true; unitRec(u, "Defected to the resistance.");
   if(p){ p.cp = null; p.gone = true; p.res = true; p.cause = "Defected to the resistance"; hist(p, "Disabled biosignal implant and defected with weapons."); notifyRel(p, "escaped"); }
-  G.resArms = (G.resArms || 0) + 1; G.conf -= 5;
+  G.resArms = (G.resArms || 0) + 1; G.conf -= 5; squadLoss(u, true);
   say(`Biosignal for unit ${u.des} has been disabled. Suspected defection with weapons.`, true);
 }
 function unitsAfter(units, i, P){
   const T = IT[i.type], tgt = i.cid ? byCid(i.cid) : null;
   const innocent = tgt ? !tgt.res : (i.type === "riot" || i.type === "assembly");
+  for(let a = 0; a < units.length; a++) for(let b = a + 1; b < units.length; b++) if(units[a].rank !== "OTA" && units[b].rank !== "OTA"){ const t = tie(units[a], units[b]); t.a = clamp(t.a + 2 + (i.threat > 1 ? 4 : 0), -100, 100); }
+  if(units.some(u => u.rank === "OTA") && tgt && tgt.alive && !tgt.cp && P !== "lethal" && !T.medical && chance(.35)){
+    kill(tgt, `Killed by Overwatch soldiers during ${T.n.toLowerCase()}`); if(tgt.block) blockFx(tgt.block, 12, 8);
+    logLine("OVERWATCH", `OTA protocol: #${tgt.cid} neutralised despite the ${POSTURES[P].n.toLowerCase()} order.`, "x");
+    units.forEach(u => { const q = person(u); if(u.rank !== "OTA" && q && q.traits) u.moral = clamp((u.moral || 0) + 5*q.traits.empathy, 0, 100); });
+  }
   for(const u of units){
     const p = person(u); u.stats = u.stats || {};
-    u.stats.resolved = (u.stats.resolved || 0) + 1; u.merit = (u.merit || 0) + 2 + T.sev*1.5;
+    u.stats.resolved = (u.stats.resolved || 0) + 1; u.merit = (u.merit || 0) + 2 + T.sev*1.5; u.meritDay = (u.meritDay || 0) + 2 + T.sev*1.5;
     if(P === "lethal") u.stats.lethal = (u.stats.lethal || 0) + 1;
     if(!p || !p.traits || hasAug(u,"memory")) continue;
     const blunt = (1 - (u.cond || 0)/200)*(hasAug(u,"suppressor") ? .4 : 1);
@@ -3057,6 +3108,7 @@ function officerDaily(A){
     if(!u.alive || u.gone) continue; const p = person(u); if(!p || !p.alive || !p.nut) continue;
     const need = tdee(p);
     p.ate = 2600 + (u.rank === "OTA" ? 700 : 0) + (hasAug(u,"grafts") ? 300 : 0); p.ateR = p.ate; p.drank = waterNeed(p) + 1;
+    familyDaily(u, p);
     const prev = p.i3; p.lastAte = p.ate; p.i3 = (p.i3*2 + p.ate)/3; refeedCheck(p, prev, need);
     updateBody(p, p.ate, need);
     p.hyd = Math.max(0, p.hyd - 1); p.lastDrank = p.drank;
@@ -3128,7 +3180,7 @@ function recruitCitizen(c){
   const u = {id:G.seq++, div:"UNION", rank:"RCT", num:String(rnd(1000,9999)), post:"S1", loc:"S1", duty:"standby", task:null, hp:100, alive:true};
   u.des = desOf(u); G.units.push(u);
   const oldBlock = c.block;
-  makeOfficer(u, c);
+  makeOfficer(u, c); joinSquad(u);
   c.notes.push({t:G.t, x:`Accepted into Civil Protection as ${u.des}.`}); hist(c, `Enlisted in Civil Protection (${u.des}). Biosignal implant fitted.`);
   journal(c, "They fitted the biosignal implant today. It itches under the skin. Everyone in the block will know by tonight.", true);
   notifyRel(c, "recruited"); blockFx(oldBlock, 2, 1);
@@ -3157,6 +3209,7 @@ const hbarH = v => `<span class="hb"><s style="width:${clamp(v,0,100)}%;backgrou
 function personTab(c, tab){ const saved = CTAB; CTAB = tab; const h = dossierTab(c); CTAB = saved; return h; }
 function unitTab(u, p){
   if(UTAB === "body" || UTAB === "mind" || UTAB === "social") return p && p.nut ? personTab(p, UTAB) : `<p class="dim">No medical telemetry.</p>`;
+  if(UTAB === "squad") return squadTab(u, p);
   if(UTAB === "career"){
     const pc = promoCheck(u);
     return `
@@ -3214,7 +3267,7 @@ function drawUnitProfile(){
   const u = G.units.find(x => x.id === USEL);
   if(!u){ box.innerHTML = `<div class="panel-h"><span class="lbl">Service file</span></div><div class="empty">Select a unit to open their service file: the person under the mask, their body and mind, career and augmentation.</div>`; return; }
   const p = person(u), m = p && p.emo ? mood(p) : ["—","dim"];
-  const tabs = [["service","Service"],["career","Career"],["augs","Augmentation"],["body","Body"],["mind","Mind"],["social","Social"]];
+  const tabs = [["service","Service"],["squad","Squad & ties"],["career","Career"],["augs","Augmentation"],["body","Body"],["mind","Mind"],["social","Social"]];
   box.innerHTML = `
     <div class="panel-h"><span class="lbl">Service file</span><span class="pill">${esc(RANK_N[u.rank] || u.rank)}</span></div>
     <div class="panel-b">
@@ -3241,10 +3294,16 @@ function drawUnitProfile(){
     else if(a === "field") promote(u, true);
     else if(a === "demote") demote(u, $("#demr", box).value);
     else if(a === "audit") audit(u);
+    else if(a === "lead"){ const sq = squadOf(u); if(sq){ const old = G.units.find(x => x.id === sq.leader); sq.leader = u.id; sq.cohesion = Math.max(0, sq.cohesion - 6);
+      sqMembers(sq).forEach(o => { if(o !== u && rankIx(o.rank) > rankIx(u.rank)){ tie(o, u).a -= 12; const q = person(o); if(q) q.resent = clamp(q.resent + 6, 0, 100); } });
+      unitRec(u, `Appointed leader of squad ${sq.call} by Dispatch.`); if(old) unitRec(old, `Relieved of command of squad ${sq.call}.`); logLine("NEXUS", `${u.des} appointed leader of ${sq.call}.`, "u"); } }
     else if(a === "arrest" || a === "discharge"){ openModal(a === "arrest" ? `Arrest ${u.des}` : `Discharge ${u.des}`, `<div class="warnbox">${a === "arrest" ? "The unit is stripped of rank and placed in the holding cells as an anti-citizen." : "The unit returns to the residential blocks as a citizen. Their neighbours remember the mask."}</div><div class="sheet-f"><button class="btn" id="dc-c">Cancel</button><button class="btn bad" id="dc-g">${a === "arrest" ? "Arrest" : "Discharge"}</button></div>`, () => { $("#dc-c").onclick = closeModal; $("#dc-g").onclick = () => { dischargeUnit(u, a === "arrest"); closeModal(); re(); }; }); return; }
     re();
   });
   $$("[data-goto]", box).forEach(b => b.onclick = () => { const x = byCid(b.dataset.goto); if(x && x.cp){ USEL = x.cp; drawUnitProfile(); } else if(x){ CSEL = x.cid; location.hash = "#citizens"; } });
+  $$("[data-usel]", box).forEach(b => b.onclick = () => { USEL = +b.dataset.usel; drawUnitProfile(); });
+  $$("[data-cit]", box).forEach(b => b.onclick = () => { CSEL = b.dataset.cit; location.hash = "#citizens"; });
+  const usq = $("#usq", box); if(usq) usq.onchange = () => { transferSquad(u, usq.value); re(); };
 }
 function appsHtml(){
   const apps = (G.apps || []).filter(a => a.status === "pending");
@@ -3264,6 +3323,184 @@ function appAction(kind, cid){
   if(kind === "accept"){ if(recruitCitizen(c)) a.status = "accepted"; }
   if(kind === "reject"){ a.status = "rejected"; c.loyalty = clamp(c.loyalty - 4, -100, 100); c.resent = clamp(c.resent + 3, 0, 100); journal(c, "Civil Protection turned me down. I don't know if I'm relieved or ashamed.", true); }
   vUnits(true);
+}
+
+
+/* =====================================================================
+   SQUADS, TIES, CHAIN OF COMMAND AND FAMILIES
+   Units serve in squads with patrol partners. Every pair of units has an
+   affinity that drifts with personality fit, shared danger, competition
+   for promotion and misconduct. Leaders write reports coloured by those
+   ties; corruption flows down from corrupt leaders; squads that despise
+   their leader refuse to deploy. Officers' relatives live in the blocks.
+   ===================================================================== */
+const CALLSIGNS = ["UNION","DEFENDER","HERO","JURY","KING","LINE","PATROL","QUICK","ROLLER","STICK","TAP","VICTOR","XRAY","YELLOW"];
+const squadOf = u => u && u.squad ? (G.squads || []).find(x => x.id === u.squad) : null;
+const sqMembers = sq => G.units.filter(u => u.squad === sq.id && u.alive && !u.gone);
+const tieKey = (a, b) => a < b ? `${a}-${b}` : `${b}-${a}`;
+function tie(a, b){ G.ties = G.ties || {}; const k = tieKey(a.id, b.id); return G.ties[k] || (G.ties[k] = {a:0, since:G.t}); }
+const peekTie = (a, b) => G.ties ? G.ties[tieKey(a.id, b.id)] : null;
+function tieLabel(t, u, o){
+  if(t.mentor) return t.mentor === u.id ? ["Protégé","ok"] : ["Mentor","ok"];
+  if(t.partner) return [t.a < -20 ? "Partner (strained)" : "Patrol partner", t.a < -20 ? "warn" : "ok"];
+  return t.a >= 60 ? ["Close friend","ok"] : t.a >= 25 ? ["Friend","ok"] : t.a <= -50 ? ["Enemy","crit"] : t.a <= -20 ? ["Rival","warn"] : ["Colleague","dim"];
+}
+function nextCall(){ const used = new Set((G.squads || []).map(x => x.call)); for(let n = 1; n < 9; n++) for(const c of CALLSIGNS){ const k = `${c}-${n}`; if(!used.has(k)) return k; } return `SQUAD-${G.seq}`; }
+const leaderQ = L => { if(!L) return .3; if(!person(L)) return .5; return clamp(((L.skills || {}).leadership || 0)/100*.4 + psychScore(L)/100*.3 + loyaltyScore(L)/100*.2 + (1 - (L.moral || 0)/100)*.1, 0, 1); };
+function electLeader(sq){
+  const m = sqMembers(sq); if(!m.length){ sq.leader = null; return; }
+  if(m.some(u => u.id === sq.leader) && !sq.reelect) return;
+  sq.reelect = false;
+  const best = [...m].sort((a,b) => rankIx(b.rank) - rankIx(a.rank) || (b.merit || 0) - (a.merit || 0))[0];
+  if(sq.leader !== best.id){ if(sq.leader) sq.cohesion = Math.max(0, sq.cohesion - 10); sq.leader = best.id; unitRec(best, `Took command of squad ${sq.call}.`); }
+}
+function pairPartners(sq){
+  const m = sqMembers(sq).filter(u => u.rank !== "OTA");
+  for(const a of m) for(const b of m) if(a.id < b.id){ const t = peekTie(a, b); if(t) t.partner = false; }
+  const pool = shuffle(m.filter(u => u.id !== sq.leader));
+  for(let k = 0; k + 1 < pool.length; k += 2){ const t = tie(pool[k], pool[k+1]); t.partner = true; t.a = clamp(t.a + 20, -100, 100); }
+}
+function newSquad(call, members, pair=true){
+  G.squads = G.squads || [];
+  const sq = {id:G.seq++, call:call || nextCall(), leader:null, cohesion:45, formed:G.t, losses:0};
+  G.squads.push(sq); members.forEach(u => { u.squad = sq.id; }); electLeader(sq); if(pair) pairPartners(sq);
+  return sq;
+}
+function joinSquad(u){
+  const cand = (G.squads || []).filter(sq => !sq.ota && !/^KING/.test(sq.call) && sqMembers(sq).length < 6).sort((a,b) => sqMembers(a).length - sqMembers(b).length)[0];
+  if(cand){ u.squad = cand.id; electLeader(cand); pairPartners(cand); unitRec(u, `Assigned to squad ${cand.call}.`); }
+  else { const sq = newSquad(null, [u]); unitRec(u, `Assigned to new squad ${sq.call}.`); }
+}
+function transferSquad(u, sid){
+  const old = squadOf(u);
+  for(const [k,t] of Object.entries(G.ties || {})){ const ids = k.split("-").map(Number); if(ids.includes(u.id)) t.partner = false; }
+  if(sid === "new"){ u.squad = null; const sq = newSquad(null, [u]); unitRec(u, `Formed new squad ${sq.call}.`); }
+  else { u.squad = +sid; const sq = squadOf(u); if(sq){ sq.cohesion = Math.max(0, sq.cohesion - 5); electLeader(sq); pairPartners(sq); unitRec(u, `Transferred to squad ${sq.call}.`); } }
+  if(old){ old.reelect = old.leader === u.id; electLeader(old); pairPartners(old); old.cohesion = Math.max(0, old.cohesion - 6); }
+}
+function formSquads(){
+  G.squads = []; G.ties = {};
+  const U = G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA");
+  const groups = {command:[], S2:[], S3:[], field:[]};
+  U.forEach(u => groups[u.post === "S1" ? "command" : u.post === "S2" ? "S2" : u.post === "S3" ? "S3" : "field"].push(u));
+  const calls = {command:"KING-1", S2:"DEFENDER-1", S3:"UNION-1", field:"XRAY-1"};
+  for(const [k, m] of Object.entries(groups)){ if(!m.length) continue; while(m.length > 6) newSquad(null, m.splice(0, 4), false); newSquad(calls[k], m, false); }
+  for(let i = 0; i < U.length; i++) for(let j = i + 1; j < U.length; j++){ const t = tie(U[i], U[j]); t.a = clamp(U[i].squad === U[j].squad ? gauss(15, 20) : gauss(0, 12), -100, 100); t.since = G.t - rnd(10, 400)*1440; }
+  G.squads.forEach(pairPartners);
+}
+function squadLoss(u, betrayal=false){
+  const sq = squadOf(u); if(sq){ sq.cohesion = clamp(sq.cohesion - (betrayal ? 15 : 12), 0, 100); sq.losses = (sq.losses || 0) + 1; }
+  const nm = person(u) && !hasAug(u,"memory") ? person(u).name.split(" ")[0] : u.des;
+  G.units.forEach(o => {
+    if(o === u || !o.alive || o.gone) return; const t = peekTie(o, u), q = person(o); if(!q || !q.emo || hasAug(o,"memory")) return;
+    const close = t ? (t.partner ? 1.6 : t.a > 60 ? 1.3 : t.a > 25 ? .8 : o.squad === u.squad ? .5 : 0) : 0; if(!close) return;
+    if(betrayal){ q.emo.despair = clamp(q.emo.despair + 8*close, 0, 100); q.loyalty = clamp(q.loyalty - 3*close, -100, 100); journal(q, `${nm} turned their back on us and went over to the resistance. I keep thinking about what they said on our last patrol.`, true); return; }
+    q.emo.grief = clamp(q.emo.grief + 30*close, 0, 100); q.trauma = clamp((q.trauma || 0) + 10*close, 0, 100); q.lastLoss = nm;
+    journal(q, t && t.partner ? `${nm} was my partner. I heard the biosignal flatline over the radio.` : `We lost ${nm} today. Nobody in the squad spoke at mess.`, true);
+  });
+  if(sq && sq.leader === u.id){ sq.reelect = true; }
+}
+function isCPFam(c){ return !c.cp && (c.rel || []).some(r => { if(r.t === "friend") return false; const x = byCid(r.cid); if(!x || !x.cp) return false; const u = unitOf(x); return u && u.alive && !u.gone && !hasAug(u,"memory"); }); }
+const cpRelatives = c => (c.rel || []).filter(r => r.t !== "friend").map(r => byCid(r.cid)).filter(x => x && x.cp && unitOf(x) && unitOf(x).alive);
+function unitSocialDaily(){
+  const U = G.units.filter(u => u.alive && !u.gone && person(u) && person(u).traits && !hasAug(u,"memory"));
+  for(let i = 0; i < U.length; i++) for(let j = i + 1; j < U.length; j++){
+    const a = U[i], b = U[j], pa = person(a), pb = person(b), t = tie(a, b), same = a.squad && a.squad === b.squad, sq = same ? squadOf(a) : null;
+    const compat = 1 - Math.abs(pa.traits.temper - pb.traits.temper) - Math.abs(pa.traits.conformity - pb.traits.conformity)*.6 - Math.abs(pa.age - pb.age)/60;
+    let d = same ? (compat - .3)*1.6 + (sq.cohesion - 50)/80 + (t.partner ? 1 : 0) : -t.a*.02;
+    const na = RANKS[rankIx(a.rank) + 1];
+    if(same && a.rank === b.rank && PROMO[na] && PROMO[na].cap) d -= 1.2;
+    if((pa.dx && pa.dx.burnout) || (pb.dx && pb.dx.burnout)) d -= .4;
+    if((a.corrupt && !b.corrupt && pb.traits.conformity > .6) || (b.corrupt && !a.corrupt && pa.traits.conformity > .6)) d -= .8;
+    t.a = clamp(t.a + d + gauss(0, .6), -100, 100);
+    const [hi, lo] = rankIx(a.rank) >= rankIx(b.rank) ? [a, b] : [b, a];
+    if(same && !t.mentor && rankIx(hi.rank) - rankIx(lo.rank) >= 3 && t.a > 30 && (hi.skills.leadership || 0) > 40){ t.mentor = hi.id; unitRec(lo, `${hi.des} has taken them under their wing.`); }
+    if(t.mentor === hi.id) for(const k of ["combat","restraint","perception"]) lo.skills[k] = clamp((lo.skills[k] || 0) + .25 + (hi.skills.leadership || 0)/400, 0, 100);
+    if(t.mentor && t.a < 10) t.mentor = null;
+    if(t.a < -45 && chance(.05*(pa.traits.temper + pb.traits.temper))){
+      if(chance(.5)){ injure(pa, rnd(5,12), "interrogation"); injure(pb, rnd(5,12), "interrogation"); unitRec(a, `Fight in the barracks with ${b.des}.`, -3, 1); unitRec(b, `Fight in the barracks with ${a.des}.`, -3, 1); if(sq) sq.cohesion = clamp(sq.cohesion - 8, 0, 100); logLine("NEXUS", `${a.des} and ${b.des} fought in the barracks.`, "x"); }
+      else { const [acc, tg] = chance(.5) ? [a, b] : [b, a]; unitRec(tg, `Reported by ${acc.des} for misconduct (unverified).`, -3, 1); t.a -= 8; logLine("NEXUS", `${acc.des} filed a misconduct report against ${tg.des}.`, "x"); }
+    }
+  }
+  const ota = G.units.some(u => u.alive && !u.gone && u.rank === "OTA");
+  if(ota) U.forEach(u => { const q = person(u); if(q.traits.conformity > .6) q.fear = clamp(q.fear - 3, 0, 100); else { q.resent = clamp(q.resent + 2, 0, 100); if(chance(.15)) journal(q, "The Overwatch soldiers walk through our sector like we're furniture. They don't even look at the masks.", true); } });
+  for(const sq of G.squads || []){
+    const m = sqMembers(sq); if(!m.length) continue;
+    if(sq.ota){ sq.cohesion = 100; electLeader(sq); continue; }
+    electLeader(sq);
+    const L = G.units.find(u => u.id === sq.leader), lq = leaderQ(L);
+    const pairs = []; for(let i = 0; i < m.length; i++) for(let j = i + 1; j < m.length; j++) pairs.push(tie(m[i], m[j]).a);
+    const avgA = pairs.length ? pairs.reduce((x,y) => x + y, 0)/pairs.length : 20;
+    const toL = m.filter(u => u !== L).map(u => tie(u, L).a), avgL = toL.length ? toL.reduce((x,y) => x + y, 0)/toL.length : 30;
+    sq.cohesion = clamp(sq.cohesion + (lq - .5)*5 + avgA/40 + avgL/60 - 1, 0, 100); sq.lq = lq; sq.avgA = avgA; sq.avgL = avgL;
+    m.forEach(u => {
+      if(u === L || !chance(.15)) return;
+      const tl = tie(u, L), score = (u.meritDay || 0)/3 + tl.a/25 + gauss(0, 1.2);
+      const txt = score > 2.5 ? "Exemplary conduct. Recommended for advancement." : score > .5 ? "Reliable. Follows orders." : score > -1.5 ? "Adequate. Needs supervision." : "Unreliable. Attitude problems.";
+      unitRec(u, `Squad leader report (${L.des}): ${txt}`, Math.round(clamp(score, -3, 3)));
+      u.lastReport = {by:L.id, txt, a:Math.round(tl.a), t:G.t};
+    });
+    if(L && L.corrupt) m.forEach(u => { const q = person(u); if(!u.corrupt && q && q.loyalty < 40 && chance(.03)){ u.corrupt = true; } });
+    if(L && sq.cohesion < 15 && avgL < -30 && m.length >= 3 && chance(.3)){
+      m.forEach(u => { if(u !== L){ unitRec(u, `Refused to deploy under ${L.des}.`, -4, 1); u.prevDuty = u.prevDuty || u.duty; u.duty = "rest"; } });
+      unitRec(L, "Squad refused to deploy under their command.", -6, 1);
+      say(`Civil Protection squad ${sq.call} has refused orders under ${L.des}. Replace the leader or break up the squad.`, true);
+    }
+  }
+  G.units.forEach(u => { u.meritDay = 0; });
+  G.squads = (G.squads || []).filter(sq => sqMembers(sq).length || (sq.keep && G.pending.some(pp => pp.unit.squad === sq.id)));
+  // families of serving officers
+  for(const c of free()){
+    const off = cpRelatives(c); if(!off.length) continue;
+    if(G.policy.cpFam){ c.loyalty = clamp(c.loyalty + .8, -100, 100); blockFx(c.block, 0, .25); }
+    c.fear = clamp(c.fear + .8, 0, 100);
+  }
+}
+function familyDaily(u, p){
+  const fam = (p.rel || []).filter(r => r.t !== "friend").map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && !x.cp && x.emo);
+  for(const x of fam){
+    if(x.sick || x.health < 40 || x.det){ p.fear = clamp(p.fear + 2, 0, 100); p.emo.despair = clamp(p.emo.despair + 2, 0, 100); }
+    if((x.revealed || x.resent > 70) && !hasAug(u,"memory")){ p.resent = clamp(p.resent + 1, 0, 100); if(!p.res && p.loyalty < 15 && chance(.004)){ p.res = true; hist(p, "Began passing information to the resistance through a relative."); } }
+  }
+  const hungry = fam.filter(x => x.emo.hunger > 55 && !x.det);
+  if(hungry.length && p.traits.empathy > .45 && chance(.35*p.traits.empathy)){
+    const give = 500; p.ate -= give; p.ateR -= give; hungry.forEach(x => { x.ateO = (x.ateO || 0) + give/hungry.length; });
+    u.divert = (u.divert || 0) + 1;
+    if(u.divert === 1 || chance(.2)) journal(p, `I gave half my ration to ${hungry[0].name.split(" ")[0]}. If the squad leader finds out, I'm finished.`, true);
+  }
+}
+function commandHtml(){
+  const sqs = (G.squads || []).filter(sq => sqMembers(sq).length);
+  const dvl = G.units.find(u => u.alive && !u.gone && u.rank === "DvL");
+  const postOpts = Object.keys(SECT).map(k => `<option value="${k}">${k} ${SECT[k].s}</option>`).join("");
+  return `<div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Chain of command</span><span class="dim" style="font-size:12px">${dvl ? `Division Leader ${esc(dvl.des)}` : "No Division Leader: squads report directly to Dispatch"}</span></div>
+    <div class="panel-b"><div class="sqgrid">${sqs.map(sq => { const L = G.units.find(u => u.id === sq.leader), m = sqMembers(sq);
+      return `<div class="sq${sq.ota ? " ota" : ""}"><div class="row between"><b class="mono">${esc(sq.call)}</b><span class="mono dim" style="font-size:12px">${m.length} unit${m.length === 1 ? "" : "s"}${sq.losses ? ` · ${sq.losses} lost` : ""}</span></div>
+        <div class="dim" style="font-size:12px">Leader ${L ? `<button class="linkb" data-usel="${L.id}">${esc(L.des)}</button>` : "none"}${sq.ota ? " · Overwatch command" : ` · command quality ${Math.round((sq.lq ?? leaderQ(L))*100)}`}</div>
+        <div class="bars">${bar("Cohesion", sq.cohesion)}${sq.ota ? "" : bar("Trust in leader", clamp(50 + (sq.avgL ?? 20)/2, 0, 100))}</div>
+        <div class="row" style="gap:4px">${m.map(u => `<button class="chip sqm${u.id === sq.leader ? " ld" : ""}" data-usel="${u.id}" title="${esc(u.des)} · ${esc(unitState(u))}">${esc(u.rank)} ${esc(person(u) && !hasAug(u,"memory") ? person(u).name.split(" ")[1] : u.des.split("-").pop())}</button>`).join("")}</div>
+        ${sq.ota ? "" : `<div class="row" style="gap:6px"><select class="inp sm" data-sqpost="${sq.id}" aria-label="Squad post"><option value="">Post all…</option>${postOpts}</select><select class="inp sm" data-sqduty="${sq.id}" aria-label="Squad duty"><option value="">Duty all…</option><option value="patrol">Patrol</option><option value="ration">Ration escort</option><option value="standby">Standby</option><option value="rest">Off duty</option></select></div>`}
+      </div>`; }).join("")}</div></div></div>`;
+}
+function squadTab(u, p){
+  const sq = squadOf(u), L = sq && G.units.find(x => x.id === sq.leader);
+  const ties = Object.entries(G.ties || {}).map(([k,t]) => { const [a,b] = k.split("-").map(Number); if(a !== u.id && b !== u.id) return null; const o = G.units.find(x => x.id === (a === u.id ? b : a)); return o && (!o.gone || o.defected) ? {o, t} : null; })
+    .filter(Boolean).filter(x => Math.abs(x.t.a) > 12 || x.t.partner || x.t.mentor).sort((x,y) => y.t.a - x.t.a);
+  const partner = ties.find(x => x.t.partner);
+  const fam = p ? (p.rel || []).filter(r => r.t !== "friend").map(r => ({r, x:byCid(r.cid)})).filter(o => o.x && !o.x.cp) : [];
+  const lr = u.lastReport;
+  return `
+    <div class="kv">
+      <div><span class="lbl">Squad</span><b class="mono">${sq ? esc(sq.call) : "Unassigned"}</b></div>
+      <div><span class="lbl">Squad leader</span><b class="mono">${L ? (L === u ? "This unit" : esc(L.des)) : "—"}</b></div>
+      <div><span class="lbl">Cohesion</span><b class="mono">${sq ? Math.round(sq.cohesion) : "—"}</b></div>
+      <div><span class="lbl">Patrol partner</span><b class="mono">${partner ? esc(partner.o.des) : "None"}</b></div>
+    </div>
+    ${u.alive && u.rank !== "OTA" ? `<div class="row"><label class="lbl" for="usq">Squad</label><select class="inp" id="usq" style="width:auto">${(G.squads || []).filter(x => !x.ota && sqMembers(x).length).map(x => `<option value="${x.id}"${x.id === u.squad ? " selected" : ""}>${esc(x.call)} (${sqMembers(x).length})</option>`).join("")}<option value="new">Form a new squad</option></select>${sq && sq.leader !== u.id ? `<button class="btn sm" data-uact="lead">Make squad leader</button>` : ""}</div>` : ""}
+    ${lr ? `<div><span class="lbl">Latest squad leader report</span><p class="quote" style="margin-top:6px"><small>${fmtT(lr.t)} · ${esc((G.units.find(x => x.id === lr.by) || {}).des || "")}</small>“${esc(lr.txt)}”</p><p class="dim" style="font-size:12px">Leader's affinity toward this unit: <b class="mono ${lr.a > 40 ? "ok" : lr.a < -20 ? "crit" : ""}">${lr.a > 0 ? "+" : ""}${lr.a}</b>. Reports from a friend or a rival are rarely impartial.</p></div>` : ""}
+    <div><span class="lbl">Relationships with other units</span>${ties.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${ties.map(({o,t}) => { const lb = tieLabel(t, u, o); return `<tr><td><button class="linkb" data-usel="${o.id}">${esc(o.des)}</button><div class="dim" style="font-size:11.5px">${esc(person(o) && !hasAug(o,"memory") ? person(o).name : "")}${o.alive ? "" : o.defected ? " · defected" : " · deceased"}</div></td><td class="${lb[1]}">${lb[0]}</td><td style="width:110px"><span class="meter" style="display:block"><s style="width:${(t.a + 100)/2}%;background:${t.a >= 25 ? "var(--ok)" : t.a <= -20 ? "var(--crit)" : "var(--accent)"}"></s></span></td><td class="num">${t.a > 0 ? "+" : ""}${Math.round(t.a)}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="dim" style="font-size:13px;margin-top:6px">No strong ties yet.</p>`}</div>
+    <div><span class="lbl">Family in City 15</span>${fam.length ? `<div style="display:grid;gap:6px;margin-top:6px">${fam.map(({r,x}) => { const st = relStatus(x); return `<button class="rel" data-cit="${esc(x.cid)}"><span><b>${esc(x.name)}</b> <span class="dim">· ${esc(r.t)} · Block ${esc(x.block)}</span><br><span class="dim" style="font-size:12px">Hunger ${Math.round(x.emo ? x.emo.hunger : 0)} · health ${Math.round(x.health)}${G.policy.cpFam ? " · CP family rations" : ""}</span></span><span class="${st[1]}" style="font-size:12.5px">${st[0]}</span></button>`; }).join("")}</div>
+      ${u.divertFound ? `<p class="warn" style="font-size:12.5px;margin-top:6px">Investigation found this unit diverting CP rations to family (${u.divert} times).</p>` : ""}` : `<p class="dim" style="font-size:13px;margin-top:6px">No family in the city${hasAug(u,"memory") ? ": memory replaced" : ""}.</p>`}</div>`;
 }
 
 /* ---------------- CELLS ---------------- */
@@ -3377,6 +3614,12 @@ function vManual(full){
       <li>Moral injury grows when units use force on innocent people, carry out executions, interrogate coercively, or see Civil Protection harm their own family. It feeds despair, erodes loyalty, and can lead to refused orders, refusal to execute, and defection with weapons, which strengthens resistance ambushes. Low-loyalty units can turn corrupt and feed the black market. Exhausted or hot-tempered units sometimes use excessive force.</li>
       <li>Augmentation is rank-gated: pain dampener (grade 3), reflex accelerator (grade 1), muscle grafts and emotional suppression (Officer). Each has surgical risk, side effects and maintenance needs; without medical supplies the body rejects implants. Overwatch soldiers are transhuman: memory replaced, filtration organs, full augmentation.</li>
       <li>Citizens apply to join, often loyalists or the hungry. Applications show physical, psychological, cognitive and declared loyalty scores and a family background. A background check reveals true loyalty and may expose resistance members trying to infiltrate. Infiltrators who get in raise ambush rates and eventually defect. An internal investigation can expose corrupt units and infiltrators already serving.</li></ul>
+    <h3>Squads, ties and command</h3><ul>
+      <li>Units serve in squads under a leader, with patrol partners. Dispatching several units from one squad adds up to 20% force with high cohesion; partners add 4%; bitter rivals sent together lose 8%. The dispatch panel can select a whole squad at once.</li>
+      <li>Every pair of units has an affinity from −100 to +100. It grows with personality fit, partnership, cohesion and danger faced together, and falls with competition for the same limited promotion, burnout, and an honest unit working beside a corrupt one. Friends and partners give social support; deaths hit them hardest. Enemies fight in the barracks or file misconduct reports against each other. Senior units with leadership mentor juniors they like, raising their skills.</li>
+      <li>Leader quality comes from leadership skill, psychological state, loyalty and moral injury. Good leaders build cohesion; members' trust in the leader matters too. Leaders write performance reports that move merit, and those reports are coloured by the leader's affinity for each member. A corrupt leader corrupts low-loyalty members. A squad with collapsed cohesion that despises its leader refuses to deploy until you replace the leader or break the squad up. Appointing a junior over senior members breeds resentment.</li>
+      <li>OTA arrive as a four-soldier squad under Overwatch command. They kill targets regardless of the posture you set about a third of the time, which leaves Civil Protection units on the scene with moral injury. Conformist units find their presence reassuring; others resent being displaced.</li>
+      <li>Most officers have family in the blocks. With CP family privileges on, relatives get Loyalist rations, their neighbours resent them, and the resistance paints COLLABORATOR on their doors. Unanswered, those threats become beatings, which harden the officer's loyalty and sometimes send them home without leave. Empathetic officers secretly give part of their own ration to hungry relatives; worried officers lose sleep when family are sick or detained; officers whose families turn against the Combine drift with them, and some begin passing information through a relative.</li></ul>
     <h3>Interrogation</h3><ul>
       <li>Open a detainee in the Interrogation room from Holding cells. Every action spends game time and acts on the subject's real body and mind: pain, wounds, fear, anger, sleep, thirst, hunger and organ function.</li>
       <li>Answers depend on what the subject actually knows and on their state. Will to resist comes from courage, conviction and anger; rapport from loyalty and kindness; clarity falls with exhaustion, pain, brain damage and drugs; suggestibility rises with exhaustion, fragility and drugs.</li>
