@@ -438,6 +438,8 @@ const IT = {
   riot:    {n:"Civil disturbance",code:"AC",sev:4,diff:6,threat:2,exp:0,work:60,noWarn:true},
   collapse:{n:"Citizen collapsed",code:"MED",sev:2,diff:1,threat:0,exp:3,work:30,medical:true},
   trauma:{n:"Major trauma: limb severed",code:"MED-1",sev:3,diff:1,threat:0,exp:2,work:20,medical:true},
+  labour:{n:"Citizen in labour",code:"MED-L",sev:2,diff:1,threat:0,exp:4,work:20,medical:true},
+  obstetric:{n:"Obstetric emergency",code:"MED-O",sev:3,diff:1,threat:0,exp:2,work:25,medical:true},
   body:    {n:"Deceased citizen in residence",code:"MED",sev:1,diff:1,threat:0,exp:12,work:30,medical:true},
   sabotage:{n:"Sabotage at Factory 3",code:"51b",sev:3,diff:2.5,threat:1,exp:4,work:60},
   ambush:  {n:"11-99 Unit under attack",code:"243",sev:4,diff:4,threat:3,exp:2,work:30,noWarn:true},
@@ -485,10 +487,11 @@ function tdee(c){
   let e = bmr(c) * act; const b = bmi(c);
   if(b < 18.5) e *= 1 - Math.min(.15, (18.5-b)*.05);   // adaptive thermogenesis
   if(c.cp){ const u = unitOf(c); if(u && hasAug(u, "grafts")) e *= 1.12; }
-  if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }   // cold thermogenesis
+  if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }
+  if(c.rp && G && G.infants) e += reproKcal(c);   // cold thermogenesis
   return e;
 }
-const waterNeed = c => 2.2 + (!c.det && JOBS[c.job].act >= 1.6 ? .6 : 0);
+const waterNeed = c => 2.2 + (!c.det && JOBS[c.job].act >= 1.6 ? .6 : 0) + (c.rp ? (c.rp.preg ? .3 : 0) + (c.rp.lact ? .7*clamp(c.rp.lact.supply || 0, 0, 1) : 0) : 0);
 /* ---------------- anatomy, physiology and psyche ---------------- */
 const PARTS = {head:{n:"Head",w:.25}, torso:{n:"Torso",w:.3}, larm:{n:"Left arm",w:.1}, rarm:{n:"Right arm",w:.1}, lleg:{n:"Left leg",w:.125}, rleg:{n:"Right leg",w:.125}};
 const ORGANS = {
@@ -559,7 +562,9 @@ const INJ = {
   amputation:{n:"Traumatic amputation", heal:40, dmg:90, bleed:1.5, infR:1.2, pain:70, parts:["larm","rarm","lleg","rleg"]},
   envenom:{n:"Neurotoxin envenomation", heal:5, dmg:40, bleed:0, infR:0, pain:75},
   pressure:{n:"Pressure ulcer", heal:30, dmg:30, bleed:0, infR:1.6, pain:22, parts:["torso","lleg","rleg"]},
-  stump:{n:"Amputation stump", heal:28, dmg:55, bleed:.1, infR:.9, pain:45, parts:["larm","rarm","lleg","rleg"]}
+  stump:{n:"Amputation stump", heal:28, dmg:55, bleed:.1, infR:.9, pain:45, parts:["larm","rarm","lleg","rleg"]},
+  pph:{n:"Obstetric haemorrhage", heal:6, dmg:45, bleed:2, infR:0, pain:20, parts:["torso"]},
+  puerperal:{n:"Birth wound", heal:40, dmg:22, bleed:0, infR:1.3, pain:18, parts:["torso"]}
 };
 const SITES = {head:["scalp","forehead","jaw","nose","temple","cheekbone"], torso:["ribs","abdomen","lower back","chest","shoulder","pelvis"],
   larm:["left forearm","left wrist","left hand","left fingers","left elbow","left upper arm"], rarm:["right forearm","right wrist","right hand","right fingers","right elbow","right upper arm"],
@@ -616,6 +621,7 @@ const DISAB = {
   amp_lowerleg:{n:"Leg amputated below the knee", work:.2, mob:.8, pain:12, lvl:2, limb:"leg"},
   amp_leg:{n:"Leg amputated above the knee", work:.28, mob:.95, pain:15, lvl:3, limb:"leg"},
   phantom:{n:"Phantom limb pain", work:.05, pain:16},
+  fistula:{n:"Obstetric fistula (incontinence)", work:.2, pain:6},
   blind_eye:{n:"Blind in one eye", work:.1, cog:.05, acc:1.5},
   paraplegia:{n:"Paralysed below the waist", work:.55, mob:1, pain:15},
   cognitive:{n:"Cognitive impairment after brain injury", work:.25, cog:.25},
@@ -650,7 +656,7 @@ const AIDS = {
 const aidOn = (c, k, part) => (c.aids || []).find(a => a.k === k && a.wear < 1 && (!part || !a.part || a.part === part));
 const floorOf = c => +(((c.apt || "").match(/\d/) || ["1"])[0]);
 const upright = c => c.mob !== "housebound" && c.mob !== "bedbound";
-const cared = c => !!c.cp || !!(c.carer && byCid(c.carer) && byCid(c.carer).alive) || (G.policy.homecare && G.t - (c.hvT ?? -1e9) < 1500);
+const cared = c => !!c.cp || (c.prio || 0) > G.t || !!(c.carer && byCid(c.carer) && byCid(c.carer).alive) || (G.policy.homecare && G.t - (c.hvT ?? -1e9) < 1500);
 function loseLimb(c, part, lvl, cause){
   const lb = limbOf(part); if(!lb || !c.parts) return false; lvl = clamp(lvl, 0, 3);
   const cur = lostLvl(c, part); if(lvl <= cur) return false;
@@ -832,7 +838,7 @@ function addDisab(c, k, part, cause){
   c.disab.push({k, part, t:G.t, cause});
   hist(c, `Permanent disability: ${DISAB[k].n.toLowerCase()} (${cause}).`);
   if(c.emo){ c.emo.despair = clamp(c.emo.despair + 15, 0, 100); c.emo.hope = clamp(c.emo.hope - 10, 0, 100); }
-  journal(c, ({limp:"The leg healed crooked. I walk like an old man now and the foreman has noticed.", grip:"I can't close my hand properly any more. I drop things.", amp_fingers:"I keep reaching for things with fingers I don't have.", amp_hand:"They took the hand. I don't know how I'll work.", amp_foot:"I learned to stand again today. The crutch is a pipe from Factory 3.", amp_toes:"They cut the black toes away. I walk carefully now.", amp_forearm:"The arm ends below the elbow now. I still try to scratch the hand.", amp_arm:"There's nothing below my shoulder but a bandage. I can't button my coat.", amp_lowerleg:"They took the leg below the knee. The stump throbs with my heartbeat.", amp_leg:"They took the whole leg. The bed is lopsided without it.", phantom:"The limb that isn't there itches and burns. There's nothing to scratch.", blind_eye:"Half the world is dark on one side. I keep walking into door frames.", paraplegia:"I can't feel my legs. My neighbours carry me to the window so I can see the street.", cognitive:"I lose words in the middle of sentences. People finish them for me now.", pcs:"Headaches every day since the blow to the head. Light hurts.", contracture:"The burn scar pulls my arm tight. I can't straighten it.", nerve:"The arm burns like it's on fire, but there's nothing there.", chronicpain:"The pain never leaves. I've stopped telling anyone about it.", instab:"The joint gives way without warning.", lungscar:"I can't catch my breath on the stairs any more."})[k] || "Something in me won't heal.", true);
+  journal(c, ({limp:"The leg healed crooked. I walk like an old man now and the foreman has noticed.", grip:"I can't close my hand properly any more. I drop things.", amp_fingers:"I keep reaching for things with fingers I don't have.", amp_hand:"They took the hand. I don't know how I'll work.", amp_foot:"I learned to stand again today. The crutch is a pipe from Factory 3.", amp_toes:"They cut the black toes away. I walk carefully now.", amp_forearm:"The arm ends below the elbow now. I still try to scratch the hand.", amp_arm:"There's nothing below my shoulder but a bandage. I can't button my coat.", amp_lowerleg:"They took the leg below the knee. The stump throbs with my heartbeat.", amp_leg:"They took the whole leg. The bed is lopsided without it.", fistula:"I leak all the time now. I wash my clothes at night so the neighbours won't smell it.", phantom:"The limb that isn't there itches and burns. There's nothing to scratch.", blind_eye:"Half the world is dark on one side. I keep walking into door frames.", paraplegia:"I can't feel my legs. My neighbours carry me to the window so I can see the street.", cognitive:"I lose words in the middle of sentences. People finish them for me now.", pcs:"Headaches every day since the blow to the head. Light hurts.", contracture:"The burn scar pulls my arm tight. I can't straighten it.", nerve:"The arm burns like it's on fire, but there's nothing there.", chronicpain:"The pain never leaves. I've stopped telling anyone about it.", instab:"The joint gives way without warning.", lungscar:"I can't catch my breath on the stairs any more."})[k] || "Something in me won't heal.", true);
   if(c.cp){ const u = unitOf(c); if(u){ unitRec(u, `Permanent disability: ${DISAB[k].n.toLowerCase()}.`); if(["paraplegia","amp_hand","amp_foot","amp_forearm","amp_arm","amp_lowerleg","amp_leg","cognitive"].includes(k)){ unitRec(u, "Declared medically unfit for field duty by HELIX."); u.prevDuty = null; u.duty = "rest"; } } }
 }
 function addInjury(c, k, part, sev, cause, cat, siteOv){
@@ -864,6 +870,7 @@ function addInjury(c, k, part, sev, cause, cat, siteOv){
   if(k === "eye" && sev > .5) addDisab(c, "blind_eye", "head", cause);
   if(k === "spinal" && sev > .6) addDisab(c, "paraplegia", "torso", cause);
   c.inj.push(i);
+  if(c.rp) reproTrauma(c, i);
   if(c.inj.length > 30) c.inj = c.inj.filter(x => x.heal < 1).concat(c.inj.filter(x => x.heal >= 1).slice(-6));
   hist(c, `${injName(i)}: ${cause}.`);
   if(i.mangled) hist(c, `${i.site}: limb not salvageable.`);
@@ -899,6 +906,7 @@ function injure(c, amt, kind="stunstick", cause, cat){
 }
 function firstAid(c, level){
   for(const i of activeInj(c)){
+    if(i.k === "pph" && i.bleed && !i.tx.surg){ i.tx.mass = true; i.bleed *= level >= 2 ? .3 : .55; continue; }
     if(i.k === "amputation" && i.bleed && !i.tx.surg){ if(!i.tq || i.tq === "belt"){ i.tq = true; i.tqT = i.tqT || G.t; hist(c, "Tourniquet applied by Civil Protection."); } i.bleed *= level >= 2 ? .08 : .15; continue; }
     if(i.k !== "internal" && i.bleed) i.bleed = level >= 2 ? 0 : i.bleed*.4;
     if(level >= 2){ if(INJ[i.k].infR) i.tx.clean = true; if(i.k === "fracture" || i.k === "dislocation") i.tx.splint = true; }
@@ -987,7 +995,7 @@ function bleedHourly(){
       } else if(byst && !i.byst && i.k !== "internal"){ i.byst = true; i.bleed *= .55; }
       b += i.bleed; if(!worst || i.bleed > worst.bleed) worst = i;
       const clot = (nv(c,"vitc") < 20 ? .04 : .12)*(i.k === "internal" ? .1 : 1)*(c.org.blood < 50 ? .6 : 1);
-      i.bleed = Math.max(i.k === "internal" ? .25*i.sev : i.k === "amputation" && !i.tq && i.lvl >= 2 ? (i.lvl === 3 ? 2.2 : 1.2) : 0, i.bleed - clot);
+      i.bleed = Math.max(i.k === "internal" ? .25*i.sev : i.k === "amputation" && !i.tq && i.lvl >= 2 ? (i.lvl === 3 ? 2.2 : 1.2) : i.k === "pph" && !i.tx.surg && !i.tx.mass ? .45*i.sev : 0, i.bleed - clot);
       if(i.tq && i.k === "amputation" && !i.tx.surg && !i.tqIsch && G.t - i.tqT > 360 && i.lvl < 3){ i.tqIsch = true; i.lvl++; i.site = `${side(i.part)} ${AMP_SITE[limbOf(i.part)][i.lvl]}`; loseLimb(c, i.part, i.lvl, "tourniquet left on too long"); hist(c, "The tourniquet stayed on for six hours without surgery. The tissue below it died; the limb is lost higher up."); }
     }
     if(!b){ c.bloodVol = Math.min(100, (c.bloodVol ?? 100) + .06*(nv(c,"iron") < 30 ? .5 : 1)); continue; }
@@ -1003,7 +1011,7 @@ function injuryNeeds(c){
     const I = INJ[i.k];
     if(i.gang && !i.tx.amp) out.push({i, proc:"amputate", urg:95});
     if(i.mangled && !i.gang && !i.tx.amp) out.push({i, proc:"amputate", urg:92});
-    if(!i.tx.surg && (i.k === "internal" || i.k === "pneumothorax" || (i.k === "tbi" && i.sev > .55) || (i.k === "gsw" && (i.part === "torso" || i.sev > .5)) || (i.k === "fracture" && i.open) || (i.k === "amputation") || (i.k === "crush" && i.sev > .6) || (i.k === "burn" && i.sev > .66) || (i.k === "stab" && i.sev > .5))) out.push({i, proc:"surg", urg:i.k === "internal" ? 120 : i.k === "pneumothorax" ? 110 : 100});
+    if(!i.tx.surg && (i.k === "internal" || i.k === "pneumothorax" || (i.k === "tbi" && i.sev > .55) || (i.k === "gsw" && (i.part === "torso" || i.sev > .5)) || (i.k === "fracture" && i.open) || (i.k === "amputation") || (i.k === "pph" && i.bleed > .3) || (i.k === "crush" && i.sev > .6) || (i.k === "burn" && i.sev > .66) || (i.k === "stab" && i.sev > .5))) out.push({i, proc:"surg", urg:i.k === "internal" ? 120 : i.k === "pneumothorax" ? 110 : 100});
     if(i.bleed > .25 && i.k !== "internal" && !i.tx.close && !i.tx.surg) out.push({i, proc:"close", urg:90});
     if(i.inf > .1 && i.tx.abxDay !== day) out.push({i, proc:"abx", urg:60 + i.inf*40});
     if((i.k === "fracture" || i.k === "dislocation") && !i.tx.splint && !i.tx.surg) out.push({i, proc:"splint", urg:50 + i.sev*20});
@@ -1020,7 +1028,7 @@ function applyProc(c, n){
   if(n.proc === "clean") i.tx.clean = true;
   else if(n.proc === "close"){ i.tx.close = true; i.tx.clean = true; i.bleed = 0; }
   else if(n.proc === "splint") i.tx.splint = true;
-  else if(n.proc === "surg"){ i.tx.surg = true; i.tx.clean = true; i.bleed = 0; if(i.k === "internal" || i.k === "pneumothorax") i.heal = Math.max(i.heal, .3); }
+  else if(n.proc === "surg"){ i.tx.surg = true; i.tx.clean = true; i.bleed = 0; if(i.k === "pph" && i.sev > .72 && c.rp && c.rp.uterus){ c.rp.uterus = false; rhx(c, "Emergency hysterectomy to stop the bleeding. She cannot carry another pregnancy."); journal(c, "They saved my life by taking the womb. There will be no more children.", true); } if(i.k === "internal" || i.k === "pneumothorax") i.heal = Math.max(i.heal, .3); }
   else if(n.proc === "abx") i.tx.abxDay = day;
   else if(n.proc === "burn"){ i.tx.burn = true; i.tx.clean = true; }
   else if(n.proc === "amputate"){ const lb = limbOf(i.part); i.tx.amp = true; i.tx.surg = true;
@@ -1265,16 +1273,563 @@ function setDx(c, k, sev){
   if(sev > 0){ if(!had){ c.dx[k] = {sev, since:G.t}; hist(c, `Diagnosed: ${DX[k].n}.`); } else had.sev = sev; }
   else if(had){ delete c.dx[k]; hist(c, `Resolved: ${DX[k].n}.`); }
 }
-const amenorrhea = c => c.sex === "F" && c.age >= 15 && c.age <= 50 && (fatPct(c) < 17 || bmi(c) < 17.5 || (c.emo && c.emo.despair > 80));
+/* ---------------- reproduction ---------------- */
+// The Combine suppression field silences the hypothalamic GnRH pulse generator. With it lowered, cycles and sperm production
+// recover over weeks, and fertility answers to energy availability, stress, illness, drugs, injury, infection and age.
+const FIELD = {full:{n:"Full suppression", s:.93, conf:0}, reduced:{n:"Reduced (maintenance cycle)", s:.55, conf:-.12}, off:{n:"Disabled", s:0, conf:-.45}};
+const RDX = {
+  fieldAmen:{n:"Suppression-field amenorrhoea", sx:"no periods, low oestrogen, slow bone loss", sex:"F"},
+  hypoAmen:{n:"Hypothalamic amenorrhoea", sx:"periods stopped from low energy, weight loss or stress; bone loss", sex:"F"},
+  irregular:{n:"Irregular cycles", sx:"long or missed cycles, many without ovulation", sex:"F"},
+  pcos:{n:"Polycystic ovary syndrome", sx:"rare ovulation, raised androgens, insulin resistance", sex:"F"},
+  endo:{n:"Endometriosis", sx:"severe period pain, pelvic pain, reduced fertility", sex:"F"},
+  fibroids:{n:"Uterine fibroids", sx:"heavy periods and iron loss, pelvic pressure, miscarriage", sex:"F"},
+  pid:{n:"Pelvic inflammatory disease", sx:"pelvic pain and fever; scars the fallopian tubes", sex:"F"},
+  peri:{n:"Perimenopause", sx:"irregular cycles, hot flushes, broken sleep", sex:"F"},
+  meno:{n:"Menopause", sx:"periods ended; hot flushes, poor sleep, bone loss", sex:"F"},
+  cxca:{n:"Cervical cancer", sx:"irregular bleeding and pelvic pain; spreads if untreated", sex:"F"},
+  mastitis:{n:"Mastitis", sx:"hot, painful breast with fever; milk supply falls", sex:"F"},
+  ppd:{n:"Postpartum depression", sx:"low mood, guilt, cannot sleep or bond with the baby", sex:"F"},
+  fieldHypo:{n:"Suppression-field hypogonadism", sx:"testosterone and sperm production shut down", sex:"M"},
+  hypogon:{n:"Hypogonadism", sx:"low testosterone: fatigue, low libido, muscle and bone loss", sex:"M"},
+  azoo:{n:"No sperm (azoospermia)", sx:"infertile while it lasts", sex:"M"},
+  oligo:{n:"Low sperm count", sx:"reduced fertility", sex:"M"},
+  ed:{n:"Erectile dysfunction", sx:"vascular, nerve, hormonal or psychological in origin", sex:"M"},
+  varicocele:{n:"Varicocele", sx:"dilated scrotal veins warm the testis and lower sperm quality", sex:"M"},
+  orchitis:{n:"Epididymo-orchitis", sx:"painful swollen testis with fever; can destroy sperm production", sex:"M"},
+  bph:{n:"Enlarged prostate", sx:"weak stream, urinary retention, back-pressure on the kidneys", sex:"M"},
+  prca:{n:"Prostate cancer", sx:"urinary symptoms; bone pain and weight loss once spread", sex:"M"},
+  infertile:{n:"Infertility", sx:"no conception after many cycles of trying"},
+  chl:{n:"Chlamydia", sx:"usually silent; damages tubes and testes", sti:true},
+  gon:{n:"Gonorrhoea", sx:"discharge and pain, sometimes silent", sti:true},
+  syph:{n:"Syphilis", sx:"painless sore, then rash and fever; crosses the placenta", sti:true}
+};
+const isF = c => c.sex === "F";
+const r1 = v => Math.round(v*10)/10;
+const fieldS = () => (G && G.fieldLvl !== undefined) ? G.fieldLvl : .93;
+const gaW = p => p.d/7 + 2;
+const fwExp = ga => ga < 8 ? 2 : Math.exp(.578 + .332*ga - .00354*ga*ga);
+function rhx(c, x){ const R = c.rp; R.hx.push({t:G.t, x}); if(R.hx.length > 40) R.hx.shift(); hist(c, x); }
+function rset(c, k, sev, quiet){
+  const D = c.rp.dx, had = D[k];
+  if(sev > 0){ if(!had){ D[k] = {sev:clamp(sev, 0, 1), since:G.t, known:false}; if(!quiet) rhx(c, `${RDX[k].n}.`); } else had.sev = clamp(sev, 0, 1); }
+  else if(had){ delete D[k]; if(!quiet) rhx(c, `Resolved: ${RDX[k].n}.`); }
+}
+function partnerOf(c){
+  for(const r of c.rel || []){ if(r.t !== "partner") continue; const x = byCid(r.cid); if(x && x.alive && !x.gone && x.rp) return x; }
+  return null;
+}
+function together(a, b){
+  if(!a || !b || a.det || b.det || !a.alive || !b.alive) return 0;
+  if(a.block === b.block) return 1;
+  return a.cp || b.cp ? .3 : .12;
+}
+function initRepro(c){
+  const f = isF(c), s = fieldS();
+  const R = c.rp = {org:{gon:100, tract:100}, dx:{}, hx:[], lib:clamp(gauss(55, 15), 10, 95), vtr:clamp(gauss(1, .25), .4, 1.7), H:1 - s, fac:{}, seed:Math.random()};
+  if(f){
+    Object.assign(R, {menoAge:Math.round(clamp(gauss(50.5, 3.3), 40, 58)), cl:Math.round(clamp(gauss(28.5, 2.4), 23, 36)), cd:1, reserve:clamp(gauss(1, .3), .25, 1.8),
+      uterus:true, tubal:0, g:0, p:0, loss:0, cyc:[], amenD:s > .5 ? rnd(200, 900) : 0, supp:s > .5, try:0, bleed:0, cycling:s < .5, E2:20, P4:.3, LH:2, FSH:3, PRL:12, T:25, AMH:2, hCG:0});
+    if(c.age >= 22){ const kids = +wpick({0:4, 1:3, 2:3, 3:1.2, 4:.5}); R.p = kids; R.g = kids + (chance(.3) ? 1 : 0); R.loss = R.g - R.p; }
+    R.rh = String(c.btype || "").includes("-") ? "neg" : "pos"; R.sens = R.rh === "neg" && R.p > 0 && chance(.35);
+    R.pmdd = chance(.05);
+    if(chance(.08)) R.dx.pcos = {sev:clamp(gauss(.5, .2), .2, .9), since:0, known:chance(.3)};
+    if(chance(.08)) R.dx.endo = {sev:clamp(gauss(.45, .2), .15, .9), since:0, known:chance(.4)};
+    if(c.age > 30 && chance(Math.min(.35, (c.age - 25)*.012))) R.dx.fibroids = {sev:clamp(gauss(.4, .2), .1, .9), since:0, known:chance(.3)};
+    if(c.age > 35 && chance(.005)) R.dx.cxca = {sev:.12, since:0, known:false};
+    if(c.age >= R.menoAge) R.dx.meno = {sev:.5, since:0, known:true};
+    if(R.dx.pcos) R.reserve *= 1.4;
+  } else {
+    R.scB = clamp(Math.exp(gauss(Math.log(62), .5)), 8, 250); R.sc = R.scB*(s > .5 ? .03 : 1); R.mot = clamp(gauss(55, 9), 20, 80); R.morph = clamp(gauss(8, 3), 1, 20);
+    R.testes = 2; R.T = s > .5 ? 120 : 550; R.LH = 1; R.FSH = 1;
+    if(chance(.15)) R.dx.varicocele = {sev:clamp(gauss(.4, .2), .1, .9), since:0, known:false};
+    if(c.age > 50 && chance((c.age - 45)*.02)) R.dx.bph = {sev:clamp((c.age - 45)/60 + gauss(0, .08), .05, .7), since:0, known:chance(.5)};
+    if(c.age > 58 && chance(.025)) R.dx.prca = {sev:.1, since:0, known:false};
+  }
+  if(c.age < 55){ if(chance(.04)) R.dx.chl = {sev:.3, since:0, known:false, days:rnd(0, 200)}; if(chance(.015)) R.dx.gon = {sev:.3, since:0, known:false, days:rnd(0, 60)}; if(chance(.008)) R.dx.syph = {sev:.3, since:0, known:false, days:rnd(0, 200)}; }
+  if(f) cycleSetup(c, true);
+}
+// hypothalamic–pituitary drive, 0 (shut down) to 1 (normal), and what is suppressing it
+function gnrh(c){
+  const R = c.rp, E = c.emo, b = bmi(c), ea = clamp((c.i3 || 1800)/tdee(c), 0, 1.3), u = c.cp ? unitOf(c) : null;
+  const energy = clamp(1 - Math.max(0, .85 - ea)*1.7 - Math.max(0, 18.5 - b)*.17 - (isF(c) ? Math.max(0, 18 - fatPct(c))*.04 : 0), 0, 1);
+  const stress = clamp(((c.fear || 0) + E.despair + E.pain*.6 + (c.det ? 45 : 0))/300, 0, 1);
+  const fac = {
+    field:fieldS(),
+    energy:1 - energy,
+    stress:Math.max(0, stress - .3)*.95,
+    illness:clamp((c.sick ? c.sev*.6 : 0) + (c.dx && c.dx.sepsis ? .7 : 0) + (c.dx && c.dx.hypothermia ? .4 : 0) + ((c.health ?? 80) < 30 ? .3 : 0) + (c.chronic && c.chronic.t1d && c.chronic.t1d.missed > 1 ? .3 : 0), 0, 1),
+    opioids:Math.min(.6, ((c.dep || {}).morphium || 0)*.6),
+    alcohol:Math.min(.3, ((c.dep || {}).moonshine || 0)*.3),
+    lactation:R.lact ? clamp(.85 - (R.lact.days || 0)/300 - (R.lact.supply < .5 ? .3 : 0), 0, .9) : 0,
+    implants:u && hasAug(u, "grafts") ? .85 : 0
+  };
+  let H = 1; for(const v of Object.values(fac)) H *= 1 - v;
+  return {H:clamp(H, 0, 1), fac};
+}
+function cycleSetup(c, init){
+  const R = c.rp, H = R.H ?? 1, pcos = R.dx.pcos ? R.dx.pcos.sev : 0, peri = c.age >= R.menoAge - 5;
+  R.anov = chance(clamp((1 - H)*1.15 + pcos*.7 + (peri ? .35 : 0) + (c.age < 20 ? .15 : 0), 0, .97));
+  R.fol = Math.max(8, Math.round((R.cl - 14)*(1 + (1 - H)*1.1 + pcos*1.4) + (peri ? rnd(-4, 9) : rnd(-1, 1))));
+  R.lut = Math.round(14*(H < .75 ? .55 + .45*H/.75 : 1));
+  R.len = R.anov ? R.fol + rnd(8, 26) : R.fol + R.lut;
+  R.bleed = R.anov && chance(.3) ? 0 : clamp(rnd(3, 6) + (R.dx.fibroids ? 2 : 0), 2, 9);
+  if(init){ R.cd = rnd(1, R.len); }
+}
+function cycleHormones(c, cd, R){
+  R = R || c.rp; const H = R.H ?? 1, pcos = R.dx.pcos ? R.dx.pcos.sev : 0, peri = c.age >= R.menoAge - 5, amh = R.AMH ?? 2;
+  const x = cd - R.fol, sc = (.45 + .55*H)*clamp(.6 + amh*.12, .6, 1.15);
+  if(R.anov) return {E2:(45 + 40*pcos + 25*Math.sin(cd/3))*sc, P4:.4, LH:4 + pcos*9, FSH:5.5 + (peri ? 18 : 0) + Math.max(0, 1.5 - amh)*5};
+  return {
+    E2:(38 + 230*Math.exp(-((x + 1)**2)/7) + (x > 0 ? 115*Math.exp(-((x - 7)**2)/16) : 0) + (x < -5 ? 15 : 0))*sc,
+    P4:x > 0 ? .5 + 14*Math.exp(-((x - 7)**2)/14)*(R.lut/14) : .35,
+    LH:4 + 48*Math.exp(-(x*x)/1.1)*H + pcos*8,
+    FSH:5.5 + 8*Math.exp(-(x*x)/1.4)*H + (x < -R.fol + 4 ? 2.5 : 0) + (peri ? 14 : 0) + Math.max(0, 1.5 - amh)*5
+  };
+}
+function stressOf(c){ return clamp(((c.fear || 0) + c.emo.despair + c.emo.pain*.6)/260, 0, 1); }
+function coupleWant(c, m){
+  const a = c.emo, b = m.emo, R = c.rp;
+  return clamp(((a.hope + b.hope) - (a.despair + b.despair))/220 - (G.hunger || 0)*.7 - (c.age > 38 ? .15 : 0) - (R.p >= 3 ? .25 : R.p === 0 ? -.1 : 0)
+    - ((c.fear + m.fear)/2 - 40)/140 + (c.status === "LOYALIST" ? .1 : 0) + (R.seed - .5)*.6 - (R.dx.ppd ? .3 : 0) - (R.pp && G.t - R.pp.t < 120*1440 ? .4 : 0), -1, 1);
+}
+function intimacy(c, m){
+  if(!c || !m) return 0;
+  const E1 = c.emo, E2 = m.emo, age = Math.max(c.age, m.age);
+  const lib = (c.rp.lib + m.rp.lib)/100;
+  return 2.3*lib*(age > 60 ? .45 : age > 45 ? .7 : 1)*(1 - Math.max(E1.despair, E2.despair)/160)*(1 - (E1.hunger + E2.hunger)/300)*(1 - (E1.fatigue + E2.fatigue)/400)*(1 - Math.max(E1.pain, E2.pain)/130)
+    *((c.rp.pp && G.t - c.rp.pp.t < 42*1440) || (m.rp.pp && G.t - m.rp.pp.t < 42*1440) ? .1 : 1)*(upright(c) && upright(m) ? 1 : .4)*((c.grudge || {})[m.cid] > 20 ? .4 : 1);
+}
+function spermFactor(m){
+  const R = m.rp; if(!R || R.sc === undefined) return 0;
+  const conc = R.sc < .5 ? 0 : R.sc < 5 ? .12 : R.sc < 15 ? .45 : R.sc < 40 ? .8 : 1;
+  return conc*clamp(R.mot/45, 0, 1.1)*clamp(.6 + R.morph/20, .6, 1.1)*(R.dx.ed ? 1 - R.dx.ed.sev*.85 : 1);
+}
+function contraFactor(c, m){
+  const R = c.rp;
+  if((G.aware || 0) < .4) return 1;    // nobody has needed contraception in twenty years
+  if(!R.method || G.t - (R.methodT || 0) > 30*1440){ R.methodT = G.t; R.method = G.bm > 25 && chance(.35) ? "condom" : chance(.45) ? "withdrawal" : chance(.5) ? "calendar" : "none"; }
+  return {condom:.1, withdrawal:.25, calendar:.3, none:1}[R.method];
+}
+function conceiveCheck(c){
+  const R = c.rp; if(!R.uterus || R.preg || c.age < 18) return;
+  const m = partnerOf(c); if(!m || m.sex !== "M" || m.age < 18) return;
+  const tog = together(c, m); if(!tog) return;
+  const freq = intimacy(c, m)*tog, window = 1 - Math.exp(-freq*.85);
+  const fec = c.age < 30 ? .32 : c.age < 35 ? .26 : c.age < 38 ? .18 : c.age < 40 ? .12 : c.age < 43 ? .06 : .02;
+  const want = coupleWant(c, m), contra = want > .1 ? 1 : contraFactor(c, m);
+  R.want = want;
+  const p = window*fec*spermFactor(m)*(1 - R.tubal)*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.lut < 11 ? .45 : 1)*contra*(R.dx.pid ? .5 : 1);
+  R.lastP = p;
+  if(want > .1 && (G.aware || 0) > .4) R.try = (R.try || 0) + 1;
+  if(chance(p)) startPregnancy(c, m, want);
+  else if(R.try >= 10 && !R.dx.infertile){ rset(c, "infertile", .5); c.rp.dx.infertile.known = true; c.emo.despair = clamp(c.emo.despair + 12, 0, 100); m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
+    journal(c, "Another month and nothing. The others in the block are showing. What is wrong with us?", true); if(m.rp) rset(m, "infertile", .5, true); }
+}
+function startPregnancy(c, m, want){
+  const R = c.rp; R.try = 0; if(R.dx.infertile){ delete R.dx.infertile; if(m && m.rp) delete m.rp.dx.infertile; }
+  const twins = chance(.012 + Math.max(0, c.age - 30)*.0015 + (R.dx.pcos ? .004 : 0));
+  R.preg = {t0:G.t, d:0, n:twins ? 2 : 1, fw:2, fat:m ? m.cid : null, want, ect:chance(.012*(1 + R.tubal*5)*(R.dx.pid ? 2 : 1)), prev:chance(.005), comp:{}, known:false, fetal:true,
+    rhPos:m && m.btype ? !String(m.btype).includes("-") : true, knowD:rnd(19, 35), anc:0};
+  R.g++; R.nau = 0;
+}
+function endPreg(c, kind, quiet){
+  const R = c.rp, p = R.preg; if(!p) return; const ga = Math.floor(gaW(p)), E = c.emo, m = p.fat ? byCid(p.fat) : null;
+  R.preg = null; R.nau = 0; R.cd = 1; cycleSetup(c); R.cd = -rnd(14, 28);   // first cycle returns after some weeks
+  G.repro = G.repro || {};
+  if(kind === "miscarriage"){ R.loss++; G.repro.misc = (G.repro.misc || 0) + 1; rhx(c, `Miscarriage at ${ga} weeks.`);
+    if(p.known){ E.grief = clamp(E.grief + (p.want > 0 ? 35 : 12), 0, 100); journal(c, p.want > 0 ? "The bleeding started at the ration line. By night it was over. I had already chosen a name." : "I lost it. I don't know what I feel. Relief, and then shame for the relief.", true); if(m && m.emo) m.emo.grief = clamp(m.emo.grief + 20, 0, 100); }
+    const w = addInjury(c, "puerperal", "torso", .15, "Miscarriage", "obstetric", "uterus"); w.bleed = .5; }
+  else if(kind === "ectopic"){ R.loss++; R.tubal = clamp(R.tubal + .45, 0, 1); G.repro.ectopic = (G.repro.ectopic || 0) + 1; rhx(c, `Ectopic pregnancy at ${ga} weeks.`); E.grief = clamp(E.grief + 20, 0, 100); }
+  else if(kind === "termination"){ R.loss++; G.repro.terms = (G.repro.terms || 0) + 1; rhx(c, `Pregnancy ended at ${ga} weeks (termination).`); }
+  else if(kind === "maternal death"){ G.repro.fetalLost = (G.repro.fetalLost || 0) + p.n; }
+}
+// ---- labour and birth ----
+function birthAttendant(c){
+  return free().find(x => x !== c && x.block === c.block && upright(x) && ((x.skills || []).includes("first aid") || /nurse|pharmacist/.test(x.prewar || "")));
+}
+function startLabour(c, why){
+  const R = c.rp, p = R.preg; if(!p || p.lab) return;
+  const ga = gaW(p), prim = R.p === 0;
+  const obst = chance(clamp(.025*(c.h < 150 ? 2.5 : c.h < 155 ? 1.5 : 1)*(R.pelvis ? 3 : 1)*(p.fw > 4000 ? 2.5 : 1)*(p.n > 1 ? 1.8 : 1)*(prim ? 1.4 : .8)*(c.age < 19 ? 1.5 : 1), 0, .6));
+  p.lab = {t:G.t, dur:Math.round((prim ? rnd(10, 20) : rnd(5, 12))*60*(ga < 34 ? .7 : 1)), obst, breech:chance(ga < 32 ? .2 : ga < 37 ? .08 : .035), why:why || "", cmu:!!(c.cp || c.det), stuck:0};
+  rhx(c, `Labour began at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}.`);
+  if(!p.lab.cmu && G.policy.births === "cmu" && !c.inc && G.inc) addInc("labour", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name} is in labour at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}. Transport to the CMU maternity ward requested.`});
+}
+function obstetricCall(c, what){
+  if(c.cp || c.det || !c.alive || !G.inc) return;
+  if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && i.type === "obstetric") return; if(i && (i.type === "labour" || i.type === "collapse")) closeInc(i); }
+  addInc("obstetric", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name}: ${what}. Without the CMU she, or the baby, may die.`});
+}
+function cmuBirthCost(c, cs){
+  if(c.cp || c.det){ G.med = Math.max(0, G.med - (cs ? 1 : .5)); return true; }
+  const need = cs ? 2.5 : 1; if(G.med < need) return false; G.med -= need; return true;
+}
+function deliver(c){
+  const R = c.rp, p = R.preg, L = p.lab, ga = gaW(p), E = c.emo, m = p.fat ? byCid(p.fat) : null;
+  G.repro = G.repro || {};
+  let cmu = L.cmu && cmuBirthCost(c, L.obst || L.cs); if(cmu) c.prio = G.t + 3*1440; let cs = cmu && (L.obst || L.cs || (L.breech && chance(.6)));
+  if(cs){ const staff = free().filter(x => x.job === "cmu" && upright(x)).length, surgeons = staff >= 2 ? Math.floor(staff/2) : G.units.some(u => u.alive && u.div === "HELIX") ? 1 : 0;
+    if((G.today.surgUsed || 0) >= surgeons && !c.cp){ cs = false; rhx(c, "No surgeon free for a caesarean section."); } else G.today.surgUsed = (G.today.surgUsed || 0) + 1; }
+  const att = cmu ? "the CMU maternity ward" : birthAttendant(c) ? `a neighbour (${birthAttendant(c).name})` : null;
+  const stuckH = L.stuck ? (G.t - L.stuck)/60 : 0;
+  const asph = (L.obst && !cs ? .35 + Math.min(.4, stuckH/40) : 0) + (L.breech && !cs ? .12 : 0) + (p.abrupt ? .45 : 0) + (p.comp.ecl ? .25 : 0) + (att ? 0 : .04) + (p.comp.pe > .6 ? .08 : 0);
+  const babies = [];
+  for(let k = 0; k < p.n; k++){
+    const bw = Math.max(350, Math.round(p.fw*gauss(1, .07)));
+    const dead = !p.fetal || chance(asph*.35 + (ga < 24 ? .9 : ga < 26 ? .25 : 0));
+    const sex = chance(.51) ? "M" : "F";
+    if(dead){ babies.push({still:true, sex, bw}); continue; }
+    const n = {id:G.seq++, cid:genCid(), name:`${pick(sex === "M" ? FIRST_M : FIRST_F)} ${c.name.split(" ").slice(-1)[0]}`, sex, mom:c.cid, dad:p.fat, born:G.t, ga:Math.floor(ga), bw, w:bw, alive:true, feed:"breast",
+      hie:chance(asph) ? clamp(asph + gauss(0, .15), .1, 1) : 0, rds:ga < 35 ? clamp((35 - ga)/10, .1, 1) : 0, rh:R.sens && p.rhPos ? clamp(p.rh || .3, .1, 1) : 0, syph:R.dx.syph && !R.dx.syph.tx && chance(.6),
+      gdm:!!(p.comp.gdm && !p.comp.gdmTx), sepsis:0, jaund:0, cold:0, diar:0, cmu, hx:[]};
+    n.hx.push({t:G.t, x:`Born at ${Math.floor(ga)} weeks, ${bw} g${n.hie ? ", slow to breathe" : ""}${cs ? ", by caesarean section" : ""}.`});
+    G.infants.push(n); babies.push(n);
+  }
+  const live = babies.filter(b => !b.still), still = babies.filter(b => b.still);
+  // mother: haemorrhage, wound, tears, fistula, infection
+  const pphP = .05*(c.dx.anaemia ? 1.5 : 1)*(p.n > 1 ? 2 : 1)*(L.obst && !cs ? 2.2 : 1)*(p.comp.pe ? 1.5 : 1)*(R.p >= 4 ? 1.5 : 1)*(p.abrupt ? 2.5 : 1)*(p.prev ? 2 : 1)*(R.dx.fibroids ? 1.4 : 1);
+  if(chance(Math.min(.6, pphP))){ const sev = clamp(.4 + Math.random()*.55, 0, 1); const ph = addInjury(c, "pph", "torso", sev, p.abrupt ? "Haemorrhage after placental abruption" : "Postpartum haemorrhage", "obstetric", "uterus");
+    ph.bleed = (1.4 + 2.6*sev)*(cmu ? .25 : att ? .55 : 1); if(cmu && G.med >= 1){ G.med -= 1; ph.bleed *= .6; }
+    if(ph.bleed > .8) obstetricCall(c, `bleeding heavily after the birth (${sevLabel(sev).toLowerCase()} postpartum haemorrhage)`); }
+  const w = addInjury(c, "puerperal", "torso", cs ? .5 : .22 + (L.obst ? .2 : 0), cs ? "Caesarean section" : "Childbirth", "obstetric", cs ? "lower abdomen (caesarean scar)" : "uterus");
+  w.bleed = 0; if(cmu) w.tx.clean = true; if(cs) w.tx.surg = true;
+  if(!cmu && (!att || stuckH > 12 || (c.hyg ?? 60) < 35) && chance(.08 + (stuckH > 12 ? .2 : 0) + (att ? 0 : .08))) w.inf = .12;
+  if(!cs && chance(R.p === 0 ? .32 : .14)) addInjury(c, "laceration", "torso", R.p === 0 ? .3 : .2, "Perineal tear in childbirth", "obstetric", "perineum");
+  if(L.obst && !cs && stuckH > 10 && chance(.45)) addDisab(c, "fistula", "torso", "obstructed labour");
+  if(L.obst && !cs && stuckH > 14 && chance(.3)){ addInjury(c, "internal", "torso", .85, "Ruptured uterus in obstructed labour", "obstetric", "uterus"); R.uterus = chance(.2); obstetricCall(c, "the uterus has ruptured after obstructed labour"); }
+  if(R.rh === "neg" && p.rhPos && !R.sens && chance(.15)) R.sens = true;
+  // bookkeeping and feelings
+  if(ga >= 20) R.p++; else R.loss++;
+  R.preg = null; R.nau = 0; R.pp = {t:G.t, cs}; R.lact = live.length ? {days:0, supply:.3} : null; R.cd = -rnd(30, 60); cycleSetup(c);
+  G.repro.births = (G.repro.births || 0) + live.length; G.repro.still = (G.repro.still || 0) + still.length; G.today.births = (G.today.births || 0) + live.length;
+  const where = cmu ? (cs ? "by caesarean section at the CMU" : "at the CMU") : att ? `at home with ${att}` : "at home, alone";
+  rhx(c, `Gave birth ${where} at ${Math.floor(ga)} weeks: ${babies.map(b => b.still ? `stillborn ${b.sex === "M" ? "boy" : "girl"} (${b.bw} g)` : `${b.sex === "M" ? "boy" : "girl"} ${b.name.split(" ")[0]}, ${b.bw} g`).join("; ")}.`);
+  if(live.length){ E.hope = clamp(E.hope + 25, 0, 100); E.despair = clamp(E.despair - 12, 0, 100);
+    journal(c, `${live[0].name.split(" ")[0]}. ${live[0].bw < 2500 ? "So small. Smaller than a ration bar box." : "Loud, angry, alive."} The first child born in this block since the Seven Hour War, the neighbours say.`, true);
+    if(m && m.emo){ m.emo.hope = clamp(m.emo.hope + 20, 0, 100); journal(m, `I held ${live[0].name.split(" ")[0]} at the window so the scanners could see. Let them see.`, true); }
+    free().forEach(x => { if(x.block === c.block && x !== c){ x.emo.hope = clamp(x.emo.hope + 3, 0, 100); } });
+    G.conf -= fieldS() > .5 ? 1.2 : .5;
+    logLine("CMU", `Birth registered in Block ${c.block}: ${live.map(b => `#${b.cid} ${b.name}`).join(", ")} (mother #${c.cid}, ${Math.floor(ga)} weeks${cs ? ", caesarean" : ""}).`); }
+  if(still.length){ E.grief = clamp(E.grief + 55, 0, 100); E.despair = clamp(E.despair + 15, 0, 100); if(m && m.emo) m.emo.grief = clamp(m.emo.grief + 40, 0, 100);
+    journal(c, "She didn't cry. The neighbour wrapped her in my coat and nobody spoke.", true); logLine("CMU", `Stillbirth in Block ${c.block} (mother #${c.cid}, ${Math.floor(ga)} weeks).`, "x"); }
+  if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && (i.type === "labour") ) closeInc(i); }
+  refreshMob(c);
+}
+// ---- pregnancy, day by day ----
+function pregDaily(c){
+  const R = c.rp, p = R.preg, E = c.emo; p.d++; const ga = gaW(p), b = bmi(c), st = stressOf(c);
+  R.hCG = Math.round(ga < 4 ? 50 : ga < 10 ? 50*Math.pow(2.2, ga - 4) : ga < 16 ? 90000 - (ga - 10)*11000 : 22000);
+  R.E2 = Math.round(Math.min(18000, 200 + ga*ga*11)); R.P4 = Math.round(Math.min(180, 15 + ga*4)); R.LH = .5; R.FSH = .4; R.PRL = Math.round(20 + ga*5); R.cycling = false;
+  // recognition
+  if(!p.known && p.d >= p.knowD){ p.known = true; rhx(c, `Pregnancy recognised at about ${Math.floor(ga)} weeks.`);
+    const m = p.fat ? byCid(p.fat) : null;
+    if(p.want > .1){ E.hope = clamp(E.hope + 20, 0, 100); journal(c, "Late. Then sick every morning. I told him at the window and we laughed like idiots.", true); if(m && m.emo) m.emo.hope = clamp(m.emo.hope + 15, 0, 100); }
+    else { E.despair = clamp(E.despair + 15, 0, 100); c.fear = clamp(c.fear + 8, 0, 100); journal(c, "Pregnant. Here. On these rations. What will the Combine do with a child?", true); if(m && m.emo) m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
+      if(ga < 12 && p.want < -.25 && !p.termAsk){ p.termAsk = true; const desp = -p.want*.8;
+        if(G.policy.terms === "cmu" && !c.det && chance(desp) && G.med >= 1){ G.med -= 1; endPreg(c, "termination"); journal(c, "The CMU did it in an afternoon. The nurse didn't look at me.", true); return; }
+        if(G.policy.terms !== "cmu" && G.bm > 15 && !c.det && chance(desp*.45)){ endPreg(c, "termination"); c.fear = clamp(c.fear + 10, 0, 100);
+          if(chance(.35)){ const w = addInjury(c, "puerperal", "torso", .45, "Unsafe termination on the black market", "obstetric", "uterus"); w.inf = .2; if(chance(.4)) w.bleed = 1.6; }
+          journal(c, "A woman behind the canal pump house. I paid with three ration bars. I am still bleeding.", true); return; } } } }
+  if(p.known && G.policy.anc && !c.det){ p.anc++; if(G.med >= .1) G.med -= .1; }
+  const anc = p.known && G.policy.anc && !c.det;
+  // ectopic: the embryo implants in the tube, grows, and ruptures
+  if(p.ect){
+    if(anc && ga > 6 && chance(.25) && G.med >= 2){ G.med -= 2; rhx(c, "CMU scan found an ectopic pregnancy; removed before rupture."); endPreg(c, "ectopic"); return; }
+    if(ga > 6 && chance(.05 + (ga - 6)*.03)){ addInjury(c, "internal", "torso", .8 + Math.random()*.15, "Ruptured ectopic pregnancy", "obstetric", "fallopian tube"); endPreg(c, "ectopic"); obstetricCall(c, "collapsed with internal bleeding from a ruptured ectopic pregnancy"); return; }
+    E.pain = clamp(E.pain + (ga > 5 ? 12 : 0), 0, 100); return;
+  }
+  // nausea and hyperemesis
+  if(ga > 5 && p.hg === undefined) p.hg = chance(.015*p.n*(R.vtr));
+  R.nau = ga > 5 && ga < 15 ? (p.hg ? .45 : .1*R.vtr) : ga < 20 && p.hg ? .25 : 0;
+  if(p.hg && ga < 20){ c.hyd += anc && G.med >= .5 ? 0 : .35; if(anc && G.med >= .5) G.med -= .2; }
+  // fetal growth: maternal energy, anaemia, placental function, drugs, diabetes
+  const nutr = clamp((c.i3 || 1800)/tdee(c), .3, 1.1);
+  const plac = (p.comp.pe ? 1 - p.comp.pe*.5 : 1)*((c.dep || {}).morphium > .3 ? .85 : 1)*(c.dx.anaemia ? 1 - c.dx.anaemia.sev*.2 : 1)*(b < 17 ? .8 : 1)*(c.dx.sepsis ? .7 : 1)*((c.core ?? 37) < 35.5 ? .85 : 1);
+  if(p.fetal){ const inc = fwExp(ga) - fwExp(ga - 1/7); p.fw = ga < 12 ? fwExp(ga) : p.fw + inc*Math.min(1.25, nutr*plac*(p.comp.gdm && !p.comp.gdmTx ? 1.18 : 1))*(p.n > 1 && ga > 30 ? .85 : 1); }
+  p.exp = fwExp(ga); p.iugr = p.fetal && ga > 24 && p.fw < p.exp*.85;
+  // fetal heart and wellbeing
+  p.fhr = !p.fetal ? 0 : Math.round(ga < 10 ? 120 + ga*8 : 160 - Math.max(0, ga - 10)*.9 - (p.abrupt ? 40 : 0) - (p.comp.pe > .6 ? 15 : 0) + (c.dx.sepsis ? 20 : 0) + (p.rh > .6 ? -20 : 0));
+  // miscarriage
+  if(ga < 20){ const h = (ga < 13 ? .0026 : .0006)*(c.age > 40 ? 3 : c.age > 35 ? 1.6 : 1)*(b < 17.5 ? 1.5 : 1)*(c.sick ? 1.8 : 1)*(1 + st)*((c.dep || {}).morphium > .3 ? 1.5 : 1)*(R.dx.fibroids ? 1.3 : 1)*(c.dx.sepsis ? 3 : 1)*(p.trauma > G.t - 1440 ? 6 : 1)*(R.dx.syph && !R.dx.syph.tx ? 1.4 : 1);
+    if(chance(h)){ endPreg(c, "miscarriage"); return; } }
+  // gestational diabetes, screened at 24–28 weeks
+  if(ga >= 24 && p.comp.gdm === undefined){ p.comp.gdm = chance(.04*(b > 27 ? 2.5 : 1)*(c.age > 35 ? 1.8 : 1)*(R.dx.pcos ? 2 : 1)*(c.chronic && c.chronic.t2d ? 4 : 1)); if(p.comp.gdm){ rhx(c, "Gestational diabetes."); if(anc){ p.comp.gdmTx = true; rhx(c, "Gestational diabetes managed by the CMU (diet, glucose checks)."); } } }
+  // pre-eclampsia and eclampsia: the only cure is delivery
+  if(ga >= 20 && !p.comp.pe && chance(.0004*(R.p === 0 ? 1.6 : 1)*(c.age > 40 ? 2 : 1)*(c.chronic && c.chronic.htn ? 3 : 1)*(p.n > 1 ? 2 : 1)*(b > 30 ? 2 : 1)*(c.chronic && (c.chronic.t1d || c.chronic.t2d) ? 1.6 : 1))){ p.comp.pe = .1; rhx(c, "Pre-eclampsia: blood pressure rising, protein in the urine."); }
+  if(p.comp.pe){ p.comp.pe = clamp(p.comp.pe + .015 + Math.random()*.02 - (anc && G.med >= .3 ? .01 : 0), 0, 1);
+    if(p.comp.pe > .5){ E.pain = clamp(E.pain + 10, 0, 100); c.org.kidneys = clamp(c.org.kidneys - p.comp.pe*2, 0, 100); c.org.liver = clamp(c.org.liver - p.comp.pe*1.5, 0, 100); }
+    if(anc && (p.comp.pe > .75 || (p.comp.pe > .5 && ga >= 34))){ p.lab || startLabour(c, "induced for severe pre-eclampsia"); if(p.lab){ p.lab.cmu = true; p.lab.cs = p.comp.pe > .85; } }
+    if(p.comp.pe > .6 && chance(.03*p.comp.pe)){ p.comp.ecl = (p.comp.ecl || 0) + 1; p.eclT = G.t; c.org.brain = clamp(c.org.brain - 12, 0, 100); rhx(c, "Eclamptic seizure."); journal(c, "They say I shook on the floor for two minutes. I remember the light, then nothing.", true);
+      if(p.fetal && chance(.25)) p.fetal = false; obstetricCall(c, "eclamptic seizure in late pregnancy"); } }
+  // placental abruption, placenta praevia
+  if(ga >= 20 && !p.abrupt && chance(.00006*(p.comp.pe ? 4 : 1)*((c.dep || {}).morphium > .3 ? 3 : 1)*(c.chronic && c.chronic.htn ? 2 : 1)*(p.trauma > G.t - 2880 ? 40 : 1))){
+    p.abrupt = true; const sev = clamp(.45 + Math.random()*.5, 0, 1); const ab = addInjury(c, "pph", "torso", sev, "Placental abruption", "obstetric", "placenta"); ab.bleed = .8 + sev*1.6;
+    if(p.fetal && chance(sev)) p.fetal = false; startLabour(c, "placental abruption"); obstetricCall(c, "placental abruption: bleeding, rigid painful abdomen"); }
+  if(p.prev && ga > 28 && chance(.03)){ const pv = addInjury(c, "pph", "torso", .35, "Bleeding from placenta praevia", "obstetric", "placenta"); pv.bleed = .7; }
+  // rhesus disease: maternal antibodies destroy fetal red cells
+  if(R.sens && p.rhPos && ga > 18){ p.rh = clamp((p.rh || 0) + .006, 0, 1); }
+  // stillbirth
+  if(p.fetal && ga >= 22){ const h = .00012*(p.iugr ? 3 : 1)*(p.comp.pe ? 2 : 1)*(p.comp.gdm && !p.comp.gdmTx ? 2.2 : 1)*(R.dx.syph && !R.dx.syph.tx ? 4 : 1)*(p.rh > .7 ? 6 : 1)*(c.age > 40 ? 1.8 : 1)*(b < 17 ? 2 : 1)*(ga > 41 ? 3 : 1)*(c.dx.sepsis ? 5 : 1)*((c.core ?? 37) < 35 ? 3 : 1)*(p.trauma > G.t - 1440 ? 10 : 1);
+    if(chance(h)){ p.fetal = false; p.iufdT = G.t; rhx(c, `No fetal movements since yesterday (intrauterine death at ${Math.floor(ga)} weeks).`); E.grief = clamp(E.grief + 30, 0, 100); journal(c, "It stopped kicking. I keep pressing my hand there, waiting.", true); } }
+  if(!p.fetal && !p.lab && p.iufdT && G.t - p.iufdT > rnd(2, 10)*1440) startLabour(c, "after fetal death");
+  // labour
+  if(!p.lab){
+    if(ga >= 22 && ga < 37 && chance(.0011*(1 + st*1.5)*(c.sick ? 2 : 1)*(R.dx.chl || R.dx.gon ? 1.5 : 1)*(p.n > 1 ? 4 : 1)*(JOBS[c.job] && JOBS[c.job].act >= 1.6 && upright(c) ? 1.3 : 1)*(b < 18.5 ? 1.4 : 1)*(p.trauma > G.t - 2880 ? 8 : 1)*(c.dx.sepsis ? 4 : 1)*(c.det ? 1.8 : 1))) startLabour(c, "preterm");
+    else if(ga >= 37 && chance(ga < 39 ? .03 : ga < 40 ? .08 : ga < 41 ? .16 : ga < 42 ? .3 : .6)) startLabour(c);
+  }
+  // the body carrying it
+  E.fatigue = clamp(E.fatigue + (ga < 14 ? 5 : ga > 30 ? 6 : 2), 0, 100);
+  if(ga > 28) E.pain = clamp(E.pain + 5, 0, 100);
+  if(p.want > .1) E.hope = clamp(E.hope + .3, 0, 100); else { E.despair = clamp(E.despair + .4, 0, 100); }
+  if(c.chronic && (c.chronic.t1d || c.chronic.t2d) && p.comp.gdm === undefined && ga > 12) p.comp.gdm = true;
+}
+function reproTrauma(c, i){
+  const R = c.rp; if(!R || !isF(c)) return;
+  if(i.part === "torso" && ["pelvis"].includes(i.site) && i.k === "fracture") R.pelvis = true;
+  const p = R.preg; if(!p) return;
+  if(i.part === "torso" && (/abdomen|pelvis|lower back|spleen|liver/.test(i.site) || i.k === "crush" || i.k === "gsw" || i.k === "stab") && i.sev > .25){
+    p.trauma = G.t; rhx(c, `Abdominal trauma at ${Math.floor(gaW(p))} weeks pregnant.`);
+    if((i.k === "gsw" || i.k === "stab") && /abdomen|pelvis/.test(i.site) && gaW(p) > 14 && chance(.5)){ p.fetal = false; p.iufdT = G.t; }
+  }
+}
+// ---- female and male physiology ----
+function reproF(c){
+  const R = c.rp, E = c.emo, {H, fac} = gnrh(c); R.H = H; R.fac = fac;
+  R.AMH = Math.round(R.reserve*clamp(4.8 - Math.max(0, c.age - 25)*.22, .03, 5)*(R.org.gon/100)*100)/100;
+  R.PRL = Math.round(12 + stressOf(c)*14 + (R.lact ? 90*(R.lact.supply || .5) : 0) + (R.preg ? gaW(R.preg)*5 : 0));
+  R.T = Math.round(25 + (R.dx.pcos ? R.dx.pcos.sev*55 : 0) - (1 - H)*8);
+  // libido
+  R.lib = clamp(R.lib + ((55 + (R.vtr - 1)*20)*clamp(.5 + H*.6, .3, 1)*(1 - E.despair/140)*(1 - E.pain/160)*(c.dx.depression ? 1 - c.dx.depression.sev*.6 : 1) - R.lib)*.1, 2, 100);
+  if(R.preg){ pregDaily(c); return; }
+  if(R.pp){ const ppd = (G.t - R.pp.t)/1440; R.pp.days = Math.floor(ppd);
+    if(ppd > 2 && ppd < 30 && R.pp.ppd === undefined){ R.pp.ppd = chance(.12*(E.despair > 50 ? 2 : 1)*(partnerOf(c) ? 1 : 1.6)*((G.hunger || 0) > .3 ? 1.4 : 1)*(R.lact === null && R.p > 0 ? 2.5 : 1)); if(R.pp.ppd) rset(c, "ppd", .4); }
+    if(R.dx.ppd){ E.despair = clamp(E.despair + 2.5*R.dx.ppd.sev, 0, 100); E.hope = clamp(E.hope - 1.5, 0, 100); R.dx.ppd.sev = clamp(R.dx.ppd.sev + (partnerOf(c) && E.hope > 40 ? -.01 : .01), 0, 1); if(ppd > 200 || R.dx.ppd.sev <= .05) rset(c, "ppd", 0); }
+    if(ppd > 400) R.pp = null; }
+  // lactation: supply follows energy, water, stress and infection
+  if(R.lact){ const L = R.lact; L.days++;
+    const kid = G.infants.find(n => n.mom === c.cid && n.alive);
+    if(!kid || c.det){ L.dry = (L.dry || 0) + 1; if(L.dry > 5){ R.lact = null; rhx(c, "Milk dried up."); } }
+    else { L.dry = 0; const target = (L.days < 4 ? .3 + L.days*.2 : 1)*clamp(.35 + .65*Math.min(1, (c.i3 || 1500)/tdee(c)), .2, 1)*(c.hyd >= 1 ? .7 : 1)*(R.dx.mastitis ? .6 : 1)*(stressOf(c) > .7 ? .85 : 1)*(bmi(c) < 16.5 ? .7 : 1);
+      L.supply = clamp(L.supply + (target - L.supply)*.35, 0, 1.1);
+      if(!R.dx.mastitis && chance(.004*((c.hyg ?? 60) < 40 ? 2 : 1)*(L.supply > .9 ? 1.4 : 1))){ rset(c, "mastitis", .4); R.dx.mastitis.known = true; }
+      if(R.dx.mastitis){ E.pain = clamp(E.pain + 20, 0, 100); if(G.med >= .5 && chance(.5)){ G.med -= .5; rset(c, "mastitis", 0); } else R.dx.mastitis.sev += .05; if(R.dx.mastitis && R.dx.mastitis.sev > .8 && !c.dx.sepsis) setDx(c, "sepsis", .25); } } }
+  // menopause
+  const peri = c.age >= R.menoAge - 5 && c.age < R.menoAge, post = c.age >= R.menoAge || R.org.gon < 15;
+  rset(c, "peri", peri && !post ? .4 : 0, true); if(post && !R.dx.meno){ rset(c, "meno", .5); R.dx.meno.known = true; }
+  if(post){ R.cycling = false; R.E2 = Math.round(12 + Math.random()*8); R.P4 = .2; R.LH = Math.round(25 + 15*H); R.FSH = Math.round(55 + 30*H); R.phase = "postmenopausal";
+    if(R.dx.meno && (G.t - R.dx.meno.since)/1440 < 1500 && chance(.5)) E.fatigue = clamp(E.fatigue + 4, 0, 100);
+    c.org.bones = clamp(c.org.bones - .015, 30, 100); return; }
+  if(peri && chance(.3)) E.fatigue = clamp(E.fatigue + 3, 0, 100);
+  // hypothalamic shutdown: no follicle grows
+  if(H < .3 || R.cd < 0){
+    if(R.cd < 0) R.cd++;
+    if(H < .3){ R.amenD++; R.supp = true; }
+    R.phase = R.cd < 0 && H >= .3 ? (R.lact ? "lactational amenorrhoea" : "recovering") : "suppressed";
+    Object.assign(R, {E2:Math.round(15 + 40*H), P4:.3, LH:r1(1 + 6*H), FSH:r1(2 + 6*H)});
+    if(R.amenD > 90 || R.cd < 0) R.cycling = false;
+    if(R.amenD > 90){ const k = fac.field > .5 ? "fieldAmen" : fac.lactation > .5 ? null : "hypoAmen"; if(k) rset(c, k, clamp(1 - H/.3, .2, 1), true); rset(c, k === "fieldAmen" ? "hypoAmen" : "fieldAmen", 0, true); if(k) c.org.bones = clamp(c.org.bones - .02, 30, 100); }
+    return;
+  }
+  // a cycle; after a shutdown a new follicle starts from scratch
+  if(R.supp){ R.supp = false; cycleSetup(c); R.cd = 0; }
+  if(fac.field < .3) rset(c, "fieldAmen", 0, true);
+  R.cd++;
+  if(R.cd > R.len){
+    R.cyc.push({len:R.len, ov:!R.anov, t:G.t}); if(R.cyc.length > 8) R.cyc.shift();
+    cycleSetup(c); R.cd = 1; R.lastMen = G.t;
+    if(R.amenD > 45 && R.bleed){ rhx(c, `Periods returned after ${R.amenD} days without one.`); journal(c, R.amenD > 300 ? "I bled today for the first time in years. I sat on the stairs and cried, and I don't know why." : "My period came back. My body remembers what it is for.", true); }
+    if(R.bleed){ R.amenD = 0; R.cycling = true; rset(c, "fieldAmen", 0, true); rset(c, "hypoAmen", 0, true); }
+    const last = R.cyc.slice(-4); rset(c, "irregular", last.length >= 3 && last.filter(x => !x.ov || x.len > 40 || x.len < 21).length >= 2 ? .4 : 0, true);
+  }
+  const h = cycleHormones(c, R.cd); R.E2 = Math.round(h.E2); R.P4 = r1(h.P4); R.LH = r1(h.LH); R.FSH = r1(h.FSH);
+  const men = R.cd <= R.bleed;
+  R.phase = men ? "menstrual" : R.anov ? "anovulatory" : R.cd < R.fol - 1 ? "follicular" : R.cd <= R.fol ? "ovulatory" : "luteal";
+  if(men){ const heavy = R.dx.fibroids ? 1 + R.dx.fibroids.sev*3 : 1; c.nut.iron = clamp(c.nut.iron - .25*heavy*R.vtr, 0, 100); if(heavy > 2) c.bloodVol = clamp((c.bloodVol ?? 100) - .4*heavy, 50, 100);
+    E.pain = clamp(E.pain + (R.cd <= 2 ? 6*R.vtr + (R.dx.endo ? 35*R.dx.endo.sev : 0) : 2), 0, 100); }
+  if(R.dx.endo && !men) E.pain = clamp(E.pain + 6*R.dx.endo.sev, 0, 100);
+  if(!R.anov && R.cd > R.fol + 9){ E.fatigue = clamp(E.fatigue + 1, 0, 100); if(R.pmdd){ E.despair = clamp(E.despair + 3, 0, 100); c.resent = clamp(c.resent + 1, 0, 100); } }
+  if(!R.anov && R.cd === R.fol) conceiveCheck(c);
+}
+function reproM(c){
+  const R = c.rp, E = c.emo, {H, fac} = gnrh(c); R.H = H; R.fac = fac;
+  const u = c.cp ? unitOf(c) : null, graft = !!(u && hasAug(u, "grafts"));
+  const ageF = c.age < 35 ? 1 : clamp(1 - (c.age - 35)*.008, .55, 1), testF = R.testes >= 2 ? 1 : R.testes === 1 ? .72 : 0, leydig = R.org.gon/100*testF;
+  const Tt = graft ? 1150 : 610*ageF*Math.pow(H, .8)*leydig*(bmi(c) > 30 ? .75 : 1)*(c.dx.depression ? .9 : 1);
+  R.T = Math.round(R.T + (Tt - R.T)*.25);
+  R.LH = r1(graft ? .3 : clamp(5*Math.max(H, .05)*(leydig < .6 ? 3 - 2*leydig : 1), .2, 30)); R.FSH = r1(graft ? .3 : clamp(4.5*Math.max(H, .05)*(R.org.gon < 60 || testF < 1 ? 2.2 : 1), .2, 40));
+  const heat = Math.min(.85, (c.sick ? c.sev*.6 : 0) + (c.dx.sepsis ? .8 : 0) + (R.dx.varicocele ? R.dx.varicocele.sev*.35 : 0) + (R.dx.orchitis ? .5 : 0));
+  const scT = graft ? 0 : R.scB*Math.pow(H, 1.6)*testF*(R.org.gon/100)*(1 - heat)*(c.age > 50 ? .8 : 1)*(1 - Math.min(.5, ((c.dep || {}).moonshine || 0)*.4))*(bmi(c) < 17 ? .5 : 1)*(R.dx.chl ? .9 : 1)*(R.obstruct ? 0 : 1);
+  R.sc = Math.max(0, R.sc + (scT - R.sc)*(scT < R.sc ? .06 : .035));    // spermatogenesis takes ~74 days
+  R.mot = clamp(R.mot + ((55 - heat*30)*(nv(c,"vitc") < 25 ? .85 : 1)*(nv(c,"protein") < 30 ? .85 : 1)*(c.age > 50 ? .85 : 1) - R.mot)*.04, 3, 80);
+  R.lib = clamp(R.lib + ((55 + (R.vtr - 1)*20)*clamp(R.T/450, .1, 1.3)*(1 - E.despair/140)*(1 - E.pain/160)*(c.dx.depression ? 1 - c.dx.depression.sev*.6 : 1) - R.lib)*.1, 2, 100);
+  rset(c, "fieldHypo", fac.field > .5 && R.T < 280 ? clamp((300 - R.T)/300, .2, 1) : 0, true);
+  rset(c, "hypogon", !R.dx.fieldHypo && !graft && R.T < 250 ? clamp((300 - R.T)/300, .2, 1) : 0);
+  rset(c, "azoo", R.sc < .1 ? 1 : 0, true); rset(c, "oligo", R.sc >= .1 && R.sc < 15 ? clamp((15 - R.sc)/15, .1, 1) : 0, true);
+  const edS = (c.chronic && (c.chronic.t1d || c.chronic.t2d) ? .3 : 0) + (c.chronic && (c.chronic.htn || c.chronic.cad) ? .2 : 0) + (c.dx.depression ? .3*c.dx.depression.sev : 0) + ((c.disab || []).some(d => d.k === "paraplegia") ? .8 : 0)
+    + (c.age > 60 ? .2 : c.age > 50 ? .1 : 0) + (R.T < 300 ? .25 : 0) + (((c.dep || {}).morphium || 0) > .3 ? .25 : 0) + (c.dx.anxiety ? .15 : 0) + (c.dx.ptsd ? .1 : 0);
+  if(edS > .5 && !R.dx.ed) rset(c, "ed", clamp(edS - .3, .1, 1)); else if(R.dx.ed) { if(edS < .35) rset(c, "ed", 0); else R.dx.ed.sev = clamp(edS - .3, .1, 1); }
+  if(R.T < 300 && !graft){ c.lean = Math.max(15, c.lean - .004); E.fatigue = clamp(E.fatigue + 1.5, 0, 100); c.org.bones = clamp(c.org.bones - .01, 30, 100); }
+  // prostate
+  if(R.dx.bph){ const B = R.dx.bph; B.sev = clamp(B.sev + .0007, 0, 1);
+    if(B.sev > .7 && chance(.015*B.sev)){ B.known = true; E.pain = clamp(E.pain + 45, 0, 100);
+      if(!c.det && G.med >= .5){ G.med -= .5; rhx(c, "Acute urinary retention; catheterised at the CMU."); } else { c.org.kidneys = clamp(c.org.kidneys - 18, 0, 100); rhx(c, "Acute urinary retention with no catheter: kidneys strained."); } } }
+  else if(c.age > 50 && chance(.0002*(c.age - 45))) rset(c, "bph", .1);
+  if(R.dx.prca){ const P = R.dx.prca; P.sev = clamp(P.sev + .0015, 0, 1); if(P.sev > .45){ P.known = true; E.pain = clamp(E.pain + P.sev*15, 0, 100); c.lean = Math.max(15, c.lean - .01); } }
+  // testicular torsion: a six-hour window
+  if(c.age < 35 && R.testes > 0 && chance(.00012)){ E.pain = clamp(E.pain + 70, 0, 100);
+    const saved = !c.det && G.med >= 2 && chance(.6); if(saved){ G.med -= 2; rhx(c, "Testicular torsion, untwisted in surgery within hours."); } else { R.testes--; R.org.gon = clamp(R.org.gon - 30, 0, 100); rhx(c, "Testicular torsion: the testis was lost before surgery."); } }
+}
+// ---- sexually transmitted infections ----
+function stiDaily(c){
+  const R = c.rp, pr = partnerOf(c), tog = together(c, pr), E = c.emo, day = Math.floor(G.t/1440);
+  for(const k of ["chl","gon","syph"]){
+    const d = R.dx[k]; if(!d) continue; d.days = (d.days || 0) + 1;
+    if(k === "syph"){ d.stage = d.days < 45 ? 1 : d.days < 130 ? 2 : 3; if(!d.sym && d.stage < 3 && chance(d.stage === 1 ? .04 : .05)) d.sym = true; if(d.stage === 2 && d.sym) E.fatigue = clamp(E.fatigue + 3, 0, 100); }
+    else if(!d.sym && chance(k === "chl" ? (isF(c) ? .003 : .008) : (isF(c) ? .01 : .05))) d.sym = true;
+    if(d.sym && !d.known){ d.known = true; rhx(c, `${RDX[k].n} diagnosed.`); }
+    if(R.preg && R.preg.known && G.policy.anc) d.known = true;
+    if(isF(c) && k !== "syph" && !R.dx.pid && chance(k === "chl" ? .002 : .004)){ rset(c, "pid", .2); }
+    if(!isF(c) && k !== "syph" && !R.dx.orchitis && chance(.0015)){ rset(c, "orchitis", .4); R.dx.orchitis.known = true; }
+    if(pr && tog && pr.rp && !pr.rp.dx[k]){ const per = intimacy(c, pr)*tog/7*(k === "chl" ? .1 : k === "gon" ? .22 : (d.stage <= 2 ? .25 : .02)); if(chance(per)) pr.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
+    if(d.known && !c.det && G.med >= .5 && chance(.4)){ G.med -= .5; delete R.dx[k]; rhx(c, `Treated: ${RDX[k].n}.`);
+      if(pr && pr.rp && pr.rp.dx[k] && !pr.rp.dx[k].known){ pr.rp.dx[k].known = true; rhx(pr, `Partner notification: ${RDX[k].n}.`); } }
+  }
+  if(R.dx.pid){ const P = R.dx.pid; P.sev = clamp(P.sev + (P.tx === day ? -.12 : .03), 0, 1); R.tubal = clamp(R.tubal + .004*P.sev, 0, 1); E.pain = clamp(E.pain + 25*P.sev, 0, 100);
+    if(P.sev > .3){ P.known = true; if(!c.det && G.med >= 1 && chance(.6)){ G.med -= 1; P.tx = day; } }
+    if(P.sev <= .02) rset(c, "pid", 0); if(P.sev > .85 && !c.dx.sepsis) setDx(c, "sepsis", .3); }
+  if(R.dx.orchitis){ const O = R.dx.orchitis; O.sev = clamp(O.sev + (G.med >= .5 && !c.det && chance(.5) ? -.25 : .04), 0, 1); E.pain = clamp(E.pain + 20*O.sev, 0, 100);
+    if(O.sev > .8){ R.org.gon = clamp(R.org.gon - 2, 0, 100); if(chance(.1)) R.obstruct = true; } if(O.sev <= .02) rset(c, "orchitis", 0); }
+  if(!c.det && c.age < 55 && chance(.00005*(1 + (G.bm || 0)/50)*(R.lib/50)*(pr ? .5 : 1.5))){ const k = wpick({chl:5, gon:2, syph:1}); if(!R.dx[k]) R.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
+}
+function reproDaily(c){
+  if(!c.rp) initRepro(c);
+  const R = c.rp; R.org.gon = clamp(R.org.gon + .02, 0, 100);
+  if(isF(c)) reproF(c); else reproM(c);
+  if(!c.alive) return;
+  stiDaily(c);
+  if(R.dx.cxca){ const X = R.dx.cxca; X.sev = clamp(X.sev + .0012, 0, 1); if(X.sev > .35){ X.known = true; c.nut.iron = clamp(c.nut.iron - .3, 0, 100); c.emo.pain = clamp(c.emo.pain + X.sev*14, 0, 100); } }
+  if((c.disab || []).some(d => d.k === "fistula")){ c.hyg = clamp((c.hyg ?? 60) - 5, 0, 100); c.emo.despair = clamp(c.emo.despair + .8, 0, 100);
+    const pr = partnerOf(c); if(pr && chance(.005)){ c.rel = c.rel.filter(r => r.cid !== pr.cid); pr.rel = (pr.rel || []).filter(r => r.cid !== c.cid); rhx(c, `${pr.name} left her because of the fistula.`); journal(c, "He moved his things out today. He couldn't bear the smell. Neither can I.", true); c.emo.grief = clamp(c.emo.grief + 30, 0, 100); } }
+}
+function reproHourly(){
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.rp || !c.rp.preg || !c.rp.preg.lab) continue;
+    const L = c.rp.preg.lab;
+    if(G.t < L.t + L.dur) continue;
+    if(L.obst && !L.cmu){
+      if(!L.stuck){ L.stuck = G.t; rhx(c, "Labour has stopped progressing: the baby is stuck."); obstetricCall(c, "obstructed labour, the baby will not come"); }
+      const h = (G.t - L.stuck)/60;
+      if(h > 30 || (h > 8 && chance(.04))) deliver(c);
+      continue;
+    }
+    deliver(c);
+  }
+}
+function reproDeaths(c, add){
+  const R = c.rp; if(!R) return; const p = R.preg;
+  if(p && p.eclT && G.t - p.eclT < 1440) add(.22*(p.lab && p.lab.cmu ? .4 : 1), "Eclampsia");
+  if(p && p.comp.pe > .9) add(.04, "Severe pre-eclampsia (HELLP syndrome)");
+  if(p && p.lab && p.lab.stuck && G.t - p.lab.stuck > 18*60) add(.08, "Obstructed labour");
+  if(R.dx.cxca && R.dx.cxca.sev > .85) add(.02*R.dx.cxca.sev, "Cervical cancer");
+  if(R.dx.prca && R.dx.prca.sev > .85) add(.015*R.dx.prca.sev, "Prostate cancer");
+  if(R.dx.pid && R.dx.pid.sev > .9) add(.03, "Pelvic abscess and sepsis");
+}
+function reproKcal(c){
+  const R = c.rp; if(!R) return 0; let e = 0;
+  if(R.preg){ const ga = gaW(R.preg); e += ga < 14 ? 0 : ga < 28 ? 340 : 450; if(R.preg.n > 1) e *= 1.5; }
+  if(R.lact) e += 500*clamp(R.lact.supply || 0, 0, 1)*Math.min(1, G.infants.filter(n => n.mom === c.cid && n.alive).length);
+  return e;
+}
+function reproWorkF(c){
+  const R = c.rp; if(!R) return 1;
+  if(R.preg){ const ga = gaW(R.preg); if(R.preg.lab) return 0; return (R.preg.hg && ga < 20 ? .6 : 1)*(ga > 36 ? .6 : ga > 30 ? .8 : 1)*(R.preg.comp.pe > .5 ? .5 : 1); }
+  if(R.pp && G.t - R.pp.t < 42*1440) return R.pp.cs ? .1 : .25;
+  return (R.dx.endo && R.phase === "menstrual" ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.ppd ? .8 : 1);
+}
+// ---- infants ----
+function infantDaily(){
+  G.repro = G.repro || {};
+  const indoor = G.wx ? G.wx.indoor : 18, wr = waterRisk();
+  for(const n of G.infants){
+    if(!n.alive) continue;
+    const age = (G.t - n.born)/1440, kg = n.w/1000, m = byCid(n.mom), dad = n.dad ? byCid(n.dad) : null;
+    const momOk = m && m.alive && !m.gone && !m.det;
+    // feeding
+    let milk = 0, src = "none";
+    if(momOk && m.rp.lact){ milk = m.rp.lact.supply; src = "breast"; }
+    if(milk < .6){ const wn = free().find(x => x !== m && x.rp && x.rp.lact && x.rp.lact.supply > .85 && m && x.block === m.block && x.traits.empathy > .4); if(wn){ milk = Math.max(milk, .7); src = "wet nurse"; n.wn = wn.cid; } }
+    if(milk < .8 && G.policy.formula && G.med >= .08){ G.med -= .08; milk = 1; src = src === "breast" ? "breast and formula" : "formula"; }
+    if(!momOk && !(dad && dad.alive && !dad.gone && !dad.det) && src === "none"){ const kin = m && (m.rel || []).map(r => byCid(r.cid)).find(x => x && x.alive && !x.gone && !x.det); if(!kin){ milk = 0; src = "abandoned"; } }
+    n.feed = src;
+    const need = 115*kg, intake = need*milk*(n.sepsis > .3 || n.hie > .5 ? .6 : 1)*(n.diar > .2 ? .6 : 1);
+    n.w = Math.max(300, n.w + (intake - need*.8)/4.5 - (n.diar > .2 ? n.w*.03 : 0));
+    // cold: small babies lose heat fast; a mother's skin warms them
+    n.cold = clamp(n.cold*.5 + Math.max(0, 20 - indoor)*(kg < 2 ? .09 : kg < 2.5 ? .05 : .02)*(momOk ? .45 : 1), 0, 1);
+    // infection
+    if(age < 28 && !n.sepsis && chance(.0025*(m && (m.hyg ?? 60) < 40 ? 2 : 1)*(n.ga < 37 ? 2.2 : 1)*(m && m.rp && (m.rp.dx.gon || m.rp.dx.chl) ? 1.6 : 1)*(n.cmu ? .6 : 1))) { n.sepsis = .2; n.hx.push({t:G.t, x:"Fever, poor feeding: neonatal sepsis."}); }
+    if(n.sepsis){ const tx = (G.policy.births === "cmu" || G.policy.anc) && G.med >= .5 && chance(.7); if(tx) G.med -= .3; n.sepsis = clamp(n.sepsis + (tx ? -.2 : .14), 0, 1); if(n.sepsis <= 0){ n.sepsis = 0; n.hx.push({t:G.t, x:"Recovered from neonatal sepsis."}); } }
+    if(!n.diar && src.includes("formula") && chance(.012*wr*(m ? 1.6 - (m.hyg ?? 60)/100 : 1.3))){ n.diar = .3; n.hx.push({t:G.t, x:"Diarrhoea from formula made with unsafe water."}); }
+    if(n.diar){ n.diar = clamp(n.diar + (G.med >= .2 && chance(.5) ? -.2 : .08), 0, 1); if(n.diar <= 0) n.diar = 0; }
+    // jaundice
+    n.jaund = age > 1 && age < 14 ? clamp((age < 5 ? .25 + age*.08 : .6 - (age - 5)*.08) + (n.ga < 37 ? .15 : 0) + n.rh*.5, 0, 1) : 0;
+    if(n.jaund > .85 && !n.kern && chance(.08)){ n.kern = true; n.hx.push({t:G.t, x:"Severe jaundice: kernicterus (brain damage)."}); }
+    if(n.syph && age > 14 && !n.syphNote){ n.syphNote = true; n.hx.push({t:G.t, x:"Rash, snuffles and swollen liver: congenital syphilis."}); }
+    // mortality
+    let h = 0, why = "";
+    const A = (q, w) => { if(q > h){ h = q; why = w; } };
+    if(n.rds && age < 10) A((n.ga < 26 ? .25 : n.ga < 28 ? .12 : n.ga < 32 ? .035 : .008)*(n.cmu ? .6 : 1)*(n.cold > .4 ? 1.6 : 1), "Prematurity (breathing failure)");
+    if(n.hie && age < 7) A(n.hie > .7 ? .15 : n.hie > .4 ? .04 : .005, "Birth asphyxia");
+    if(n.cold > .45) A(.2*n.cold, "Neonatal hypothermia");
+    if(n.sepsis > .4) A(.18*n.sepsis, "Neonatal sepsis");
+    if(n.diar > .5) A(.12*n.diar, "Infant diarrhoea and dehydration");
+    if(n.rh > .7 && age < 10) A(.06, "Haemolytic disease of the newborn");
+    if(n.syph && age > 14) A(.004, "Congenital syphilis");
+    if(n.w < n.bw*.72 && age > 7) A(.12 + (n.bw*.72 - n.w)/n.bw, "Starvation");
+    if(src === "abandoned" || (milk === 0 && age > 1)) A(.35, "Starvation (no one to feed the infant)");
+    A(.0003, "Sudden infant death");
+    if(chance(h)){
+      n.alive = false; n.cause = why; n.died = G.t; G.repro.infDeaths = (G.repro.infDeaths || 0) + 1; G.today.infDeaths = (G.today.infDeaths || 0) + 1; n.hx.push({t:G.t, x:`Died: ${why}.`});
+      if(m && m.alive){ m.emo.grief = clamp(m.emo.grief + 65, 0, 100); m.emo.despair = clamp(m.emo.despair + 20, 0, 100); rhx(m, `Infant ${n.name} (#${n.cid}) died at ${Math.max(1, Math.round(age))} days: ${why.toLowerCase()}.`);
+        journal(m, why.startsWith("Starvation") ? "I had nothing left to give her. My body just stopped making it." : why.includes("hypothermia") ? "The room was so cold. I held him all night and in the morning he was colder than me." : "They let me hold him once more at the CMU. Then they took him away in a grey bag.", true); }
+      if(dad && dad.alive){ dad.emo.grief = clamp(dad.emo.grief + 50, 0, 100); }
+      logLine("CMU", `Infant death: #${n.cid} ${n.name}, ${Math.max(1, Math.round(age))} days old (${why.toLowerCase()}).`, "x");
+    }
+  }
+  if(G.infants.length > 80) G.infants = G.infants.filter(n => n.alive || G.t - n.died < 30*1440);
+}
+// ---- the suppression field ----
+function fieldDaily(){
+  const tgt = FIELD[G.policy.field || "full"].s;
+  G.fieldLvl = G.fieldLvl ?? .93;
+  G.fieldLvl = G.fieldLvl > tgt ? Math.max(tgt, G.fieldLvl - .2) : Math.min(tgt, G.fieldLvl + .3);
+  const cycling = free().filter(c => isF(c) && c.rp && c.rp.cycling).length;
+  G.aware = clamp((G.aware || 0) + (G.fieldLvl < .5 && cycling ? .06 + cycling*.004 : -.03), 0, 1);
+  G.conf += FIELD[G.policy.field || "full"].conf;
+  if(G.aware > .5 && G.fieldLvl < .5) free().forEach(c => { c.emo.hope = clamp(c.emo.hope + .25, 0, 100); });
+  if(G.aware > .45 && !G.awareSaid){ G.awareSaid = true; logLine("OVERWATCH", "Civil Medical Union reports menstrual cycles returning across the blocks. Citizens are talking.", "x"); }
+}
+function seedPregnancies(){
+  for(const c of G.citizens){
+    if(!isF(c) || !c.rp || c.age < 19 || c.age > 42 || c.cp) continue;
+    const pr = partnerOf(c); if(!chance(pr && pr.sex === "M" ? .16 : .035)) continue;
+    startPregnancy(c, pr && pr.sex === "M" ? pr : null, pr ? coupleWant(c, pr) : -.3);
+    const p = c.rp.preg; p.d = rnd(30, 265); p.known = p.d > 35; p.knowD = 30; p.ect = false; p.fw = fwExp(gaW(p))*gauss(.95, .06);
+    c.rp.cycling = false;
+    rhx(c, `Field-breakthrough pregnancy registered by the CMU at ${Math.floor(gaW(p))} weeks.`);
+  }
+}
+const amenorrhea = c => c.sex === "F" && c.rp ? !c.rp.cycling : c.sex === "F" && c.age >= 15 && c.age <= 50 && (fatPct(c) < 17 || bmi(c) < 17.5 || (c.emo && c.emo.despair > 80));
 function updateNutrients(c){
-  const P = G.policy, F = FORMS[c.cp ? "fortified" : (P.form || "standard")], R = c.ateR || 0, O = c.ateO || 0, supp = P.supp || !!c.cp;
+  const P = G.policy, F = FORMS[c.cp ? "fortified" : (P.form || "standard")], R = c.ateR || 0, O = c.ateO || 0, supp = P.supp || !!c.cp || (P.maternal && c.rp && (c.rp.preg || c.rp.lact));
   const menstruating = c.sex === "F" && c.age >= 15 && c.age <= 50 && !amenorrhea(c);
   const bleeding = c.injury > 30 || (c.sick && (c.dis === "tb" || c.dis === "dys")) || !!c.dx.scurvy;
   const outdoor = !c.det && (c.job === "canal" || c.job === "ration" || c.job === "sanit");
   for(const [k,N] of Object.entries(NUTR)){
     const f = k === "protein" ? (R/1000*F.prot + O/1000*25)/(.8*c.w) : R/1800*F.mic[k] + (supp && R > 0 ? 1 : 0) + O/1000*.3 + (k === "vitd" && outdoor ? .25 : 0);
     let rate = N.rate;
-    if(k === "iron") rate *= (menstruating ? 1.7 : 1)*(bleeding ? 1.5 : 1);
+    if(k === "iron") rate *= (menstruating ? 1.7 : 1)*(bleeding ? 1.5 : 1)*(c.rp && c.rp.preg ? 1.8 : 1);
+    if(c.rp && (c.rp.preg || c.rp.lact) && (k === "protein" || k === "vitd")) rate *= 1.35;
     if(k === "b1" && (c.dep || {}).moonshine > .3) rate *= 1.8;
     if(k === "protein" && (c.sick || Object.values(c.parts).some(p => p.inf))) rate *= 1.4;
     c.nut[k] = clamp(c.nut[k] + (f < 1 ? (f - 1)*rate : Math.min(f - 1, 1)*rate*.6), 0, 100);
@@ -1318,6 +1873,7 @@ function dailyHealth(c){
   if(c.dx.hypothermia){ c.org.heart -= c.dx.hypothermia.sev*10; c.org.brain -= c.dx.hypothermia.sev*6; }
   for(const k of Object.keys(c.org)) c.org[k] = clamp(c.org[k], 0, 100);
   chronicDay(c);
+  if(c.alive) reproDaily(c);
 }
 function chronicDay(c){
   const ch = c.chronic || {}, b = bmi(c), stress = (c.fear + c.emo.pain + c.emo.hunger)/3, cold = Math.max(0, 16 - indoorTemp(c));
@@ -1405,7 +1961,7 @@ function cognition(c){
 }
 function prodHealth(c){
   const DF = disabFx(c), injLimb = activeInj(c).filter(i => limbOf(i.part) && i.sev > .3 && !i.tx.splint).length;
-  const mf = c.mobF ?? 1;
+  const mf = (c.mobF ?? 1)*reproWorkF(c);
   if(DF.work || injLimb || mf < 1) return prodHealthBase(c)*(1 - DF.work)*(1 - Math.min(.6, injLimb*.25))*mf;
   return prodHealthBase(c);
 }
@@ -1521,9 +2077,10 @@ function buildRelations(cits, rename){
     const pool = shuffle([...arr]);
     while(pool.length >= 2){
       const a = pool.pop(); if(chance(.3)) continue;
-      const b = pool.pop(), d = Math.abs(a.age - b.age);
+      let bi = pool.length - 1; if(chance(.55)){ const j = pool.findIndex(x => x.sex !== a.sex && Math.abs(x.age - a.age) <= 12); if(j >= 0) bi = j; }
+      const b = pool.splice(bi, 1)[0], d = Math.abs(a.age - b.age);
       if(d >= 18 && chance(.6)){ const [par, ch] = a.age > b.age ? [a,b] : [b,a]; linkRel(par, ch, kin(ch,"son","daughter"), kin(par,"father","mother")); if(rename) ch.name = ch.name.split(" ")[0] + " " + par.name.split(" ")[1]; }
-      else if(d <= 12 && chance(.55)) linkRel(a, b, "partner");
+      else if(d <= 12 && chance(b.sex !== a.sex ? .8 : .1)) linkRel(a, b, "partner");
       else { linkRel(a, b, kin(b,"brother","sister"), kin(a,"brother","sister")); if(rename) b.name = b.name.split(" ")[0] + " " + a.name.split(" ")[1]; }
     }
   });
@@ -1626,7 +2183,7 @@ function bar(label, v, inv=false){
   return `<div class="bar"><span>${esc(label)}</span><span class="meter"><s style="width:${clamp(v,0,100)}%;background:${col}"></s></span><b class="mono">${Math.round(v)}</b></div>`;
 }
 function upgradeSave(d){
-  if(d.v >= 7) return d;
+  if(d.v >= 8) return d;
   if(d.v < 2){
   d.citizens.forEach(c => { if(!c.org){ const inj = c.injury || 0; initBody(c); if(c.w0) c.lean0 = c.lean / clamp(c.w/c.w0, .7, 1.2); if(inj) injure(c, inj, "stunstick"); c.emo.pain = 0; c.health = calcHealth(c); } });
   buildRelations(d.citizens.filter(c => c.alive && !c.gone), false);
@@ -1662,6 +2219,14 @@ function upgradeSave(d){
     d.citizens.forEach(c => { if(c.alive && !c.gone && c.parts){ c.aids = c.aids || []; refreshMob(c); } });
     G = prev; d.v = 7;
   }
+  if(d.v < 8){
+    const prev = G; G = d;
+    Object.assign(d.policy, {field:d.policy.field || "full", anc:!!d.policy.anc, births:d.policy.births || "cmu", terms:d.policy.terms || "forbidden", maternal:!!d.policy.maternal, formula:!!d.policy.formula});
+    d.infants = d.infants || []; d.fieldLvl = d.fieldLvl ?? .93; d.aware = d.aware || 0; d.repro = d.repro || {};
+    d.citizens.forEach(c => { if(c.org && !c.rp) initRepro(c); });
+    seedPregnancies();
+    G = prev; d.v = 8;
+  }
   return d;
 }
 const living = () => G.citizens.filter(c => c.alive && !c.gone && !c.cp);
@@ -1683,18 +2248,18 @@ function genCit(o={}){
     injury:0, health:80, alive:true, gone:false, det:false, cause:"", died:null, inc:null, ate:0, drank:0, i3:0, lastAte:0, missed:0,
     wh:[w], origin:o.origin || pick(ORIGINS), arrived:o.arrived ?? 0, viol:[], notes:[]};
   c.res = status === "ANTI-CITIZEN" ? chance(.55) : (resent > 30 && chance(.12));
-  initBody(c); initHealth(c);
+  initBody(c); initHealth(c); initRepro(c);
   c.i3 = tdee(c) * .85; c.health = calcHealth(c);
   return c;
 }
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:7, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
-    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, triage:"severity", aids:"workers", homecare:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
+  G = {v:8, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, triage:"severity", aids:"workers", homecare:false, field:"full", anc:false, births:"cmu", terms:"forbidden", maternal:false, formula:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
-    today:null, deaths:[], over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
+    today:null, deaths:[], infants:[], fieldLvl:.93, aware:0, repro:{}, over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
   resetToday(); updateWeather();
   const pool = [...Array(30).fill("factory"),...Array(7).fill("canal"),...Array(7).fill("sanit"),...Array(6).fill("ration"),...Array(5).fill("cmu"),...Array(10).fill("none")];
   const cits = BLOCKS.flatMap(b => Array.from({length:6}, () => genCit({block:b})));
@@ -1703,6 +2268,7 @@ function newGame(diff){
   cits.forEach(c => { c.job = (c.age >= 66 && exemptLeft-- > 0) ? "exempt" : (pool.pop() || "none"); c.i3 = tdee(c)*.85; c.arrived = -rnd(20,6000)*1440; });
   buildRelations(cits, true);
   G.citizens = shuffle(cits);
+  seedPregnancies();
   const U = (div,rank,num,post,duty) => ({id:G.seq++, des:`C15.${div}.${rank}-${num}`, div, rank, post, loc:post, duty, task:null, hp:100, alive:true});
   G.units = [
     U("UNION","DvL","0007","S1","standby"), U("UNION","OfC","0117","S3","patrol"), U("HELIX","OfC","0301","S1","standby"),
@@ -1842,6 +2408,8 @@ function detain(c, why){
 }
 function kill(c, cause, home=false){
   if(!c.alive) return;
+  if(c.rp && (c.rp.preg || (c.rp.pp && G.t - c.rp.pp.t < 42*1440)) && G.repro){ G.repro.mat = (G.repro.mat || 0) + 1; logLine("CMU", `Maternal death: #${c.cid} ${c.name} (${cause.toLowerCase()})${c.rp.preg ? `, ${Math.floor(gaW(c.rp.preg))} weeks pregnant` : ""}.`, "x"); }
+  if(c.rp && c.rp.preg) endPreg(c, "maternal death");
   c.alive = false; c.cause = cause; c.died = G.t; c.det = false; c.sick = false;
   G.today.deaths++; G.today.causes[cause] = (G.today.causes[cause]||0) + 1;
   G.deaths.unshift({cid:c.cid, name:c.name, t:G.t, cause, block:c.block});
@@ -1908,6 +2476,12 @@ function resolveInc(i){
       else if(P === "pacify"){ ppl.forEach(c => { if(chance(.45)) injure(c, rnd(15,45), "stunstick"); c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+4,0,100); }); ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); }
       else if(P === "lethal"){ ppl.slice(0, rnd(1,3)).forEach(c => applyPosture(c,"lethal",code,i)); ppl.forEach(c => { if(c.alive) c.fear = clamp(c.fear+12,0,100); }); }
       msg = `${T.n} dispersed (${ppl.length} participants).`; break; }
+    case "labour": case "obstetric":
+      if(tgt && tgt.alive && tgt.rp){ const p = tgt.rp.preg; tgt.prio = G.t + 3*1440;
+        if(p){ if(!p.lab) startLabour(tgt, "brought in by Civil Protection"); p.lab.cmu = true; if(p.lab.stuck || i.type === "obstetric") p.lab.cs = p.lab.obst || p.lab.cs; if(p.eclT && G.med >= 1){ G.med -= 1; p.comp.pe = Math.min(p.comp.pe, .7); p.eclT = null; } }
+        firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); tgt.loyalty += 5;
+        tgt.notes.push({t:G.t, x:i.type === "labour" ? "Taken to the CMU maternity ward by Civil Protection." : "Obstetric emergency: transported to the CMU."}); }
+      msg = `#${i.cid} transported to the CMU ${i.type === "labour" ? "maternity ward" : "for emergency obstetric care"}.`; break;
     case "trauma": case "collapse":
       if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
       msg = `#${i.cid} stabilised and transported to the CMU.`; break;
@@ -1958,6 +2532,8 @@ function expireInc(i){
       const r = addInc("riot", {sec:i.sec, cids:i.cids, block:i.block, note:"The assembly was not dispersed and has turned violent."});
       say(`Attention ground units: civil disturbance in ${SECT[i.sec].n}. Code: ASSEMBLE, CLAMP, CONTAIN.`, true);
       if(DSEL.inc === i.id) DSEL.inc = r.id; break; }
+    case "labour": if(c && c.alive) hist(c, "No transport came; the birth will happen at home."); break;
+    case "obstetric": if(c && c.alive){ c.fear = clamp(c.fear + 10, 0, 100); c.resent = clamp(c.resent + 12, 0, 100); hist(c, "No unit answered the obstetric emergency."); } break;
     case "trauma": if(c && c.alive){ c.fear = clamp(c.fear + 12, 0, 100); c.resent = clamp(c.resent + 10, 0, 100); hist(c, "No unit came after the limb was lost."); journal(c, "I held the stump and screamed and nobody in a mask came. A neighbour tied it off with her belt.", true); } break;
     case "collapse": if(c && c.alive){
       if(activeInj(c).some(x => x.sev > .3) || (c.bloodVol ?? 100) < 85){ c.fear = clamp(c.fear + 10, 0, 100); c.resent = clamp(c.resent + 6, 0, 100); hist(c, "Lay injured for hours; no one came."); journal(c, "I lay on the stairwell for hours. Nobody from Civil Protection came. A neighbour wrapped my wound in a shirt.", true); }
@@ -2049,6 +2625,7 @@ function hourly(){
   G.units.forEach(u => { if(u.alive && u.task && u.task.k === "recover"){ u.hp = Math.min(100, u.hp + (G.med > 0 ? 3 : 1.5)); if(u.hp >= 85){ u.task = null; logLine(u.des, "Cleared by HELIX. Returning to post."); } } });
   unitHourly();
   bleedHourly();
+  reproHourly();
   generate(hr);
   for(const i of [...G.inc]){
     if(i.exp && G.t >= i.exp && !i.workEnd && !G.units.some(u => u.task && u.task.inc === i.id)) expireInc(i);
@@ -2108,7 +2685,7 @@ function distribute(){
   let served = 0, kcal = 0;
   for(const c of order){
     const tierM = P.cpFam && isCPFam(c) ? Math.max(P.tier[c.status] ?? 1, P.tier.LOYALIST ?? 1.25) : (P.tier[c.status] ?? 1);
-    const k = P.kcal * tierM / n * (broke ? .5 : 1);
+    const k = P.kcal * tierM / n * (broke ? .5 : 1) * (P.maternal && c.rp && (c.rp.preg || c.rp.lact) ? 1.25 : 1);
     if(served >= cap || k <= 0){ c.missed++; G.today.missed++; continue; }
     if(!upright(c) && !cared(c)){ c.missed++; G.today.missed++; G.today.stranded = (G.today.stranded || 0) + 1; c.strand = (c.strand || 0) + 1; continue; }
     c.ate += k; c.ateR = (c.ateR || 0) + k; c.drank += .5; kcal += k; served++;
@@ -2148,6 +2725,7 @@ function mortalityOf(c){
   add(O.blood < 15 ? .2 : 0, "Severe anaemia");
   if(c.nut) healthDeaths(c, add);
   if(c.inj) injuryDeaths(c, add);
+  if(c.rp) reproDeaths(c, add);
   return {p, cause};
 }
 function daily(){
@@ -2155,7 +2733,7 @@ function daily(){
   const F = free(), L = living();
   updateWeather();
   // detainees eat prison rations
-  L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : 700); c.drank += c.noWater ? 0 : 1.5; c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
+  L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : 700); c.drank += c.noWater ? 0 : Math.max(1.5, waterNeed(c)*.75); c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
   // black market food
   F.forEach(c => { if(G.bm > 0 && (upright(c) || cared(c))){ const k = G.bm/100 * 350 * Math.random() * (c.status === "LOYALIST" ? .3 : 1); c.ate += k; c.ateO = (c.ateO || 0) + k; } });
   // tap water
@@ -2188,6 +2766,7 @@ function daily(){
   L.forEach(c => {
     const need = tdee(c);
     if(c.dx && c.dx.depression){ const f = 1 - .2*c.dx.depression.sev; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
+    if(c.rp && c.rp.nau){ const f = 1 - c.rp.nau; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
     if(c.habit === "shares rations with neighbours" && c.ate > 900){ c.ate *= .92; c.ateR = (c.ateR || 0)*.92; }
     const prevI3 = c.i3;
     c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
@@ -2231,6 +2810,7 @@ function daily(){
   accidentsDaily([...free(), ...living().filter(c => c.det), ...G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA").map(person).filter(Boolean)]);
   fightsDaily();
   mobilityDaily();
+  fieldDaily(); infantDaily();
   if(G.units.some(u => u.alive && u.div === "HELIX")) living().filter(c => c.det).forEach(c => firstAid(c, 2));
   living().forEach(c => { if(!c.det) dailyThought(c); });
   free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost*(.5 + c.traits.conformity))){
@@ -2343,7 +2923,7 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 
 /* ---------------- persistence ---------------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
-function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 7) return upgradeSave(d); } }catch(e){} return null; }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 8) return upgradeSave(d); } }catch(e){} return null; }
 
 /* =====================================================================
    UI
@@ -2610,6 +3190,7 @@ function vCity(){
           <div><span class="lbl">Average nutrient reserves</span><div class="bars" style="margin-top:8px">${Object.entries(NUTR).map(([k,N]) => bar(N.n, avgN(k))).join("")}</div></div>
         </div></div>`; })()}
       ${traumaHtml(L)}
+      ${reproCityHtml(L)}
       <div class="panel"><div class="panel-h"><span class="lbl">Population mood</span><span class="mono dim">avg sleep ${n1(avg(F, c => c.sleep))} h</span></div><div class="panel-b"><div class="bars">${moodBars(F)}</div></div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
     </div>
@@ -2746,7 +3327,7 @@ function vCitizens(full){
     <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15. Each file holds a full medical scan, vital signs, feelings, personality, family and an inferred inner monologue.</p></div></div>
     <div class="row" style="margin-bottom:12px">
       <input class="inp mono" id="cq" placeholder="CID, name, block…" style="max-width:280px" value="${esc(CQ.q)}" aria-label="Search citizens">
-      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["injured","Injured"],["disabled","Permanently disabled"],["amputee","Amputees"],["immobile","Housebound or bedbound"],["stranded","Stranded without care"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
+      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["injured","Injured"],["disabled","Permanently disabled"],["amputee","Amputees"],["pregnant","Pregnant"],["mothers","Mothers of infants"],["rdx","Reproductive disorders"],["immobile","Housebound or bedbound"],["stranded","Stranded without care"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
     </div>
     <div class="cgrid"><div class="tbl-wrap clist" id="clist"></div><div class="panel" id="dossier"></div></div>`;
     $("#cq").oninput = e => { CQ.q = e.target.value; drawCList(); };
@@ -2759,7 +3340,7 @@ function drawCList(){
   const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
   const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
     det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone,
-    phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), injured:c=>c.alive&&!c.gone&&activeInj(c).length>0, disabled:c=>c.alive&&!c.gone&&(c.disab||[]).length>0, amputee:c=>c.alive&&!c.gone&&!!limbsText(c), immobile:c=>c.alive&&!c.gone&&!upright(c), stranded:c=>c.alive&&!c.gone&&!c.det&&!upright(c)&&!cared(c),
+    phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), injured:c=>c.alive&&!c.gone&&activeInj(c).length>0, disabled:c=>c.alive&&!c.gone&&(c.disab||[]).length>0, amputee:c=>c.alive&&!c.gone&&!!limbsText(c), pregnant:c=>c.alive&&!c.gone&&!!(c.rp&&c.rp.preg), mothers:c=>c.alive&&!c.gone&&G.infants.some(n=>n.alive&&(n.mom===c.cid||n.dad===c.cid)), rdx:c=>c.alive&&!c.gone&&!!c.rp&&Object.keys(c.rp.dx).some(k=>!["meno","peri","fieldAmen","fieldHypo"].includes(k)), immobile:c=>c.alive&&!c.gone&&!upright(c), stranded:c=>c.alive&&!c.gone&&!c.det&&!upright(c)&&!cared(c),
     chronic:c=>c.alive&&!c.gone&&Object.keys(c.chronic||{}).length>0}[CQ.f];
   const rows = G.citizens.filter(c => !c.cp && fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
   $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Mood</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
@@ -2975,11 +3556,132 @@ function vCMU(full){
       <div class="panel"><div class="panel-h"><span class="lbl">Procedures performed</span></div><div class="log" style="border:0;max-height:520px">${(G.cmuLog || []).slice(0, 60).map(l => `<div><time>${fmtT(l.t)}</time><span><span class="u">${esc(PROC[l.proc].n)}</span> #${esc(l.cid)} · ${esc(l.what)}</span></div>`).join("") || `<div class="dim">No procedures yet. The ward runs at midnight.</div>`}</div></div>
     </div>`;
   $("#view").insertAdjacentHTML("beforeend", mobPanel());
+  $("#view").insertAdjacentHTML("beforeend", reproPanel());
+  $("#fieldsel").onchange = e => { const v = e.target.value, old = G.policy.field || "full"; G.policy.field = v; logLine(v === "off" ? "OVERWATCH" : "DISPATCH", v === "off" ? "Suppression field emitters powered down by order of Sector Administration. Overwatch registers the deviation." : v === "reduced" ? "Suppression field reduced to maintenance cycle." : "Suppression field restored to full strength.", v === "off" && old !== "off" ? "x" : undefined); if(v === "off") say("Attention: biotic reproduction suppression is offline in this sector. Overwatch is reviewing administrative compliance.", true); vCMU(true); };
+  $("#anc").onchange = e => { G.policy.anc = e.target.checked; logLine("DISPATCH", `CMU antenatal care ${e.target.checked ? "established" : "withdrawn"}.`); };
+  $("#births").onchange = e => { G.policy.births = e.target.value; logLine("DISPATCH", `Births: ${e.target.selectedOptions[0].textContent}.`); };
+  $("#terms").onchange = e => { G.policy.terms = e.target.value; logLine("DISPATCH", `CMU terminations: ${e.target.selectedOptions[0].textContent}.`); };
+  $("#maternal").onchange = e => { G.policy.maternal = e.target.checked; logLine("DISPATCH", `Maternal ration supplement ${e.target.checked ? "authorised" : "withdrawn"}.`); };
+  $("#formula").onchange = e => { G.policy.formula = e.target.checked; logLine("DISPATCH", `CMU infant formula ${e.target.checked ? "authorised" : "withdrawn"}.`); };
   $("#triage").onchange = e => { G.policy.triage = e.target.value; logLine("DISPATCH", `CMU triage policy: ${e.target.selectedOptions[0].textContent}.`); };
   $("#aidpol").onchange = e => { G.policy.aids = e.target.value; logLine("DISPATCH", `Mobility aid policy: ${e.target.selectedOptions[0].textContent}.`); };
   $("#homecare").onchange = e => { G.policy.homecare = e.target.checked; logLine("DISPATCH", `CMU home visits for the bedbound ${e.target.checked ? "authorised" : "cancelled"}.`); };
   $$("[data-aid]").forEach(b => b.onclick = ev => { ev.stopPropagation(); const [cid, k, part] = b.dataset.aid.split("|"); const c = byCid(cid); if(!c) return; if(!issueAid(c, k, part || null)){ toast("Not enough credits or medical supplies.", true); return; } logLine("DISPATCH", `${AIDS[k].n} issued to #${cid}.`); vitals(); vCMU(true); });
   $$("tr[data-cit]").forEach(tr => tr.onclick = () => { CSEL = tr.dataset.cit; CTAB = "body"; location.hash = "#citizens"; });
+}
+const FAC_N = {field:"suppression field", energy:"energy deficit", stress:"stress", illness:"illness", opioids:"opioids", alcohol:"alcohol", lactation:"breastfeeding", implants:"muscle-graft implants"};
+function facText(R){ const f = Object.entries(R.fac || {}).filter(([k,v]) => v > .05).sort((a,b) => b[1] - a[1]); return f.length ? f.map(([k,v]) => `${FAC_N[k]} ${Math.round(v*100)}%`).join(", ") : "nothing"; }
+function reproStatus(c){
+  const R = c.rp; if(!R) return ["—", ""];
+  if(isF(c)){
+    if(R.preg){ const p = R.preg, ga = gaW(p); return [`Pregnant, ${Math.floor(ga)} weeks ${Math.floor((ga % 1)*7)} days${p.n > 1 ? " (twins)" : ""}${p.lab ? " · in labour" : ""}${p.known ? "" : " · not yet aware"}`, p.lab || p.comp.pe > .5 || !p.fetal ? "crit" : "warn"]; }
+    if(R.lact) return [`Breastfeeding · ${R.pp ? R.pp.days || 0 : 0} days after birth`, ""];
+    if(R.phase === "postmenopausal") return ["Postmenopausal", "dim"];
+    if(!R.cycling) return [`No periods (${R.amenD} days) · ${facText(R)}`, "warn"];
+    return [`Cycling · day ${Math.max(1, R.cd)} of ~${R.len} (${R.phase})`, R.anov ? "warn" : "ok"];
+  }
+  return [`Testosterone ${Math.round(R.T)} ng/dL · sperm ${r1(R.sc)} M/mL${R.testes < 2 ? ` · ${R.testes} testis` : ""}`, R.sc < 16 || R.T < 300 ? "warn" : "ok"];
+}
+function hormoneRows(c){
+  const R = c.rp, row = (n, v, u, lo, hi, note) => { const f = v < lo ? "L" : v > hi ? "H" : ""; return `<tr><td>${n}</td><td class="num ${f ? "crit" : ""}">${typeof v === "number" ? (v >= 100 ? Math.round(v) : r1(v)) : v}</td><td class="dim">${u}</td><td class="dim">${lo}–${hi}${note ? ` · ${note}` : ""}</td><td class="crit">${f}</td></tr>`; };
+  if(isF(c)){
+    const ph = R.preg ? "preg" : R.phase === "postmenopausal" ? "post" : R.phase === "ovulatory" ? "ov" : R.phase === "luteal" ? "lut" : "fol";
+    const E = {fol:[30,120], ov:[130,370], lut:[70,250], post:[0,30], preg:[1000,40000]}[ph], P4 = {fol:[0,1.5], ov:[0,2], lut:[5,25], post:[0,1], preg:[10,250]}[ph], LH = ph === "ov" ? [20,80] : ph === "post" ? [15,60] : ph === "preg" ? [0,2] : [2,12], FSH = ph === "post" ? [25,135] : ph === "preg" ? [0,2] : [3,12];
+    return [row("Oestradiol", R.E2, "pg/mL", ...E, ph === "preg" ? "pregnancy" : R.phase), row("Progesterone", R.P4, "ng/mL", ...P4, ph === "lut" ? "confirms ovulation" : ""), row("LH", +R.LH, "IU/L", ...LH), row("FSH", +R.FSH, "IU/L", ...FSH),
+      row("Prolactin", R.PRL, "ng/mL", 4, R.lact || R.preg ? 300 : 25), row("Testosterone", R.T, "ng/dL", 15, 70), row("AMH (egg reserve)", R.AMH, "ng/mL", c.age < 35 ? 1 : c.age < 42 ? .5 : 0, c.age < 35 ? 6 : 4), R.preg ? row("hCG", R.hCG, "IU/L", 25, 300000) : row("hCG", 0, "IU/L", 0, 5)].join("");
+  }
+  return [row("Testosterone", R.T, "ng/dL", 300, 1000), row("LH", +R.LH, "IU/L", 1.5, 9), row("FSH", +R.FSH, "IU/L", 1.5, 12),
+    row("Sperm concentration", R.sc, "M/mL", 16, 250), row("Progressive motility", R.mot*.75, "%", 30, 80), row("Normal forms", R.morph, "%", 4, 48), row("Total motile count", R.sc*3*R.mot/100, "million", 20, 600)].join("");
+}
+function cycleSvg(c){
+  const R = c.rp; if(!R || !isF(c) || !R.cycling || R.preg || R.cd < 1) return "";
+  const len = Math.max(R.len, R.cd), W = 520, Hh = 130, x = d => 30 + (d - 1)/(len - 1)*(W - 40), pts = [];
+  for(let d = 1; d <= len; d++) pts.push([d, cycleHormones(c, d)]);
+  const line = (f, max, col) => `<polyline points="${pts.map(([d,h]) => `${x(d).toFixed(1)},${(Hh - 10 - clamp(f(h)/max, 0, 1)*(Hh - 24)).toFixed(1)}`).join(" ")}" style="fill:none;stroke:${col};stroke-width:1.8"/>`;
+  return `<svg viewBox="0 0 ${W} ${Hh + 16}" style="width:100%;max-width:560px" role="img" aria-label="Hormone levels across this cycle">
+    <rect x="${x(1)}" y="8" width="${Math.max(0, x(R.bleed + 1) - x(1))}" height="${Hh - 18}" style="fill:var(--crit);opacity:.12"/>
+    ${R.anov ? "" : `<rect x="${x(R.fol - 5)}" y="8" width="${x(R.fol + 1) - x(R.fol - 5)}" height="${Hh - 18}" style="fill:var(--ok);opacity:.1"/>`}
+    <line x1="30" x2="${W - 10}" y1="${Hh - 10}" y2="${Hh - 10}" style="stroke:var(--line2)"/>
+    ${line(h => h.E2, 380, "var(--accent)")}${line(h => h.P4, 22, "var(--ok)")}${line(h => h.LH, 60, "var(--warn)")}
+    <line x1="${x(R.cd)}" x2="${x(R.cd)}" y1="6" y2="${Hh - 6}" style="stroke:var(--fg);stroke-dasharray:3 3"/>
+    <text x="${x(R.cd) + 4}" y="16" style="fill:var(--fg);font:10px var(--mono)">today, day ${R.cd}</text>
+    <text x="30" y="${Hh + 10}" style="fill:var(--dim);font:10px var(--mono)">day 1</text><text x="${W - 10}" y="${Hh + 10}" text-anchor="end" style="fill:var(--dim);font:10px var(--mono)">day ${len}</text>
+    <text x="${W/2}" y="${Hh + 10}" text-anchor="middle" style="font:10px var(--mono)"><tspan style="fill:var(--accent)">oestradiol</tspan> <tspan style="fill:var(--ok)">progesterone</tspan> <tspan style="fill:var(--warn)">LH</tspan> <tspan style="fill:var(--crit)">period</tspan>${R.anov ? ` <tspan style="fill:var(--dim)">no ovulation this cycle</tspan>` : ` <tspan style="fill:var(--ok)">fertile window</tspan>`}</text></svg>`;
+}
+function infantRows(list){
+  return list.map(n => { const age = Math.max(0, Math.floor(((n.alive ? G.t : n.died) - n.born)/1440)), m = byCid(n.mom);
+    const issues = [n.rds && age < 10 ? "premature lungs" : "", n.hie ? "birth asphyxia" : "", n.cold > .3 ? "hypothermic" : "", n.sepsis ? "sepsis" : "", n.diar ? "diarrhoea" : "", n.jaund > .5 ? "jaundiced" : "", n.kern ? "kernicterus" : "", n.syph && age > 14 ? "congenital syphilis" : "", n.rh > .5 ? "rhesus disease" : "", n.w < n.bw*.85 && age > 7 ? "losing weight" : ""].filter(Boolean);
+    return `<tr${m ? ` class="click" data-cit="${m.cid}"` : ""}><td><span class="mono">#${esc(n.cid)}</span> ${esc(n.name)}<div class="dim" style="font-size:11.5px">${n.sex === "M" ? "boy" : "girl"} · mother #${esc(n.mom)}</div></td><td class="mono">${age} d</td><td class="mono">${n.ga} wk · ${n.bw} g</td><td class="mono ${n.w < n.bw*.9 && age > 7 ? "crit" : ""}">${Math.round(n.w)} g</td><td>${esc(n.feed)}</td><td class="${n.alive ? (issues.length ? "warn" : "ok") : "crit"}">${n.alive ? issues.join(", ") || "well" : `died: ${esc(n.cause)}`}</td></tr>`; }).join("");
+}
+function reproTab(c){
+  const R = c.rp; if(!R) return `<p class="dim">No reproductive telemetry.</p>`;
+  const f = isF(c), st = reproStatus(c), pr = partnerOf(c), p = R.preg;
+  const dxs = Object.entries(R.dx).filter(([k]) => RDX[k]);
+  const kids = G.infants.filter(n => n.mom === c.cid || n.dad === c.cid);
+  const want = R.want ?? (pr && pr.rp && pr.sex !== c.sex ? coupleWant(f ? c : pr, f ? pr : c) : null);
+  const preg = p ? (() => { const ga = gaW(p), cmp = [p.hg ? "hyperemesis gravidarum" : "", p.comp.gdm ? `gestational diabetes${p.comp.gdmTx ? " (managed)" : " (untreated)"}` : "", p.comp.pe ? `pre-eclampsia ${Math.round(p.comp.pe*100)}%` : "", p.comp.ecl ? `${p.comp.ecl} eclamptic seizure${p.comp.ecl > 1 ? "s" : ""}` : "", p.abrupt ? "placental abruption" : "", p.prev && ga > 20 ? "placenta praevia" : "", p.rh > .2 ? `rhesus disease ${Math.round(p.rh*100)}%` : "", p.iugr ? "growth restriction" : "", !p.fetal ? "no fetal heartbeat" : "", p.trauma ? "abdominal trauma" : ""].filter(Boolean);
+    return `<div><span class="lbl">Pregnancy</span><div class="cond" style="margin-top:6px">
+      <div><span>Gestation</span><span class="mono">${Math.floor(ga)} weeks ${Math.floor((ga % 1)*7)} days · trimester ${ga < 14 ? 1 : ga < 28 ? 2 : 3} · due ${fmtT(p.t0 + 266*1440).split(" ")[0]}</span></div>
+      <div><span>Fetus${p.n > 1 ? "es (twins)" : ""}</span><span class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? `${Math.round(p.fw)} g estimated (expected ${Math.round(p.exp || fwExp(ga))} g) · heart ${p.fhr || "—"} bpm` : "no heartbeat"}</span></div>
+      <div><span>Complications</span><span class="${cmp.length ? "crit" : "ok"}">${cmp.join("; ") || "none detected"}</span></div>
+      <div><span>Wanted</span><span>${p.want > .1 ? "Wanted" : p.want > -.25 ? "Ambivalent" : "Unwanted"}${p.known ? "" : " · she does not know yet"}</span></div>
+      <div><span>Care</span><span>${G.policy.anc && p.known ? `CMU antenatal care, ${p.anc} days` : "No antenatal care"} · ${G.policy.births === "cmu" ? "CMU delivery planned" : "home birth"}</span></div>
+      ${p.lab ? `<div><span>Labour</span><span class="crit">${Math.round((G.t - p.lab.t)/60)} h${p.lab.stuck ? " · obstructed" : ""}${p.lab.breech ? " · breech" : ""}${p.lab.cmu ? " · at the CMU" : " · at home"}</span></div>` : ""}
+    </div></div>`; })() : "";
+  return `
+    <div class="cond">
+      <div><span>Status</span><span class="${st[1]}">${esc(st[0])}</span></div>
+      <div><span>Hypothalamic drive</span><span class="mono ${R.H < .3 ? "crit" : R.H < .7 ? "warn" : ""}">${Math.round((R.H ?? 1)*100)}% · suppressed by ${esc(facText(R))}</span></div>
+      ${f ? `<div><span>Obstetric history</span><span class="mono">G${R.g} P${R.p}${R.loss ? ` · ${R.loss} loss${R.loss > 1 ? "es" : ""}` : ""} · Rh ${R.rh === "neg" ? "negative" : "positive"}${R.sens ? " (sensitised)" : ""}${R.uterus ? "" : " · no uterus"}${R.tubal > .2 ? ` · tubal damage ${Math.round(R.tubal*100)}%` : ""}</span></div>
+        ${R.cycling && !p ? `<div><span>Recent cycles</span><span class="mono">${R.cyc.slice(-6).map(x => `${x.len} d${x.ov ? "" : "*"}`).join(" · ") || "—"} <span class="dim">(* no ovulation)</span></span></div>` : ""}`
+        : `<div><span>Testes</span><span class="mono">${R.testes} · function ${Math.round(R.org.gon)}%${R.obstruct ? " · ducts scarred" : ""}</span></div>`}
+      ${pr ? `<div><span>Partner</span><span>${esc(pr.name)} (#${esc(pr.cid)}) · ${together(c, pr) === 1 ? "lives together" : together(c, pr) ? "lives apart" : "separated (detention)"}${pr.sex !== c.sex ? ` · contact ~${r1(intimacy(c, pr)*together(c, pr))}/week` : ""}</span></div>` : `<div><span>Partner</span><span class="dim">none</span></div>`}
+      ${want !== null && pr && pr.sex !== c.sex ? `<div><span>Family plans</span><span>${want > .1 ? "Want a child" : want > -.25 ? "Ambivalent" : `Avoiding pregnancy${(f ? R : pr.rp).method ? ` (${(f ? R : pr.rp).method})` : ""}`}${(f ? R.try : pr.rp.try) ? ` · trying for ${f ? R.try : pr.rp.try} cycles` : ""}${f && R.lastP !== undefined ? ` · last cycle ${Math.round(R.lastP*100)}% chance` : ""}</span></div>` : ""}
+    </div>
+    ${preg}
+    ${cycleSvg(c) ? `<div><span class="lbl">This cycle</span><div style="margin-top:6px">${cycleSvg(c)}</div></div>` : ""}
+    <div><span class="lbl">${f ? "Hormone panel" : "Hormones and semen analysis"}</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${hormoneRows(c)}</tbody></table></div></div>
+    <div><span class="lbl">Reproductive conditions</span><div class="cond" style="margin-top:6px">${dxs.length ? dxs.map(([k,d]) => `<div><span class="${RDX[k].sti || ["pid","cxca","prca","orchitis","mastitis"].includes(k) ? "crit" : "warn"}">${esc(RDX[k].n)}${d.known ? "" : ` <span class="dim">(undiagnosed)</span>`}</span><span>${esc(RDX[k].sx)}${d.sev ? ` · severity ${Math.round(d.sev*100)}%` : ""}</span></div>`).join("") : `<div><span class="ok">None</span><span></span></div>`}</div></div>
+    ${kids.length ? `<div><span class="lbl">Children born in the city</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Infant</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(kids)}</tbody></table></div></div>` : ""}
+    <div><span class="lbl">Reproductive history</span><div class="cond" style="margin-top:6px">${R.hx.length ? R.hx.slice(-12).reverse().map(h => `<div><span class="mono">${fmtT(h.t)}</span><span>${esc(h.x)}</span></div>`).join("") : `<div><span class="dim">Nothing recorded.</span><span></span></div>`}</div></div>`;
+}
+function reproCityHtml(L){
+  const W = L.filter(c => c.rp && isF(c) && c.age >= 18 && c.age < 45), M = L.filter(c => c.rp && !isF(c) && c.age >= 18 && c.age < 60), Pg = L.filter(c => c.rp && c.rp.preg), Rp = G.repro || {};
+  const tri = [0,0,0]; Pg.forEach(c => tri[gaW(c.rp.preg) < 14 ? 0 : gaW(c.rp.preg) < 28 ? 1 : 2]++);
+  const comp = Pg.filter(c => { const p = c.rp.preg; return p.comp.pe || p.comp.gdm || p.hg || p.abrupt || !p.fetal || p.iugr; }).length;
+  const inf = G.infants.filter(n => n.alive), stiK = L.filter(c => c.rp && ["chl","gon","syph"].some(k => c.rp.dx[k] && c.rp.dx[k].known)).length, stiA = L.filter(c => c.rp && ["chl","gon","syph"].some(k => c.rp.dx[k])).length;
+  return `<div class="panel"><div class="panel-h"><span class="lbl">Reproduction</span><span class="mono dim">field ${Math.round(fieldS()*100)}%</span></div><div class="panel-b"><div class="cond">
+    <div><span>Suppression field</span><span class="${(G.policy.field || "full") === "off" ? "crit" : ""}">${FIELD[G.policy.field || "full"].n}${G.aware > .3 ? ` · citizens aware (${Math.round(G.aware*100)}%)` : ""}</span></div>
+    <div><span>Women 18–44 cycling</span><span class="mono">${W.filter(c => c.rp.cycling).length} of ${W.length} · ${W.filter(c => !c.rp.cycling && !c.rp.preg && !c.rp.lact).length} without periods</span></div>
+    <div><span>Men with fertile sperm counts</span><span class="mono">${M.filter(c => c.rp.sc >= 16).length} of ${M.length} · mean testosterone ${Math.round(M.reduce((s,c) => s + c.rp.T, 0)/Math.max(1, M.length))} ng/dL</span></div>
+    <div><span>Pregnancies</span><span class="mono">${Pg.length} (${tri.join(" / ")} by trimester) · ${comp ? `<span class="crit">${comp} complicated</span>` : "none complicated"}${Pg.some(c => c.rp.preg.lab) ? ` · ${Pg.filter(c => c.rp.preg.lab).length} in labour` : ""}</span></div>
+    <div><span>Outcomes</span><span class="mono">${Rp.births || 0} births · ${Rp.still || 0} stillbirths · ${Rp.misc || 0} miscarriages · ${Rp.ectopic || 0} ectopic · ${Rp.terms || 0} terminations</span></div>
+    <div><span>Deaths</span><span class="mono ${(Rp.mat || 0) + (Rp.infDeaths || 0) ? "crit" : ""}">${Rp.mat || 0} maternal · ${Rp.infDeaths || 0} infant</span></div>
+    <div><span>Infants alive</span><span class="mono">${inf.length}${inf.length ? ` · ${inf.filter(n => n.feed === "none" || n.feed === "abandoned").length} unfed · ${inf.filter(n => n.sepsis || n.cold > .3 || n.diar).length} sick` : ""}</span></div>
+    <div><span>Sexually transmitted infections</span><span class="mono">${stiK} diagnosed · ${stiA} infected</span></div>
+  </div></div></div>`;
+}
+function reproPanel(){
+  const P = G.policy, Pg = G.citizens.filter(c => c.alive && !c.gone && c.rp && c.rp.preg && (c.rp.preg.known || c.rp.preg.lab)).sort((a,b) => gaW(b.rp.preg) - gaW(a.rp.preg));
+  const inf = G.infants.filter(n => n.alive || G.t - n.died < 7*1440).sort((a,b) => b.born - a.born);
+  return `<div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Reproductive health and the suppression field</span><span class="dim" style="font-size:12px">${Pg.length} known pregnancies · ${G.infants.filter(n => n.alive).length} infants</span></div>
+    <div class="panel-b" style="display:grid;gap:10px">
+      <div class="row" style="gap:10px 18px;flex-wrap:wrap;align-items:center">
+        <span class="row" style="gap:8px"><label class="lbl" for="fieldsel">Suppression field</label><select class="inp" id="fieldsel" style="width:auto">${Object.entries(FIELD).map(([k,F]) => `<option value="${k}"${(P.field || "full") === k ? " selected" : ""}>${F.n}${F.conf ? ` (Overwatch confidence ${F.conf}/day)` : ""}</option>`).join("")}</select></span>
+        <span class="row" style="gap:8px"><label class="lbl" for="births">Births</label><select class="inp" id="births" style="width:auto">${[["cmu","CMU maternity ward (1 supply, 2.5 for caesarean)"],["home","At home"]].map(([k,l]) => `<option value="${k}"${(P.births || "cmu") === k ? " selected" : ""}>${l}</option>`).join("")}</select></span>
+        <span class="row" style="gap:8px"><label class="lbl" for="terms">Terminations</label><select class="inp" id="terms" style="width:auto">${[["forbidden","Not provided"],["cmu","Provided by the CMU (1 supply)"]].map(([k,l]) => `<option value="${k}"${(P.terms || "forbidden") === k ? " selected" : ""}>${l}</option>`).join("")}</select></span>
+      </div>
+      <div class="row" style="gap:6px 18px;flex-wrap:wrap">
+        <label class="chk"><input type="checkbox" id="anc" ${P.anc ? "checked" : ""}> <span>Antenatal care <span class="dim">(0.1 supplies per pregnancy per day: screening, pre-eclampsia watch, early delivery, ectopic scans, STI tests)</span></span></label>
+        <label class="chk"><input type="checkbox" id="maternal" ${P.maternal ? "checked" : ""}> <span>Maternal rations <span class="dim">(+25% ration and supplements while pregnant or breastfeeding)</span></span></label>
+        <label class="chk"><input type="checkbox" id="formula" ${P.formula ? "checked" : ""}> <span>Infant formula <span class="dim">(0.08 supplies per infant per day; mixed with tap water)</span></span></label>
+      </div>
+      <p class="dim" style="font-size:12px">With the field down, hormones recover within weeks and sperm production within one to three months. Fertility then answers to food, stress, illness and age. Overwatch treats every birth as a compliance failure.</p>
+    </div>
+    ${Pg.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Mother</th><th>Gestation</th><th>Fetus</th><th>Complications</th><th>Status</th></tr></thead><tbody>${Pg.map(c => { const p = c.rp.preg, ga = gaW(p); const cmp = [p.comp.pe ? `pre-eclampsia ${Math.round(p.comp.pe*100)}%` : "", p.comp.gdm ? "diabetes" : "", p.hg ? "hyperemesis" : "", p.abrupt ? "abruption" : "", p.iugr ? "growth restricted" : "", p.rh > .2 ? "rhesus" : "", !p.fetal ? "fetal death" : ""].filter(Boolean);
+      return `<tr class="click" data-cit="${c.cid}"><td><span class="mono">#${esc(c.cid)}</span> ${esc(c.name)}<div class="dim" style="font-size:11.5px">${c.age} · Block ${esc(c.block)} · G${c.rp.g} P${c.rp.p}</div></td><td class="mono">${Math.floor(ga)} wk${p.n > 1 ? " · twins" : ""}</td><td class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? `${Math.round(p.fw)} g` : "—"}</td><td class="${cmp.length ? "crit" : "dim"}">${cmp.join(", ") || "none"}</td><td>${p.lab ? `<span class="crit">in labour${p.lab.stuck ? ", obstructed" : ""}</span>` : p.want > .1 ? "wanted" : p.want > -.25 ? "ambivalent" : "unwanted"}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
+    ${inf.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Infant</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(inf)}</tbody></table></div>` : ""}
+  </div>`;
 }
 function mobPanel(){
   const rows = G.citizens.filter(c => c.alive && !c.gone && !c.det && c.parts && ((c.mob && c.mob !== "walking") || limbsText(c) || aidNeeds(c).length))
@@ -3001,6 +3703,7 @@ function mobPanel(){
 }
 function dossierTab(c){
   const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
+  if(CTAB === "repro") return reproTab(c);
   if(CTAB === "overview"){
     const last = c.journal && c.journal[c.journal.length - 1];
     const feel = [["Hunger",E.hunger],["Thirst",E.thirst],["Pain",E.pain],["Fatigue",E.fatigue],["Fear",c.fear],["Anger",c.resent],["Grief",E.grief],["Despair",E.despair]].sort((x,y) => y[1] - x[1]).slice(0,4);
@@ -3032,7 +3735,7 @@ function dossierTab(c){
           ${c.nut ? `<div><span>Body temperature</span><span class="mono ${c.core < 35.5 ? "crit" : c.core < 36.3 ? "warn" : ""}">core ${n1(c.core)} °C · room ${n1(indoorTemp(c))} °C</span></div>
           <div><span>Hygiene</span><span class="mono ${c.hyg < 35 ? "warn" : ""}">${Math.round(c.hyg)} / 100</span></div>
           ${c.edema ? `<div><span>Oedema</span><span class="warn">~${n1(c.edema)} kg fluid; true weight lower</span></div>` : ""}
-          ${c.sex === "F" && c.age >= 15 && c.age <= 50 ? `<div><span>Menstrual cycle</span><span class="${amenorrhea(c) ? "warn" : ""}">${amenorrhea(c) ? "Suppressed (low body fat or extreme stress)" : "Regular"}</span></div>` : ""}
+          ${c.rp ? `<div><span>Reproductive</span><span class="${reproStatus(c)[1]}">${esc(reproStatus(c)[0])}</span></div>` : ""}
           <div><span>Starvation</span><span class="mono">${c.starveDays ? `${c.starveDays} days below half of need${bmi(c) < 16 || c.starveDays >= 7 ? " · refeeding risk" : ""}` : "None"}</span></div>` : `<div><span>Micronutrients</span><span class="mono">${Math.round(c.micro)} / 100</span></div>`}
           <div><span>Blood type</span><span class="mono">${esc(c.btype)}</span></div>
           ${mobRows(c)}
@@ -3099,7 +3802,7 @@ function drawDossier(){
   if(!c){ box.innerHTML = `<div class="panel-h"><span class="lbl">Dossier</span></div><div class="empty">Select a citizen to open their file.</div>`; return; }
   const tgt = c.inc && G.inc.find(i => i.id === c.inc);
   const alive = c.alive && !c.gone, m = mood(c);
-  const tabs = [["overview","Overview"],["body","Body"],["mind","Mind"],["social","Social"],["record","Record"]];
+  const tabs = [["overview","Overview"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"],["record","Record"]];
   box.innerHTML = `
     <div class="panel-h"><span class="lbl">Citizen file</span><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></div>
     <div class="panel-b">
@@ -3985,7 +4688,7 @@ function maskSvg(u){
 const hbarH = v => `<span class="hb"><s style="width:${clamp(v,0,100)}%;background:${hcol(v)}"></s></span> <span class="mono dim">${Math.round(v)}</span>`;
 function personTab(c, tab){ const saved = CTAB; CTAB = tab; const h = dossierTab(c); CTAB = saved; return h; }
 function unitTab(u, p){
-  if(UTAB === "body" || UTAB === "mind" || UTAB === "social") return p && p.nut ? personTab(p, UTAB) : `<p class="dim">No medical telemetry.</p>`;
+  if(UTAB === "body" || UTAB === "repro" || UTAB === "mind" || UTAB === "social") return p && p.nut ? personTab(p, UTAB) : `<p class="dim">No medical telemetry.</p>`;
   if(UTAB === "squad") return squadTab(u, p);
   if(UTAB === "career"){
     const pc = promoCheck(u);
@@ -4044,7 +4747,7 @@ function drawUnitProfile(){
   const u = G.units.find(x => x.id === USEL);
   if(!u){ box.innerHTML = `<div class="panel-h"><span class="lbl">Service file</span></div><div class="empty">Select a unit to open their service file: the person under the mask, their body and mind, career and augmentation.</div>`; return; }
   const p = person(u), m = p && p.emo ? mood(p) : ["—","dim"];
-  const tabs = [["service","Service"],["squad","Squad & ties"],["career","Career"],["augs","Augmentation"],["body","Body"],["mind","Mind"],["social","Social"]];
+  const tabs = [["service","Service"],["squad","Squad & ties"],["career","Career"],["augs","Augmentation"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"]];
   box.innerHTML = `
     <div class="panel-h"><span class="lbl">Service file</span><span class="pill">${esc(RANK_N[u.rank] || u.rank)}</span></div>
     <div class="panel-b">
@@ -4399,6 +5102,16 @@ function vManual(full){
       <li>Open wounds can become infected (more with dirt, poor immunity, scurvy, diabetes and no cleaning), progressing to cellulitis, abscess, sepsis and, in limbs, gangrene that needs amputation. Dirty punctures and bites can cause tetanus. Open fractures can infect the bone.</li>
       <li>Healing speed depends on nutrition, age, diabetes, infection and care. Unset fractures in labourers shift and heal crooked; deep burns contract; brain injuries can leave cognitive impairment or epilepsy; repeated concussions cause post-concussion syndrome. Disabilities are permanent: they cut work capacity and mobility, add chronic pain and despair, and make people unfit for Civil Protection.</li>
       <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
+    <h3>Reproduction and the suppression field</h3><ul>
+      <li>The Combine suppression field silences the hypothalamic signal that drives the reproductive system. Under full suppression, women have no periods, men produce almost no testosterone or sperm, and bones thin slowly. It can be reduced or disabled at the CMU. Overwatch confidence falls every day it is off, and further with every birth.</li>
+      <li>Every adult has a reproductive system that runs day by day. Women have menstrual cycles with follicular, ovulatory and luteal phases; oestradiol, progesterone, LH, FSH, prolactin, testosterone and egg reserve (AMH) follow them, and ovarian reserve falls with age into perimenopause and menopause. Men have testosterone, LH and FSH, and sperm concentration, motility and morphology. Sperm takes about ten weeks to form, so it recovers slowly.</li>
+      <li>Starvation, low body fat, stress, fear, detention, illness, sepsis, opioids, alcohol, breastfeeding and Civil Protection muscle-graft implants all suppress the axis. Hungry or frightened women stop ovulating or stop bleeding; fevers, varicoceles and infections cut sperm counts. Periods cost iron; fibroids make them heavy; endometriosis makes them painful.</li>
+      <li>Couples conceive at ovulation. The odds depend on her age, his semen, their contact (which falls with hunger, despair, pain, fatigue, grudges and separation), tubal damage and whether they want a child. Once citizens realise the field is down, those who do not want a child use what contraception the city offers.</li>
+      <li>Pregnancy runs week by week. The fetus grows on the mother's food, iron and placental health, and she needs more energy, water, iron and protein. Complications include miscarriage, ectopic rupture, hyperemesis, gestational diabetes, pre-eclampsia and eclamptic seizures, placental abruption and praevia, rhesus disease, growth restriction, preterm labour, abdominal trauma from violence, and stillbirth. Antenatal care catches many of them early.</li>
+      <li>Labour can be at home or at the CMU, which a "Citizen in labour" call arranges. Obstructed labour (short stature, an old pelvic fracture, a large baby, twins, a breech) needs a caesarean; without one it brings stillbirth, uterine rupture or obstetric fistula. Postpartum haemorrhage bleeds hour by hour like any other wound. The birth wound can become infected, and tears and caesarean scars heal like other injuries. Obstetric emergencies pause the game.</li>
+      <li>Infants are registered with their own CID. They need milk from a mother who is fed, watered and not detained, a wet nurse, or CMU formula, which is only as safe as the tap water. They die of prematurity, birth asphyxia, cold homes, sepsis, diarrhoea, rhesus disease and starvation. Mothers can develop mastitis and postpartum depression. Births raise hope in the block, and every death leaves deep grief.</li>
+      <li>Diseases include PCOS, endometriosis, fibroids, pelvic inflammatory disease and tubal scarring, cervical and prostate cancer, enlarged prostate with urinary retention, hypogonadism, erectile dysfunction, varicocele, epididymo-orchitis, testicular torsion and infertility. Chlamydia, gonorrhoea and syphilis pass between partners and are found by symptoms or antenatal screening.</li>
+    </ul>
     <h3>Limb loss and mobility</h3><ul>
       <li>Limbs are lost at four levels: fingers or toes, hand or foot, below the elbow or knee, and above the elbow or knee. Causes include factory presses, explosions, crushed or shot limbs too badly damaged to save, deep frostbite, and gangrene. Each lost limb removes its share of body weight and can leave phantom limb pain.</li>
       <li>A severed limb bleeds from an artery and will not clot on its own: above the knee a person bleeds out in a few hours. A neighbour with first-aid training ties a tourniquet; a caring neighbour may manage a belt, which is less effective. A "Major trauma" call pauses the game. Units tie a proper tourniquet and take the casualty to surgery. A tourniquet left on for more than six hours without surgery kills the tissue below it, and the limb is lost higher up.</li>
