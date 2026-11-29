@@ -430,6 +430,8 @@ const IT = {
   theft:   {n:"Ration theft",code:"C15-06",sev:1,diff:1.2,threat:.2,exp:4,work:30},
   market:  {n:"Black-market trading",code:"C15-09",sev:1,diff:2,threat:.3,exp:6,work:40},
   graffiti:{n:"Lambda graffiti",code:"C15-07",sev:2,diff:1.2,threat:0,exp:8,work:45},
+  assault:{n:"Assault",code:"C15-17",sev:2,diff:1.2,threat:.3,exp:3,work:30},
+  zombie:{n:"Headcrab zombie",code:"XEN",sev:4,diff:3.5,threat:2.5,exp:3,work:30,noWarn:true},
   cpthreat:{n:"Threat against a CP family",code:"C15-14",sev:2,diff:1.5,threat:.4,exp:6,work:40},
   mental:{n:"Disturbance by mentally unfit",code:"10-103m",sev:2,diff:1,threat:.3,exp:4,work:30,medical:true},
   assembly:{n:"Unsanctioned assembly",code:"C15-04",sev:2,diff:3,threat:.5,exp:3,work:30},
@@ -517,6 +519,7 @@ function initBody(c){
   c.org = {}; Object.keys(ORGANS).forEach(k => c.org[k] = clamp(100 - ageLoss*(k === "bones" || k === "muscle" ? 1.2 : .6) - Math.abs(gauss(0,4)), 40, 100));
   c.orgMax = {kidneys:100, lungs:100};
   c.parts = {}; Object.keys(PARTS).forEach(k => c.parts[k] = {hp:100, wound:null});
+  c.inj = []; c.disab = []; c.bloodVol = 100;
   c.emo = {hunger:20, thirst:5, pain:0, fatigue:30, grief:0, despair:rnd(10,40), hope:rnd(20,60)};
   c.sleep = 7;
   c.traits = {}; Object.keys(TRAITS).forEach(k => c.traits[k] = clamp(gauss(.5,.18), .05, .95));
@@ -529,18 +532,410 @@ function initBody(c){
   c.journal = c.journal || [];
 }
 function recomputeInjury(c){ let s = 0; for(const [k,P] of Object.entries(PARTS)) s += (100 - c.parts[k].hp)*P.w; c.injury = clamp(s*1.6, 0, 100); }
-function injure(c, amt, kind="stunstick"){
-  const K = WOUND_KIND[kind] || WOUND_KIND.stunstick;
-  const p1 = wpick(K.p), p2 = wpick(K.p);
-  const hit = (k, a) => { const P = c.parts[k]; P.hp = clamp(P.hp - a, 0, 100); if(a >= 8) P.wound = K.w[k] || "Wound"; };
-  hit(p1, amt*1.6); if(p2 !== p1) hit(p2, amt*.6);
-  c.emo.pain = clamp(c.emo.pain + amt*.8, 0, 100);
+/* ---------------- trauma: discrete injuries, bleeding, infection, healing, disability ---------------- */
+// heal = base days to heal with ordinary care; dmg = how much a severity-1 injury takes off the body part (0-100);
+// bleed = hourly haemorrhage factor; infR = relative infection risk; pain = pain at severity 1.
+const INJ = {
+  abrasion:{n:"Abrasion", heal:5, dmg:20, bleed:.05, infR:.4, pain:10},
+  contusion:{n:"Contusion", heal:8, dmg:35, bleed:0, infR:0, pain:18},
+  sprain:{n:"Sprain", heal:12, dmg:35, bleed:0, infR:0, pain:25, parts:["larm","rarm","lleg","rleg"]},
+  dislocation:{n:"Dislocation", heal:16, dmg:55, bleed:0, infR:0, pain:45, parts:["larm","rarm","lleg","rleg","torso"]},
+  laceration:{n:"Laceration", heal:12, dmg:40, bleed:.5, infR:1, pain:22},
+  puncture:{n:"Puncture wound", heal:14, dmg:35, bleed:.4, infR:1.5, pain:22, tetanus:true},
+  bite:{n:"Bite wound", heal:16, dmg:45, bleed:.5, infR:2, pain:30, tetanus:true},
+  stab:{n:"Stab wound", heal:24, dmg:65, bleed:1.1, infR:1.3, pain:50},
+  gsw:{n:"Gunshot wound", heal:35, dmg:80, bleed:1.4, infR:1.5, pain:60},
+  burn:{n:"Burn", heal:21, dmg:55, bleed:0, infR:1.3, pain:55},
+  frostbite:{n:"Frostbite", heal:21, dmg:45, bleed:0, infR:.8, pain:30, parts:["larm","rarm","lleg","rleg"], tetanus:true},
+  fracture:{n:"Fracture", heal:42, dmg:75, bleed:.15, infR:0, pain:55},
+  crush:{n:"Crush injury", heal:28, dmg:70, bleed:.3, infR:.6, pain:55},
+  concussion:{n:"Concussion", heal:10, dmg:30, bleed:0, infR:0, pain:25, parts:["head"]},
+  tbi:{n:"Traumatic brain injury", heal:80, dmg:85, bleed:.2, infR:0, pain:40, parts:["head"]},
+  internal:{n:"Internal bleeding", heal:21, dmg:70, bleed:1.6, infR:0, pain:50, parts:["torso"]},
+  pneumothorax:{n:"Collapsed lung", heal:14, dmg:60, bleed:0, infR:0, pain:50, parts:["torso"]},
+  spinal:{n:"Spinal cord injury", heal:60, dmg:80, bleed:0, infR:0, pain:45, parts:["torso"]},
+  eye:{n:"Eye injury", heal:18, dmg:40, bleed:.1, infR:.8, pain:40, parts:["head"]},
+  amputation:{n:"Traumatic amputation", heal:40, dmg:90, bleed:1.5, infR:1.2, pain:70, parts:["larm","rarm","lleg","rleg"]},
+  envenom:{n:"Neurotoxin envenomation", heal:5, dmg:40, bleed:0, infR:0, pain:75}
+};
+const SITES = {head:["scalp","forehead","jaw","nose","temple","cheekbone"], torso:["ribs","abdomen","lower back","chest","shoulder","pelvis"],
+  larm:["left forearm","left wrist","left hand","left fingers","left elbow","left upper arm"], rarm:["right forearm","right wrist","right hand","right fingers","right elbow","right upper arm"],
+  lleg:["left shin","left knee","left ankle","left foot","left thigh","left toes"], rleg:["right shin","right knee","right ankle","right foot","right thigh","right toes"]};
+const SITE_FOR = {eye:{head:["left eye","right eye"]}, frostbite:{larm:["left fingers"], rarm:["right fingers"], lleg:["left toes"], rleg:["right toes"]},
+  amputation:{larm:["left fingers","left hand"], rarm:["right fingers","right hand"], lleg:["left toes","left foot"], rleg:["right toes","right foot"]},
+  concussion:{head:["head"]}, tbi:{head:["brain"]}, internal:{torso:["spleen","liver","abdomen"]}, pneumothorax:{torso:["left lung","right lung"]}, spinal:{torso:["spine"]}};
+// mechanisms: weighted injury types with optional part restrictions
+const MECH = {
+  stunstick:[["contusion",5],["laceration",2,["head","larm","rarm"]],["fracture",1.3,["larm","rarm","torso"]],["concussion",1.2,["head"]],["abrasion",1.5]],
+  crowd:[["contusion",4],["abrasion",3],["fracture",1.5,["lleg","rleg","larm","rarm","torso"]],["crush",.8,["torso","lleg","rleg"]],["sprain",1.5]],
+  interrogation:[["contusion",5,["torso","head"]],["laceration",1,["head"]],["fracture",.6,["larm","rarm","torso"]],["concussion",.6,["head"]]],
+  combat:[["gsw",2.5],["contusion",2],["laceration",1.5],["fracture",1],["concussion",.8,["head"]],["burn",.4],["puncture",.6]],
+  pipe:[["contusion",4],["fracture",2,["larm","rarm","head","torso"]],["laceration",2,["head"]],["concussion",1.5,["head"]],["tbi",.3,["head"]]],
+  fight_fists:[["contusion",6],["abrasion",3],["laceration",1.5,["head"]],["fracture",.6,["head","larm","rarm"]],["concussion",1,["head"]],["eye",.15,["head"]]],
+  fight_knife:[["laceration",4,["larm","rarm","head","torso"]],["stab",2.5,["torso","larm","rarm","lleg","rleg"]],["internal",.5,["torso"]]],
+  fall:[["contusion",4],["abrasion",3],["sprain",2.5],["fracture",1.6,["larm","rarm","lleg","rleg"]],["concussion",.8,["head"]],["dislocation",.5]],
+  home:[["burn",3,["larm","rarm"]],["laceration",3,["larm","rarm"]],["fall_c",0]],
+  work_factory:[["laceration",4,["larm","rarm"]],["crush",2,["larm","rarm"]],["burn",1.5,["larm","rarm","torso","head"]],["amputation",.3,["larm","rarm"]],["fracture",1,["larm","rarm","lleg","rleg"]],["eye",.3,["head"]],["dislocation",.5,["larm","rarm"]]],
+  work_canal:[["laceration",2.5],["puncture",2],["fracture",1.2,["lleg","rleg","larm","rarm"]],["sprain",2],["contusion",2],["bite",.6,["lleg","rleg"]]],
+  work_sanit:[["puncture",3,["larm","rarm"]],["burn",1.5,["larm","rarm","head"]],["laceration",2,["larm","rarm"]],["fall_c",0]],
+  needle:[["puncture",4,["larm","rarm"]],["laceration",1,["larm","rarm"]]],
+  barnacle:[["crush",3,["torso","head"]],["abrasion",2,["head","torso"]],["fracture",.6,["torso"]]],
+  cold:[["frostbite",1]],
+  headcrab:[["bite",4,["head","larm","rarm"]],["laceration",2,["head","torso"]]],
+  poisoncrab:[["envenom",3],["bite",2,["larm","rarm","lleg","rleg"]]],
+  antlion:[["laceration",3],["puncture",2],["fracture",.8,["lleg","rleg","larm","rarm"]]],
+  zombie:[["laceration",4],["bite",1.5,["larm","rarm","torso"]],["contusion",2]],
+  cpwork:[["laceration",2,["larm","rarm"]],["sprain",2],["contusion",2],["fracture",.6],["eye",.2,["head"]]],
+  explosion:[["burn",3],["puncture",3],["tbi",.6,["head"]],["fracture",1.5],["amputation",.4]]
+};
+const MECH_CAUSE = {
+  fall:["Fell on an icy stairwell","Slipped in the ration queue","Fell from a broken chair","Fell down a flight of concrete stairs","Tripped over rubble in the courtyard"],
+  home:["Burned on a makeshift stove","Cut while opening a tin with a knife","Scalded by boiling water"],
+  work_factory:["Caught in a Factory 3 press","Hand trapped in a conveyor","Struck by a falling crate","Burned on the smelting line","Sheared by unguarded machinery"],
+  work_canal:["Slipped on the canal embankment","Pierced by debris in the water","Fell into a drained sluice","Bitten by leeches in deep water"],
+  work_sanit:["Pierced by a hidden needle in the refuse","Splashed with cleaning chemicals","Cut on broken glass in the bins"],
+  needle:["Needlestick injury at the CMU","Cut on surgical equipment"],
+  barnacle:["Snatched by a barnacle in the sewer outflow"],
+  cold:["Frostbite from working outdoors","Frostbite in an unheated apartment"],
+  cpwork:["Injured in training at the Nexus academy","Cut by a malfunctioning manhack","Twisted a knee on a night patrol"]
+};
+const ACC_MECH = {factory:{work_factory:.85, fall:.15}, canal:{work_canal:.8, barnacle:.08, fall:.12}, sanit:{work_sanit:.75, fall:.25}, ration:{fall:.7, home:.3}, cmu:{needle:.7, fall:.3}, none:{fall:.6, home:.4}, exempt:{fall:.85, home:.15}, cp:{cpwork:1}};
+const DISAB = {
+  limp:{n:"Permanent limp", work:.15, mob:.35, pain:8},
+  grip:{n:"Weak grip", work:.3, pain:5},
+  amp_fingers:{n:"Lost fingers", work:.25, pain:6},
+  amp_hand:{n:"Lost hand", work:.6, pain:12},
+  amp_toes:{n:"Lost toes", work:.08, mob:.15, pain:4},
+  amp_foot:{n:"Lost foot", work:.4, mob:.6, pain:10},
+  blind_eye:{n:"Blind in one eye", work:.1, cog:.05, acc:1.5},
+  paraplegia:{n:"Paralysed below the waist", work:.85, mob:1, pain:15},
+  cognitive:{n:"Cognitive impairment after brain injury", work:.25, cog:.25},
+  pcs:{n:"Post-concussion syndrome", work:.1, cog:.12, pain:10},
+  contracture:{n:"Burn scar contracture", work:.2, pain:6},
+  nerve:{n:"Nerve damage", work:.15, pain:12},
+  chronicpain:{n:"Chronic pain", work:.1, pain:18},
+  instab:{n:"Unstable joint", work:.1, mob:.1, pain:8},
+  lungscar:{n:"Scarred lung", work:.1, pain:3}
+};
+const PROC = {clean:{n:"Wound cleaning", pts:.5, med:.5}, close:{n:"Sutures", pts:.5, med:.5}, splint:{n:"Splint or cast", pts:1, med:1}, surg:{n:"Surgery", pts:3, med:2},
+  abx:{n:"Antibiotics", pts:.5, med:1}, amputate:{n:"Surgical amputation", pts:3, med:2}, transfuse:{n:"Blood transfusion", pts:1, med:2}, burn:{n:"Burn dressing", pts:.5, med:1}, tetanus:{n:"Tetanus treatment", pts:1, med:2}};
+const sevLabel = v => v < .2 ? "Minor" : v < .4 ? "Moderate" : v < .6 ? "Serious" : v < .8 ? "Severe" : "Critical";
+const sevCls = v => v < .2 ? "dim" : v < .4 ? "" : v < .6 ? "warn" : "crit";
+const injName = i => `${sevLabel(i.sev)} ${(i.k === "burn" ? `${i.sev > .66 ? "third" : i.sev > .33 ? "second" : "first"}-degree burn` : i.k === "fracture" ? `${i.open ? "open" : "closed"} fracture` : INJ[i.k].n).toLowerCase()}, ${i.site}`;
+const activeInj = c => (c.inj || []).filter(i => i.heal < 1);
+const limbOf = part => part === "larm" || part === "rarm" ? "arm" : part === "lleg" || part === "rleg" ? "leg" : null;
+function wpickArr(list){ const t = list.reduce((s,x) => s + x[1], 0); let r = Math.random()*t; for(const x of list){ if((r -= x[1]) < 0) return x; } return list[0]; }
+function disabFx(c){
+  const f = {work:0, mob:0, cog:0, pain:0, acc:1}; let keep = 1;
+  for(const d of c.disab || []){ const D = DISAB[d.k]; if(!D) continue; keep *= 1 - (D.work || 0); f.mob = Math.max(f.mob, D.mob || 0); f.cog += D.cog || 0; f.pain += D.pain || 0; f.acc *= D.acc || 1; }
+  f.work = 1 - keep; return f;
+}
+function addDisab(c, k, part, cause){
+  c.disab = c.disab || [];
+  if(c.disab.some(d => d.k === k && d.part === part)) return;
+  c.disab.push({k, part, t:G.t, cause});
+  hist(c, `Permanent disability: ${DISAB[k].n.toLowerCase()} (${cause}).`);
+  if(c.emo){ c.emo.despair = clamp(c.emo.despair + 15, 0, 100); c.emo.hope = clamp(c.emo.hope - 10, 0, 100); }
+  journal(c, ({limp:"The leg healed crooked. I walk like an old man now and the foreman has noticed.", grip:"I can't close my hand properly any more. I drop things.", amp_fingers:"I keep reaching for things with fingers I don't have.", amp_hand:"They took the hand. I don't know how I'll work.", amp_foot:"I learned to stand again today. The crutch is a pipe from Factory 3.", amp_toes:"They cut the black toes away. I walk carefully now.", blind_eye:"Half the world is dark on one side. I keep walking into door frames.", paraplegia:"I can't feel my legs. My neighbours carry me to the window so I can see the street.", cognitive:"I lose words in the middle of sentences. People finish them for me now.", pcs:"Headaches every day since the blow to the head. Light hurts.", contracture:"The burn scar pulls my arm tight. I can't straighten it.", nerve:"The arm burns like it's on fire, but there's nothing there.", chronicpain:"The pain never leaves. I've stopped telling anyone about it.", instab:"The joint gives way without warning.", lungscar:"I can't catch my breath on the stairs any more."})[k] || "Something in me won't heal.", true);
+  if(c.cp){ const u = unitOf(c); if(u){ unitRec(u, `Permanent disability: ${DISAB[k].n.toLowerCase()}.`); if(["paraplegia","amp_hand","amp_foot","cognitive"].includes(k)){ unitRec(u, "Declared medically unfit for field duty by HELIX."); u.prevDuty = null; u.duty = "rest"; } } }
+}
+function addInjury(c, k, part, sev, cause, cat){
+  c.inj = c.inj || [];
+  const I = INJ[k]; if(I.parts && !I.parts.includes(part)) part = pick(I.parts);
+  const site = pick((SITE_FOR[k] && SITE_FOR[k][part]) || SITES[part]);
+  sev = clamp(Math.round(sev*100)/100, .05, 1);
+  const i = {id:G.seq++, k, part, sev, t:G.t, heal:0, inf:0, infD:0, bleed:I.bleed*sev, site, cause, cat:cat || "violence", tx:{}};
+  if(k === "fracture"){
+    i.open = sev > .5 && chance(.45); if(i.open) i.bleed += .3;
+    if(part === "lleg" || part === "rleg"){ if(c.age > 65 && cat === "accident" && chance(.6)) i.site = "hip"; }
+    if(part === "head"){ i.site = "skull"; if(sev > .5) addInjury(c, "tbi", "head", sev*.8, cause, cat); }
+    if(part === "torso" && i.site === "ribs" && sev > .45 && chance(.3)) addInjury(c, "pneumothorax", "torso", sev*.8, cause, cat);
+    if(part === "torso" && (i.site === "lower back") && sev > .7 && chance(.3)) addInjury(c, "spinal", "torso", sev, cause, cat);
+  }
+  if((k === "stab" || k === "gsw") && part === "torso" && sev > .45 && chance(.6)) addInjury(c, "internal", "torso", sev, cause, cat);
+  if(k === "gsw" && part === "head" && sev > .4) addInjury(c, "tbi", "head", sev, cause, cat);
+  if(k === "crush" && part === "torso" && sev > .5 && chance(.4)) addInjury(c, "internal", "torso", sev*.7, cause, cat);
+  if(k === "concussion" || k === "tbi"){ c.org.brain = clamp(c.org.brain - (k === "tbi" ? 28 : 6)*sev, 0, 100); c.tbiLoad = (c.tbiLoad || 0) + (k === "tbi" ? sev*2 : sev*.6);
+    if(k === "concussion" && activeInj(c).some(x => x.k === "concussion" && x !== i) && chance(.3)) addInjury(c, "tbi", "head", sev + .2, "Second impact before a concussion had healed", cat); }
+  if(k === "internal") i.bleed = 1.6*sev + .4;
+  if(k === "pneumothorax") c.org.lungs = clamp(c.org.lungs - 25*sev, 0, 100);
+  if(k === "envenom"){ c.org.heart = clamp(c.org.heart - 15*sev, 0, 100); c.org.lungs = clamp(c.org.lungs - 10*sev, 0, 100); }
+  if(k === "burn" && sev > .33) c.hyd += sev*.6;
+  if(k === "crush" && sev > .5) c.org.kidneys = clamp(c.org.kidneys - 12*sev, 0, 100);
+  if(k === "amputation") addDisab(c, /finger/.test(site) ? "amp_fingers" : /hand/.test(site) ? "amp_hand" : /toe/.test(site) ? "amp_toes" : "amp_foot", part, cause);
+  if(k === "eye" && sev > .5) addDisab(c, "blind_eye", "head", cause);
+  if(k === "spinal" && sev > .6) addDisab(c, "paraplegia", "torso", cause);
+  c.inj.push(i);
+  if(c.inj.length > 30) c.inj = c.inj.filter(x => x.heal < 1).concat(c.inj.filter(x => x.heal >= 1).slice(-6));
+  hist(c, `${injName(i)}: ${cause}.`);
+  return i;
+}
+function recomputeParts(c){
+  if(!c.parts) return;
+  const P = c.parts; for(const k in P){ P[k].hp = 100; P[k].wound = null; P[k].inf = false; P[k].infD = 0; }
+  const worst = {};
+  for(const i of c.inj || []){ if(i.heal >= 1) continue; const d = i.sev*(1 - i.heal*.85)*INJ[i.k].dmg; const Pt = P[i.part]; if(!Pt) continue; Pt.hp = clamp(Pt.hp - d, 0, 100);
+    if(!worst[i.part] || d > worst[i.part].d) worst[i.part] = {d, i}; if(i.inf > .2){ Pt.inf = true; Pt.infD = Math.max(Pt.infD, i.infD || 0); } }
+  for(const d of c.disab || []){ const D = DISAB[d.k]; if(d.part && P[d.part]) P[d.part].hp = Math.min(P[d.part].hp, 100 - ((D.work || 0) + (D.mob || 0))*45); }
+  for(const k in worst){ const i = worst[k].i; P[k].wound = injName(i).replace(/^\w/, ch => ch.toUpperCase()); }
   recomputeInjury(c);
+}
+function injure(c, amt, kind="stunstick", cause, cat){
+  if(!c || !c.parts) return;
+  const M = MECH[kind] || MECH[{work:"work_factory", combat:"combat"}[kind]] || MECH.stunstick;
+  const n = amt > 40 ? rnd(2,3) : amt > 18 ? rnd(1,2) : 1;
+  let budget = amt/100*1.7;
+  for(let k = 0; k < n; k++){
+    const share = k === n - 1 ? budget : budget*(.45 + Math.random()*.35); budget -= share;
+    let [type, , parts] = wpickArr(M.filter(x => x[1] > 0));
+    let part = parts ? pick(parts) : wpick({head:1, torso:3, larm:1.5, rarm:1.5, lleg:1.5, rleg:1.5});
+    addInjury(c, type, part, share*(.7 + Math.random()*.6), cause || ({stunstick:"Stunstick blows from Civil Protection", crowd:"Crushed in a crowd", interrogation:"Injured during interrogation", combat:"Wounded in combat", pipe:"Beaten with a pipe", headcrab:"Headcrab attack", poisoncrab:"Poison headcrab bite", antlion:"Antlion attack", zombie:"Attacked by a headcrab zombie", explosion:"Explosion", work:"Workplace accident"})[kind] || "Injured", cat || ({stunstick:"cp", interrogation:"cp", crowd:"riot", headcrab:"xen", poisoncrab:"xen", antlion:"xen", zombie:"xen", barnacle:"xen"})[kind] || "violence");
+  }
+  c.emo.pain = clamp(c.emo.pain + amt*.8, 0, 100);
+  recomputeParts(c);
   if(c.org) c.health = calcHealth(c);
+  if(!c.cp && !c.det && c.alive && !c.gone && activeInj(c).some(i => i.t === G.t && (i.sev > .6 || i.bleed > .6)) && !c.inc && G.inc) addInc("collapse", {cid:c.cid, sec:c.block && c.block !== "Nexus barracks" ? "S3" : "S1", block:c.block, note:`#${c.cid} seriously injured: ${injName(activeInj(c).sort((a,b) => b.sev - a.sev)[0])}. Bystanders are calling for help.`});
+}
+function firstAid(c, level){
+  for(const i of activeInj(c)){
+    if(i.k !== "internal" && i.bleed) i.bleed = level >= 2 ? 0 : i.bleed*.4;
+    if(level >= 2){ if(INJ[i.k].infR) i.tx.clean = true; if(i.k === "fracture" || i.k === "dislocation") i.tx.splint = true; }
+  }
 }
 function healParts(c, rate){
-  for(const k in c.parts){ const P = c.parts[k]; if(P.hp < 100 && !P.inf){ const slow = P.wound && /fracture/i.test(P.wound) ? .5 : 1; P.hp = clamp(P.hp + rate*slow, 0, 100); if(P.hp >= 95) P.wound = null; } }
-  recomputeInjury(c);
+  if(!c.inj){ c.inj = []; }
+  const speed = rate <= 3 ? rate/3 : 1 + (rate - 3)/14;
+  const labour = !c.det && !c.cp && JOBS[c.job] && JOBS[c.job].act >= 1.6;
+  for(const i of c.inj){
+    if(i.heal >= 1) continue; const I = INJ[i.k];
+    let sp = speed/I.heal;
+    if(i.inf > .25 || i.gang) sp = 0;
+    if(i.k === "fracture" || i.k === "dislocation"){ if(i.tx.splint || i.tx.surg) sp *= 1.15; else if(labour && limbOf(i.part)){ sp *= .6; i.displaced = (i.displaced || 0) + .04; } if(i.open && !i.tx.surg) sp *= .6; }
+    if(["laceration","stab","gsw","bite"].includes(i.k)) sp *= i.tx.close || i.tx.surg ? 1.3 : .8;
+    if(i.k === "burn" && i.sev > .66 && !i.tx.surg) sp *= .5;
+    if(["internal","pneumothorax"].includes(i.k) && !i.tx.surg) sp *= .2;
+    if(c.age > 60) sp *= .8;
+    if(c.chronic && (c.chronic.t1d || (c.chronic.t2d && !c.chronic.t2d.remit))) sp *= .8;
+    i.heal = clamp(i.heal + sp, 0, 1);
+    if(i.heal >= 1) injuryHealed(c, i);
+  }
+  recomputeParts(c);
+}
+function injuryHealed(c, i){
+  const lb = limbOf(i.part), why = i.cause.toLowerCase();
+  hist(c, `Healed: ${injName(i)}.`);
+  if(i.k === "fracture" && !i.tx.splint && !i.tx.surg && i.sev > .35 && ((i.displaced || 0) > .2 || chance(.4))) addDisab(c, lb === "leg" || i.site === "hip" ? "limp" : lb === "arm" ? "grip" : "chronicpain", i.part, `untreated fracture, ${i.site}`);
+  if(i.k === "fracture" && i.open && i.inf > 0 && chance(.4)) addDisab(c, "chronicpain", i.part, "bone infection");
+  if(i.k === "dislocation" && !i.tx.splint && chance(.4)) addDisab(c, "instab", i.part, `untreated dislocation, ${i.site}`);
+  if(i.k === "burn" && i.sev > .66 && !i.tx.surg && lb) addDisab(c, "contracture", i.part, `deep burn, ${i.site}`);
+  if(i.k === "tbi" && (i.sev > .5 || chance(.3))){ addDisab(c, "cognitive", "head", "brain injury"); if(chance(.15) && c.chronic && !c.chronic.epilepsy){ c.chronic.epilepsy = {since:G.t, missed:0, due:0}; hist(c, "Developed post-traumatic epilepsy."); } }
+  if(i.k === "concussion" && (c.tbiLoad || 0) > 2.5) addDisab(c, "pcs", "head", "repeated blows to the head");
+  if((i.k === "crush" || i.k === "gsw") && i.sev > .6 && lb && chance(.5)) addDisab(c, "nerve", i.part, why);
+  if(i.k === "frostbite" && i.sev > .5) addDisab(c, lb === "arm" ? "amp_fingers" : "amp_toes", i.part, "frostbite necrosis");
+  if(i.k === "pneumothorax" && i.sev > .6 && !i.tx.surg) addDisab(c, "lungscar", "torso", "collapsed lung");
+  if(i.k === "spinal" && i.sev <= .6 && i.sev > .35) addDisab(c, "chronicpain", "torso", "spinal injury");
+}
+function injuryDaily(c){
+  c.inj = c.inj || []; const E = c.emo;
+  const dirt = 1.4 - (c.hyg ?? 60)/100, imm = 1.6 - c.org.immune/100, scurvy = nv(c,"vitc") < 25, diab = c.chronic && (c.chronic.t1d || (c.chronic.t2d && !c.chronic.t2d.remit));
+  const day = Math.floor(G.t/1440);
+  let infMax = 0, infPain = 0, gangDays = 0;
+  for(const i of activeInj(c)){
+    const I = INJ[i.k], age = (G.t - i.t)/1440;
+    if(!i.inf && I.infR && age < 10 && i.heal < .7 && chance(.045*I.infR*(.4 + i.sev)*dirt*imm*(scurvy ? 1.8 : 1)*(diab ? 1.5 : 1)*(i.tx.clean ? .2 : 1)*(i.open ? 2 : 1)*(c.age > 65 ? 1.2 : 1))){ i.inf = .1; hist(c, `Wound infection: ${injName(i)}.`); }
+    if(i.inf){
+      i.infD = (i.infD || 0) + 1;
+      const abx = i.tx.abxDay === day;
+      i.inf = clamp(i.inf + (abx ? -.3 : (.07 + .1*imm/1.6)*(scurvy ? 1.3 : 1)), 0, 1);
+      if(i.inf <= 0){ i.inf = 0; hist(c, `Infection cleared: ${injName(i)}.`); }
+      if(i.open && i.inf > .5 && i.k === "fracture" && !i.osteo){ i.osteo = true; hist(c, `Bone infection (osteomyelitis): ${i.site}.`); }
+      infMax = Math.max(infMax, i.inf); infPain += i.inf*20;
+    }
+    if(!i.gang && limbOf(i.part) && ((i.inf > .7 && i.sev > .35) || (i.k === "frostbite" && i.sev > .65 && age > 3 && !i.tx.surg) || (i.k === "crush" && i.sev > .65 && !i.tx.surg && age > 1))){ i.gang = true; i.gangT = G.t; hist(c, `Gangrene: ${i.site}. Amputation needed.`); journal(c, `My ${i.site} has gone black and it stinks. I know what that means.`, true); }
+    if(i.gang) gangDays = Math.max(gangDays, (G.t - i.gangT)/1440);
+    if(I.tetanus && !i.tx.clean && !c.dx.tetanus && age > 3 && age < 21 && chance(.005*dirt)) setDx(c, "tetanus", .5);
+    if(i.k === "crush" && i.sev > .5 && !i.tx.surg && age < 3) c.org.kidneys = clamp(c.org.kidneys - 6*i.sev, 0, 100);
+    if(i.k === "internal" && !i.tx.surg) i.bleed = Math.max(i.bleed, .25*i.sev);
+  }
+  if(c.dx.tetanus){ c.dx.tetanus.sev = clamp(c.dx.tetanus.sev + (c.dx.tetanus.tx === day ? -.12 : .06), 0, 1); E.pain = clamp(E.pain + 30*c.dx.tetanus.sev, 0, 100); if(c.dx.tetanus.sev <= .05) setDx(c, "tetanus", 0); }
+  setDx(c, "sepsis", infMax > .7 || gangDays > 2 ? clamp(Math.max(infMax - .5, gangDays/6), .15, 1) : 0);
+  if(infMax > 0) c.org.immune = clamp(c.org.immune - 3*infMax, 0, 100);
+  if((c.bloodVol ?? 100) < 92) c.org.blood = clamp(c.org.blood - (92 - c.bloodVol)*.25, 0, 100);
+  const D = disabFx(c);
+  E.pain = clamp(Math.max(E.pain, D.pain + infPain) + (D.pain ? 3 : 0), 0, 100);
+}
+function bleedHourly(){
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.inj || !c.inj.length) continue;
+    let b = 0, worst = null;
+    const byst = !c.det && !c.cp && free().some(x => x !== c && x.block === c.block && (x.skills || []).some(sk => sk === "first aid" || sk === "field dressing"));
+    for(const i of c.inj){
+      if(i.heal >= 1 || !i.bleed) continue;
+      if(i.tx.surg || (i.tx.close && i.k !== "internal")){ i.bleed = 0; continue; }
+      if(byst && !i.byst && i.k !== "internal"){ i.byst = true; i.bleed *= .55; }
+      b += i.bleed; if(!worst || i.bleed > worst.bleed) worst = i;
+      const clot = (nv(c,"vitc") < 20 ? .04 : .12)*(i.k === "internal" ? .1 : 1)*(c.org.blood < 50 ? .6 : 1);
+      i.bleed = Math.max(i.k === "internal" ? .25*i.sev : 0, i.bleed - clot);
+    }
+    if(!b){ c.bloodVol = Math.min(100, (c.bloodVol ?? 100) + .06*(nv(c,"iron") < 30 ? .5 : 1)); continue; }
+    c.bloodVol = clamp((c.bloodVol ?? 100) - b*2.2, 0, 100);
+    if(c.bloodVol < 70 && !c.shock){ c.shock = true; hist(c, "Haemorrhagic shock."); if(!c.det && !c.cp && !c.inc) addInc("collapse", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is in shock from blood loss: ${injName(worst)}.`}); }
+    if(c.bloodVol >= 80) c.shock = false;
+    if(c.bloodVol < 45) kill(c, `Blood loss (${INJ[worst.k].n.toLowerCase()}, ${worst.site})`, !c.det && !c.cp);
+  }
+}
+function injuryNeeds(c){
+  const out = [], day = Math.floor(G.t/1440);
+  for(const i of activeInj(c)){
+    const I = INJ[i.k];
+    if(i.gang && !i.tx.amp) out.push({i, proc:"amputate", urg:95});
+    if(!i.tx.surg && (i.k === "internal" || i.k === "pneumothorax" || (i.k === "tbi" && i.sev > .55) || (i.k === "gsw" && (i.part === "torso" || i.sev > .5)) || (i.k === "fracture" && i.open) || (i.k === "amputation") || (i.k === "crush" && i.sev > .6) || (i.k === "burn" && i.sev > .66) || (i.k === "stab" && i.sev > .5))) out.push({i, proc:"surg", urg:i.k === "internal" ? 120 : i.k === "pneumothorax" ? 110 : 100});
+    if(i.bleed > .25 && i.k !== "internal" && !i.tx.close && !i.tx.surg) out.push({i, proc:"close", urg:90});
+    if(i.inf > .1 && i.tx.abxDay !== day) out.push({i, proc:"abx", urg:60 + i.inf*40});
+    if((i.k === "fracture" || i.k === "dislocation") && !i.tx.splint && !i.tx.surg) out.push({i, proc:"splint", urg:50 + i.sev*20});
+    if(I.infR && !i.tx.clean && i.sev > .15) out.push({i, proc:"clean", urg:30 + i.sev*30});
+    if(["laceration","stab","bite"].includes(i.k) && i.sev > .3 && !i.tx.close && !i.tx.surg && !out.some(x => x.i === i && x.proc === "close")) out.push({i, proc:"close", urg:35 + i.sev*20});
+    if(i.k === "burn" && i.sev > .33 && !i.tx.burn) out.push({i, proc:"burn", urg:40 + i.sev*30});
+  }
+  if((c.bloodVol ?? 100) < 75) out.push({i:null, proc:"transfuse", urg:85 + (75 - c.bloodVol)});
+  if(c.dx && c.dx.tetanus && c.dx.tetanus.tx !== day) out.push({i:null, proc:"tetanus", urg:80});
+  return out;
+}
+function applyProc(c, n){
+  const i = n.i, day = Math.floor(G.t/1440);
+  if(n.proc === "clean") i.tx.clean = true;
+  else if(n.proc === "close"){ i.tx.close = true; i.tx.clean = true; i.bleed = 0; }
+  else if(n.proc === "splint") i.tx.splint = true;
+  else if(n.proc === "surg"){ i.tx.surg = true; i.tx.clean = true; i.bleed = 0; if(i.k === "internal" || i.k === "pneumothorax") i.heal = Math.max(i.heal, .3); }
+  else if(n.proc === "abx") i.tx.abxDay = day;
+  else if(n.proc === "burn"){ i.tx.burn = true; i.tx.clean = true; }
+  else if(n.proc === "amputate"){ const lb = limbOf(i.part); i.tx.amp = true; i.gang = false; i.inf = 0; i.tx.surg = true;
+    const big = i.sev > .7 && i.k !== "frostbite"; addDisab(c, lb === "arm" ? (big ? "amp_hand" : "amp_fingers") : (big ? "amp_foot" : "amp_toes"), i.part, `surgical amputation for gangrene, ${i.site}`); i.heal = Math.max(i.heal, .2); }
+  else if(n.proc === "transfuse"){ c.bloodVol = clamp((c.bloodVol ?? 100) + 25, 0, 100); }
+  else if(n.proc === "tetanus"){ c.dx.tetanus.tx = day; }
+  G.cmuLog = G.cmuLog || []; G.cmuLog.unshift({t:G.t, cid:c.cid, proc:n.proc, what:i ? injName(i) : n.proc === "transfuse" ? `blood volume ${Math.round(c.bloodVol)}%` : "tetanus"}); if(G.cmuLog.length > 80) G.cmuLog.length = 80;
+  G.today.procs = (G.today.procs || 0) + 1;
+}
+function triageMult(c){
+  const pol = G.policy.triage || "severity";
+  if(pol === "loyal") return ({LOYALIST:1.5, CITIZEN:1, PROBATIONARY:.8, "ANTI-CITIZEN":.4})[c.status] || 1;
+  if(pol === "workers") return JOBS[c.job].out ? 1.4 : c.job === "exempt" ? .6 : 1;
+  if(pol === "cpfam") return isCPFam(c) ? 1.6 : 1;
+  return 1;
+}
+function triageCat(c){
+  const needs = injuryNeeds(c), top = Math.max(0, ...needs.map(n => n.urg));
+  if((c.bloodVol ?? 100) < 50 || activeInj(c).some(i => i.k === "tbi" && i.sev > .9)) return ["Expectant","mal"];
+  return top >= 85 ? ["Immediate","crit"] : top >= 55 ? ["Delayed","warn"] : top > 0 ? ["Minor","ok"] : null;
+}
+function cmuTrauma(points){
+  const staff = free().filter(c => c.job === "cmu" && c.injury < 50 && !(c.sick && c.sev > .5)).length;
+  const surgeons = staff >= 2 ? Math.floor(staff/2) : G.units.some(u => u.alive && u.div === "HELIX" && !u.task && u.loc === "S1") ? 1 : 0;
+  let surg = 0, used = 0;
+  const list = [];
+  for(const c of living()) for(const n of injuryNeeds(c)) list.push({c, n, pr:n.urg*triageMult(c)*((c.prio || 0) > G.t ? 1.3 : 1)});
+  list.sort((a,b) => b.pr - a.pr);
+  G.today.waiting = 0;
+  for(const {c, n} of list){
+    const P = PROC[n.proc];
+    if(used + P.pts > points || G.med < P.med || ((n.proc === "surg" || n.proc === "amputate") && surg + (G.today.surgUsed || 0) >= surgeons)){ G.today.waiting++; continue; }
+    if(n.i && n.proc !== "abx" && n.i.tx[n.proc === "amputate" ? "amp" : n.proc]) continue;
+    used += P.pts; G.med -= P.med; if(n.proc === "surg" || n.proc === "amputate") surg++;
+    applyProc(c, n);
+  }
+  return used;
+}
+function emergencyCare(c){
+  const staff = free().filter(x => x.job === "cmu" && x.injury < 50 && !(x.sick && x.sev > .5)).length;
+  const surgeons = staff >= 2 ? Math.floor(staff/2) : G.units.some(u => u.alive && u.div === "HELIX" && !u.task && u.loc === "S1") ? 1 : 0;
+  G.today.surgUsed = G.today.surgUsed || 0; let done = 0;
+  for(const n of injuryNeeds(c).filter(n => n.urg >= 85).sort((a,b) => b.urg - a.urg)){
+    const P = PROC[n.proc];
+    if(G.med < P.med) break;
+    if((n.proc === "surg" || n.proc === "amputate") && G.today.surgUsed >= surgeons) continue;
+    G.med -= P.med; if(n.proc === "surg" || n.proc === "amputate") G.today.surgUsed++;
+    applyProc(c, n); done++;
+  }
+  if(done) hist(c, `Emergency treatment at the CMU (${done} procedure${done === 1 ? "" : "s"}).`);
+  return done;
+}
+function helixTreat(p){ for(const n of injuryNeeds(p)){ const P = PROC[n.proc]; if(G.med >= P.med*.5){ G.med -= P.med*.5; applyProc(p, n); } } }
+function injuryDeaths(c, add){
+  const day = Math.floor(G.t/1440);
+  for(const i of activeInj(c)){
+    const age = (G.t - i.t)/1440;
+    if(i.k === "tbi" && i.sev > .65 && !i.tx.surg && age < 3) add(.12*i.sev, "Traumatic brain injury (bleeding inside the skull)");
+    if(i.k === "fracture" && i.site === "hip" && c.age > 65 && !i.tx.surg && !i.tx.splint) add(.012, "Complications of a hip fracture");
+    if(i.k === "pneumothorax" && !i.tx.surg) add(.06*i.sev, "Tension pneumothorax (collapsed lung)");
+    if(i.k === "burn" && i.sev > .8 && !i.tx.burn) add(.04, "Severe burns");
+    if(i.k === "envenom" && age < 2) add(.12*i.sev*(c.treated ? .4 : 1), "Poison headcrab neurotoxin");
+    if(i.k === "spinal" && i.sev > .85 && age < 2) add(.05, "High spinal cord injury");
+  }
+  if(c.dx && c.dx.tetanus) add(.06*c.dx.tetanus.sev*(c.dx.tetanus.tx === day ? .4 : 1), "Tetanus");
+}
+function accidentsDaily(list){
+  for(const c of list){
+    if(!c.alive || c.gone || !c.parts) continue;
+    const D = disabFx(c), cg = cognition(c), job = c.cp ? "cp" : c.job;
+    const base = ({factory:.004, canal:.005, sanit:.003, ration:.0015, cmu:.0015, none:.0012, exempt:.0015, cp:.0018})[job] ?? .0012;
+    const fragile = c.org.bones < 60 || (c.dx && c.dx.osteomalacia);
+    const p = base*(c.det ? .5 : 1)*(1 + c.emo.fatigue/100)*(1 + Math.max(0, 70 - cg.att)/70)*(c.age > 70 ? 2 : c.age > 60 ? 1.4 : 1)*D.acc*((c.dep || {}).moonshine > .3 ? 1.5 : 1)*(1 + D.mob)*(indoorTemp(c) < 12 ? 1.15 : 1);
+    if(chance(p)){
+      let mech = c.det ? "fall" : wpick(ACC_MECH[job] || ACC_MECH.none);
+      const amt = (10 + Math.random()*35*(chance(.15) ? 2 : 1))*(mech === "fall" && fragile ? 1.6 : 1);
+      const cause = pick(MECH_CAUSE[mech] || ["Accident"]);
+      injure(c, amt, mech, cause, mech === "barnacle" ? "xen" : "accident");
+      G.today.accidents = (G.today.accidents || 0) + 1;
+      if(mech === "barnacle" && amt > 40 && chance(.25)){ kill(c, "Taken by a barnacle in the sewer outflow", false); continue; }
+    }
+    if(!c.cp && !c.det && G.wx){
+      const exposed = ["canal","ration","sanit"].includes(c.job) && G.wx.out < -2, homeCold = indoorTemp(c) < 10;
+      if((exposed || homeCold) && chance(.012*Math.max(0, -G.wx.out + (homeCold ? 4 : 0))/6*(1 - Math.min(.6, fatPct(c)/40))*(c.hyd > .5 ? 1.3 : 1))) injure(c, 15 + Math.random()*35, "cold", exposed ? "Frostbite from working outdoors" : "Frostbite in an unheated apartment", "cold");
+    }
+  }
+}
+function fight(a, b, motive){
+  const weapon = chance(.04 + G.bm/600 + (a.res ? .05 : 0)) ? "knife" : chance(.15) ? "pipe" : "fists";
+  const pa = (a.lean || 40)*(.6 + a.traits.temper*.6)*(a.health/100), pb = (b.lean || 40)*(.5 + b.traits.courage*.5)*(b.health/100), ratio = pa/(pa + pb);
+  const before = (b.inj || []).length;
+  injure(b, (15 + Math.random()*35)*(.6 + ratio)*(weapon === "fists" ? 1 : 1.4), weapon === "knife" ? "fight_knife" : weapon === "pipe" ? "pipe" : "fight_fists", `Assaulted by #${a.cid} over ${motive}`, "assault");
+  if(chance(.6)) injure(a, (5 + Math.random()*20)*(1.4 - ratio), "fight_fists", `Fight with #${b.cid} over ${motive}`, "assault");
+  b.grudge = b.grudge || {}; b.grudge[a.cid] = (b.grudge[a.cid] || 0) + 40;
+  if(a.grudge && a.grudge[b.cid]) a.grudge[b.cid] -= 20;
+  b.fear = clamp(b.fear + 8, 0, 100); b.resent = clamp(b.resent + 3, 0, 100); a.resent = clamp(a.resent - 4, 0, 100);
+  (b.rel || []).forEach(r => { const x = byCid(r.cid); if(x && x.alive && !x.cp && r.t !== "friend"){ x.grudge = x.grudge || {}; x.grudge[a.cid] = (x.grudge[a.cid] || 0) + 15; } });
+  if(a.block === b.block) blockFx(a.block, 2, 0);
+  journal(b, weapon === "fists" ? `${a.name.split(" ")[0]} from ${a.block} went for me over ${motive}. My face is still swollen.` : `${a.name.split(" ")[0]} came at me with a ${weapon}. Over ${motive}. Over that.`, true);
+  journal(a, `I hit ${b.name.split(" ")[0]}. I don't know what came over me. It was about ${motive}, but it wasn't really.`, true);
+  G.today.fights = (G.today.fights || 0) + 1;
+  const serious = (b.inj || []).slice(before).some(i => i.sev > .4) || weapon !== "fists";
+  if((serious || chance(.25)) && !a.inc){ const inc = addInc("assault", {cid:a.cid, sec:"S3", block:a.block, note:`#${a.cid} ${a.name} attacked #${b.cid} ${b.name}${weapon === "fists" ? "" : ` with a ${weapon}`} over ${motive}.`}); inc.victim = b.cid; }
+}
+function fightsDaily(){
+  const F = free(); if(F.length < 2) return;
+  for(const a of F){
+    if(!a.traits || a.inc) continue;
+    const E = a.emo;
+    let p = .0012*(.4 + a.traits.temper*1.6)*(1 + E.hunger/60)*(1 + a.resent/120)*((a.dep || {}).moonshine > .3 ? 2 : 1)*(a.dx && a.dx.psychosis ? 2.5 : 1)*(1 - a.fear/160)*(a.dx && a.dx.starvation ? 1.4 : 1)*(a.dx && a.dx.ptsd ? 1.3 : 1);
+    const g = Object.entries(a.grudge || {}).filter(([cid, v]) => v > 20 && byCid(cid) && byCid(cid).alive && !byCid(cid).gone && !byCid(cid).det && !byCid(cid).cp);
+    if(g.length) p *= 2.5;
+    if(!chance(p)) continue;
+    let b = null, motive = "";
+    if(g.length){ b = byCid(g.sort((x,y) => y[1] - x[1])[0][0]); motive = "an old grudge"; }
+    if(a.res && (!b || chance(.5))){ const inf = F.filter(x => (x.informer || 0) > 0 && x !== a); if(inf.length){ b = pick(inf); motive = "informing on the neighbours"; } }
+    if(!b){ const pool = F.filter(x => x !== a && (x.block === a.block || x.job === a.job)); if(!pool.length) continue; b = pick(pool); motive = pick(E.hunger > 50 ? ["a stolen ration","a place in the ration queue","a crust of bread"] : ["noise through the wall","a debt","an insult on the stairwell","black-market goods","the shared washroom","a rumour"]); }
+    if(b && b.alive) fight(a, b, motive);
+  }
+  F.forEach(c => { if(c.grudge) for(const k in c.grudge){ c.grudge[k] *= .95; if(c.grudge[k] < 3) delete c.grudge[k]; } });
+}
+function migrateInjuries(c){
+  c.inj = []; c.disab = c.disab || []; c.bloodVol = c.bloodVol ?? 100;
+  for(const [k,Pt] of Object.entries(c.parts || {})){
+    if(Pt.hp >= 100) continue;
+    const w = Pt.wound || "", type = /fracture/i.test(w) ? "fracture" : /concussion/i.test(w) ? "concussion" : /gunshot/i.test(w) ? "gsw" : /bite/i.test(w) ? "bite" : /lacerat|claw|incision|cut/i.test(w) ? "laceration" : /burn/i.test(w) ? "burn" : "contusion";
+    const i = addInjury(c, type, k, clamp((100 - Pt.hp)/80, .05, 1), "Earlier injury", "violence"); i.heal = .3; i.t = G.t - 2*1440; if(Pt.inf){ i.inf = .3; i.infD = Pt.infD || 1; }
+  }
+  recomputeParts(c);
 }
 // Body composition: Forbes partition. Share of weight change that is lean tissue = 10.4 / (10.4 + fat kg);
 // fat stores 9,400 kcal/kg, lean tissue 1,800 kcal/kg. Near essential fat the body burns muscle and organs.
@@ -619,6 +1014,7 @@ const DX = {
   insomnia:{n:"Chronic insomnia", k:"mind", sx:["cannot fall asleep","wakes before dawn","exhausted all day"]},
   burnout:{n:"Occupational burnout", k:"mind", sx:["exhaustion","cynicism about the work","mistakes on duty"]},
   moral:{n:"Moral injury", k:"mind", sx:["guilt over things done on duty","shame and self-disgust","doubts about the Combine"]},
+  tetanus:{n:"Tetanus", k:"phys", sx:["jaw stiffness","painful muscle spasms","locked jaw, arched back"]},
   grief:{n:"Prolonged grief", k:"mind", sx:["intense longing","cannot accept the loss","emotional numbness"]},
   psychosis:{n:"Brief psychotic episode", k:"mind", sx:["hallucinations","disorganised speech","paranoia"]}
 };
@@ -691,17 +1087,8 @@ function dailyHealth(c){
   if(c.dx.scurvy) E.pain = clamp(E.pain + c.dx.scurvy.sev*12, 0, 100);
   if(c.dx.osteomalacia) E.pain = clamp(E.pain + c.dx.osteomalacia.sev*10, 0, 100);
   if(c.dx.beriberi) E.pain = clamp(E.pain + c.dx.beriberi.sev*6, 0, 100);
-  // wound infection and sepsis
-  let infected = 0;
-  for(const [k,Pt] of Object.entries(c.parts)){
-    if(Pt.inf){ infected++; Pt.infD = (Pt.infD || 0) + 1;
-      if(c.treated && chance(.55)){ Pt.inf = false; Pt.infD = 0; infected--; hist(c, `${PARTS[k].n} wound infection cleared with CMU antibiotics.`); } }
-    else if(Pt.wound && Pt.hp < 80 && chance(.05*(1.3 - c.hyg/100)*(1.6 - c.org.immune/100)*(c.treated ? .25 : 1)*(nv(c,"vitc") < 25 ? 1.8 : 1))){
-      Pt.inf = true; Pt.infD = 0; infected++; hist(c, `${PARTS[k].n} wound became infected (${Pt.wound.toLowerCase()}).`); }
-  }
-  const maxInfD = Math.max(0, ...Object.values(c.parts).map(Pt => Pt.inf ? Pt.infD : 0));
-  setDx(c, "sepsis", infected > 0 && maxInfD >= 3 && c.org.immune < 85 ? clamp((maxInfD - 2)/5*(1.3 - c.org.immune/100), .15, 1) : 0);
-  if(infected > 0){ E.pain = clamp(E.pain + 8*infected, 0, 100); c.org.immune -= 3*infected; }
+  // injuries: infection, gangrene, tetanus, sepsis, blood loss, disability pain
+  injuryDaily(c);
   if(c.dx.sepsis){ const v = c.dx.sepsis.sev; c.org.kidneys -= v*8; c.org.heart -= v*5; c.org.brain -= v*4; c.org.lungs -= v*3; }
   if(c.dx.refeeding) c.org.heart -= c.dx.refeeding.sev*14;
   if(c.dx.hypothermia){ c.org.heart -= c.dx.hypothermia.sev*10; c.org.brain -= c.dx.hypothermia.sev*6; }
@@ -725,7 +1112,7 @@ function chronicDay(c){
     } else if(k === "asthma"){
       if(chance(.012*(1 + cold*.08)*(1 + stress/60)*(m ? 3 : 1)*(c.job === "factory" ? 1.3 : 1))){ c.org.lungs = clamp(c.org.lungs - 15, 0, 100); if(m && chance(.07)){ kill(c, "Fatal asthma attack (no inhaler)", !c.det); return; } healthEvent(c, `Asthma attack${m ? " with no inhaler" : ""}.`, !!m); }
     } else if(k === "epilepsy"){
-      if(chance((m ? .15 : .02)*(c.sleep < 5 ? 2 : 1)*(nv(c,"b1") < 20 ? 1.5 : 1))){ c.org.brain = clamp(c.org.brain - 4, 0, 100); if(chance(.3)) injure(c, rnd(5,15), "work");
+      if(chance((m ? .15 : .02)*(c.sleep < 5 ? 2 : 1)*(nv(c,"b1") < 20 ? 1.5 : 1))){ c.org.brain = clamp(c.org.brain - 4, 0, 100); if(chance(.3)) injure(c, rnd(5,15), "fall", "Fell during a seizure", "accident");
         if(m && chance(.05)){ kill(c, "Status epilepticus (no anticonvulsants)", !c.det); return; } healthEvent(c, "Generalised seizure."); }
     } else if(k === "cad"){
       if(chance(.002*(1 + stress/40)*(1 + cold*.04)*(m ? 2 : 1)*(c.org.heart < 60 ? 2 : 1)*(c.dx.anaemia ? 1.5 : 1))){ c.org.heart = clamp(c.org.heart - 35, 0, 100); if(chance(.35)){ kill(c, "Myocardial infarction", !c.det); return; } healthEvent(c, "Heart attack. Survived with damage to the heart muscle."); }
@@ -786,13 +1173,18 @@ function cognition(c){
   const E = c.emo, D = c.dx || {}, O = c.org, glu = glucoseOf(c, .5);
   const base = O.brain*.6 + clamp(c.sleep/8, 0, 1)*25 + (glu < 65 ? -15 : 0) + 15;
   return {
-    mem:clamp(base - (D.depression ? 12*D.depression.sev : 0) - (D.wernicke ? 30*D.wernicke.sev : 0) - (D.ptsd ? 8 : 0) - (nv(c,"b1") < 25 ? 8 : 0) - ((c.core ?? 37) < 35.5 ? 15 : 0), 0, 100),
-    att:clamp(base - E.hunger*.15 - E.pain*.15 - (D.anxiety ? 12 : 0) - (D.anaemia ? 8*D.anaemia.sev : 0) - Math.max(0, 6 - c.sleep)*6, 0, 100),
+    mem:clamp(base - disabFx(c).cog*100 - (D.depression ? 12*D.depression.sev : 0) - (D.wernicke ? 30*D.wernicke.sev : 0) - (D.ptsd ? 8 : 0) - (nv(c,"b1") < 25 ? 8 : 0) - ((c.core ?? 37) < 35.5 ? 15 : 0), 0, 100),
+    att:clamp(base - disabFx(c).cog*60 - E.hunger*.15 - E.pain*.15 - (D.anxiety ? 12 : 0) - (D.anaemia ? 8*D.anaemia.sev : 0) - Math.max(0, 6 - c.sleep)*6, 0, 100),
     speed:clamp(base - (D.depression ? 15*D.depression.sev : 0) - (D.hypothermia ? 20 : 0) - (D.anaemia ? 10*D.anaemia.sev : 0) - (G.policy.add ? 8 : 0) - E.fatigue*.1, 0, 100),
     exec:clamp(base - (D.starvation ? 15*D.starvation.sev : 0) - (D.psychosis ? 40 : 0) - (D.pellagra ? 25*D.pellagra.sev : 0) - E.despair*.08, 0, 100)
   };
 }
 function prodHealth(c){
+  const DF = disabFx(c), injLimb = activeInj(c).filter(i => limbOf(i.part) && i.sev > .3 && !i.tx.splint).length;
+  if(DF.work || injLimb) return prodHealthBase(c)*(1 - DF.work)*(1 - Math.min(.6, injLimb*.25));
+  return prodHealthBase(c);
+}
+function prodHealthBase(c){
   const D = c.dx || {}, ind = indoorTemp(c), cg = cognition(c), cav = (cg.mem + cg.att + cg.speed + cg.exec)/4;
   return (D.depression ? 1 - .25*D.depression.sev : 1)*(D.anaemia ? 1 - .2*D.anaemia.sev : 1)*(D.beriberi ? 1 - .25*D.beriberi.sev : 1)*(D.helpless ? .88 : 1)*(D.osteomalacia ? 1 - .1*D.osteomalacia.sev : 1)*(1 - Math.max(0, 12 - ind)*.012)*(D.psychosis ? .2 : 1)*Math.min(1, .9 + .1*cav/75);
 }
@@ -803,7 +1195,7 @@ function healthDeaths(c, add){
   if(D.wernicke && D.wernicke.sev > .7) add(.02, "Wernicke encephalopathy");
   if(D.pellagra && nv(c,"b3") < 5) add(.015, "Pellagra");
   if(D.hypothermia) add(c.core < 32 ? .3 : c.core < 33.5 ? .06 : c.core < 34.5 ? .01 : 0, "Hypothermia");
-  if(D.sepsis) add(.06*D.sepsis.sev*(c.treated ? .35 : 1), "Sepsis from an infected wound");
+  if(D.sepsis) add(.14*D.sepsis.sev*(c.treated ? .3 : 1), (c.inj || []).some(i => i.gang && i.heal < 1) ? "Sepsis from gangrene" : "Sepsis from an infected wound");
   if(D.refeeding) add(.12*D.refeeding.sev*(c.treated ? .3 : 1), "Refeeding syndrome (cardiac arrhythmia)");
   if(D.dka) add(.2*D.dka.sev*(c.treated ? .5 : 1), "Diabetic ketoacidosis");
 }
@@ -812,7 +1204,9 @@ function healthAlerts(c){
   const a = [], D = c.dx || {};
   for(const [k,d] of Object.entries(D)) if(DX[k] && DX[k].k === "phys") a.push([d.sev > .55 ? "crit" : "warn", `${DX[k].n}: ${dxSymptoms(k, d.sev)}`]);
   for(const [k,st] of Object.entries(c.chronic || {})) if(st.missed && !st.remit) a.push([st.missed > 2 ? "crit" : "warn", `${CHRONIC[k].n}: ${st.missed} day(s) without ${CHRONIC[k].med.toLowerCase()}`]);
-  for(const [k,Pt] of Object.entries(c.parts || {})) if(Pt.inf) a.push(["crit", `${PARTS[k].n}: infected wound, day ${(Pt.infD || 0) + 1}`]);
+  for(const i of activeInj(c).sort((x,y) => y.sev - x.sev).slice(0, 6)) if(i.sev >= .15 || i.inf || i.bleed > .2) a.push([i.sev > .55 || i.inf > .3 || i.bleed > .4 || i.gang ? "crit" : "warn", `${injName(i).replace(/^\w/, ch => ch.toUpperCase())}: ${prognosis(c, i)}`]);
+  if((c.bloodVol ?? 100) < 88) a.push([c.bloodVol < 70 ? "crit" : "warn", `Blood loss: ${Math.round(100 - c.bloodVol)}% of blood volume lost${c.bloodVol < 70 ? ", haemorrhagic shock" : ""}`]);
+  for(const d of c.disab || []) a.push(["warn", `Disability: ${DISAB[d.k].n.toLowerCase()} (${d.cause})`]);
   if(c.edema) a.push(["warn", `Oedema: about ${n1(c.edema)} kg of fluid is masking true weight loss`]);
   return a;
 }
@@ -851,8 +1245,8 @@ function calcHealth(c){
 function vitalSigns(c){
   const b = bmi(c), O = c.org, E = c.emo, j = Math.sin(+c.cid + Math.floor(G.t/360))*.5 + .5;
   const fever = c.sick ? (c.dis === "tb" ? .5 + c.sev*.8 : .8 + c.sev*2.2) : 0;
-  const hr = 72 - Math.max(0, 17.5 - b)*6 + c.hyd*14 + fever*8 + c.fear*.15 + E.pain*.12 + (100 - O.blood)*.25 + (100 - O.heart)*.1 + j*6 + (nv(c,"b1") < 20 ? 15 : 0) - Math.max(0, 36 - (c.core ?? 37))*8 + (c.dx && c.dx.anxiety ? 8 : 0) + (c.dx && c.dx.sepsis ? 25*c.dx.sepsis.sev : 0);
-  const sys = 118 - Math.max(0, 17.5 - b)*5 - c.hyd*12 + c.fear*.12 + Math.max(0, c.age - 45)*.6 + j*6 - (O.heart < 40 ? (40 - O.heart)*.6 : 0);
+  const hr = 72 - Math.max(0, 17.5 - b)*6 + c.hyd*14 + fever*8 + c.fear*.15 + E.pain*.12 + (100 - O.blood)*.25 + (100 - O.heart)*.1 + j*6 + (nv(c,"b1") < 20 ? 15 : 0) - Math.max(0, 36 - (c.core ?? 37))*8 + (c.dx && c.dx.anxiety ? 8 : 0) + (c.dx && c.dx.sepsis ? 25*c.dx.sepsis.sev : 0) + Math.max(0, 95 - (c.bloodVol ?? 100))*1.6;
+  const sys = 118 - Math.max(0, 17.5 - b)*5 - c.hyd*12 + c.fear*.12 + Math.max(0, c.age - 45)*.6 + j*6 - (O.heart < 40 ? (40 - O.heart)*.6 : 0) - Math.max(0, 88 - (c.bloodVol ?? 100))*1.6;
   return {hr:Math.round(hr), sys:Math.round(sys), dia:Math.round(sys*.64), temp:36.7 - Math.max(0, 16.5 - b)*.35 + fever + j*.2 + ((c.core ?? 37) - 37) + (c.dx && c.dx.sepsis ? 1.8*c.dx.sepsis.sev : 0) + (Object.values(c.parts || {}).some(p => p.inf) ? .6 : 0),
     rr:Math.round(14 + (100 - O.lungs)*.12 + fever*2 + c.fear*.03), spo2:Math.round(clamp(98.5 - (100 - O.lungs)*.18 - (100 - O.blood)*.03, 70, 100)),
     hb:(c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100), glu:glucoseOf(c, j)};
@@ -1007,7 +1401,7 @@ function bar(label, v, inv=false){
   return `<div class="bar"><span>${esc(label)}</span><span class="meter"><s style="width:${clamp(v,0,100)}%;background:${col}"></s></span><b class="mono">${Math.round(v)}</b></div>`;
 }
 function upgradeSave(d){
-  if(d.v >= 5) return d;
+  if(d.v >= 6) return d;
   if(d.v < 2){
   d.citizens.forEach(c => { if(!c.org){ const inj = c.injury || 0; initBody(c); if(c.w0) c.lean0 = c.lean / clamp(c.w/c.w0, .7, 1.2); if(inj) injure(c, inj, "stunstick"); c.emo.pain = 0; c.health = calcHealth(c); } });
   buildRelations(d.citizens.filter(c => c.alive && !c.gone), false);
@@ -1030,6 +1424,12 @@ function upgradeSave(d){
     d.policy.cpFam = d.policy.cpFam ?? true;
     if(!d.squads) formSquads();
     G = prev; d.v = 5;
+  }
+  if(d.v < 6){
+    const prev = G; G = d;
+    d.policy.triage = d.policy.triage || "severity";
+    d.citizens.forEach(c => { if(c.parts && !c.inj) migrateInjuries(c); });
+    G = prev; d.v = 6;
   }
   return d;
 }
@@ -1059,8 +1459,8 @@ function genCit(o={}){
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:5, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
-    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
+  G = {v:6, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+    policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, triage:"severity", times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
     today:null, deaths:[], over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
@@ -1111,7 +1511,8 @@ function unitFit(u){
   const sk = .9 + ((u.skills || {}).combat || 40)/400;
   const aug = (hasAug(u,"reflex") ? 1.15 : 1)*(hasAug(u,"grafts") ? 1.25 : 1);
   const fit = .55 + .25*p.health/100 + .2*p.org.muscle/100;
-  return fit*sk*aug*(1 - Math.max(0, p.emo.fatigue - 50)/160)*(p.dx && p.dx.psychosis ? .5 : 1)*(p.dx && p.dx.burnout ? .9 : 1);
+  const DF = disabFx(p);
+  return fit*sk*aug*(1 - DF.work*.5)*(1 - DF.mob*.4)*(1 - Math.max(0, p.emo.fatigue - 50)/160)*(p.dx && p.dx.psychosis ? .5 : 1)*(p.dx && p.dx.burnout ? .9 : 1);
 }
 const strength = u => STR[u.rank] * (.4 + .6*u.hp/100) * unitFit(u);
 const available = u => u.alive && !inRest(u) && (!u.task || returning(u));
@@ -1127,12 +1528,12 @@ function moveUnit(u, to, extra={}){
 function cover(sec){ return G.units.filter(u => u.alive && !u.task && !inRest(u) && u.loc === sec && (u.duty === "patrol" || u.duty === "ration")).length; }
 const pmod = sec => 1 / (1 + .45*cover(sec));
 function escorts(){ return G.units.filter(u => u.alive && !u.task && !inRest(u) && u.loc === "S2" && u.duty === "ration").length; }
-function hurt(u, d, why){
+function hurt(u, d, why, kind="combat"){
   if(!u.alive) return;
   if(u.rank === "OTA") d *= .3;
   u.hp -= d;
   const pp = person(u);
-  if(pp && pp.alive){ injure(pp, d*.6, "combat"); pp.fear = clamp(pp.fear + d*.4*(1 - (u.cond || 0)/150), 0, 100); pp.trauma = clamp((pp.trauma || 0) + d*.35*(1 - (u.cond || 0)/150), 0, 100); u.stats = u.stats || {}; u.stats.wounds = (u.stats.wounds || 0) + 1; }
+  if(pp && pp.alive){ injure(pp, d*.6, kind === "combat" && chance(.5 - Math.min(.3, (G.resArms || 0)*.1)) ? "pipe" : kind, why); firstAid(pp, 2); pp.fear = clamp(pp.fear + d*.4*(1 - (u.cond || 0)/150), 0, 100); pp.trauma = clamp((pp.trauma || 0) + d*.35*(1 - (u.cond || 0)/150), 0, 100); u.stats = u.stats || {}; u.stats.wounds = (u.stats.wounds || 0) + 1; }
   if(u.hp <= 0){
     u.alive = false; u.hp = 0; u.task = null; G.today.unitsLost++; G.conf -= 4;
     say(`Lost biosignal for protection team unit ${u.des}. Remaining units contain. ${why}`, true);
@@ -1167,7 +1568,7 @@ function closeInc(i){
 function postures(i){
   const T = IT[i.type];
   if(T.medical) return ["medical"];
-  if(i.type === "xenian") return ["clear"];
+  if(i.type === "xenian" || i.type === "zombie") return ["clear"];
   const p = [];
   if(!T.noWarn) p.push("warn");
   p.push("detain","pacify");
@@ -1237,7 +1638,7 @@ function resolveInc(i){
   const on = G.units.filter(u => u.alive && u.task && u.task.k === "work" && u.task.inc === i.id);
   if(!on.length){ i.workEnd = null; return; }
   const {p, power, diff} = successP(i, on, i.posture);
-  if(i.threat > 0) on.forEach(u => { const d = Math.random()*i.threat*14*Math.max(.15, 1 - power/diff/2); if(d > 2) hurt(u, d, `${T.n}.`); });
+  if(i.threat > 0) on.forEach(u => { const d = Math.random()*i.threat*14*Math.max(.15, 1 - power/diff/2); if(d > 2) hurt(u, d, `${T.n}.`, i.type === "xenian" ? (i.xv === "antlion" ? "antlion" : i.xv === "poison" ? "poisoncrab" : "headcrab") : i.type === "zombie" ? "zombie" : i.type === "riot" || i.type === "assembly" ? "crowd" : "combat"); });
   const alive = on.filter(u => u.alive);
   alive.forEach(u => u.task = null);
   if(!alive.length){ i.workEnd = null; dirty = true; return; }
@@ -1277,7 +1678,7 @@ function resolveInc(i){
       else if(P === "lethal"){ ppl.slice(0, rnd(1,3)).forEach(c => applyPosture(c,"lethal",code,i)); ppl.forEach(c => { if(c.alive) c.fear = clamp(c.fear+12,0,100); }); }
       msg = `${T.n} dispersed (${ppl.length} participants).`; break; }
     case "collapse":
-      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); healParts(tgt, 10); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
+      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
       msg = `#${i.cid} stabilised and transported to the CMU.`; break;
     case "body":
       msg = `Remains of #${i.cid} removed from Block ${i.block}.`; break;
@@ -1295,13 +1696,20 @@ function resolveInc(i){
       att.slice(0, rnd(1, Math.max(1,att.length))).forEach(c => { reveal(c); applyPosture(c, P, "243", i); });
       msg = `Attack repelled. ${att.length ? "Attackers engaged." : "Attackers fled."}`; break; }
     case "xenian":
-      msg = "Xenian lifeforms neutralised in the canals."; break;
+      msg = i.xv === "antlion" ? "Antlions driven back beyond the perimeter." : i.xv === "poison" ? "Poison headcrab destroyed in the sewer outflow." : "Xenian lifeforms neutralised in the canals."; break;
+    case "zombie":
+      msg = "Headcrab zombie put down. Remains incinerated."; break;
+    case "assault": {
+      applyPosture(tgt, P, "C15-17", i);
+      const vic = byCid(i.victim); if(vic && vic.alive){ firstAid(vic, alive.some(u => u.div === "HELIX") ? 2 : 1); emergencyCare(vic); vic.prio = G.t + 2*1440; vic.loyalty = clamp(vic.loyalty + 3, -100, 100); }
+      msg = `Assault: #${i.cid} ${({warn:"warned",detain:"detained",pacify:"pacified and detained",lethal:"amputated"})[P]}; victim given first aid.`; break; }
     case "raid": {
       const res = free().filter(c => c.block === i.block);
       let found = 0;
       if(i.leadReal){ const r0 = res.find(x => x.res && !x.det); if(r0){ reveal(r0); applyPosture(r0, P === "warn" ? "detain" : P, "AC", i); found++; } G.bm = clamp(G.bm - 15, 0, 100); G.conf += 1; logLine("DISPATCH", `Contraband cache found in Block ${i.block}, where the detainee said it would be.`); }
       res.forEach(c => { if(c.res && chance(.5)){ reveal(c); applyPosture(c, P === "warn" ? "detain" : P, "AC", i); found++; } });
       blockFx(i.block, 10, 6); G.bm = clamp(G.bm - 8, 0, 100);
+      shuffle(free().filter(x => x.block === i.block)).slice(0, P === "pacify" || P === "lethal" ? rnd(2,4) : rnd(0,2)).forEach(x => injure(x, rnd(8, P === "pacify" || P === "lethal" ? 35 : 18), P === "warn" ? "fall" : "stunstick", "Injured when Civil Protection forced the door during the block raid", "cp"));
       msg = `Raid on Block ${i.block} complete. ${found ? `${found} anti-citizen(s) found.` : "No anti-citizens found."} Contraband seized.`; break; }
   }
   logLine("DISPATCH", msg);
@@ -1319,7 +1727,9 @@ function expireInc(i){
       const r = addInc("riot", {sec:i.sec, cids:i.cids, block:i.block, note:"The assembly was not dispersed and has turned violent."});
       say(`Attention ground units: civil disturbance in ${SECT[i.sec].n}. Code: ASSEMBLE, CLAMP, CONTAIN.`, true);
       if(DSEL.inc === i.id) DSEL.inc = r.id; break; }
-    case "collapse": if(c && c.alive) kill(c, worstCondition(c)); break;
+    case "collapse": if(c && c.alive){
+      if(activeInj(c).some(x => x.sev > .3) || (c.bloodVol ?? 100) < 85){ c.fear = clamp(c.fear + 10, 0, 100); c.resent = clamp(c.resent + 6, 0, 100); hist(c, "Lay injured for hours; no one came."); journal(c, "I lay on the stairwell for hours. Nobody from Civil Protection came. A neighbour wrapped my wound in a shirt.", true); }
+      else kill(c, worstCondition(c)); } break;
     case "body": seedDisease(i.block); blockFx(i.block, 0, 2); break;
     case "ambush": break;
     case "mental": if(i.block) blockFx(i.block, 3, 1); break;
@@ -1327,8 +1737,17 @@ function expireInc(i){
       cpRelatives(c).forEach(o => { const ou = unitOf(o); o.fear = clamp(o.fear + 10, 0, 100); o.loyalty = clamp(o.loyalty + 6, -100, 100); o.emo.grief = clamp(o.emo.grief + 10, 0, 100); journal(o, `They beat ${c.name.split(" ")[0]} because of my mask. Next time I won't be asking questions.`, true);
         if(ou && chance(.12)){ ou.prevDuty = ou.prevDuty || ou.duty; ou.duty = "rest"; unitRec(ou, "Absent without leave: went to protect their family.", -3, 1); logLine(ou.des, `${ou.des} left post without leave to protect their family.`, "x"); } }); } break;
     case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
-    case "xenian": { const v = free().filter(x => x.job === "canal"); const vic = v.length ? pick(v) : null;
-      if(vic){ if(chance(.35)) kill(vic, "Xenian attack (headcrab)"); else { injure(vic, 45, "headcrab"); vic.notes.push({t:G.t, x:"Injured by a headcrab in the canals."}); } } break; }
+    case "xenian": { const v = free().filter(x => x.job === "canal" || (i.xv === "antlion" && x.job === "sanit")); const vic = v.length ? pick(v) : free().length ? pick(free()) : null;
+      if(vic){
+        if(i.xv === "poison") injure(vic, 40, "poisoncrab", "Bitten by a poison headcrab in the sewer outflow", "xen");
+        else if(i.xv === "antlion"){ injure(vic, 55, "antlion", "Attacked by antlions near the perimeter", "xen"); if(chance(.4)){ const v2 = free().filter(x => x !== vic); if(v2.length) injure(pick(v2), 35, "antlion", "Attacked by antlions near the perimeter", "xen"); } }
+        else if(chance(.3)){ kill(vic, "Taken by a headcrab (became a zombie)", false); const z = addInc("zombie", {sec:i.sec, note:`#${vic.cid} ${vic.name} was latched by a headcrab in the canals and has turned. It is attacking anyone nearby.`}); z.host = vic.cid; say("Attention ground units: hostile Xenian host in the canals. Code: ISOLATE, CLEAR.", true); }
+        else injure(vic, 45, "headcrab", "Headcrab attack in the canals", "xen");
+      } break; }
+    case "zombie": { const v = free().filter(x => JOBS[x.job].sec === i.sec || x.block && i.sec === "S3"); const vic = v.length ? pick(v) : null;
+      if(vic){ if(chance(.25)){ kill(vic, "Killed by a headcrab zombie", false); } else injure(vic, 50, "zombie", "Attacked by a headcrab zombie", "xen"); }
+      const z = addInc("zombie", {sec:i.sec, note:"The headcrab zombie is still loose and has attacked again."}); z.host = i.host; break; }
+    case "assault": { const vic = byCid(i.victim); if(vic && vic.alive && vic.grudge){ vic.grudge[i.cid] = (vic.grudge[i.cid] || 0) + 10; } break; }
   }
   if(T.sev >= 2 && i.type !== "assembly") G.conf -= .5;
   logLine("OVERWATCH", `${T.n} in ${SECT[i.sec].n} went unanswered.`, "x");
@@ -1336,6 +1755,7 @@ function expireInc(i){
 }
 function worstCondition(c){
   const b = bmi(c);
+  if((c.bloodVol ?? 100) < 70) return "Blood loss";
   if(c.hyd >= 2) return "Dehydration";
   if(b < 14.5) return "Starvation (severe acute malnutrition)";
   if(c.sick) return DIS[c.dis].n;
@@ -1396,6 +1816,7 @@ function hourly(){
   // unit recovery
   G.units.forEach(u => { if(u.alive && u.task && u.task.k === "recover"){ u.hp = Math.min(100, u.hp + (G.med > 0 ? 3 : 1.5)); if(u.hp >= 85){ u.task = null; logLine(u.des, "Cleared by HELIX. Returning to post."); } } });
   unitHourly();
+  bleedHourly();
   generate(hr);
   for(const i of [...G.inc]){
     if(i.exp && G.t >= i.exp && !i.workEnd && !G.units.some(u => u.task && u.task.inc === i.id)) expireInc(i);
@@ -1441,7 +1862,7 @@ function generate(hr){
   if(night){ const esc = G.paFx.relocate > G.t ? .5 : 1; F.forEach(c => { if(!c.inc && (c.resent > 72 || c.revealed) && chance(.003*esc)) addInc("escape",{cid:c.cid, sec:"S5", block:c.block, note:`Biometric scanner flagged #${c.cid} near the canal grate.`}); }); }
   if(R.length){ const fam = F.filter(c => !c.inc && isCPFam(c)); if(fam.length && chance(R.length*.001*Math.min(3, fam.length)*(G.policy.cpFam ? 1.5 : 1))){ const c = pick(fam), off = cpRelatives(c)[0], ou = unitOf(off);
     addInc("cpthreat", {cid:c.cid, sec:"S3", block:c.block, hidden:[pick(R).cid], note:`"COLLABORATOR" painted on the door of #${c.cid} ${c.name}, family of ${ou ? ou.des : "a Civil Protection unit"}. Neighbours say the resistance means it.`}); } }
-  if(chance(.005)) addInc("xenian",{sec:"S5", note:"Canal workers report headcrabs near pump house 2."});
+  if(chance(.006)){ const xv = wpick({headcrab:5, poison:2, antlion:2}); const inc = addInc("xenian", {sec:xv === "antlion" ? "S6" : "S5", note:({headcrab:"Canal workers report headcrabs near pump house 2.", poison:"A poison headcrab has been seen in the sewer outflow. Its bite paralyses.", antlion:"Antlions have breached the perimeter fence near the Outlands checkpoint."})[xv]}); inc.xv = xv; if(xv === "antlion"){ inc.diff = 4; inc.threat = 2.5; } }
 }
 function distribute(){
   const P = G.policy, n = P.times.length;
@@ -1484,7 +1905,7 @@ function mortalityOf(c){
   add(b < 12.5 ? .45 : b < 13.5 ? .12 : b < 14.5 ? .03 : b < 15.5 ? .006 : 0, "Starvation (severe acute malnutrition)");
   add(c.hyd >= 3 ? .45 : c.hyd >= 2 ? .1 : c.hyd >= 1.5 ? .02 : 0, "Dehydration");
   if(c.sick) add(DIS[c.dis].mort * c.sev * (1 + Math.max(0, 18.5-b)*.6) * (c.micro < 30 ? 1.5 : 1) * (c.age > 60 ? 2 : 1) * (c.treated ? .3 : 1), DIS[c.dis].n);
-  add(c.injury > 85 ? .25 : c.injury > 65 ? .05 : 0, "Untreated injuries");
+  add(c.injury > 85 && !(c.inj || []).length ? .25 : 0, "Untreated injuries");
   if(c.age > 62) add((c.age-62)*.0003*(c.health < 40 ? 3 : 1), "Cardiac failure");
   const O = c.org;
   add(O.heart < 12 ? .35 : O.heart < 25 ? .06 : 0, b < 16 ? "Cardiac arrest (starvation cardiomyopathy)" : "Cardiac failure");
@@ -1493,6 +1914,7 @@ function mortalityOf(c){
   add(O.brain < 15 ? .25 : 0, c.parts.head.hp < 40 ? "Traumatic brain injury" : "Cerebral failure");
   add(O.blood < 15 ? .2 : 0, "Severe anaemia");
   if(c.nut) healthDeaths(c, add);
+  if(c.inj) injuryDeaths(c, add);
   return {p, cause};
 }
 function daily(){
@@ -1507,7 +1929,7 @@ function daily(){
   const tap = {open:1, restricted:.55, shut:0}[P.water];
   L.forEach(c => { if(!c.det) c.drank += waterNeed(c) * tap; });
   // medical triage
-  const cap = cmuCapacity(); let slots = Math.min(cap, Math.floor(G.med));
+  const cap = cmuCapacity(); const usedPts = cmuTrauma(cap); let slots = Math.min(Math.floor(cap - usedPts), Math.floor(G.med));
   const patients = L.filter(c => c.sick || c.injury > 30).sort((a,b) => ((b.prio||0) > G.t) - ((a.prio||0) > G.t) || STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || (b.sev + b.injury/100) - (a.sev + a.injury/100));
   patients.forEach(c => { c.treated = slots > 0; if(slots > 0){ slots--; G.med -= 1; } });
   // contagion per block (SIR-style)
@@ -1572,10 +1994,13 @@ function daily(){
   });
   // informants
   officerDaily(A); unitSocialDaily(); recruitDaily();
+  accidentsDaily([...free(), ...living().filter(c => c.det), ...G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA").map(person).filter(Boolean)]);
+  fightsDaily();
+  if(G.units.some(u => u.alive && u.div === "HELIX")) living().filter(c => c.det).forEach(c => firstAid(c, 2));
   living().forEach(c => { if(!c.det) dailyThought(c); });
   free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost*(.5 + c.traits.conformity))){
     const t = free().filter(x => x.res && !x.revealed && (x.block === c.block || chance(.3)));
-    if(t.length){ const s = pick(t); reveal(s); logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}, Block ${s.block}.`, "u"); c.loyalty += 3; }
+    if(t.length){ const s = pick(t); reveal(s); c.informer = (c.informer || 0) + 1; (s.rel || []).forEach(r => { const x = byCid(r.cid); if(x && x.alive && chance(.4)){ x.grudge = x.grudge || {}; x.grudge[c.cid] = (x.grudge[c.cid] || 0) + 30; } }); logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}, Block ${s.block}.`, "u"); c.loyalty += 3; }
   }});
   // black market drift
   const totalCover = G.units.filter(u => u.alive && !u.task && !inRest(u) && u.duty === "patrol").length;
@@ -1683,7 +2108,7 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 
 /* ---------------- persistence ---------------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G)); }catch(e){} }
-function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 5) return upgradeSave(d); } }catch(e){} return null; }
+function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 6) return upgradeSave(d); } }catch(e){} return null; }
 
 /* =====================================================================
    UI
@@ -1723,7 +2148,7 @@ function vitals(){
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
 }
 
-const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(c=>c.det).length], reports:[G.reports.length]};
@@ -1949,6 +2374,7 @@ function vCity(){
             <div><span>Average hygiene</span><span class="mono">${Math.round(Lh.reduce((s,c) => s + c.hyg, 0)/Lh.length)} / 100</span></div></div>
           <div><span class="lbl">Average nutrient reserves</span><div class="bars" style="margin-top:8px">${Object.entries(NUTR).map(([k,N]) => bar(N.n, avgN(k))).join("")}</div></div>
         </div></div>`; })()}
+      ${traumaHtml(L)}
       <div class="panel"><div class="panel-h"><span class="lbl">Population mood</span><span class="mono dim">avg sleep ${n1(avg(F, c => c.sleep))} h</span></div><div class="panel-b"><div class="bars">${moodBars(F)}</div></div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
     </div>
@@ -2085,7 +2511,7 @@ function vCitizens(full){
     <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15. Each file holds a full medical scan, vital signs, feelings, personality, family and an inferred inner monologue.</p></div></div>
     <div class="row" style="margin-bottom:12px">
       <input class="inp mono" id="cq" placeholder="CID, name, block…" style="max-width:280px" value="${esc(CQ.q)}" aria-label="Search citizens">
-      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
+      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["injured","Injured"],["disabled","Permanently disabled"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
     </div>
     <div class="cgrid"><div class="tbl-wrap clist" id="clist"></div><div class="panel" id="dossier"></div></div>`;
     $("#cq").oninput = e => { CQ.q = e.target.value; drawCList(); };
@@ -2098,7 +2524,8 @@ function drawCList(){
   const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
   const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
     det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone,
-    phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), chronic:c=>c.alive&&!c.gone&&Object.keys(c.chronic||{}).length>0}[CQ.f];
+    phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), injured:c=>c.alive&&!c.gone&&activeInj(c).length>0, disabled:c=>c.alive&&!c.gone&&(c.disab||[]).length>0,
+    chronic:c=>c.alive&&!c.gone&&Object.keys(c.chronic||{}).length>0}[CQ.f];
   const rows = G.citizens.filter(c => !c.cp && fl(c) && (!q || `${c.cid} ${c.name} ${c.block} ${JOBS[c.job].n}`.toLowerCase().includes(q))).sort((a,b) => (a.health - b.health));
   $("#clist").innerHTML = rows.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Block</th><th>Health</th><th class="num">BMI</th><th>Mood</th><th>Status</th></tr></thead><tbody>${rows.map(c => `<tr class="click${CSEL===c.cid?" sel":""}" data-c="${c.cid}" tabindex="0">
     <td class="id">#${c.cid}</td><td>${esc(c.name)}${c.sick?` <span class="chip hot" title="${esc(DIS[c.dis].n)}">sick</span>`:""}${c.det?` <span class="chip">cell</span>`:""}${c.revealed?` <span class="chip hot">AC</span>`:""}</td>
@@ -2162,7 +2589,10 @@ function bodySvg(c){
   const org = (k, shape) => `<g><title>${ORGANS[k].n}: ${Math.round(O[k])}% · ${organNote(k, O[k], c)}</title>${shape.replace("/>", ` class="org" style="fill:${ocol(O[k])}"/>`)}</g>`;
   const mir = d => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (m, x, y) => `${200 - +x} ${y}`);
   const rarm = "M64 78 L46 86 L32 168 L28 216 L42 218 L50 170 L64 122 Z", rleg = "M74 208 L98 208 L96 262 L93 328 L76 328 L73 262 Z";
-  const mark = k => { if(!P[k].wound) return ""; const pos = {head:[100,40],torso:[100,140],rarm:[42,150],larm:[158,150],rleg:[86,270],lleg:[114,270]}[k]; return `<g><title>${esc(P[k].wound)}</title><path d="M${pos[0]-5} ${pos[1]-5}l10 10M${pos[0]+5} ${pos[1]-5}l-10 10" style="stroke:var(--crit);stroke-width:2.5"/></g>`; };
+  const ipos = {head:[100,40],torso:[100,140],rarm:[42,150],larm:[158,150],rleg:[86,270],lleg:[114,270]};
+  const marks = activeInj(c).map((i, n) => { const [x0,y0] = ipos[i.part]; const x = x0 + ((n*7) % 15) - 7, y = y0 + ((n*11) % 21) - 10, col = i.inf > .2 || i.gang ? "var(--mal)" : i.sev > .55 ? "var(--crit)" : i.sev > .3 ? "var(--warn)" : "var(--accent)";
+    return `<g><title>${esc(injName(i))} · ${esc(prognosis(c, i))}</title><circle cx="${x}" cy="${y}" r="${3 + i.sev*4}" style="fill:${col};stroke:var(--bg);stroke-width:1.5"/>${i.bleed > .2 ? `<circle cx="${x}" cy="${y}" r="${7 + i.sev*4}" style="fill:none;stroke:var(--crit);stroke-dasharray:2 2"/>` : ""}</g>`; }).join("");
+  const mark = k => { if(c.inj) return ""; if(!P[k].wound) return ""; const pos = {head:[100,40],torso:[100,140],rarm:[42,150],larm:[158,150],rleg:[86,270],lleg:[114,270]}[k]; return `<g><title>${esc(P[k].wound)}</title><path d="M${pos[0]-5} ${pos[1]-5}l10 10M${pos[0]+5} ${pos[1]-5}l-10 10" style="stroke:var(--crit);stroke-width:2.5"/></g>`; };
   return `<svg class="body-svg" viewBox="0 0 200 340" role="img" aria-label="Body condition diagram">
     ${part("head","M100 10 C116 10 124 24 124 40 C124 58 113 68 100 68 C87 68 76 58 76 40 C76 24 84 10 100 10 Z")}
     <rect x="91" y="66" width="18" height="10" style="fill:var(--panel2);stroke:var(--line2)"/>
@@ -2174,7 +2604,7 @@ function bodySvg(c){
     ${org("liver",'<ellipse cx="86" cy="152" rx="15" ry="8"/>')}
     ${org("gut",'<path d="M104 146 q14-4 20 6 q-4 10-20 6 Z M80 164 h40 q8 0 8 8 v14 q0 8-8 8 h-40 q-8 0-8-8 v-14 q0-8 8-8 Z"/>')}
     ${org("kidneys",'<path d="M70 168 q-6 8 0 16 q6 -2 4 -8 q-2-6-4-8 Z M130 168 q6 8 0 16 q-6 -2 -4 -8 q2-6 4-8 Z"/>')}
-    ${["head","torso","rarm","larm","rleg","lleg"].map(mark).join("")}
+    ${["head","torso","rarm","larm","rleg","lleg"].map(mark).join("")}${marks}
   </svg>`;
 }
 function vitalsHtml(c){
@@ -2227,6 +2657,67 @@ function historyHtml(c){
   const h = [...(c.mh || [])].reverse().slice(0, 14);
   return h.length ? `<div class="cond">${h.map(x => `<div><span class="mono">${fmtT(x.t)}</span><span>${esc(x.x)}</span></div>`).join("")}</div>` : `<p class="dim" style="font-size:13px">No medical events recorded.</p>`;
 }
+function prognosis(c, i){
+  if(i.heal >= 1) return "healed";
+  if(i.gang) return "gangrene: amputation needed or sepsis will follow";
+  if(i.k === "internal" && !i.tx.surg) return "bleeding inside; fatal without surgery";
+  if(i.k === "pneumothorax" && !i.tx.surg) return "lung collapsed; needs a chest drain";
+  if(i.inf) return (i.inf < .3 ? "infected: redness and swelling" : i.inf < .6 ? "cellulitis: infection spreading" : "abscess: infection reaching the blood") + (i.tx.abxDay === Math.floor(G.t/1440) ? ", on antibiotics" : ", untreated");
+  if(i.bleed > .2) return "bleeding";
+  if((i.k === "fracture" || i.k === "dislocation") && !i.tx.splint && !i.tx.surg) return i.sev > .35 ? "not set: likely to heal crooked" : "not set";
+  if(i.k === "tbi") return "brain injury: risk of lasting cognitive damage";
+  if(i.k === "burn" && i.sev > .66 && !i.tx.surg) return "full-thickness burn: scarring without grafting";
+  const left = Math.max(1, Math.round((1 - i.heal)*INJ[i.k].heal*(c.treated ? .75 : 1)));
+  return `healing, about ${left} day${left === 1 ? "" : "s"} left`;
+}
+function txText(i){ const t = []; if(i.tx.clean) t.push("cleaned"); if(i.tx.close) t.push("sutured"); if(i.tx.splint) t.push("splinted"); if(i.tx.surg) t.push("surgery"); if(i.tx.burn) t.push("dressed"); if(i.tx.abxDay === Math.floor(G.t/1440)) t.push("antibiotics"); if(i.tx.amp) t.push("amputated"); if(i.byst) t.push("first aid from a neighbour"); return t.join(", ") || "untreated"; }
+function injuriesHtml(c){
+  const A = activeInj(c).sort((a,b) => b.sev - a.sev), H = (c.inj || []).filter(i => i.heal >= 1).slice(-4).reverse();
+  return `
+    ${A.length ? `<div class="tbl-wrap"><table class="otab"><thead><tr><th>Injury</th><th>Cause</th><th>Status</th><th>Healed</th></tr></thead><tbody>${A.map(i => `<tr>
+      <td><b class="${sevCls(i.sev)}">${esc(injName(i).replace(/^\w/, ch => ch.toUpperCase()))}</b><div class="dim" style="font-size:11.5px">${fmtT(i.t)}</div></td>
+      <td style="font-size:12.5px">${esc(i.cause)}</td>
+      <td style="font-size:12.5px"><span class="${i.gang || i.inf > .3 || i.bleed > .3 || (i.k === "internal" && !i.tx.surg) ? "crit" : ""}">${esc(prognosis(c, i))}</span><div class="dim" style="font-size:11.5px">${esc(txText(i))}</div></td>
+      <td style="width:90px"><span class="meter" style="display:block"><s style="width:${i.heal*100}%;background:var(--ok)"></s></span><span class="mono dim" style="font-size:11px">${Math.round(i.heal*100)}%</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="ok" style="font-size:13px">No active injuries.</p>`}
+    ${(c.disab || []).length ? `<div style="margin-top:10px"><span class="lbl">Permanent disabilities</span><div class="cond" style="margin-top:6px">${c.disab.map(d => `<div><span class="warn">${esc(DISAB[d.k].n)}</span><span>${esc(d.cause)} · since ${fmtT(d.t).split(" ")[0]}<span class="dim"> · work capacity −${Math.round((DISAB[d.k].work || 0)*100)}%${DISAB[d.k].mob ? `, mobility −${Math.round(DISAB[d.k].mob*100)}%` : ""}</span></span></div>`).join("")}</div></div>` : ""}
+    ${H.length ? `<p class="dim" style="font-size:12px;margin-top:8px">Recently healed: ${H.map(i => esc(injName(i))).join("; ")}.</p>` : ""}`;
+}
+function traumaHtml(L){
+  const A = L.flatMap(c => activeInj(c).map(i => ({c, i})));
+  const by = k => A.filter(x => x.i.cat === k).length;
+  const dis = L.filter(c => (c.disab || []).length).length, bleed = L.filter(c => (c.bloodVol ?? 100) < 85).length, inf = A.filter(x => x.i.inf > .1).length, gang = A.filter(x => x.i.gang).length;
+  const sev = [["Minor",x => x.i.sev < .2],["Moderate",x => x.i.sev >= .2 && x.i.sev < .4],["Serious",x => x.i.sev >= .4 && x.i.sev < .6],["Severe or critical",x => x.i.sev >= .6]];
+  return `<div class="panel"><div class="panel-h"><span class="lbl">Trauma</span><span class="mono dim">${A.length} active injuries</span></div><div class="panel-b"><div class="cond">
+    ${sev.map(([n,f]) => `<div><span>${n}</span><span class="mono">${A.filter(f).length}</span></div>`).join("")}
+    <div><span>By cause</span><span class="mono" style="font-size:12px">accident ${by("accident")} · assault ${by("assault")} · Civil Protection ${by("cp")} · riot ${by("riot")} · Xen ${by("xen")} · cold ${by("cold")} · other ${by("violence")}</span></div>
+    <div><span>Infected / gangrene</span><span class="mono ${inf ? "crit" : ""}">${inf} / ${gang}</span></div>
+    <div><span>Significant blood loss</span><span class="mono ${bleed ? "crit" : ""}">${bleed}</span></div>
+    <div><span>Permanently disabled</span><span class="mono">${dis}</span></div>
+    <div><span>Today</span><span class="mono">${G.today.accidents || 0} accidents · ${G.today.fights || 0} fights · ${G.today.procs || 0} CMU procedures</span></div></div></div></div>`;
+}
+function vCMU(full){
+  if(!full && hovering($("#view"))) return;
+  const L = living();
+  const staff = free().filter(c => c.job === "cmu" && c.injury < 50 && !(c.sick && c.sev > .5)).length;
+  const helix = G.units.filter(u => u.alive && u.div === "HELIX" && !u.task && u.loc === "S1").length;
+  const ward = L.map(c => ({c, cat:triageCat(c), needs:injuryNeeds(c)})).filter(x => x.cat).sort((a,b) => ["Immediate","Delayed","Minor","Expectant"].indexOf(a.cat[0]) - ["Immediate","Delayed","Minor","Expectant"].indexOf(b.cat[0]) || Math.max(...b.needs.map(n => n.urg), 0) - Math.max(...a.needs.map(n => n.urg), 0));
+  const sick = L.filter(c => c.sick).length;
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>CMU trauma ward</h2><p>The Civil Medical Union treats the injured once a day with the staff and supplies it has. Procedures are allocated by triage: surgery, bleeding control and antibiotics first. Whatever does not fit waits until tomorrow, and wounds do not wait.</p></div>
+      <div class="row"><label class="lbl" for="triage">Triage policy</label><select class="inp" id="triage" style="width:auto">${[["severity","Most severe first"],["loyal","Loyalists first"],["workers","Workers first"],["cpfam","Civil Protection families first"]].map(([k,l]) => `<option value="${k}"${(G.policy.triage || "severity") === k ? " selected" : ""}>${l}</option>`).join("")}</select></div></div>
+    <div class="tiles">
+      <div class="tile"><span class="lbl">Care capacity</span><b>${cmuCapacity()}</b><span>${staff} CMU staff × 3 + ${helix} HELIX unit(s) at the Nexus × 4 points a day</span></div>
+      <div class="tile"><span class="lbl">Surgeons</span><b>${staff >= 2 ? Math.floor(staff/2) : helix ? 1 : 0}</b><span>Operations per day; needs two CMU staff each, or a HELIX unit</span></div>
+      <div class="tile"><span class="lbl">Medical supplies</span><b class="${G.med < 10 ? "crit" : ""}">${Math.floor(G.med)}</b><span>Shared with illness, chronic medication and implant maintenance</span></div>
+      <div class="tile"><span class="lbl">Waiting</span><b class="${G.today.waiting ? "warn" : ""}">${ward.length}</b><span>${G.today.waiting || 0} procedures deferred at the last round · ${sick} sick</span></div>
+    </div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="panel"><div class="panel-h"><span class="lbl">Ward · triage</span><span class="dim" style="font-size:12px">Immediate · Delayed · Minor · Expectant</span></div><div class="tbl-wrap" style="border:0;max-height:520px">${ward.length ? `<table><tbody>${ward.map(({c,cat,needs}) => `<tr class="click" data-cit="${c.cid}"><td><span class="pill" style="color:var(--${cat[1]})">${cat[0]}</span></td><td><b>${esc(c.name)}</b> <span class="mono dim">#${c.cid}</span>${c.det ? ` <span class="chip">cell</span>` : ""}<div class="dim" style="font-size:12px">${esc(activeInj(c).sort((a,b) => b.sev - a.sev).slice(0,2).map(injName).join("; "))}${(c.bloodVol ?? 100) < 85 ? ` · blood ${Math.round(c.bloodVol)}%` : ""}</div></td><td style="font-size:12px">${esc([...new Set(needs.map(n => PROC[n.proc].n))].join(", "))}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No one is waiting for treatment.</div>`}</div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Procedures performed</span></div><div class="log" style="border:0;max-height:520px">${(G.cmuLog || []).slice(0, 60).map(l => `<div><time>${fmtT(l.t)}</time><span><span class="u">${esc(PROC[l.proc].n)}</span> #${esc(l.cid)} · ${esc(l.what)}</span></div>`).join("") || `<div class="dim">No procedures yet. The ward runs at midnight.</div>`}</div></div>
+    </div>`;
+  $("#triage").onchange = e => { G.policy.triage = e.target.value; logLine("DISPATCH", `CMU triage policy: ${e.target.selectedOptions[0].textContent}.`); };
+  $$("tr[data-cit]").forEach(tr => tr.onclick = () => { CSEL = tr.dataset.cit; CTAB = "body"; location.hash = "#citizens"; });
+}
 function dossierTab(c){
   const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
   if(CTAB === "overview"){
@@ -2247,7 +2738,7 @@ function dossierTab(c){
     const hydL = c.hyd >= 2 ? ["Severe dehydration","crit"] : c.hyd >= 1 ? ["Moderate dehydration","crit"] : c.hyd >= .5 ? ["Mild dehydration","warn"] : ["Adequate","ok"];
     return `
       <div class="bodyg">
-        <div>${bodySvg(c)}<p class="dim" style="font-size:11.5px;text-align:center">Hover a region or organ for detail. ✕ marks a wound.</p></div>
+        <div>${bodySvg(c)}<p class="dim" style="font-size:11.5px;text-align:center">Hover a region, organ or injury for detail. Dots are injuries; a dashed ring means bleeding; purple means infected.</p></div>
         <div class="cond">
           <div><span>Weight</span><span class="mono">${n1(c.w)} kg (${c.w - c.w0 >= 0 ? "+" : ""}${n1(c.w - c.w0)} since registration)</span></div>
           <div><span>BMI</span><span class="mono ${b < 17 ? "crit" : b < 18.5 ? "warn" : ""}">${n1(b)}</span></div>
@@ -2263,9 +2754,11 @@ function dossierTab(c){
           ${c.sex === "F" && c.age >= 15 && c.age <= 50 ? `<div><span>Menstrual cycle</span><span class="${amenorrhea(c) ? "warn" : ""}">${amenorrhea(c) ? "Suppressed (low body fat or extreme stress)" : "Regular"}</span></div>` : ""}
           <div><span>Starvation</span><span class="mono">${c.starveDays ? `${c.starveDays} days below half of need${bmi(c) < 16 || c.starveDays >= 7 ? " · refeeding risk" : ""}` : "None"}</span></div>` : `<div><span>Micronutrients</span><span class="mono">${Math.round(c.micro)} / 100</span></div>`}
           <div><span>Blood type</span><span class="mono">${esc(c.btype)}</span></div>
+          <div><span>Blood volume</span><span class="mono ${(c.bloodVol ?? 100) < 70 ? "crit" : (c.bloodVol ?? 100) < 88 ? "warn" : ""}">${Math.round(c.bloodVol ?? 100)}%${(c.bloodVol ?? 100) < 70 ? " · haemorrhagic shock" : ""}</span></div>
         </div>
       </div>
       <div><span class="lbl">Organs and systems</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(ORGANS).map(k => `<tr><td style="white-space:nowrap">${ORGANS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.org[k]}%;background:${ocol(c.org[k])}"></s></span></td><td class="num">${Math.round(c.org[k])}</td><td class="${c.org[k] < 35 ? "crit" : c.org[k] < 60 ? "warn" : "dim"}">${esc(organNote(k, c.org[k], c))}</td></tr>`).join("")}</tbody></table></div></div>
+      <div><span class="lbl">Injuries and disabilities</span><div style="margin-top:6px">${injuriesHtml(c)}</div></div>
       <div><span class="lbl">Body regions</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(PARTS).map(k => `<tr><td>${PARTS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.parts[k].hp}%;background:${ocol(c.parts[k].hp)}"></s></span></td><td class="num">${Math.round(c.parts[k].hp)}</td><td class="${c.parts[k].wound ? "warn" : "dim"}">${esc(c.parts[k].wound || "Intact")}</td></tr>`).join("")}</tbody></table></div></div>
       ${c.nut ? `<div class="grid2" style="gap:14px">
         <div><span class="lbl">Nutrient reserves</span><div class="bars" style="margin-top:8px">${Object.entries(NUTR).map(([k,N]) => bar(N.n, c.nut[k])).join("")}</div></div>
@@ -2985,7 +3478,7 @@ function finishSurgery(u){
   const k = u.task.aug, A = AUGS[k], p = person(u); u.task = null;
   if(p && chance(A.risk*.25*(p.health < 60 ? 2 : 1))){ unitRec(u, `Died during augmentation surgery (${A.n}).`); kill(p, `Died during augmentation surgery (${A.n.toLowerCase()})`); return; }
   u.aug[k] = {integ:100, since:G.t};
-  if(p){ injure(p, 14, "combat"); p.parts.torso.wound = "Surgical incision"; if(chance(A.risk*2)){ p.parts.torso.inf = true; p.parts.torso.infD = 0; hist(p, "Post-operative wound infection."); } hist(p, `Augmentation installed: ${A.n}.`); journal(p, k === "suppressor" ? "They say I'll feel calmer. I can't tell yet whether I'm calm or just missing something." : "They opened me up and put the Combine inside. It aches where it joins.", true); }
+  if(p){ const si = addInjury(p, "laceration", "torso", .3, "Surgical incision", "cp"); si.site = "surgical incision"; si.tx.clean = true; si.tx.close = true; si.bleed = 0; if(chance(A.risk*2)){ si.inf = .15; hist(p, "Post-operative wound infection."); } recomputeParts(p); hist(p, `Augmentation installed: ${A.n}.`); journal(p, k === "suppressor" ? "They say I'll feel calmer. I can't tell yet whether I'm calm or just missing something." : "They opened me up and put the Combine inside. It aches where it joins.", true); }
   u.hp = Math.min(u.hp, 60); u.task = {k:"recover"};
   unitRec(u, `Augmentation installed: ${A.n}. Recovering under HELIX care.`); logLine("NEXUS", `${u.des}: ${A.n} installed.`, "u"); dirty = true;
 }
@@ -3115,7 +3608,7 @@ function officerDaily(A){
     updateNutrients(p);
     if(!p.sick && chance(flu*.3*(hasAug(u,"mask") ? .25 : 1)*(hasAug(u,"lungs") ? 0 : 1))) infect(p, "flu");
     if(p.sick){ p.sickDay++; p.sev = clamp(p.sev - .08, .1, 1); if(p.sickDay >= DIS[p.dis].dur*.7){ p.sick = false; p.sev = 0; p.immune[p.dis] = Math.floor(G.t/1440) + 30; } }
-    p.treated = true;
+    p.treated = true; helixTreat(p);
     healParts(p, 9*(hasAug(u,"dampener") ? .8 : 1));
     updateOrgans(p); dailyHealth(p); if(!p.alive) continue;
     augDaily(u, p);
@@ -3146,7 +3639,8 @@ function evalApp(a){
   const c = byCid(a.cid); if(!c) return null;
   const cg = cognition(c), D = c.dx || {}, b = bmi(c);
   const chronicN = Object.entries(c.chronic || {}).filter(([k,s]) => !s.remit).length;
-  const phys = Math.round(clamp(c.health*.6 + c.org.muscle*.25 + (b >= 18.5 && b < 27 ? 15 : 3) - c.injury*.3 - chronicN*10, 0, 100));
+  const DF = disabFx(c);
+  const phys = Math.round(clamp(c.health*.6 + c.org.muscle*.25 + (b >= 18.5 && b < 27 ? 15 : 3) - c.injury*.3 - chronicN*10 - DF.work*40 - DF.mob*30, 0, 100));
   const psych = Math.round(clamp(100 - c.emo.despair*.3 - c.fear*.2 - (c.trauma || 0)*.3 - Object.keys(D).filter(k => DX[k] && DX[k].k === "mind").length*12, 0, 100));
   const cog = Math.round((cg.mem + cg.att + cg.speed + cg.exec)/4);
   if(a.decl === undefined) a.decl = Math.round(c.res ? rnd(62,82) : clamp(55 + c.loyalty*.35 + rnd(-8,8), 0, 100));
@@ -3154,6 +3648,7 @@ function evalApp(a){
   const bg = [];
   for(const r of c.rel || []){ const x = byCid(r.cid); if(!x) continue; if(x.revealed) bg.push(`${r.t} is a known anti-citizen`); else if(x.gone && /Nova/.test(x.cause || "")) bg.push(`${r.t} relocated to Nova Prospekt`); else if(!x.alive && /Amputated/.test(x.cause || "")) bg.push(`${r.t} executed by Civil Protection`); else if(x.det) bg.push(`${r.t} in holding`); }
   if(c.viol.length) bg.push(`${c.viol.length} violation(s) on file`);
+  (c.disab || []).forEach(d => bg.push(DISAB[d.k].n.toLowerCase()));
   Object.entries(c.chronic || {}).forEach(([k,s]) => { if(!s.remit) bg.push(CHRONIC[k].n.toLowerCase()); });
   const overall = Math.round(phys*.25 + psych*.25 + cog*.2 + loyal*.3 - bg.length*8);
   return {phys, psych, cog, loyal, bg, overall};
@@ -3614,6 +4109,14 @@ function vManual(full){
       <li>Moral injury grows when units use force on innocent people, carry out executions, interrogate coercively, or see Civil Protection harm their own family. It feeds despair, erodes loyalty, and can lead to refused orders, refusal to execute, and defection with weapons, which strengthens resistance ambushes. Low-loyalty units can turn corrupt and feed the black market. Exhausted or hot-tempered units sometimes use excessive force.</li>
       <li>Augmentation is rank-gated: pain dampener (grade 3), reflex accelerator (grade 1), muscle grafts and emotional suppression (Officer). Each has surgical risk, side effects and maintenance needs; without medical supplies the body rejects implants. Overwatch soldiers are transhuman: memory replaced, filtration organs, full augmentation.</li>
       <li>Citizens apply to join, often loyalists or the hungry. Applications show physical, psychological, cognitive and declared loyalty scores and a family background. A background check reveals true loyalty and may expose resistance members trying to infiltrate. Infiltrators who get in raise ambush rates and eventually defect. An internal investigation can expose corrupt units and infiltrators already serving.</li></ul>
+    <h3>Injury and violence</h3><ul>
+      <li>Injuries are discrete: abrasions, contusions, sprains, dislocations, lacerations, puncture and bite wounds, stab and gunshot wounds, burns by degree, frostbite, open and closed fractures, crush injuries, concussion and brain injury, internal bleeding, collapsed lungs, spinal cord and eye injuries, traumatic amputations and neurotoxin envenomation. Each has a site, a severity from minor to critical, a cause, and a course.</li>
+      <li>Causes: stunsticks and raids, riots, interrogation, combat and ambushes, fights between citizens, accidents at work and at home (Factory 3 presses, canal embankments, needles in the refuse, icy stairwells), frostbite in the cold, and Xen life: headcrabs, poison headcrabs, antlions at the perimeter, barnacles in the sewers, and headcrab zombies, which keep attacking until put down. Exhaustion, poor attention, age, fragile bones, moonshine and disabilities make accidents more likely.</li>
+      <li>Fights come from temper, hunger, resentment, drink, psychosis, starvation and grudges. Victims and their families hold grudges and may strike back; the resistance targets informants. Serious fights and weapons bring Civil Protection.</li>
+      <li>Bleeding runs hour by hour: blood volume falls until clotting, first aid or surgery stops it; below 70% the person is in shock, below 45% they die. Internal bleeding does not stop without surgery. Scurvy stops blood clotting. Neighbours trained in first aid slow bleeding; HELIX units stop it.</li>
+      <li>Open wounds can become infected (more with dirt, poor immunity, scurvy, diabetes and no cleaning), progressing to cellulitis, abscess, sepsis and, in limbs, gangrene that needs amputation. Dirty punctures and bites can cause tetanus. Open fractures can infect the bone.</li>
+      <li>Healing speed depends on nutrition, age, diabetes, infection and care. Unset fractures in labourers shift and heal crooked; deep burns contract; brain injuries can leave cognitive impairment or epilepsy; repeated concussions cause post-concussion syndrome. Disabilities are permanent: they cut work capacity and mobility, add chronic pain and despair, and make people unfit for Civil Protection.</li>
+      <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
     <h3>Squads, ties and command</h3><ul>
       <li>Units serve in squads under a leader, with patrol partners. Dispatching several units from one squad adds up to 20% force with high cohesion; partners add 4%; bitter rivals sent together lose 8%. The dispatch panel can select a whole squad at once.</li>
       <li>Every pair of units has an affinity from −100 to +100. It grows with personality fit, partnership, cohesion and danger faced together, and falls with competition for the same limited promotion, burnout, and an honest unit working beside a corrupt one. Friends and partners give social support; deaths hit them hardest. Enemies fight in the barracks or file misconduct reports against each other. Senior units with leadership mentor juniors they like, raising their skills.</li>
@@ -3645,7 +4148,7 @@ function vManual(full){
     </div></div></div>`;
 }
 
-const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, directives:vDirectives, reports:vReports, manual:vManual};
+const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
 
 /* ---------------- end states ---------------- */
 function summary(){
