@@ -411,67 +411,67 @@ function seed(){
   const V = (d,c,u,v,n="") => ({id:uid(),t:ago(d,(d*7)%11),c,u,v,n});
   const N = (d,u,x) => ({id:uid(),t:ago(d,(d*5)%9),u,x});
   const citizens = [
-   {cid:"48211",name:"Marek Vasko",sex:"M",age:"41",height:"178 cm",eyes:"Grey",hair:"Black, cropped",marks:"Burn scar, left forearm",
+   {cid:"48211",name:"Marek Vasko",sex:"M",age:"41",height:"5′10″",eyes:"Grey",hair:"Black, cropped",marks:"Burn scar, left forearm",
     block:"Block C-4",apt:"Unit 211",sector:SECTORS[2],job:"Ration Distribution, Line 2",union:UNIONS[1],status:"CITIZEN",loyalty:62,
     origin:"Relocated from City 17 (train, relocation coupon 3-1189)",arrived:ago(410),flags:[],
     violations:[V(212,"507","C15.UNION.i4-2210","Warning issued","Refused to move along at ration queue.")],
     notes:[N(40,"C15.UNION.i3-4471","Cooperative during block inspection. Reported a missing ration pack from C-4/209.")]},
-   {cid:"30957",name:"Ilsa Brandt",sex:"F",age:"33",height:"165 cm",eyes:"Blue",hair:"Blonde",marks:"None",
+   {cid:"30957",name:"Ilsa Brandt",sex:"F",age:"33",height:"5′5″",eyes:"Blue",hair:"Blonde",marks:"None",
     block:"Block A-1",apt:"Unit 104",sector:SECTORS[2],job:"Nurse, S3 Medical Station",union:UNIONS[2],status:"LOYALIST",loyalty:145,
     origin:"Born pre-occupation, registered City 15 at founding",arrived:ago(6900),flags:["Medical hold (CMU)"],violations:[],
     notes:[N(15,"C15.HELIX.i2-0915","Assists HELIX with biosignal implant maintenance. Clearance for medical stock room B."),N(3,"C15.HELIX.OfC-0301","Flag is administrative only: she is the holder, not the patient.")]},
-   {cid:"71404",name:"Dmitri Halloran",sex:"M",age:"27",height:"183 cm",eyes:"Brown",hair:"Brown, shoulder length",marks:"Lambda tattoo suspected, right shoulder (unconfirmed)",
+   {cid:"71404",name:"Dmitri Halloran",sex:"M",age:"27",height:"6′0″",eyes:"Brown",hair:"Brown, shoulder length",marks:"Lambda tattoo suspected, right shoulder (unconfirmed)",
     block:"Block D-2",apt:"Unit 309",sector:SECTORS[2],job:"Unassigned (CWU dismissal)",union:UNIONS[0],status:"ANTI-CITIZEN",loyalty:-60,
     origin:"Relocated from City 8",arrived:ago(780),flags:["Lambda association suspected","Curfew violator","Inspection priority"],
     violations:[V(301,"C15-01","C15.UNION.i5-3390","Ration deduction"),V(120,"63","C15.UNION.i3-4471","Detained for processing","Found in the S4 coolant tunnels."),
      V(18,"C15-07","C15.UNION.i4-2210","Interrogation (JURY)","Lambda symbol painted on the D-2 stairwell. Paint found on hands."),V(18,"148","C15.UNION.i4-2210","Detained for processing","Struck unit with elbow during restraint.")],
     notes:[N(17,"C15.JURY.i1-0042","Interrogation inconclusive. Refused to name associates. Released under BOL for surveillance."),N(6,"C15.UNION.i3-4471","Seen with 77450 near the canal pump house after curfew.")]},
-   {cid:"55020",name:"Noor Achterberg",sex:"F",age:"52",height:"160 cm",eyes:"Green",hair:"Grey",marks:"Limp, right leg",
+   {cid:"55020",name:"Noor Achterberg",sex:"F",age:"52",height:"5′3″",eyes:"Green",hair:"Grey",marks:"Limp, right leg",
     block:"Block B-3",apt:"Unit 012",sector:SECTORS[2],job:"CWU Sanitation, Blocks B–C",union:UNIONS[1],status:"CITIZEN",loyalty:18,
     origin:"Registered City 15 at founding",arrived:ago(6850),flags:[],
     violations:[V(64,"23","C15.UNION.OfC-0117","Ration deduction","Block-wide charge after the B-3 graffiti incident.")],notes:[]},
-   {cid:"66813",name:"Tomasz Reyn",sex:"M",age:"19",height:"174 cm",eyes:"Hazel",hair:"Red",marks:"Freckles; chipped front tooth",
+   {cid:"66813",name:"Tomasz Reyn",sex:"M",age:"19",height:"5′9″",eyes:"Hazel",hair:"Red",marks:"Freckles; chipped front tooth",
     block:"Block D-1",apt:"Unit 220",sector:SECTORS[2],job:"Factory 3, assembly",union:UNIONS[1],status:"PROBATIONARY",loyalty:-5,
     origin:"Born under occupation, City 15",arrived:ago(6940),flags:["Curfew violator"],
     violations:[V(55,"C15-01","C15.UNION.i5-3390","Warning issued"),V(9,"C15-01","C15.UNION.RCT-5521","Ration deduction"),V(9,"507","C15.UNION.RCT-5521","Warning issued","Verbal hostility toward unit.")],
     notes:[N(9,"C15.UNION.i4-2210","Third curfew violation is Moderate. Recommend shift transfer away from the night line.")]},
-   {cid:"12088",name:"Adelheid Moraes",sex:"F",age:"68",height:"158 cm",eyes:"Brown",hair:"White",marks:"Uses a cane",
+   {cid:"12088",name:"Adelheid Moraes",sex:"F",age:"68",height:"5′2″",eyes:"Brown",hair:"White",marks:"Uses a cane",
     block:"Block A-2",apt:"Unit 001",sector:SECTORS[2],job:"Exempt (age)",union:UNIONS[0],status:"CITIZEN",loyalty:30,
     origin:"Registered City 15 at founding",arrived:ago(6880),flags:["Old-World literate"],
     violations:[V(33,"10-103m","C15.HELIX.i2-0915","Remanded to CMU","Shouting about the old government at the Plaza fountain. Calm after evaluation.")],notes:[]},
-   {cid:"90311",name:"Kasimir Odule",sex:"M",age:"36",height:"190 cm",eyes:"Dark brown",hair:"Shaved",marks:"Scar across bridge of nose; missing left little finger",
+   {cid:"90311",name:"Kasimir Odule",sex:"M",age:"36",height:"6′3″",eyes:"Dark brown",hair:"Shaved",marks:"Scar across bridge of nose; missing left little finger",
     block:"None (absconded from Block D-3)",apt:"—",sector:SECTORS[6],job:"None",union:UNIONS[0],status:"MALIGNANT",loyalty:-250,
     origin:"Relocated from City 17",arrived:ago(1500),flags:["Lambda association suspected","Fugitive","Outlands travel suspected","Contraband history"],
     violations:[V(260,"95","C15.UNION.i3-4471","Detained for processing","Carrying a pipe and scavenged ammunition."),V(90,"243","C15.VICE.i2-1808","Detained for processing","Assaulted a VICE unit during a ration riot. Escaped transport."),
      V(90,"CAPMAL","C15.UNION.OfC-0117","Cleared, no action","Capital verdict pending capture."),V(12,"MULTI","C15.UNION.DvL-0007","Cleared, no action","Implicit citizenship revoked in absentia.")],
     notes:[N(12,"C15.UNION.DvL-0007","Believed to be guiding citizens through the canals toward the Outlands. Capture or amputate on sight.")]},
-   {cid:"24670",name:"Petra Lindqvist",sex:"F",age:"29",height:"170 cm",eyes:"Blue",hair:"Brown, braided",marks:"None",
+   {cid:"24670",name:"Petra Lindqvist",sex:"F",age:"29",height:"5′7″",eyes:"Blue",hair:"Brown, braided",marks:"None",
     block:"Block C-1",apt:"Unit 415",sector:SECTORS[2],job:"CWU Supervisor, Ration Plant",union:UNIONS[1],status:"LOYALIST",loyalty:210,
     origin:"Relocated from City 11",arrived:ago(2200),flags:["Registered informant"],violations:[],
     notes:[N(70,"C15.JURY.i1-0042","Informant designation SPARROW. Provided the tip that led to the 37719 weapon seizure."),N(4,"C15.JURY.i1-0042","Requested a Loyalist apartment upgrade. Forwarded to Civil Administration.")]},
-   {cid:"81532",name:"Yusuf Karadag",sex:"M",age:"45",height:"176 cm",eyes:"Brown",hair:"Black, greying beard",marks:"Tattoo of a ship's anchor, left hand",
+   {cid:"81532",name:"Yusuf Karadag",sex:"M",age:"45",height:"5′9″",eyes:"Brown",hair:"Black, greying beard",marks:"Tattoo of a ship's anchor, left hand",
     block:"Block B-1",apt:"Unit 118",sector:SECTORS[2],job:"CWU Maintenance, generator room",union:UNIONS[1],status:"CITIZEN",loyalty:40,
     origin:"Relocated from City 17",arrived:ago(990),flags:["Contraband history"],
     violations:[V(140,"C15-09","C15.UNION.i3-4471","Ration tokens fined","Trading cigarettes and batteries behind the B-1 laundry.")],notes:[]},
-   {cid:"37719",name:"Lena Oszkar",sex:"F",age:"24",height:"168 cm",eyes:"Grey",hair:"Black, short",marks:"Pierced ears",
+   {cid:"37719",name:"Lena Oszkar",sex:"F",age:"24",height:"5′6″",eyes:"Grey",hair:"Black, short",marks:"Pierced ears",
     block:"Formerly Block C-1",apt:"Formerly Unit 402",sector:SECTORS[0],job:"None",union:UNIONS[0],status:"RELOCATED",loyalty:-120,
     origin:"Born under occupation, City 15",arrived:ago(8800),flags:["Lambda association suspected"],
     violations:[V(72,"94","C15.UNION.i3-4471","Detained for processing","9mm pistol found under the floorboards of C-1/402."),V(72,"95","C15.UNION.i3-4471","Detained for processing"),V(66,"AC","C15.JURY.i1-0042","Permanent off-world relocation (Nova Prospekt)")],
     notes:[N(66,"C15.UNION.DvL-0007","Transferred by train to Nova Prospekt. Record kept for associate tracing.")]},
-   {cid:"59002",name:"Gideon Fairweather",sex:"M",age:"58",height:"181 cm",eyes:"Blue",hair:"Grey, balding",marks:"Wire-frame spectacles",
+   {cid:"59002",name:"Gideon Fairweather",sex:"M",age:"58",height:"5′11″",eyes:"Blue",hair:"Grey, balding",marks:"Wire-frame spectacles",
     block:"Formerly Block A-3",apt:"Formerly Unit 210",sector:SECTORS[3],job:"Formerly Factory 3, foreman",union:UNIONS[1],status:"DECEASED",loyalty:-200,
     origin:"Registered City 15 at founding",arrived:ago(6870),flags:[],
     violations:[V(150,"51","C15.UNION.i2-1201","Amputated (capital verdict)","Set fire to the Factory 3 records office during a Judgment Waiver.")],
     notes:[N(150,"C15.UNION.OfC-0117","Verdict administered under Judgment Waiver. Biosignal terminated 02:14.")]},
-   {cid:"43186",name:"Mirela Sato",sex:"F",age:"38",height:"162 cm",eyes:"Brown",hair:"Black, bob",marks:"None",
+   {cid:"43186",name:"Mirela Sato",sex:"F",age:"38",height:"5′4″",eyes:"Brown",hair:"Black, bob",marks:"None",
     block:"Block A-3",apt:"Unit 206",sector:SECTORS[2],job:"CMU Lab technician, S1",union:UNIONS[2],status:"CITIZEN",loyalty:75,
     origin:"Relocated from City 17",arrived:ago(1300),flags:[],violations:[],
     notes:[N(28,"C15.HELIX.OfC-0301","Cleared to handle stimdose and biogel stock.")]},
-   {cid:"77450",name:"Abel Ritter",sex:"M",age:"31",height:"172 cm",eyes:"Blue",hair:"Sandy",marks:"Glasses, cracked right lens",
+   {cid:"77450",name:"Abel Ritter",sex:"M",age:"31",height:"5′8″",eyes:"Blue",hair:"Sandy",marks:"Glasses, cracked right lens",
     block:"Block D-2",apt:"Unit 311",sector:SECTORS[4],job:"CWU Canal Works, pump house 2",union:UNIONS[1],status:"CITIZEN",loyalty:5,
     origin:"Relocated from City 8",arrived:ago(780),flags:["Known associate of anti-citizen","Outlands travel suspected"],
     violations:[V(6,"C15-01","C15.UNION.i3-4471","Warning issued","Out after curfew with 71404.")],notes:[]},
-   {cid:"18264",name:"Vera Kowalczyk",sex:"F",age:"22",height:"166 cm",eyes:"Green",hair:"Auburn",marks:"None recorded",
+   {cid:"18264",name:"Vera Kowalczyk",sex:"F",age:"22",height:"5′5″",eyes:"Green",hair:"Auburn",marks:"None recorded",
     block:"Block C-2",apt:"Unit 118",sector:SECTORS[2],job:"Awaiting CWU assignment",union:UNIONS[0],status:"PROBATIONARY",loyalty:0,
     origin:"Arrived by train from City 4 (relocation coupon 4-0071)",arrived:ago(2),flags:[],violations:[],
     notes:[N(2,"C15.UNION.i5-3390","Processed at the trainstation checkpoint. Belongings searched; no contraband. Issued a CID and a blue jumpsuit.")]}
@@ -491,9 +491,9 @@ function seed(){
    {id:uid(),des:"C15.UNION.i4-7734",rank:"i4",div:"UNION",sector:SECTORS[4],status:"LOST",bpm:0,notes:"Last known position: canal sluice 3. Squad dispatched."}
   ];
   const bols = [
-   {id:uid(),cid:"90311",pri:"Capital",reason:"Malignant fugitive. Capital verdict authorised on sight.",desc:"Male, 190 cm, shaved head, scar across nose, missing left little finger. Likely armed.",by:"C15.UNION.DvL-0007",t:ago(12),active:true},
-   {id:uid(),cid:"71404",pri:"High",reason:"Lambda graffiti suspect. Surveillance; detain on any further violation.",desc:"Male, 183 cm, shoulder-length brown hair. Frequents the D-2 stairwells and canal access.",by:"C15.JURY.i1-0042",t:ago(17),active:true},
-   {id:uid(),cid:"",pri:"Routine",reason:"Unidentified female seen passing items through the S5 fence.",desc:"Female, roughly 160 cm, dark coat, red scarf. No CID captured.",by:"C15.UNION.i3-4471",t:ago(1,4),active:true}
+   {id:uid(),cid:"90311",pri:"Capital",reason:"Malignant fugitive. Capital verdict authorised on sight.",desc:"Male, 6′3″, shaved head, scar across nose, missing left little finger. Likely armed.",by:"C15.UNION.DvL-0007",t:ago(12),active:true},
+   {id:uid(),cid:"71404",pri:"High",reason:"Lambda graffiti suspect. Surveillance; detain on any further violation.",desc:"Male, 6′0″, shoulder-length brown hair. Frequents the D-2 stairwells and canal access.",by:"C15.JURY.i1-0042",t:ago(17),active:true},
+   {id:uid(),cid:"",pri:"Routine",reason:"Unidentified female seen passing items through the S5 fence.",desc:"Female, roughly 5′3″, dark coat, red scarf. No CID captured.",by:"C15.UNION.i3-4471",t:ago(1,4),active:true}
   ];
   const incidents = [
    {id:uid(),n:"IR-0412",type:"Use of force",sector:SECTORS[4],loc:"Canal sluice 3",units:"C15.UNION.i4-7734",cids:"",codes:["243"],t:ago(0,1),
@@ -746,7 +746,7 @@ function editCitizen(c){
         <div class="f" style="grid-column:span 2"><label class="lbl" for="c-name">Full name</label><input class="inp" id="c-name" value="${esc(d.name)}" required></div>
         <div class="f"><label class="lbl" for="c-sex">Sex</label><select class="inp" id="c-sex">${opts(["M","F","X"],d.sex)}</select></div>
         <div class="f"><label class="lbl" for="c-age">Apparent age</label><input class="inp" id="c-age" value="${esc(d.age)}"></div>
-        <div class="f"><label class="lbl" for="c-height">Height</label><input class="inp" id="c-height" value="${esc(d.height)}" placeholder="175 cm"></div>
+        <div class="f"><label class="lbl" for="c-height">Height</label><input class="inp" id="c-height" value="${esc(d.height)}" placeholder="5′9″"></div>
         <div class="f"><label class="lbl" for="c-eyes">Eyes</label><input class="inp" id="c-eyes" value="${esc(d.eyes)}"></div>
         <div class="f"><label class="lbl" for="c-hair">Hair</label><input class="inp" id="c-hair" value="${esc(d.hair)}"></div>
         <div class="f wide"><label class="lbl" for="c-marks">Distinguishing marks</label><input class="inp" id="c-marks" value="${esc(d.marks)}"></div>

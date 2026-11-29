@@ -381,6 +381,13 @@ const fmtT = t => `D${Math.floor(t/1440)+1} ${pad(Math.floor(t%1440/60))}:${pad(
 const fmtDur = m => m >= 60 ? `${Math.floor(m/60)}h ${pad(Math.round(m%60))}m` : `${Math.round(m)}m`;
 const n0 = v => Math.round(v).toLocaleString("en-US");
 const n1 = v => (Math.round(v*10)/10).toFixed(1);
+// US customary display units. The model runs in SI; only what the player reads is converted.
+const lbOf = kg => kg*2.20462, lbs = kg => `${n1(kg*2.20462)} lb`;
+const ftIn = cm => { const t = Math.round(cm/2.54); return `${Math.floor(t/12)}′${t % 12}″`; };
+const toF = cel => cel*9/5 + 32, degF = cel => `${(cel*9/5 + 32).toFixed(1)} °F`, degF0 = cel => `${Math.round(cel*9/5 + 32)} °F`;
+const flOz = L => `${Math.round(L*33.814)} fl oz`;
+const lbOz = g => { const raw = g/28.3495; if(raw < 2) return `${raw.toFixed(raw < .1 ? 2 : 1)} oz`; const oz = Math.round(raw); return oz >= 16 ? `${Math.floor(oz/16)} lb ${oz % 16} oz` : `${oz} oz`; };
+const mgdl = mmol => Math.round(mmol*18);
 
 /* ---------------- world tables ---------------- */
 const SECT = {
@@ -1486,7 +1493,7 @@ function deliver(c){
     const n = {id:G.seq++, cid:genCid(), name:`${pick(sex === "M" ? FIRST_M : FIRST_F)} ${c.name.split(" ").slice(-1)[0]}`, sex, mom:c.cid, dad:p.fat, born:G.t, ga:Math.floor(ga), bw, w:bw, alive:true, feed:"breast",
       hie:chance(asph) ? clamp(asph + gauss(0, .15), .1, 1) : 0, rds:ga < 35 ? clamp((35 - ga)/10, .1, 1) : 0, rh:R.sens && p.rhPos ? clamp(p.rh || .3, .1, 1) : 0, syph:R.dx.syph && !R.dx.syph.tx && chance(.6),
       gdm:!!(p.comp.gdm && !p.comp.gdmTx), sepsis:0, jaund:0, cold:0, diar:0, cmu, hx:[]};
-    n.hx.push({t:G.t, x:`Born at ${Math.floor(ga)} weeks, ${bw} g${n.hie ? ", slow to breathe" : ""}${cs ? ", by caesarean section" : ""}.`});
+    n.hx.push({t:G.t, x:`Born at ${Math.floor(ga)} weeks, ${lbOz(bw)}${n.hie ? ", slow to breathe" : ""}${cs ? ", by caesarean section" : ""}.`});
     G.infants.push(n); babies.push(n);
   }
   const live = babies.filter(b => !b.still), still = babies.filter(b => b.still);
@@ -1507,7 +1514,7 @@ function deliver(c){
   R.preg = null; R.nau = 0; R.pp = {t:G.t, cs}; R.lact = live.length ? {days:0, supply:.3} : null; R.cd = -rnd(30, 60); cycleSetup(c);
   G.repro.births = (G.repro.births || 0) + live.length; G.repro.still = (G.repro.still || 0) + still.length; G.today.births = (G.today.births || 0) + live.length;
   const where = cmu ? (cs ? "by caesarean section at the CMU" : "at the CMU") : att ? `at home with ${att}` : "at home, alone";
-  rhx(c, `Gave birth ${where} at ${Math.floor(ga)} weeks: ${babies.map(b => b.still ? `stillborn ${b.sex === "M" ? "boy" : "girl"} (${b.bw} g)` : `${b.sex === "M" ? "boy" : "girl"} ${b.name.split(" ")[0]}, ${b.bw} g`).join("; ")}.`);
+  rhx(c, `Gave birth ${where} at ${Math.floor(ga)} weeks: ${babies.map(b => b.still ? `stillborn ${b.sex === "M" ? "boy" : "girl"} (${lbOz(b.bw)})` : `${b.sex === "M" ? "boy" : "girl"} ${b.name.split(" ")[0]}, ${lbOz(b.bw)}`).join("; ")}.`);
   if(live.length){ E.hope = clamp(E.hope + 25, 0, 100); E.despair = clamp(E.despair - 12, 0, 100);
     journal(c, `${live[0].name.split(" ")[0]}. ${live[0].bw < 2500 ? "So small. Smaller than a ration bar box." : "Loud, angry, alive."} The first child born in this block since the Seven Hour War, the neighbours say.`, true);
     if(m && m.emo){ m.emo.hope = clamp(m.emo.hope + 20, 0, 100); journal(m, `I held ${live[0].name.split(" ")[0]} at the window so the scanners could see. Let them see.`, true); }
@@ -2001,16 +2008,16 @@ function physEvents(c, x){
   phFlag(c, "shock", !!sh, sh ? sh[0].toUpperCase() + sh.slice(1) : "", true);
   phFlag(c, "hypox", P.spo2 < 88, `Hypoxia: SpO₂ ${Math.round(P.spo2)}%`);
   phFlag(c, "resp", P.rr < 9 && x.dep > .4, `Respiratory depression: ${Math.round(P.rr)} breaths/min`, true);
-  phFlag(c, "hypo", P.glu < 3.3, `Hypoglycaemia: ${P.glu.toFixed(1)} mmol/L`, true);
-  phFlag(c, "hyper", P.glu > 16, `Hyperglycaemia: ${P.glu.toFixed(1)} mmol/L`);
+  phFlag(c, "hypo", P.glu < 3.3, `Hypoglycaemia: ${mgdl(P.glu)} mg/dL`, true);
+  phFlag(c, "hyper", P.glu > 16, `Hyperglycaemia: ${mgdl(P.glu)} mg/dL`);
   phFlag(c, "ketoacid", P.ket > 3 && P.ph < 7.3, "Ketoacidosis", true);
-  phFlag(c, "hyperk", P.k > 6, `Hyperkalaemia: potassium ${P.k.toFixed(1)}`, true);
-  phFlag(c, "hypok", P.k < 3, `Hypokalaemia: potassium ${P.k.toFixed(1)}`);
-  phFlag(c, "na", P.na > 152 || P.na < 128, `${P.na > 152 ? "Hypernatraemia" : "Hyponatraemia"}: sodium ${Math.round(P.na)}`);
-  phFlag(c, "fever", P.temp > 38.3, `Fever ${P.temp.toFixed(1)} °C`);
-  phFlag(c, "hypoth", P.temp < 35, `Hypothermia ${P.temp.toFixed(1)} °C`, true);
+  phFlag(c, "hyperk", P.k > 6, `Hyperkalaemia: potassium ${P.k.toFixed(1)} mEq/L`, true);
+  phFlag(c, "hypok", P.k < 3, `Hypokalaemia: potassium ${P.k.toFixed(1)} mEq/L`);
+  phFlag(c, "na", P.na > 152 || P.na < 128, `${P.na > 152 ? "Hypernatraemia" : "Hyponatraemia"}: sodium ${Math.round(P.na)} mEq/L`);
+  phFlag(c, "fever", P.temp > 38.3, `Fever ${degF(P.temp)}`);
+  phFlag(c, "hypoth", P.temp < 35, `Hypothermia ${degF(P.temp)}`, true);
   phFlag(c, "aki", P.gfr < 35 && P.uo < 25, "Acute kidney injury: urine output falling", true);
-  phFlag(c, "lactic", P.lac > 4, `Lactic acidosis: lactate ${P.lac.toFixed(1)}`);
+  phFlag(c, "lactic", P.lac > 4, `Lactic acidosis: lactate ${P.lac.toFixed(1)} mmol/L`);
   phFlag(c, "coma", P.gcs <= 8, `Unresponsive: GCS ${P.gcs}`, true);
   phFlag(c, "isch", P.isch > .4, "Myocardial ischaemia: chest pain");
   // atrial fibrillation comes and goes with age, sepsis, alcohol, stimulants and a strained heart
@@ -2046,7 +2053,7 @@ function phFindings(c){
   const P = c.ph, f = [];
   if(P.gcs <= 8) f.push("unresponsive"); else if(P.gcs < 14) f.push("confused");
   f.push(`pulse ${Math.round(P.hr)}`, `BP ${Math.round(P.sys)}/${Math.round(P.dia)}`);
-  if(P.spo2 < 92) f.push(`SpO₂ ${Math.round(P.spo2)}%`); if(P.glu < 3.5) f.push(`glucose ${P.glu.toFixed(1)}`); if(P.temp < 35 || P.temp > 39) f.push(`${P.temp.toFixed(1)} °C`);
+  if(P.spo2 < 92) f.push(`SpO₂ ${Math.round(P.spo2)}%`); if(P.glu < 3.5) f.push(`glucose ${mgdl(P.glu)} mg/dL`); if(P.temp < 35 || P.temp > 39) f.push(degF(P.temp));
   return f.join(", ");
 }
 function phCall(c, what){
@@ -2303,7 +2310,7 @@ function healthAlerts(c){
   for(const i of activeInj(c).sort((x,y) => y.sev - x.sev).slice(0, 6)) if(i.sev >= .15 || i.inf || i.bleed > .2) a.push([i.sev > .55 || i.inf > .3 || i.bleed > .4 || i.gang ? "crit" : "warn", `${injName(i).replace(/^\w/, ch => ch.toUpperCase())}: ${prognosis(c, i)}`]);
   if((c.bloodVol ?? 100) < 88) a.push([c.bloodVol < 70 ? "crit" : "warn", `Blood loss: ${Math.round(100 - c.bloodVol)}% of blood volume lost${c.bloodVol < 70 ? ", haemorrhagic shock" : ""}`]);
   for(const d of c.disab || []) a.push(["warn", `Disability: ${DISAB[d.k].n.toLowerCase()} (${d.cause})`]);
-  if(c.edema) a.push(["warn", `Oedema: about ${n1(c.edema)} kg of fluid is masking true weight loss`]);
+  if(c.edema) a.push(["warn", `Oedema: about ${lbs(c.edema)} of fluid is masking true weight loss`]);
   return a;
 }
 function labs(c){
@@ -2331,6 +2338,7 @@ function labs(c){
     ["Vitamin D", nv(c,"vitd")*1.05 + j(17)*4, "nmol/L", 50, 125, 0],
     ["Core temperature", v.temp, "°C", 36.1, 37.5, 1]
   ]; if(c.ph) physLabs(c, rows);
+  usLabs(rows, female);
   return rows.map(([n,val,u,lo,hi,dp]) => { const x = Math.max(0, val); return {n, v:x, u, lo, hi, dp, flag:x < lo ? "L" : x > hi ? "H" : ""}; });
 }
 function calcHealth(c){
@@ -3276,7 +3284,7 @@ function vitals(){
     v("Population", L, L/0.9, "var(--fg)", `${living().filter(c=>c.det).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
   const day = Math.floor(G.t/1440) + 1;
   $("#clk").textContent = fmtT(G.t);
-  $("#clk2").textContent = (G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${G.wx.out > 0 ? "+" : ""}${n1(G.wx.out)} °C` : "");
+  $("#clk2").textContent = (G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${degF0(G.wx.out)}` : "");
   const p = $("#alertpill"); p.className = "alert al-" + G.alert; $("span", p).textContent = AL[G.alert].n;
   if(pinned && G.t < pinned.until){ $("#tick").textContent = pinned.x; $("#tick").className = pinned.hot ? "hot" : ""; }
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
@@ -3502,7 +3510,7 @@ function vCity(){
         const chronicN = Lh.filter(c => Object.keys(c.chronic).length).length, missing = Lh.filter(c => Object.values(c.chronic).some(s => s.missed && !s.remit)).length;
         const demand = Lh.reduce((s,c) => s + Object.entries(c.chronic).reduce((a,[k,v]) => a + (v.remit ? 0 : .5/CHRONIC[k].per), 0), 0);
         const avgN = k => Lh.reduce((s,c) => s + c.nut[k], 0)/Lh.length;
-        return `<div class="panel"><div class="panel-h"><span class="lbl">Public health</span><span class="mono dim">${G.wx ? `outdoor ${n1(G.wx.out)} °C · homes ${n1(G.wx.indoor)} °C` : ""}</span></div><div class="panel-b">
+        return `<div class="panel"><div class="panel-h"><span class="lbl">Public health</span><span class="mono dim">${G.wx ? `outdoor ${degF0(G.wx.out)} · homes ${degF0(G.wx.indoor)}` : ""}</span></div><div class="panel-b">
           <div class="cond">${rows.length ? rows.map(([X,n]) => `<div><span class="${X.k === "mind" ? "" : "warn"}">${esc(X.n)}</span><span class="mono">${n} case${n === 1 ? "" : "s"}</span></div>`).join("") : `<div><span>Diagnoses</span><span class="ok">None in the population</span></div>`}
             <div><span>Chronic patients</span><span class="mono ${missing ? "crit" : ""}">${chronicN}${missing ? ` · ${missing} without medication` : ""} · ${n1(demand)} supplies/day</span></div>
             <div><span>Average hygiene</span><span class="mono">${Math.round(Lh.reduce((s,c) => s + c.hyg, 0)/Lh.length)} / 100</span></div></div>
@@ -3547,7 +3555,7 @@ function vRations(full){
   if(full || !$("#rform")){
     const tiers = STATUSES.map(s => `<div class="f"><label class="lbl" for="t-${s}">${s}</label><select class="inp" id="t-${s}">${[0,.5,.75,.85,1,1.1,1.25,1.5].map(v => `<option value="${v}"${P.tier[s]===v?" selected":""}>${Math.round(v*100)}%</option>`).join("")}</select></div>`).join("");
     $("#view").innerHTML = `
-    <div class="vhead"><div><h2>Rations &amp; supply</h2><p>Changes apply from the next distribution. Ration packs contain a nutrient bar and a 0.5 L water can. Effects on bodies take days and weeks; effects on mood start tomorrow.</p></div></div>
+    <div class="vhead"><div><h2>Rations &amp; supply</h2><p>Changes apply from the next distribution. Ration packs contain a nutrient bar and a 17 fl oz water can. Effects on bodies take days and weeks; effects on mood start tomorrow.</p></div></div>
     <div class="policy">
       <form class="panel" id="rform" onsubmit="return false">
         <div class="panel-h"><span class="lbl">Ration policy</span></div>
@@ -3560,7 +3568,7 @@ function vRations(full){
           <div class="f"><span class="lbl">Tap water to residential blocks</span><div class="seg">${[["open","Open"],["restricted","Restricted"],["shut","Shut off"]].map(([v,l]) => `<label><input type="radio" name="water" value="${v}" ${P.water===v?"checked":""}>${l}</label>`).join("")}</div></div>
           <div class="f"><label class="lbl" for="form">Ration bar formulation</label><select class="inp" id="form">${Object.entries(FORMS).map(([k,F]) => `<option value="${k}"${(P.form || "standard") === k ? " selected" : ""}>${F.n} (${F.cost > 0 ? "+" : ""}${n1(F.cost*1800)} cr per citizen-day)</option>`).join("")}</select>
             <p class="dim" style="font-size:12px" id="formd"></p></div>
-          <div class="f"><span class="lbl">Block heating</span><div class="seg">${Object.entries(HEAT).map(([k,H]) => `<label><input type="radio" name="heat" value="${k}" ${(P.heat || "minimal") === k ? "checked" : ""}>${H.n} · ${H.indoor} °C</label>`).join("")}</div>
+          <div class="f"><span class="lbl">Block heating</span><div class="seg">${Object.entries(HEAT).map(([k,H]) => `<label><input type="radio" name="heat" value="${k}" ${(P.heat || "minimal") === k ? "checked" : ""}>${H.n} · ${degF0(H.indoor)}</label>`).join("")}</div>
             <p class="dim" style="font-size:12px">Cold homes raise energy needs, weaken immunity and spread respiratory infection. Thin and elderly citizens develop hypothermia.</p></div>
           <div class="f"><span class="lbl">Additives</span>
             <label class="chk"><input type="checkbox" id="supp" ${P.supp?"checked":""}> <span>Micronutrient supplement in ration bars <span class="dim">(3 cr per citizen per day)</span></span></label>
@@ -3612,11 +3620,11 @@ function drawProj(){
   const cov = pr.cover, wk = pr.wk;
   let msg;
   if(P.kcal === 0) msg = `<div class="critbox">Rations stopped. Healthy adults survive roughly 6–10 weeks without food, but collapse, riots and theft start within days. Black-market food is the only intake.</div>`;
-  else if(cov < .55) msg = `<div class="critbox">Starvation rations: about ${Math.round(cov*100)}% of energy need. Average loss ${n1(-wk)} kg per week. Expect work output to fall, immunity to weaken and the thinnest citizens to reach severe malnutrition within weeks.</div>`;
-  else if(cov < .85) msg = `<div class="warnbox">Below need: ${Math.round(cov*100)}% of energy need. Average loss ${n1(-wk)} kg per week. Hunger raises resentment and theft every day it lasts.</div>`;
-  else if(cov <= 1.1) msg = `<div class="okbox">Adequate: ${Math.round(cov*100)}% of energy need. Weight roughly stable (${wk>=0?"+":""}${n1(wk)} kg per week).</div>`;
-  else msg = `<div class="okbox">Generous: ${Math.round(cov*100)}% of energy need. Citizens regain weight (+${n1(wk)} kg per week) and loyalty rises, at a high cost.</div>`;
-  const water = P.water === "shut" ? `<div class="critbox">Water shut off. Citizens get only the ration cans (${P.times.length*0.5} L a day against a need of 2.2–2.8 L). Dehydration becomes fatal within about a week, and dysentery risk rises sharply.</div>` : P.water === "restricted" ? `<div class="warnbox">Restricted water: about 55% of need from the tap plus ration cans. Mild dehydration for labourers and a higher dysentery risk.</div>` : "";
+  else if(cov < .55) msg = `<div class="critbox">Starvation rations: about ${Math.round(cov*100)}% of energy need. Average loss ${n1(-wk*2.20462)} lb per week. Expect work output to fall, immunity to weaken and the thinnest citizens to reach severe malnutrition within weeks.</div>`;
+  else if(cov < .85) msg = `<div class="warnbox">Below need: ${Math.round(cov*100)}% of energy need. Average loss ${n1(-wk*2.20462)} lb per week. Hunger raises resentment and theft every day it lasts.</div>`;
+  else if(cov <= 1.1) msg = `<div class="okbox">Adequate: ${Math.round(cov*100)}% of energy need. Weight roughly stable (${wk>=0?"+":""}${n1(wk*2.20462)} lb per week).</div>`;
+  else msg = `<div class="okbox">Generous: ${Math.round(cov*100)}% of energy need. Citizens regain weight (+${n1(wk*2.20462)} lb per week) and loyalty rises, at a high cost.</div>`;
+  const water = P.water === "shut" ? `<div class="critbox">Water shut off. Citizens get only the ration cans (${flOz(P.times.length*0.5)} a day against a need of 74–95 fl oz). Dehydration becomes fatal within about a week, and dysentery risk rises sharply.</div>` : P.water === "restricted" ? `<div class="warnbox">Restricted water: about 55% of need from the tap plus ration cans. Mild dehydration for labourers and a higher dysentery risk.</div>` : "";
   box.innerHTML = `${msg}${water}
     <div class="proj">
       <div><span>Average energy need (TDEE)</span><b>${n0(pr.avgNeed)} kcal</b></div>
@@ -3672,7 +3680,7 @@ function drawCList(){
 }
 function wsvg(c){
   const d = c.wh; if(d.length < 2) return `<p class="dim" style="font-size:12px">Weight history builds daily.</p>`;
-  return spark(d.map((w,k) => ({day:k+1, w})), "w", {ref:18.5*(c.h/100)**2, fmt:n1, label:"Weight in kg"});
+  return spark(d.map((w,k) => ({day:k+1, w:w*2.20462})), "w", {ref:18.5*(c.h/100)**2*2.20462, fmt:n1, label:"Weight in lb"});
 }
 let CTAB = "overview";
 function mug(c){
@@ -3762,7 +3770,7 @@ function monitorHtml(c){
     <div style="flex:1 1 320px;min-width:0"><canvas class="bmon" data-cid="${esc(c.cid)}" style="display:block;width:100%;height:150px;border:1px solid var(--line2);border-radius:4px;background:#050a0c" role="img" aria-label="Live bedside monitor: ECG, pulse oximetry and capnography"></canvas></div>
     <div style="display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;flex:0 0 auto">
       ${n("HR", "hr", dead ? "---" : Math.round(P.hr), "bpm", "", "#39d98a")}${n("SpO₂", "spo2", dead ? "---" : Math.round(P.spo2), "%", "", "#4fc3f7")}${n("NIBP", "nibp", dead ? "---/---" : `${Math.round(P.sys)}/${Math.round(P.dia)}`, `MAP ${dead ? "---" : Math.round(P.map)}`, "map", "var(--fg)")}
-      ${n("EtCO₂", "co2", dead ? "--" : Math.round(Math.max(0, P.co2 - 4)), `RR ${dead ? "--" : Math.round(P.rr)}`, "rr", "#e6c35c")}${n("TEMP", "temp", P.temp.toFixed(1), "°C", "", "var(--warn)")}${n("GCS", "gcs", dead ? 3 : P.gcs, "Glasgow scale", "", "var(--fg)")}
+      ${n("EtCO₂", "co2", dead ? "--" : Math.round(Math.max(0, P.co2 - 4)), `RR ${dead ? "--" : Math.round(P.rr)}`, "rr", "#e6c35c")}${n("TEMP", "temp", toF(P.temp).toFixed(1), "°F", "", "var(--warn)")}${n("GCS", "gcs", dead ? 3 : P.gcs, "Glasgow scale", "", "var(--fg)")}
     </div></div>`;
 }
 function trendSvg(c){
@@ -3787,10 +3795,10 @@ function physHtml(c){
       ${row("Oxygen", `delivery ${Math.round(P.do2)} · use ${Math.round(P.vo2)} mL/min · extraction ${Math.round(P.er*100)}%`, P.er > .5)}
       ${row("Gas exchange", `PaO₂ ${Math.round(P.pao2)} · PaCO₂ ${Math.round(P.co2)} mmHg · ${Math.round(P.rr)}/min`, P.pao2 < 60 || P.co2 > 55)}
       ${row("Acid–base", `pH ${P.ph.toFixed(2)} · HCO₃ ${Math.round(P.hco3)} · lactate ${P.lac.toFixed(1)}`, P.ph < 7.3 || P.lac > 4)}
-      ${row("Fuel", `glucose ${P.glu.toFixed(1)} mmol/L · liver glycogen ${Math.round(P.gly)} g · ketones ${P.ket.toFixed(1)}${P.ins > .05 ? ` · insulin on board` : ""}`, P.glu < 3.5 || P.glu > 15)}
-      ${row("Electrolytes", `K ${P.k.toFixed(1)} · Na ${Math.round(P.na)} mmol/L`, P.k > 6 || P.k < 3 || P.na < 128 || P.na > 152)}
-      ${row("Kidneys", `GFR ${Math.round(P.gfr)} · urine ${Math.round(P.uo)} mL/h · creatinine ${Math.round(P.cr)}`, P.gfr < 35)}
-      ${row("Temperature", `core ${P.temp.toFixed(1)} °C · set point ${P.set.toFixed(1)}${P.shiver > .1 ? " · shivering" : ""}`, P.temp < 35 || P.temp > 39)}
+      ${row("Fuel", `glucose ${mgdl(P.glu)} mg/dL · liver glycogen ${n1(P.gly/28.3495)} oz · ketones ${P.ket.toFixed(1)} mmol/L${P.ins > .05 ? ` · insulin on board` : ""}`, P.glu < 3.5 || P.glu > 15)}
+      ${row("Electrolytes", `K ${P.k.toFixed(1)} · Na ${Math.round(P.na)} mEq/L`, P.k > 6 || P.k < 3 || P.na < 128 || P.na > 152)}
+      ${row("Kidneys", `GFR ${Math.round(P.gfr)} · urine ${Math.round(P.uo)} mL/h (${n1(P.uo/29.57)} fl oz) · creatinine ${(P.cr/88.4).toFixed(2)} mg/dL`, P.gfr < 35)}
+      ${row("Temperature", `core ${degF(P.temp)} · set point ${degF(P.set)}${P.shiver > .1 ? " · shivering" : ""}`, P.temp < 35 || P.temp > 39)}
       ${row("Heart", `${rhythmName(c)}${P.isch > .05 ? ` · ischaemia ${Math.round(P.isch*100)}%` : ""}${P.arrests ? ` · ${P.arrests} arrest${P.arrests > 1 ? "s" : ""}` : ""}`, P.isch > .3 || P.af)}
       ${row("Consciousness", `GCS ${P.gcs}`, P.gcs <= 8)}
     </div>
@@ -3801,6 +3809,17 @@ function physHtml(c){
     ${trendSvg(c) ? `<div style="margin-top:10px">${trendSvg(c)}</div>` : ""}
     ${P.ev.length ? `<div style="margin-top:8px"><span class="lbl">Physiological events</span><div class="cond" style="margin-top:6px">${P.ev.slice(-10).reverse().map(e => `<div><span class="mono">${fmtT(e.t)}</span><span class="${["arrest","mi","stroke","shock","coma"].includes(e.k) ? "crit" : ""}">${esc(e.x)}</span></div>`).join("")}</div></div>` : ""}
   </div>`;
+}
+function usLabs(rows, female){
+  const U = {"Sodium":[1,"mEq/L"], "Potassium":[1,"mEq/L"], "Phosphate":[3.1,"mg/dL",2.5,4.5,1], "Glucose":[18,"mg/dL",70,140,0], "Ketones":[10.4,"mg/dL",0,3,1], "Albumin":[.1,"g/dL",3.5,5,1],
+    "Creatinine":[1/88.4,"mg/dL",female ? .5 : .7,female ? 1 : 1.3,2], "Urea":[2.8,"mg/dL",7,20,0], "Ferritin":[1,"ng/mL"], "White cells":[1,"×10³/µL"], "CRP (inflammation)":[.1,"mg/dL",0,.5,1],
+    "Cortisol (morning)":[1/27.6,"µg/dL",5,25,1], "Vitamin C":[1/56.8,"mg/dL",.4,1.5,2], "Vitamin D":[.4,"ng/mL",20,50,0], "Bicarbonate":[1,"mEq/L"]};
+  for(const r of rows){
+    if(r[0] === "Core temperature"){ r[1] = toF(r[1]); r[2] = "°F"; r[3] = 97; r[4] = 99.5; r[5] = 1; continue; }
+    const u = U[r[0]]; if(!u) continue;
+    r[1] *= u[0]; r[2] = u[1]; if(u.length > 2){ r[3] = u[2]; r[4] = u[3]; r[5] = u[4]; }
+    if(r[0] === "Urea") r[0] = "Urea nitrogen (BUN)";
+  }
 }
 function physLabs(c, rows){
   const P = c.ph, set = (n, v) => { const r = rows.find(x => x[0] === n); if(r) r[1] = v; };
@@ -3828,11 +3847,11 @@ function vitalsHtml(c){
   return `${monitorHtml(c)}<div class="vsg">
     ${item("Heart rate", v.hr, "bpm · 60–100", v.hr < 50 || v.hr > 100)}
     ${item("Blood pressure", `${v.sys}/${v.dia}`, "mmHg", v.sys < 90 || v.sys > 140)}
-    ${item("Temperature", v.temp.toFixed(1), "°C", v.temp < 35.5 || v.temp > 37.8)}
+    ${item("Temperature", toF(v.temp).toFixed(1), "°F", v.temp < 35.5 || v.temp > 37.8)}
     ${item("Respiration", v.rr, "breaths/min", v.rr > 20 || v.rr < 10)}
     ${item("SpO₂", v.spo2, "%", v.spo2 < 94)}
     ${item("Haemoglobin", v.hb.toFixed(1), "g/dL", v.hb < (c.sex === "M" ? 13 : 12))}
-    ${c.ph ? item("Blood glucose", c.ph.glu.toFixed(1), "mmol/L", c.ph.glu < 3.9 || c.ph.glu > 10) : item("Blood glucose", v.glu, "mg/dL", v.glu < 70 || v.glu > 180)}
+    ${item("Blood glucose", v.glu, "mg/dL", v.glu < 70 || v.glu > 180)}
     ${item("Sleep", n1(c.sleep), "hours last night", c.sleep < 6)}
   </div>`;
 }
@@ -4003,7 +4022,7 @@ function cycleSvg(c){
 function infantRows(list){
   return list.map(n => { const age = Math.max(0, Math.floor(((n.alive ? G.t : n.died) - n.born)/1440)), m = byCid(n.mom);
     const issues = [n.rds && age < 10 ? "premature lungs" : "", n.hie ? "birth asphyxia" : "", n.cold > .3 ? "hypothermic" : "", n.sepsis ? "sepsis" : "", n.diar ? "diarrhoea" : "", n.jaund > .5 ? "jaundiced" : "", n.kern ? "kernicterus" : "", n.syph && age > 14 ? "congenital syphilis" : "", n.rh > .5 ? "rhesus disease" : "", n.w < n.bw*.85 && age > 7 ? "losing weight" : ""].filter(Boolean);
-    return `<tr${m ? ` class="click" data-cit="${m.cid}"` : ""}><td><span class="mono">#${esc(n.cid)}</span> ${esc(n.name)}<div class="dim" style="font-size:11.5px">${n.sex === "M" ? "boy" : "girl"} · mother #${esc(n.mom)}</div></td><td class="mono">${age} d</td><td class="mono">${n.ga} wk · ${n.bw} g</td><td class="mono ${n.w < n.bw*.9 && age > 7 ? "crit" : ""}">${Math.round(n.w)} g</td><td>${esc(n.feed)}</td><td class="${n.alive ? (issues.length ? "warn" : "ok") : "crit"}">${n.alive ? issues.join(", ") || "well" : `died: ${esc(n.cause)}`}</td></tr>`; }).join("");
+    return `<tr${m ? ` class="click" data-cit="${m.cid}"` : ""}><td><span class="mono">#${esc(n.cid)}</span> ${esc(n.name)}<div class="dim" style="font-size:11.5px">${n.sex === "M" ? "boy" : "girl"} · mother #${esc(n.mom)}</div></td><td class="mono">${age} d</td><td class="mono">${n.ga} wk · ${lbOz(n.bw)}</td><td class="mono ${n.w < n.bw*.9 && age > 7 ? "crit" : ""}">${lbOz(n.w)}</td><td>${esc(n.feed)}</td><td class="${n.alive ? (issues.length ? "warn" : "ok") : "crit"}">${n.alive ? issues.join(", ") || "well" : `died: ${esc(n.cause)}`}</td></tr>`; }).join("");
 }
 function reproTab(c){
   const R = c.rp; if(!R) return `<p class="dim">No reproductive telemetry.</p>`;
@@ -4014,7 +4033,7 @@ function reproTab(c){
   const preg = p ? (() => { const ga = gaW(p), cmp = [p.hg ? "hyperemesis gravidarum" : "", p.comp.gdm ? `gestational diabetes${p.comp.gdmTx ? " (managed)" : " (untreated)"}` : "", p.comp.pe ? `pre-eclampsia ${Math.round(p.comp.pe*100)}%` : "", p.comp.ecl ? `${p.comp.ecl} eclamptic seizure${p.comp.ecl > 1 ? "s" : ""}` : "", p.abrupt ? "placental abruption" : "", p.prev && ga > 20 ? "placenta praevia" : "", p.rh > .2 ? `rhesus disease ${Math.round(p.rh*100)}%` : "", p.iugr ? "growth restriction" : "", !p.fetal ? "no fetal heartbeat" : "", p.trauma ? "abdominal trauma" : ""].filter(Boolean);
     return `<div><span class="lbl">Pregnancy</span><div class="cond" style="margin-top:6px">
       <div><span>Gestation</span><span class="mono">${Math.floor(ga)} weeks ${Math.floor((ga % 1)*7)} days · trimester ${ga < 14 ? 1 : ga < 28 ? 2 : 3} · due ${fmtT(p.t0 + 266*1440).split(" ")[0]}</span></div>
-      <div><span>Fetus${p.n > 1 ? "es (twins)" : ""}</span><span class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? `${Math.round(p.fw)} g estimated (expected ${Math.round(p.exp || fwExp(ga))} g) · heart ${p.fhr || "—"} bpm` : "no heartbeat"}</span></div>
+      <div><span>Fetus${p.n > 1 ? "es (twins)" : ""}</span><span class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? `${lbOz(p.fw)} estimated (expected ${lbOz(p.exp || fwExp(ga))}) · heart ${p.fhr || "—"} bpm` : "no heartbeat"}</span></div>
       <div><span>Complications</span><span class="${cmp.length ? "crit" : "ok"}">${cmp.join("; ") || "none detected"}</span></div>
       <div><span>Wanted</span><span>${p.want > .1 ? "Wanted" : p.want > -.25 ? "Ambivalent" : "Unwanted"}${p.known ? "" : " · she does not know yet"}</span></div>
       <div><span>Care</span><span>${G.policy.anc && p.known ? `CMU antenatal care, ${p.anc} days` : "No antenatal care"} · ${G.policy.births === "cmu" ? "CMU delivery planned" : "home birth"}</span></div>
@@ -4071,7 +4090,7 @@ function reproPanel(){
       <p class="dim" style="font-size:12px">With the field down, hormones recover within weeks and sperm production within one to three months. Fertility then answers to food, stress, illness and age. Overwatch treats every birth as a compliance failure.</p>
     </div>
     ${Pg.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Mother</th><th>Gestation</th><th>Fetus</th><th>Complications</th><th>Status</th></tr></thead><tbody>${Pg.map(c => { const p = c.rp.preg, ga = gaW(p); const cmp = [p.comp.pe ? `pre-eclampsia ${Math.round(p.comp.pe*100)}%` : "", p.comp.gdm ? "diabetes" : "", p.hg ? "hyperemesis" : "", p.abrupt ? "abruption" : "", p.iugr ? "growth restricted" : "", p.rh > .2 ? "rhesus" : "", !p.fetal ? "fetal death" : ""].filter(Boolean);
-      return `<tr class="click" data-cit="${c.cid}"><td><span class="mono">#${esc(c.cid)}</span> ${esc(c.name)}<div class="dim" style="font-size:11.5px">${c.age} · Block ${esc(c.block)} · G${c.rp.g} P${c.rp.p}</div></td><td class="mono">${Math.floor(ga)} wk${p.n > 1 ? " · twins" : ""}</td><td class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? `${Math.round(p.fw)} g` : "—"}</td><td class="${cmp.length ? "crit" : "dim"}">${cmp.join(", ") || "none"}</td><td>${p.lab ? `<span class="crit">in labour${p.lab.stuck ? ", obstructed" : ""}</span>` : p.want > .1 ? "wanted" : p.want > -.25 ? "ambivalent" : "unwanted"}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
+      return `<tr class="click" data-cit="${c.cid}"><td><span class="mono">#${esc(c.cid)}</span> ${esc(c.name)}<div class="dim" style="font-size:11.5px">${c.age} · Block ${esc(c.block)} · G${c.rp.g} P${c.rp.p}</div></td><td class="mono">${Math.floor(ga)} wk${p.n > 1 ? " · twins" : ""}</td><td class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? lbOz(p.fw) : "—"}</td><td class="${cmp.length ? "crit" : "dim"}">${cmp.join(", ") || "none"}</td><td>${p.lab ? `<span class="crit">in labour${p.lab.stuck ? ", obstructed" : ""}</span>` : p.want > .1 ? "wanted" : p.want > -.25 ? "ambivalent" : "unwanted"}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
     ${inf.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Infant</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(inf)}</tbody></table></div>` : ""}
   </div>`;
 }
@@ -4117,17 +4136,17 @@ function dossierTab(c){
       <div class="bodyg">
         <div>${bodySvg(c)}<p class="dim" style="font-size:11.5px;text-align:center">Hover a region, organ or injury for detail. Dots are injuries; a dashed ring means bleeding; purple means infected.</p></div>
         <div class="cond">
-          <div><span>Weight</span><span class="mono">${n1(c.w)} kg (${c.w - c.w0 >= 0 ? "+" : ""}${n1(c.w - c.w0)} since registration)</span></div>
+          <div><span>Weight</span><span class="mono">${lbs(c.w)} (${c.w - c.w0 >= 0 ? "+" : ""}${n1(lbOf(c.w - c.w0))} since registration)</span></div>
           <div><span>BMI</span><span class="mono ${b < 17 ? "crit" : b < 18.5 ? "warn" : ""}">${n1(b)}</span></div>
-          <div><span>Body fat</span><span class="mono ${fatPct(c) < essentialFat(c)*1.3 ? "crit" : ""}">${n1(fatPct(c))}% · ${n1(c.fat)} kg</span></div>
-          <div><span>Lean mass</span><span class="mono ${c.lean < c.lean0*.9 ? "warn" : ""}">${n1(c.lean)} kg (${c.lean >= c.lean0 ? "+" : ""}${n1((c.lean/c.lean0 - 1)*100)}%)</span></div>
+          <div><span>Body fat</span><span class="mono ${fatPct(c) < essentialFat(c)*1.3 ? "crit" : ""}">${n1(fatPct(c))}% · ${lbs(c.fat)}</span></div>
+          <div><span>Lean mass</span><span class="mono ${c.lean < c.lean0*.9 ? "warn" : ""}">${lbs(c.lean)} (${c.lean >= c.lean0 ? "+" : ""}${n1((c.lean/c.lean0 - 1)*100)}%)</span></div>
           <div><span>Energy need</span><span class="mono">${n0(need)} kcal/day (BMR ${n0(bmr(c))} × ${c.det ? 1.2 : JOBS[c.job].act}${b < 18.5 ? ", adapted" : ""})</span></div>
           <div><span>Intake</span><span class="mono ${c.i3/need < .8 ? "crit" : c.i3/need < .95 ? "warn" : ""}">${n0(c.i3)} kcal/day avg (${Math.round(c.i3/need*100)}%)</span></div>
           <div><span>Fat reserve</span><span class="mono">${reserve === null ? "Energy balance even or positive" : reserve < 1 ? "Exhausted" : `~${Math.round(reserve)} days at this deficit`}</span></div>
-          <div><span>Hydration</span><span class="${hydL[1]}">${hydL[0]}${c.lastDrank !== undefined ? ` · ${n1(c.lastDrank)} of ${n1(waterNeed(c))} L` : ""}</span></div>
-          ${c.nut ? `<div><span>Body temperature</span><span class="mono ${c.core < 35.5 ? "crit" : c.core < 36.3 ? "warn" : ""}">core ${n1(c.core)} °C · room ${n1(indoorTemp(c))} °C</span></div>
+          <div><span>Hydration</span><span class="${hydL[1]}">${hydL[0]}${c.lastDrank !== undefined ? ` · ${flOz(c.lastDrank)} of ${flOz(waterNeed(c))}` : ""}</span></div>
+          ${c.nut ? `<div><span>Body temperature</span><span class="mono ${c.core < 35.5 ? "crit" : c.core < 36.3 ? "warn" : ""}">core ${degF(c.core)} · room ${degF0(indoorTemp(c))}</span></div>
           <div><span>Hygiene</span><span class="mono ${c.hyg < 35 ? "warn" : ""}">${Math.round(c.hyg)} / 100</span></div>
-          ${c.edema ? `<div><span>Oedema</span><span class="warn">~${n1(c.edema)} kg fluid; true weight lower</span></div>` : ""}
+          ${c.edema ? `<div><span>Oedema</span><span class="warn">~${lbs(c.edema)} of fluid; true weight lower</span></div>` : ""}
           ${c.rp ? `<div><span>Reproductive</span><span class="${reproStatus(c)[1]}">${esc(reproStatus(c)[0])}</span></div>` : ""}
           <div><span>Starvation</span><span class="mono">${c.starveDays ? `${c.starveDays} days below half of need${bmi(c) < 16 || c.starveDays >= 7 ? " · refeeding risk" : ""}` : "None"}</span></div>` : `<div><span>Micronutrients</span><span class="mono">${Math.round(c.micro)} / 100</span></div>`}
           <div><span>Blood type</span><span class="mono">${esc(c.btype)}</span></div>
@@ -4145,7 +4164,7 @@ function dossierTab(c){
       </div>
       <div><span class="lbl">Laboratory panel · drawn ${fmtT(Math.floor(G.t/1440)*1440 + 420)}</span><div style="margin-top:6px">${labsHtml(c)}</div></div>
       <div><span class="lbl">Medical history</span><div style="margin-top:6px">${historyHtml(c)}</div></div>` : ""}
-      <div class="wchart"><span class="lbl">Weight (kg) by day · dashed line: BMI 18.5</span>${wsvg(c)}</div>`;
+      <div class="wchart"><span class="lbl">Weight (lb) by day · dashed line: BMI 18.5</span>${wsvg(c)}</div>`;
   }
   if(CTAB === "mind"){
     const T = c.traits, comp = c.loyalty*.4 + c.fear*.5 - c.resent*.8 + Math.sin(+c.cid)*8;
@@ -4265,8 +4284,8 @@ function monFrame(cv, now){
     S.nextNum = now + 1000; S.blink = !S.blink;
     const box = cv.closest("[data-key=mon]"); if(!box) return;
     const v = S.v, jit = a => (Math.random() - .5)*a;
-    const out = dead ? {hr:"---", spo2:"---", nibp:"---/---", map:"MAP ---", co2:"--", rr:"RR --", temp:c.ph.temp.toFixed(1), gcs:"3"} :
-      {hr:Math.round(v.hr + jit(2)), spo2:Math.round(clamp(v.spo2 + jit(1.2), 0, 100)), nibp:`${Math.round(v.sys)}/${Math.round(v.dia)}`, map:`MAP ${Math.round(v.map)}`, co2:Math.max(0, Math.round(v.co2 - 4 + jit(1.5))), rr:`RR ${Math.round(v.rr)}`, temp:v.temp.toFixed(1), gcs:String(Math.round(v.gcs))};
+    const out = dead ? {hr:"---", spo2:"---", nibp:"---/---", map:"MAP ---", co2:"--", rr:"RR --", temp:toF(c.ph.temp).toFixed(1), gcs:"3"} :
+      {hr:Math.round(v.hr + jit(2)), spo2:Math.round(clamp(v.spo2 + jit(1.2), 0, 100)), nibp:`${Math.round(v.sys)}/${Math.round(v.dia)}`, map:`MAP ${Math.round(v.map)}`, co2:Math.max(0, Math.round(v.co2 - 4 + jit(1.5))), rr:`RR ${Math.round(v.rr)}`, temp:toF(v.temp).toFixed(1), gcs:String(Math.round(v.gcs))};
     const alarm = dead ? {hr:1, spo2:1, nibp:1, co2:1} : {hr:v.hr > 130 || v.hr < 45, spo2:v.spo2 < 90, nibp:v.map < 65 || v.sys > 180, co2:v.rr < 9 || v.rr > 28, temp:v.temp < 35 || v.temp > 38.5, gcs:v.gcs <= 8};
     for(const el of box.querySelectorAll("[data-mon]")){ const k = el.dataset.mon; if(out[k] === undefined) continue; el.textContent = out[k]; el.style.color = alarm[k] ? (S.blink ? "var(--crit)" : "") : ""; }
   }
@@ -4289,7 +4308,7 @@ function drawDossier(){
     <div class="panel-b">
       <div class="dhead">${mug(c)}
         <div style="min-width:0"><div class="mono" style="font:600 24px/1 var(--mono);color:var(--accent)">#${c.cid}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
-          <p class="dim" style="font-size:12.5px">${c.sex === "M" ? "Male" : "Female"}, ${c.age} · ${c.h} cm · ${n1(c.w)} kg<br>Block ${esc(c.block)} ${esc(c.apt)} · ${esc(JOBS[c.job].n)}</p>
+          <p class="dim" style="font-size:12.5px">${c.sex === "M" ? "Male" : "Female"}, ${c.age} · ${ftIn(c.h)} · ${lbs(c.w)}<br>Block ${esc(c.block)} ${esc(c.apt)} · ${esc(JOBS[c.job].n)}</p>
           ${alive ? `<p style="margin-top:4px;font-size:12.5px">Mood: <b class="${m[1]}">${m[0]}</b>${c.det ? ` · <span class="warn">In holding cells</span>` : ""}</p>` : ""}</div>
         ${alive ? `<div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 26px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div>` : `<div class="critbox hscore">${esc(c.cause || "Deceased")}${c.died !== null ? ` · ${fmtT(c.died)}` : ""}</div>`}
       </div>
@@ -4390,7 +4409,7 @@ const SUBST = {
   vial:{cat:"medical", n:"Health vial", k:"Standard medical vial", d:"Restores blood volume and speeds healing.", dur:0, fx:{}, org:{blood:6}, od:99, load:{}, once:true, heal:12, pain:-12, rapport:4, risk:"None."},
   morphium:{cat:"medical", n:"Morphium-C", k:"CMU analgesic", d:"Strong painkiller. Pain fades and the subject drifts; they may talk to keep the relief coming. Habit-forming.", dur:180, fx:{stress:-15, clarity:-12, conscious:-15, rapport:6, will:-6, hr:-8, spo2:-3}, org:{}, od:2, load:{dep:1}, dep:.5, pain:-50, risk:"Respiratory arrest with other depressants; dependence."},
   revivex:{cat:"medical", n:"Revivex", k:"HELIX reversal agent", d:"Ends sedatives, tranquillisers and Morphium-C at once and wakes the subject. Pain and anxiety return abruptly.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"reverse", risk:"Sudden withdrawal in dependent subjects."},
-  saline:{cat:"medical", n:"Saline drip", k:"CMU IV fluid", d:"One litre of fluid. Treats dehydration.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"saline", risk:"None."},
+  saline:{cat:"medical", n:"Saline drip", k:"CMU IV fluid", d:"One liter bag (34 fl oz) of fluid. Treats dehydration.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"saline", risk:"None."},
   glucose:{cat:"medical", n:"Glucose drip", k:"CMU IV nutrition", d:"600 kcal by drip. Lifts blood sugar and clears the head of a starving subject.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"glucose", risk:"None."},
   paste:{cat:"medical", n:"Nutrient paste", k:"Combine ration concentrate", d:"300 kcal. Feeding a starving subject builds rapport.", dur:0, fx:{}, org:{}, od:99, load:{}, once:true, special:"paste", rapport:5, risk:"None."},
   reserve:{cat:"contraband", n:"Breen's Private Reserve (spiked)", k:"City water can, laced", d:"Subjects trust the familiar can. A light dose of suppressor makes them slightly more agreeable.", dur:120, fx:{sugg:12, will:-6, rapport:6, clarity:-6}, org:{brain:-1}, od:3, load:{dep:.2, psy:.2}, special:"water", risk:"Low."},
@@ -4621,7 +4640,7 @@ function dose(k, lvl){
       IS.base.conscious = clamp(IS.base.conscious + 40, 0, 100); IS.base.stress = clamp(IS.base.stress + 12, 0, 100);
       const w = ((c.dep || {}).morphium || 0); if(w > .4){ c.emo.pain = clamp(c.emo.pain + w*25, 0, 100); IS.base.stress += 10; }
       rl("sys", ended.length ? `Revivex administered. ${ended.map(x => SUBST[x].n).join(", ")} reversed. The subject gasps awake${w > .4 ? " and doubles over in withdrawal" : ""}.` : "Revivex administered. Nothing to reverse; the subject's heart rate jumps.");
-    } else if(S.special === "saline"){ c.drank += 1; c.hyd = Math.max(0, c.hyd - .6); c.emo.thirst = clamp(c.emo.thirst - 40, 0, 100); rl("sys", "Saline drip, one litre. The subject's colour improves."); }
+    } else if(S.special === "saline"){ c.drank += 1; c.hyd = Math.max(0, c.hyd - .6); c.emo.thirst = clamp(c.emo.thirst - 40, 0, 100); rl("sys", "Saline drip, one liter bag. The subject's colour improves."); }
     else if(S.special === "glucose"){ c.ate += 600; c.emo.hunger = clamp(c.emo.hunger - 30, 0, 100); IS.base.clarity = clamp(IS.base.clarity + 8, 0, 100); rl("sys", "Glucose drip, 600 kcal. The subject's eyes focus."); }
     else if(S.special === "paste"){ c.ate += 300; const h = c.emo.hunger; c.emo.hunger = clamp(h - 25, 0, 100); IS.base.rapport = clamp(IS.base.rapport + h/12, 0, 100); rl("sys", "The subject is given nutrient paste."); rl("sub", fill(pick(SUBJ.thanks), c)); }
     else { rl("sys", `${S.n} applied.${S.heal ? " Wounds close; pain eases." : ""}`); if(S.rapport) rl("sub", fill(pick(SUBJ.thanks), c)); }
@@ -4646,7 +4665,7 @@ function dose(k, lvl){
 }
 const ACTIONS = {
   // rapport
-  water:{g:"rapport", n:"Offer water", d:"A 0.5 L can. Thirst eases, rapport rises.", m:5, f(c){ c.drank += .5; c.hyd = Math.max(0, c.hyd - .15); c.emo.thirst = clamp(c.emo.thirst - 30, 0, 100); IS.base.rapport += 8; IS.base.stress -= 4; rl("int","Drink. Go on."); rl("sub", fill(pick(SUBJ.thanks), c)); }},
+  water:{g:"rapport", n:"Offer water", d:"A 17 fl oz can. Thirst eases, rapport rises.", m:5, f(c){ c.drank += .5; c.hyd = Math.max(0, c.hyd - .15); c.emo.thirst = clamp(c.emo.thirst - 30, 0, 100); IS.base.rapport += 8; IS.base.stress -= 4; rl("int","Drink. Go on."); rl("sub", fill(pick(SUBJ.thanks), c)); }},
   food:{g:"rapport", n:"Offer a ration bar", d:"400 kcal. Hungry subjects warm to the giver.", m:10, f(c){ c.ate += 400; const h = c.emo.hunger; c.emo.hunger = clamp(h - 35, 0, 100); IS.base.rapport += 6 + h/10; rl("int","Eat. You'll think better."); rl("sub", fill(pick(SUBJ.thanks), c)); }},
   rest:{g:"rapport", n:"Allow rest (1 h)", d:"Exhaustion and stress fall. Will to resist recovers a little.", m:60, f(c){ IS.base.exhaust -= 25; IS.base.stress -= 12; IS.base.will += 4; IS.base.rapport += 3; c.emo.fatigue = clamp(c.emo.fatigue - 15, 0, 100); rl("int","Rest. We'll continue in an hour."); }},
   leniency:{g:"rapport", n:"Promise leniency", d:"Rapport rises sharply. Breaking it later costs loyalty in their block.", m:5, f(c){ IS.base.rapport += IS.promised ? 3 : 14; IS.promised = true; rl("int","Cooperate and you go home tonight. You have my word."); rl("sub", IS.base.will > 60 ? "Your word. What is that worth?" : "…Home? Tonight?"); }},
@@ -4677,7 +4696,7 @@ const ACTIONS = {
     if(c.parts.head.hp < 60 && chance(.3)) IS.base.conscious = 10; }},
   helix:{g:"force", n:"HELIX medical check", d:"Read the subject's true condition and risks.", m:10, f(c){
     const v = vitalSigns(c), E = eff();
-    rl("sys", `HELIX check: heart rate ${v.hr + Math.round((E.stress-30)*.4 + E.hr)}, blood pressure ${v.sys}/${v.dia}, SpO₂ ${Math.round(clamp(v.spo2 + E.spo2, 60, 100))}%, temperature ${(v.temp + E.temp).toFixed(1)} °C.`);
+    rl("sys", `HELIX check: heart rate ${v.hr + Math.round((E.stress-30)*.4 + E.hr)}, blood pressure ${v.sys}/${v.dia}, SpO₂ ${Math.round(clamp(v.spo2 + E.spo2, 60, 100))}%, temperature ${toF(v.temp + E.temp).toFixed(1)} °F.`);
     const D = loadOf("dep"), S = loadOf("stim"), P = loadOf("psy");
     if(D > 1 || S > 1 || P > 1) rl("sys", `Pharmacological load: depressant ${n1(D)}, stimulant ${n1(S)}, psychoactive ${n1(P)}.${D > 1.3 ? " Breathing is at risk." : ""}${S > 1 ? " Cardiac strain." : ""}${P > 1.5 ? " Seizure threshold lowered." : ""}`);
     const warn = clinicalAlerts(c).slice(0,4).map(a => a[1]); rl("sys", warn.length ? "Findings: " + warn.join("; ") + "." : "No acute findings.");
@@ -4751,7 +4770,7 @@ function renderRoom(){
           <div><span>Elapsed</span><span class="mono">${fmtDur(IS.minutes)} · ${fmtT(G.t)}</span></div>
           <div><span>State</span><span class="${cons[1]}">${cons[0]}</span></div>
           ${c.alive ? `<div><span>Heart / BP</span><span class="mono ${hr > 120 || hr < 50 ? "crit" : ""}">${hr} bpm · ${v.sys}/${v.dia}</span></div>
-          <div><span>SpO₂ / temp</span><span class="mono ${v.spo2 + E.spo2 < 92 ? "crit" : ""}">${Math.round(clamp(v.spo2 + E.spo2, 60, 100))}% · ${(v.temp + E.temp).toFixed(1)} °C</span></div>` : ""}
+          <div><span>SpO₂ / temp</span><span class="mono ${v.spo2 + E.spo2 < 92 ? "crit" : ""}">${Math.round(clamp(v.spo2 + E.spo2, 60, 100))}% · ${toF(v.temp + E.temp).toFixed(1)} °F</span></div>` : ""}
         </div>
         ${c.alive ? `<div><span class="lbl">Subject telemetry (estimated)</span><div class="bars" style="margin-top:6px">
           ${roomBar("Will to resist", E.will, false)}${roomBar("Rapport", E.rapport, false)}${roomBar("Stress", E.stress, true)}${roomBar("Pain", E.pain, true)}${roomBar("Fear", E.fear, true)}${roomBar("Exhaustion", E.exhaust, true)}${roomBar("Clarity", E.clarity, false)}${roomBar("Suggestibility", E.sugg, true)}${roomBar("Consciousness", E.conscious, false)}</div></div>` : ""}
@@ -5235,7 +5254,7 @@ function drawUnitProfile(){
       <div class="dhead">${maskSvg(u)}
         <div style="min-width:0"><div class="mono" style="font:600 19px/1.1 var(--mono);color:var(--accent)">${esc(u.des)}</div>
           <h3 style="margin-top:6px">${p ? esc(hasAug(u,"memory") ? "Identity erased" : p.name) : "Unknown"}</h3>
-          <p class="dim" style="font-size:12.5px">${p ? `${p.sex === "M" ? "Male" : "Female"}, ${p.age} · ${p.h} cm · ${n1(p.w)} kg · blood ${esc(p.btype)}<br>` : ""}${esc(DIVS[u.div] || "")} · ${augLevel(u)[0]}</p>
+          <p class="dim" style="font-size:12.5px">${p ? `${p.sex === "M" ? "Male" : "Female"}, ${p.age} · ${ftIn(p.h)} · ${lbs(p.w)} · blood ${esc(p.btype)}<br>` : ""}${esc(DIVS[u.div] || "")} · ${augLevel(u)[0]}</p>
           ${u.alive ? `<p style="font-size:12.5px;margin-top:4px">Mood: <b class="${m[1]}">${m[0]}</b> · ${esc(unitState(u))}</p>` : ""}</div>
         ${u.alive && p ? `<div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 24px/1 var(--mono);color:${hcol(p.health)}">${Math.round(p.health)}</div></div>` : `<div class="critbox hscore">${esc(u.defected ? "Defected" : p ? p.cause : "Biosignal lost")}</div>`}
       </div>
@@ -5469,7 +5488,7 @@ function vCells(full){
   if(!full && hovering($("#view"))) return;
   const D = living().filter(c => c.det);
   $("#view").innerHTML = `
-    <div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and 1.5 L of water a day. Each day in a cell raises their fear and resentment.</p></div><span class="lbl">${D.length} of 10 occupied</span></div>
+    <div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and at least 51 fl oz of water a day. Each day in a cell raises their fear and resentment.</p></div><span class="lbl">${D.length} of 10 occupied</span></div>
     <div class="tbl-wrap" id="cells">${D.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Held</th><th>Health</th><th>Intelligence</th><th>Actions</th></tr></thead><tbody>${D.map(c => {
       const busy = G.units.some(u => u.alive && u.task && (u.task.cid === c.cid || (u.task.then && u.task.then.cid === c.cid)));
       return `<tr><td class="id">#${c.cid}</td><td>${esc(c.name)}<div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
@@ -5541,12 +5560,12 @@ function vManual(full){
     <h3>Time</h3><p>At 1× one game hour passes every 2 seconds and a day takes 48 seconds; 8× runs a day in 6 seconds. Space pauses. Auto-pause stops the clock whenever a severity 3 or 4 incident is reported and opens it in Command. Evaluations run at midnight.</p>
     <h3>Body model</h3><ul>
       <li>Energy need is the Mifflin–St Jeor basal rate, <code>10×kg + 6.25×cm − 5×age ± sex</code>, times an activity factor: 1.75 for factory and canal labour, down to 1.25 for the elderly and 1.2 in a cell.</li>
-      <li>Weight changes by <code>(intake − need) ÷ 7,700 kcal</code> per kg each day. Below BMI 18.5 metabolism slows by up to 15%, which is why starvation is slow and then sudden.</li>
-      <li>Mortality from starvation begins below BMI 15.5 and becomes likely below 13.5. Dehydration kills within days: ration cans hold 0.5 L each and labourers need about 2.8 L.</li>
+      <li>Weight changes by <code>(intake − need) ÷ 3,500 kcal</code> per pound each day. Below BMI 18.5 metabolism slows by up to 15%, which is why starvation is slow and then sudden.</li>
+      <li>Mortality from starvation begins below BMI 15.5 and becomes likely below 13.5. Dehydration kills within days: ration cans hold 17 fl oz each and labourers need about 95 fl oz (3 quarts).</li>
       <li>Micronutrient reserve falls on poor rations and recovers with the supplement. Below 30 citizens show deficiency, lose health and resist disease less.</li>
       <li>Illness spreads within each block in proportion to how many neighbours are sick and how weak each citizen is. Dysentery rises when water is restricted and sanitation workers are short. The CMU treats one patient per medical supply per day, up to 3 per CMU worker plus 4 per HELIX unit idle at the Nexus.</li></ul>
     <h3>Anatomy</h3><ul>
-      <li>Weight is split into fat and lean tissue. Starting body fat comes from the Deurenberg equation (BMI, age, sex). When energy runs short the share drawn from lean tissue is <code>10.4 ÷ (10.4 + fat kg)</code> (Forbes), so thin citizens lose muscle and organ mass faster. Fat holds 9,400 kcal per kg, lean tissue 1,800.</li>
+      <li>Weight is split into fat and lean tissue. Starting body fat comes from the Deurenberg equation (BMI, age, sex). When energy runs short the share drawn from lean tissue is <code>10.4 ÷ (10.4 + fat in kg)</code> (about 23 lb of fat halves it) (Forbes), so thin citizens lose muscle and organ mass faster. Fat holds about 4,260 kcal per pound, lean tissue about 820.</li>
       <li>Eleven organs and systems are tracked from 0 to 100: brain, heart, lungs, liver, kidneys, stomach and intestines, blood, immune system, muscle, bones and skin. Each drifts toward a target set by nutrition, water, micronutrients, illness, injuries, sleep, stress and age. Damage is quick and recovery is slow; severe dehydration and tuberculosis leave permanent kidney and lung damage.</li>
       <li>Organ failure kills: a heart, kidney, lung or brain below about 15% is often fatal within days. Overall health weights every organ and is pulled down hardest by the weakest vital organ.</li>
       <li>Six body regions take wounds from stunsticks, riots, headcrabs, interrogation and work accidents. Fractures heal at half speed; hunger and scurvy slow all healing.</li>
