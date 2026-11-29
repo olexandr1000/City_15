@@ -622,6 +622,7 @@ const DISAB = {
   amp_leg:{n:"Leg amputated above the knee", work:.28, mob:.95, pain:15, lvl:3, limb:"leg"},
   phantom:{n:"Phantom limb pain", work:.05, pain:16},
   fistula:{n:"Obstetric fistula (incontinence)", work:.2, pain:6},
+  hemiparesis:{n:"Weakness down one side after a stroke", work:.45, mob:.5, cog:.1, pain:4},
   blind_eye:{n:"Blind in one eye", work:.1, cog:.05, acc:1.5},
   paraplegia:{n:"Paralysed below the waist", work:.55, mob:1, pain:15},
   cognitive:{n:"Cognitive impairment after brain injury", work:.25, cog:.25},
@@ -838,7 +839,7 @@ function addDisab(c, k, part, cause){
   c.disab.push({k, part, t:G.t, cause});
   hist(c, `Permanent disability: ${DISAB[k].n.toLowerCase()} (${cause}).`);
   if(c.emo){ c.emo.despair = clamp(c.emo.despair + 15, 0, 100); c.emo.hope = clamp(c.emo.hope - 10, 0, 100); }
-  journal(c, ({limp:"The leg healed crooked. I walk like an old man now and the foreman has noticed.", grip:"I can't close my hand properly any more. I drop things.", amp_fingers:"I keep reaching for things with fingers I don't have.", amp_hand:"They took the hand. I don't know how I'll work.", amp_foot:"I learned to stand again today. The crutch is a pipe from Factory 3.", amp_toes:"They cut the black toes away. I walk carefully now.", amp_forearm:"The arm ends below the elbow now. I still try to scratch the hand.", amp_arm:"There's nothing below my shoulder but a bandage. I can't button my coat.", amp_lowerleg:"They took the leg below the knee. The stump throbs with my heartbeat.", amp_leg:"They took the whole leg. The bed is lopsided without it.", fistula:"I leak all the time now. I wash my clothes at night so the neighbours won't smell it.", phantom:"The limb that isn't there itches and burns. There's nothing to scratch.", blind_eye:"Half the world is dark on one side. I keep walking into door frames.", paraplegia:"I can't feel my legs. My neighbours carry me to the window so I can see the street.", cognitive:"I lose words in the middle of sentences. People finish them for me now.", pcs:"Headaches every day since the blow to the head. Light hurts.", contracture:"The burn scar pulls my arm tight. I can't straighten it.", nerve:"The arm burns like it's on fire, but there's nothing there.", chronicpain:"The pain never leaves. I've stopped telling anyone about it.", instab:"The joint gives way without warning.", lungscar:"I can't catch my breath on the stairs any more."})[k] || "Something in me won't heal.", true);
+  journal(c, ({limp:"The leg healed crooked. I walk like an old man now and the foreman has noticed.", grip:"I can't close my hand properly any more. I drop things.", amp_fingers:"I keep reaching for things with fingers I don't have.", amp_hand:"They took the hand. I don't know how I'll work.", amp_foot:"I learned to stand again today. The crutch is a pipe from Factory 3.", amp_toes:"They cut the black toes away. I walk carefully now.", amp_forearm:"The arm ends below the elbow now. I still try to scratch the hand.", amp_arm:"There's nothing below my shoulder but a bandage. I can't button my coat.", amp_lowerleg:"They took the leg below the knee. The stump throbs with my heartbeat.", amp_leg:"They took the whole leg. The bed is lopsided without it.", hemiparesis:"My right side is a stranger's. I eat with my left hand and the spoon shakes.", fistula:"I leak all the time now. I wash my clothes at night so the neighbours won't smell it.", phantom:"The limb that isn't there itches and burns. There's nothing to scratch.", blind_eye:"Half the world is dark on one side. I keep walking into door frames.", paraplegia:"I can't feel my legs. My neighbours carry me to the window so I can see the street.", cognitive:"I lose words in the middle of sentences. People finish them for me now.", pcs:"Headaches every day since the blow to the head. Light hurts.", contracture:"The burn scar pulls my arm tight. I can't straighten it.", nerve:"The arm burns like it's on fire, but there's nothing there.", chronicpain:"The pain never leaves. I've stopped telling anyone about it.", instab:"The joint gives way without warning.", lungscar:"I can't catch my breath on the stairs any more."})[k] || "Something in me won't heal.", true);
   if(c.cp){ const u = unitOf(c); if(u){ unitRec(u, `Permanent disability: ${DISAB[k].n.toLowerCase()}.`); if(["paraplegia","amp_hand","amp_foot","amp_forearm","amp_arm","amp_lowerleg","amp_leg","cognitive"].includes(k)){ unitRec(u, "Declared medically unfit for field duty by HELIX."); u.prevDuty = null; u.duty = "rest"; } } }
 }
 function addInjury(c, k, part, sev, cause, cat, siteOv){
@@ -1002,7 +1003,7 @@ function bleedHourly(){
     c.bloodVol = clamp((c.bloodVol ?? 100) - b*2.2, 0, 100);
     if(c.bloodVol < 70 && !c.shock){ c.shock = true; hist(c, "Haemorrhagic shock."); if(!c.det && !c.cp && !c.inc) addInc("collapse", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is in shock from blood loss: ${injName(worst)}.`}); }
     if(c.bloodVol >= 80) c.shock = false;
-    if(c.bloodVol < 45) kill(c, `Blood loss (${INJ[worst.k].n.toLowerCase()}, ${worst.site})`, !c.det && !c.cp);
+    if(c.bloodVol < 22) kill(c, `Blood loss (${INJ[worst.k].n.toLowerCase()}, ${worst.site})`, !c.det && !c.cp);
   }
 }
 function injuryNeeds(c){
@@ -1038,7 +1039,7 @@ function applyProc(c, n){
     const why = i.mangled ? `limb crushed beyond repair, ${i.site}` : i.gang ? `surgical amputation for gangrene, ${i.site}` : `surgical amputation, ${i.site}`;
     i.gang = false; i.inf = 0; i.bleed = 0; i.heal = 1; i.cut = true;
     if(lb){ const higher = loseLimb(c, i.part, lv, why); const s = addInjury(c, "stump", i.part, .3 + Math.min(3, lv)*.12, why, "surgery", `${side(i.part)} ${AMP_SITE[lb][Math.min(3, lv)]}`); s.tx.surg = true; s.tx.clean = true; s.bleed = 0; s.lvl = Math.min(3, lv); if(!higher && lv > 3) hist(c, "Gangrene had reached the hip or shoulder: the surgeons cut as high as they could."); } }
-  else if(n.proc === "transfuse"){ c.bloodVol = clamp((c.bloodVol ?? 100) + 25, 0, 100); }
+  else if(n.proc === "transfuse"){ c.bloodVol = clamp((c.bloodVol ?? 100) + 25, 0, 100); if(c.ph){ c.ph.hb = Math.min(16, c.ph.hb + 1.8); c.ph.trans = true; } }
   else if(n.proc === "tetanus"){ c.dx.tetanus.tx = day; }
   G.cmuLog = G.cmuLog || []; G.cmuLog.unshift({t:G.t, cid:c.cid, proc:n.proc, what:i ? injName(i) : n.proc === "transfuse" ? `blood volume ${Math.round(c.bloodVol)}%` : "tetanus"}); if(G.cmuLog.length > 80) G.cmuLog.length = 80;
   G.today.procs = (G.today.procs || 0) + 1;
@@ -1820,6 +1821,317 @@ function seedPregnancies(){
   }
 }
 const amenorrhea = c => c.sex === "F" && c.rp ? !c.rp.cycling : c.sex === "F" && c.age >= 15 && c.age <= 50 && (fatPct(c) < 17 || bmi(c) < 17.5 || (c.emo && c.emo.despair > 80));
+/* ---------------- physiology: circulation, respiration, metabolism (hourly) ---------------- */
+// Every living person runs a lumped cardiovascular, respiratory, thermal, metabolic and renal model each hour.
+// Volume and venous tone set preload; contractility and heart rate set cardiac output; vascular resistance sets
+// blood pressure; the baroreflex fights back. Ventilation sets CO2 and alveolar oxygen; the haemoglobin
+// dissociation curve gives saturation. Oxygen delivery against consumption drives lactate and acidosis.
+// Glucose, glycogen, insulin, ketones, potassium, sodium, kidney filtration and temperature all move with it.
+// Poor perfusion leaves lasting organ damage; arrhythmias and circulatory collapse end in cardiac arrest.
+const PERF_N = {brain:"Brain", heart:"Heart muscle", kidneys:"Kidneys", gut:"Gut", liver:"Liver", skin:"Skin and limbs"};
+function initPhys(c){
+  const O = c.org || {};
+  c.ph = {hr:72, sys:118, dia:78, map:91, sv:72, co:5.4, svr:16.5, rr:14, spo2:97, pao2:95, co2:40, temp:c.core ?? 36.9, glu:5.2, gly:65, gut:0, ins:0, ket:.2, lac:1, ph:7.4, hco3:24,
+    k:4.2, na:140, cr:80, gfr:100, uo:60, gcs:15, hb:(c.sex === "M" ? 15 : 13.5)*(.45 + .55*(O.blood ?? 90)/100), af:false, isch:0, S:.25, vol:1, do2:1000, vo2:250, er:.25,
+    perf:{brain:1, heart:1, kidneys:1, gut:1, liver:1, skin:1}, dmg:{brain:0, heart:0, kidneys:0, gut:0, liver:0}, tr:[], ev:[], fl:{}, fluid:0, lastAte:c.ate || 0, lastBV:(c.bloodVol ?? 100)/100, arrests:0};
+  for(let k = 0; k < 8; k++) physHourly(c, true);
+  return c.ph;
+}
+function phEv(c, x, k, major){ const P = c.ph; P.ev.push({t:G.t, x, k}); if(P.ev.length > 40) P.ev.shift(); if(major) hist(c, x + "."); }
+function phFlag(c, key, on, text, major){
+  const P = c.ph;                                   // log when a state begins; ignore flicker within 12 hours
+  if(on){ if(!P.fl[key] || G.t - P.fl[key] > 720) phEv(c, text, key, major); P.fl[key] = G.t; }
+}
+function physHourly(c, quiet){
+  const P = c.ph || initPhys(c), O = c.org, D = c.dx || {}, E = c.emo, R = c.rp, h = (G.t/60) % 24;
+  const asleep = !quiet && (h >= 23 || h < Math.max(4, (c.sleep || 7) - 1));
+  const work = !asleep && !c.det && !c.cp && upright(c) && h >= 8 && h < 18 && JOBS[c.job] && JOBS[c.job].act >= 1.4 ? JOBS[c.job].act - 1.2 : 0;
+  const ex = Math.max(work, c.cp && !asleep ? .3 : 0) * (c.mob === "bedbound" ? 0 : 1);
+  const outdoor = work > 0 && ["canal","ration","sanit"].includes(c.job), wet = outdoor && c.job === "canal";
+  const drunk = ((c.dep || {}).moonshine || 0) > .3 && (h >= 20 || h < 2);
+  const amb = (P.warmT || 0) > G.t ? 26 : outdoor && G.wx ? G.wx.out : indoorTemp(c);
+  const inIS = typeof IS !== "undefined" && IS && IS.cid === c.cid && !IS.ended;
+  const dep = Math.max(0, (inIS ? loadOf("dep") : 0) + (((c.dep || {}).morphium || 0) > .3 ? .25 : 0) + (drunk ? .35 : 0) - ((P.naloxT || 0) > G.t ? 1.5 : 0));
+  const stim = inIS ? loadOf("stim") : 0;
+  const inj = c.inj ? activeInj(c) : [];
+  const sepsis = D.sepsis ? D.sepsis.sev : 0;
+  const tbi = inj.find(i => i.k === "tbi" && i.sev > .55 && i.heal < .35 && !i.tx.surg);
+  const icp = tbi ? (tbi.sev - .5)*70*(1 - tbi.heal) : 0;
+  const spinal = inj.some(i => i.k === "spinal" && i.sev > .65 && i.heal < .3);
+  const ptx = inj.filter(i => i.k === "pneumothorax" && !i.tx.surg).reduce((s,i) => s + i.sev, 0);
+  const burnLoss = inj.filter(i => i.k === "burn" && i.sev > .5 && G.t - i.t < 2880 && !i.tx.burn).reduce((s,i) => s + i.sev*.07, 0);
+  const ga = R && R.preg ? gaW(R.preg) : 0, pe = R && R.preg ? R.preg.comp.pe || 0 : 0;
+  const b = bmi(c), bmrF = bmr(c)/1600, size = Math.sqrt(c.w/70);
+  // --- volume and red cells ---
+  const bv = (c.bloodVol ?? 100)/100;
+  if(bv > P.lastBV + .001 && !P.trans) P.hb *= P.lastBV/bv;           // plasma refill dilutes the red cells
+  P.trans = false; P.lastBV = bv;
+  const hbT = (c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100)*(ga > 20 ? .9 : 1);
+  P.hb = clamp(P.hb + clamp((hbT - P.hb)*.01, -.02, .006*O.kidneys/100), 2, 20);
+  P.fluid = Math.max(0, (P.fluid || 0)*.85);
+  const vaso = clamp(sepsis*.55 + (spinal ? .35 : 0) + dep*.12 + (drunk ? .08 : 0) + (nv(c,"b1") < 15 ? .25 : 0) + (ga > 14 && ga < 34 ? .1 : 0) - (amb < 12 && !drunk ? .05 : 0), 0, .8);
+  const V = clamp(bv - Math.min(.28, (c.hyd || 0)*.075) + P.fluid*.6 - sepsis*.14 - burnLoss + (ga > 20 ? .12 : 0) + (c.edema > 1 ? .05 : 0), .12, 1.4);
+  P.vol = V;
+  // --- autonomic drive ---
+  const fever = Math.max(0, P.temp - 37.3), cold = Math.max(0, 36.6 - P.temp);
+  const S = clamp(.2 + c.fear*.0025 + E.pain*.003 + ex*.35 + cold*.15 + stim*.35 + (D.anxiety ? .08 : 0) + (D.ptsd && !asleep ? .05 : 0) + (P.glu < 3.5 ? (3.5 - P.glu)*.25 : 0)
+    + (P.spo2 < 90 ? (90 - P.spo2)*.015 : 0) + (c.det ? .1 : 0) + sepsis*.2 - (asleep ? .13 : 0) - dep*.2, 0, 1.3);
+  P.S = S;
+  const fit = clamp((O.muscle - 60)/40, -.5, 1) + (c.cp ? .3 : 0);
+  const maxHR = (220 - c.age)*(.65 + .35*O.heart/100);
+  const refl = clamp(1 - Math.max(0, c.age - 60)*.012 - (c.chronic && (c.chronic.t1d || c.chronic.t2d) ? .15 : 0) - dep*.35 - (spinal ? .85 : 0) - Math.max(0, 34 - P.temp)*.12, .05, 1);
+  // --- the heart ---
+  const Ct = clamp(O.heart/100*(P.ph < 7.2 ? Math.max(.4, 1 - (7.2 - P.ph)*2) : 1)*(P.temp < 32 ? Math.max(.3, 1 - (32 - P.temp)*.12) : 1)*(1 - sepsis*.25)*(P.k > 6.5 || P.k < 2.8 ? .8 : 1)*(1 + S*.2)*((c.phos ?? 100) < 40 ? .75 : 1)*((P.miT || -1e9) > G.t - 4320 ? .8 : 1), .05, 1.5);
+  let hr = 66 - fit*8 + (isF(c) ? 3 : 0) + S*45 + fever*10 + Math.max(0, 11 - P.hb)*4 + (nv(c,"b1") < 18 ? 12 : 0) + (ga > 20 ? 12 : 0) - Math.max(0, 15.5 - b)*5 + (P.af ? ((P.rateT || 0) > G.t ? 8 : 22) : 0);
+  if(P.temp < 35) hr *= clamp((P.temp - 24)/12, .2, 1);
+  if(icp > 15) hr -= (icp - 15)*.8;                    // Cushing reflex
+  if(spinal) hr = Math.min(hr, 55);
+  if(P.k > 7) hr *= .7;
+  hr *= 1 - Math.min(.35, dep*.18);
+  const pre = V < 1 ? Math.pow(V, 2.3) : 1 + (V - 1)*.45;
+  const sv0 = 72*size*(1 + fit*.15)*pre*(.55 + .45*Ct)*(1 - vaso*.25);
+  const svAt = x => sv0*(x > 140 ? Math.max(.45, 1 - (x - 140)/140) : 1)*(P.af ? .85 : 1);
+  const svr0 = 13.2/size*(1 + Math.max(0, c.age - 40)*.006)*(P.hb < 12 ? 1 - (12 - P.hb)*.05 : 1)*(c.chronic && c.chronic.htn && !c.chronic.htn.remit ? (c.chronic.htn.missed ? 1.3 : 1.08) : 1)*(1 + pe*.6)*(1 - vaso)*(1 + S*.35 + (amb < 15 ? .08 : 0))*(1 + icp*.012)*(b < 15 ? .9 : 1);
+  const tgt = 88 + (c.chronic && c.chronic.htn ? 10 : 0);
+  const mapAt = d => { const x = Math.min(Math.max(maxHR, hr), hr + d*75*refl), s = svr0*(1 + d*.45*refl); return [x, x*svAt(x)/1000, s]; };
+  let d = 0, st = mapAt(0);
+  if(st[1]*st[2] < tgt - 5){ let lo = 0, hi = 1; for(let k = 0; k < 10; k++){ const m = (lo + hi)/2, s = mapAt(m); if(s[1]*s[2] < tgt - 5) lo = m; else hi = m; } d = hi; st = mapAt(d); }
+  if(!d && st[1]*st[2] > tgt + 8){ const f = clamp((st[1]*st[2] - tgt - 8)/70, 0, .3)*refl; st = [st[0]*(1 - f*.4), 0, st[2]*(1 - f)]; st[1] = st[0]*svAt(st[0])/1000; d = -f; }
+  P.baro = d; P.hr = Math.max(0, Math.min(st[0], maxHR + 10)); P.sv = svAt(P.hr); P.co = P.hr*P.sv/1000; P.svr = st[2]; P.map = clamp(P.co*P.svr, 8, 200);
+  const pp = 40*(P.sv/72)*(1 + Math.max(0, c.age - 40)*.012)*(1 + vaso*.3);
+  P.sys = P.map + pp*.66; P.dia = Math.max(10, P.map - pp*.34);
+  // --- organ perfusion ---
+  const cpp = P.map - icp;
+  P.perf = {brain:clamp(cpp >= 60 ? 1 : cpp/60, 0, 1.1), heart:clamp(P.dia/58, 0, 1.1), kidneys:clamp(P.map >= 70 ? 1 : (P.map - 40)/30, 0, 1)*(1 - Math.min(.5, S*.25)),
+    gut:clamp((P.map - 45)/40, 0, 1)*(1 - Math.min(.6, S*.4)), liver:clamp((P.map - 40)/35, 0, 1), skin:clamp(1 - S*.5 - cold*.15 + vaso*.5, .05, 1.2)};
+  // --- breathing ---
+  const L = clamp(O.lungs/100*(1 - ptx*.5)*(D.pneumonia ? 1 - D.pneumonia.sev*.4 : 1)*(Ct < .45 && V > .95 ? .75 : 1)*((P.bronchT || 0) > G.t ? .6 : 1)*(P.gcs < 8 ? .85 : 1)*(inj.some(i => i.k === "fracture" && i.site === "ribs" && i.heal < .5) ? .9 : 1), .05, 1);
+  P.shiver = P.temp < 36.2 && P.temp > 31 && (P.gly > 5 || P.glu > 4) ? clamp((36.6 - P.temp)*.8, 0, 1.6)*(c.age > 75 ? .6 : 1) : 0;
+  const demand = (1 + fever*.12 + ex*1.5 + P.shiver*.8 + sepsis*.3)*clamp(bmrF/Math.pow(c.w/70, .75), .8, 1.2);   // ventilation scales with body size
+  const acid = Math.max(0, 7.38 - P.ph);
+  let rr = (13 + acid*70 + (P.spo2 < 92 ? (92 - P.spo2)*.45 : 0) + E.pain*.03 + c.fear*.03 + fever*2.5 + ex*8 + (1 - L)*10)*(1 - Math.min(.8, dep*.45))*(icp > 20 ? .7 : 1)*(P.gcs <= 5 ? .7 : 1);
+  P.rr = clamp(rr, dep > 1.5 ? 2 : 4, 50);
+  P.co2 = clamp(40*demand*14/P.rr/(.55 + .45*L), 15, 130);
+  const pA = Math.max(5, 100 - (P.co2 - 40)*1.25 + ((P.o2T || 0) > G.t ? 150 : 0));
+  P.pao2 = Math.max(4, pA*(.25 + .75*L) - (1 - L)*10);
+  P.spo2 = clamp(100/(1 + Math.pow(27/P.pao2, 2.7)), 15, 100);
+  // --- oxygen economy ---
+  P.do2 = P.co*P.hb*1.34*P.spo2/100*10;
+  P.vo2 = 250*bmrF*(1 + fever*.1 + ex*1.6 + P.shiver*.9 + sepsis*.3 + stim*.2)*(asleep ? .9 : 1);
+  P.er = P.vo2/Math.max(40, P.do2);
+  P.lac = clamp(P.lac + (P.er > .55 ? (P.er - .55)*14 : 0) + sepsis*.25 - (P.lac - 1)*.3*(.3 + .7*Math.min(1, O.liver/100*P.perf.liver)), .4, 25);
+  // --- temperature ---
+  const pyro = sepsis*1.8 + (c.sick ? (c.dis === "tb" ? .6 : c.dis === "flu" ? 1.6*c.sev : 1.1*c.sev) : 0) + (inj.some(i => i.inf > .3) ? .9 : 0) + (D.pneumonia ? .8 : 0) + (R && R.dx.mastitis ? 1.2 : 0) + (R && R.dx.pid ? R.dx.pid.sev : 0) + (D.tetanus ? .6 : 0) + (stim > 1 ? (stim - 1)*1.5 : 0);
+  P.set = 36.9 + pyro + (h >= 14 && h < 20 ? .2 : h < 6 ? -.25 : 0);
+  const ins = 1 + fatPct(c)/10 + (outdoor ? .9 : .7)*(c.det ? .6 : 1);
+  const g = (wet ? 1.6 : 1)/ins*(drunk ? 1.3 : 1)*(c.mob === "bedbound" && !cared(c) ? 1.2 : 1);
+  const Hp = Math.max(.35, bmrF*(1 + P.shiver*1.5 + ex*1.2)*(P.gly <= 2 && P.glu < 3.5 ? .6 : 1)*(c.age > 70 ? .75 : 1));
+  const teq = P.set - Math.max(0, P.set - amb - 12)*g/Hp*.1 + ex*.3;
+  P.temp = clamp(P.temp + (teq - P.temp)*.3 + ((P.warmT || 0) > G.t ? .3 : 0), 18, 43);
+  c.core = P.temp;
+  // --- glucose, glycogen, insulin, ketones ---
+  const ateNow = c.ate || 0; let dAte = ateNow - (P.lastAte || 0); if(dAte < 0) dAte = ateNow; P.lastAte = ateNow;
+  P.gut += dAte*.5/4; const abs = Math.min(60, P.gut*.3); P.gut -= abs;     // the gut absorbs at most ~60 g of sugar an hour
+  const t1 = c.chronic && c.chronic.t1d, t2 = c.chronic && c.chronic.t2d && !c.chronic.t2d.remit;
+  if(t1 && !t1.missed && (h === 8 || h === 18) && !c.det) P.ins += 1;
+  P.ins *= .78;
+  const endo = t1 ? 0 : t2 ? (t2.missed > 2 ? .35 : .6) : 1;
+  const insAt = gl => endo*clamp((gl - 3.5)/2, 0, 1.6) + P.ins*1.6;
+  const insA = insAt(P.glu), noIns = !!t1 && P.ins < .1;
+  const brain = 5 - Math.min(2.6, P.ket*1.1);                         // the brain switches to ketones in a long fast
+  const body = (1.2 + ex*5 + P.shiver*2.5)*(c.w/70)*clamp(.25 + insA*.75, .25, 2.5)*clamp(P.glu/5, .2, 2);
+  const gng = (noIns ? 8 : 1 + (P.gly < 15 ? 1.8 : 0) + Math.max(0, 4.6 - P.glu)*2.5)*(O.liver/100)*(drunk ? .3 : 1)*(c.lean > 20 ? 1 : .5);
+  const urine = P.glu > 10 ? (P.glu - 10)*.8 : 0;
+  const need = brain + body + urine - abs - gng;
+  let rel = 0; if(need > 0 || noIns) rel = Math.min(P.gly, Math.max(0, need) + Math.max(0, 5 - P.glu)*1.3 + (noIns ? 2 : 0) + (S > .7 ? 1.5 : 0));
+  P.gly -= rel;
+  let g1 = P.glu + (abs + rel + gng - brain - body - urine)/2.7;
+  if(g1 > 5.8){ const ia = Math.min(1, insAt(g1)); const store = (g1 - 5.8)*2.7*.9*ia; P.gly = Math.min(100, P.gly + store); g1 -= store/2.7; }
+  P.glu = clamp(g1, .5, 60);
+  if(P.glu > 12) c.hyd += (P.glu - 12)*.0015;
+  P.ket = clamp(P.ket + (noIns ? .35 : 0) + (P.gly < 10 && abs < 2 ? .08*(1 - P.ket/3.5) : 0) - (abs > 5 && insA > .3 ? .4 : .03), .05, 12);
+  // --- kidneys, electrolytes, acid–base ---
+  P.gfr = 100*O.kidneys/100*P.perf.kidneys*(c.age > 60 ? 1 - (c.age - 60)*.008 : 1)*(1 - Math.min(.5, (c.hyd || 0)*.15));
+  P.uo = clamp(P.gfr*.6*(V < .85 ? V : 1) - ((c.hyd || 0) > 1 ? 10 : 0), 0, 150);
+  P.cr += (80*Math.sqrt(c.lean/(isF(c) ? 42 : 55))*100/Math.max(5, P.gfr) - P.cr)*.04;
+  const crushK = inj.filter(i => i.k === "crush" && i.sev > .5 && G.t - i.t < 4320 && !i.tx.surg).reduce((s,i) => s + i.sev*1.8, 0);
+  const kT = 4.2 - (c.sick && c.dis === "dys" ? 1.3*c.sev : 0) - (D.refeeding ? D.refeeding.sev : 0) - (R && R.nau > .3 ? .6 : 0) - (b < 15 ? .3 : 0) + (P.gfr < 30 ? (30 - P.gfr)*.07 : 0) + (7.4 - P.ph)*5 + crushK - (P.ins > .5 ? .4 : 0);
+  P.k = clamp(P.k + (kT - P.k)*.25, 1.5, 9.5);
+  const naT = 140 + Math.min(18, (c.hyd || 0)*6) - (c.sick && c.dis === "dys" ? 4*c.sev : 0) - (D.kwash ? 3 : 0) - (P.glu > 20 ? (P.glu - 20)*.3 : 0) - (c.lastAte < 400 && (c.lastDrank || 0) > 2.5 ? 4 : 0) - (P.gfr < 20 ? 4 : 0);
+  P.na = clamp(P.na + (naT - P.na)*.12, 105, 180);
+  const metab = -(P.lac - 1)*.032 - Math.max(0, P.ket - 1.5)*.035 - (P.gfr < 40 ? (40 - P.gfr)*.0025 : 0) - (c.sick && c.dis === "dys" ? .03*c.sev : 0);
+  P.ph = clamp(7.4 + metab - (P.co2 - 40)*.008, 6.5, 7.75); P.hco3 = clamp(24 + metab/.032*1.1, 2, 40);
+  // --- consciousness ---
+  P.gcs = Math.round(clamp(15 - (1 - Math.min(1, P.perf.brain))*14 - (P.spo2 < 85 ? (85 - P.spo2)*.3 : 0) - (P.glu < 3 ? (3 - P.glu)*4.5 : 0) - (P.glu > 30 ? 3 : 0) - (P.ph < 7.1 ? (7.1 - P.ph)*20 : 0)
+    - (P.na < 122 ? (122 - P.na)*.4 : P.na > 158 ? (P.na - 158)*.4 : 0) - (P.temp < 32 ? (32 - P.temp)*1.5 : P.temp > 41 ? (P.temp - 41)*4 : 0) - (P.co2 > 70 ? (P.co2 - 70)*.15 : 0)
+    - dep*4.5 - (tbi ? tbi.sev*10*(1 - tbi.heal) : 0) - Math.max(0, 40 - O.brain)*.25 - sepsis*3 - (O.liver < 25 ? 3 : 0) - ((P.postT || 0) > G.t ? 5 : 0) - (D.wernicke ? 3*D.wernicke.sev : 0), 3, 15));
+  // --- coronary supply and demand ---
+  const cadH = c.chronic && c.chronic.cad ? (c.chronic.cad.missed ? .15 : .3) : clamp(1 - Math.max(0, c.age - 50)*.012, .4, 1);
+  const dem = P.hr*P.sys/(72*118), sup = (1 + 3*cadH)*clamp(P.dia/65, .2, 1.2)*P.hb/14*P.spo2/97*(P.hr > 130 ? 1 - (P.hr - 130)/200 : 1)*(stim > 1 ? .8 : 1);
+  P.isch = Math.max(0, dem/Math.max(.05, sup) - 1);
+  // --- accumulated organ injury ---
+  const Dm = P.dmg, cer = Math.min(1, P.perf.brain)*P.spo2/95*Math.min(1, P.hb/8);
+  if(cer < .55) Dm.brain += (.55 - cer)*20; if(P.glu < 2) Dm.brain += 4; if(P.temp > 41) Dm.brain += 3;
+  if(P.isch > .3) Dm.heart += (P.isch - .3)*1.2;
+  if(P.perf.kidneys < .6) Dm.kidneys += (.6 - P.perf.kidneys)*3; Dm.kidneys += crushK*.4 + sepsis*.5;
+  if(P.perf.liver < .5) Dm.liver += (.5 - P.perf.liver)*4; if(P.perf.gut < .5) Dm.gut += (.5 - P.perf.gut)*3;
+  Dm.brain *= .9995; Dm.heart *= .9993; Dm.kidneys *= .997; Dm.liver *= .995; Dm.gut *= .993;
+  for(const k in Dm){ Dm[k] = clamp(Dm[k], 0, 100); if(c.org[k] !== undefined) c.org[k] = Math.min(c.org[k], 100 - Dm[k]); }
+  if(!quiet){ P.tr.push({t:G.t, hr:Math.round(P.hr), map:Math.round(P.map), spo2:Math.round(P.spo2), temp:Math.round(P.temp*10)/10, glu:Math.round(P.glu*10)/10, rr:Math.round(P.rr)}); if(P.tr.length > 48) P.tr.shift(); }
+  if(quiet || !c.alive) return P;
+  physEvents(c, {stim, sepsis, spinal, ptx, dep, Ct, V, icp, tbi});
+  return P;
+}
+function shockType(c, x){
+  const P = c.ph;
+  if(P.map >= 65 && P.lac < 4) return null;
+  if(x.ptx > .5) return "obstructive shock (collapsed lung)";
+  if(x.spinal) return "neurogenic shock";
+  if(x.sepsis > .3) return "septic shock";
+  if(x.Ct < .4) return "cardiogenic shock";
+  if((c.bloodVol ?? 100) < 85) return `haemorrhagic shock (class ${(c.bloodVol ?? 100) > 70 ? "II" : (c.bloodVol ?? 100) > 60 ? "III" : "IV"})`;
+  if(x.V < .85) return "hypovolaemic shock (dehydration)";
+  return "circulatory shock";
+}
+function physEvents(c, x){
+  const P = c.ph, D = c.dx || {}, E = c.emo;
+  const sh = shockType(c, x);
+  phFlag(c, "shock", !!sh, sh ? sh[0].toUpperCase() + sh.slice(1) : "", true);
+  phFlag(c, "hypox", P.spo2 < 88, `Hypoxia: SpO₂ ${Math.round(P.spo2)}%`);
+  phFlag(c, "resp", P.rr < 9 && x.dep > .4, `Respiratory depression: ${Math.round(P.rr)} breaths/min`, true);
+  phFlag(c, "hypo", P.glu < 3.3, `Hypoglycaemia: ${P.glu.toFixed(1)} mmol/L`, true);
+  phFlag(c, "hyper", P.glu > 16, `Hyperglycaemia: ${P.glu.toFixed(1)} mmol/L`);
+  phFlag(c, "ketoacid", P.ket > 3 && P.ph < 7.3, "Ketoacidosis", true);
+  phFlag(c, "hyperk", P.k > 6, `Hyperkalaemia: potassium ${P.k.toFixed(1)}`, true);
+  phFlag(c, "hypok", P.k < 3, `Hypokalaemia: potassium ${P.k.toFixed(1)}`);
+  phFlag(c, "na", P.na > 152 || P.na < 128, `${P.na > 152 ? "Hypernatraemia" : "Hyponatraemia"}: sodium ${Math.round(P.na)}`);
+  phFlag(c, "fever", P.temp > 38.3, `Fever ${P.temp.toFixed(1)} °C`);
+  phFlag(c, "hypoth", P.temp < 35, `Hypothermia ${P.temp.toFixed(1)} °C`, true);
+  phFlag(c, "aki", P.gfr < 35 && P.uo < 25, "Acute kidney injury: urine output falling", true);
+  phFlag(c, "lactic", P.lac > 4, `Lactic acidosis: lactate ${P.lac.toFixed(1)}`);
+  phFlag(c, "coma", P.gcs <= 8, `Unresponsive: GCS ${P.gcs}`, true);
+  phFlag(c, "isch", P.isch > .4, "Myocardial ischaemia: chest pain");
+  // atrial fibrillation comes and goes with age, sepsis, alcohol, stimulants and a strained heart
+  if(!P.af && chance(.00003*(c.age > 65 ? 5 : c.age > 50 ? 2 : .3)*(x.sepsis ? 6 : 1)*(c.chronic && c.chronic.htn ? 2 : 1)*(c.org.heart < 60 ? 3 : 1)*(x.stim > .5 ? 4 : 1)*(((c.dep || {}).moonshine || 0) > .3 ? 2 : 1))){ P.af = true; phEv(c, "Atrial fibrillation", "af", true); }
+  else if(P.af && !x.sepsis && c.age < 70 && chance(.01)){ P.af = false; phEv(c, "Back in sinus rhythm", "afoff"); }
+  if(P.af && chance(.00004*((P.rateT || 0) > G.t ? .7 : 1))) phStroke(c, "embolic stroke from atrial fibrillation");
+  if(P.sys > 190 && chance(.0002*(P.sys - 190)/10)) phStroke(c, "haemorrhagic stroke from very high blood pressure");
+  // heart attack from supply–demand mismatch
+  if(P.isch > .3 && !((P.miT || -1e9) > G.t - 4320) && chance(.02*(P.isch - .3)*(c.chronic && c.chronic.cad ? 3 : 1))){
+    P.miT = G.t; P.dmg.heart += rnd(15, 40); E.pain = clamp(E.pain + 40, 0, 100); phEv(c, "Myocardial infarction", "mi", true);
+    journal(c, "A weight on my chest like a crate from the press. My left arm went numb.", true);
+    if(chance(.15)){ if(phArrest(c, "ventricular fibrillation")) return; }
+    phCall(c, "crushing chest pain, sweating, grey in the face");
+  }
+  // seizures
+  if((P.na < 118 || P.na > 168 || P.glu < 1.8 || P.temp > 41.5 || P.spo2 < 65) && chance(.15)){ P.lac += 4; phEv(c, "Seizure", "seiz", true); if(chance(.3)) injure(c, rnd(5, 15), "fall", "Fell during a seizure", "accident"); }
+  // lethal rhythms
+  let vf = 0;
+  if(P.k > 6.5) vf += (P.k - 6.5)*.04; if(P.k < 2.9) vf += (2.9 - P.k)*.02;
+  if(P.temp < 30) vf += (30 - P.temp)*.03; if(x.stim > 1) vf += (x.stim - 1)*.02;
+  if(P.isch > .5) vf += (P.isch - .5)*.01; if(P.ph < 7.05) vf += (7.05 - P.ph)*.3;
+  if(c.org.heart < 25) vf += .004; if((c.phos ?? 100) < 35) vf += .006; if(D.refeeding) vf += .004*D.refeeding.sev;
+  if(chance(vf)){ if(phArrest(c, P.temp < 30 || P.k > 7 ? "ventricular fibrillation" : chance(.3) ? "ventricular tachycardia" : "ventricular fibrillation")) return; }
+  let pa = 0;
+  if(P.map < 45) pa += .35 + (45 - P.map)*.02; else if(P.map < 55) pa += .04 + (P.lac > 8 ? .1 : 0);
+  if(P.spo2 < 60) pa += (60 - P.spo2)*.02; if(P.ph < 6.9) pa += .3; if(P.glu < 1.2) pa += .15; if(P.temp < 25) pa += .4; if(P.hr < 30) pa += .2;
+  if(chance(pa)){ if(phArrest(c, P.spo2 < 60 ? "asystole after hypoxia" : "pulseless electrical activity")) return; }
+  // somebody notices
+  const bad = P.map < 60 || P.gcs <= 8 || P.spo2 < 85 || P.glu < 2.5 || P.temp < 33 || P.k > 7;
+  if(bad) phCall(c, phFindings(c));
+}
+function phFindings(c){
+  const P = c.ph, f = [];
+  if(P.gcs <= 8) f.push("unresponsive"); else if(P.gcs < 14) f.push("confused");
+  f.push(`pulse ${Math.round(P.hr)}`, `BP ${Math.round(P.sys)}/${Math.round(P.dia)}`);
+  if(P.spo2 < 92) f.push(`SpO₂ ${Math.round(P.spo2)}%`); if(P.glu < 3.5) f.push(`glucose ${P.glu.toFixed(1)}`); if(P.temp < 35 || P.temp > 39) f.push(`${P.temp.toFixed(1)} °C`);
+  return f.join(", ");
+}
+function phCall(c, what){
+  if(c.cp || c.det || c.inc || !G.inc || (c.prio || 0) > G.t) return;
+  const h = (G.t/60) % 24, night = h >= 23 || h < 6;
+  const seen = c.carer ? .7 : free().some(x => x !== c && x.block === c.block && upright(x) && (c.rel || []).some(r => r.cid === x.cid)) ? .55 : .3;
+  if(!chance(seen*(night ? .35 : 1))) return;
+  addInc("collapse", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name}: ${what}. ${primaryProcess(c) ? `Likely ${primaryProcess(c).toLowerCase()}.` : ""}`});
+}
+function phStroke(c, why){
+  const P = c.ph; P.dmg.brain += rnd(20, 45); addDisab(c, "hemiparesis", "torso", why); phEv(c, why[0].toUpperCase() + why.slice(1), "stroke", true);
+  journal(c, "My hand would not hold the cup. The words came out wrong and my wife started crying.", true);
+  phCall(c, "face drooping, one arm weak, speech slurred");
+}
+function primaryProcess(c){
+  const P = c.ph, D = c.dx || {}, inj = activeInj(c), bv = c.bloodVol ?? 100;
+  if(bv < 72){ const w = inj.filter(i => i.bleed > 0 || ["internal","pph","amputation","gsw","stab"].includes(i.k)).sort((a,b) => b.bleed - a.bleed || b.sev - a.sev)[0]; return w ? `Blood loss (${INJ[w.k].n.toLowerCase()}, ${w.site})` : "Blood loss"; }
+  if(D.sepsis && D.sepsis.sev > .3 && P.map < 65) return "Septic shock";
+  if(P.glu < 2.3) return c.chronic && c.chronic.t1d ? "Hypoglycaemia (insulin with no food)" : "Hypoglycaemia (starvation)";
+  if(P.ket > 3 && P.glu > 14) return "Diabetic ketoacidosis";
+  if(P.k > 6.5) return inj.some(i => i.k === "crush") ? "Hyperkalaemia (crush injury)" : P.gfr < 25 ? "Hyperkalaemia (kidney failure)" : "Hyperkalaemia";
+  if(P.k < 2.9) return D.refeeding ? "Refeeding syndrome (arrhythmia)" : "Hypokalaemia (diarrhoea)";
+  if(P.temp < 30) return "Hypothermia";
+  if(P.spo2 < 78){ const dep = ((c.dep || {}).morphium || 0) > .3 || (typeof IS !== "undefined" && IS && IS.cid === c.cid && loadOf("dep") > .8);
+    return dep ? "Respiratory depression (opioids and sedatives)" : inj.some(i => i.k === "pneumothorax" && !i.tx.surg) ? "Tension pneumothorax (collapsed lung)" : D.pneumonia || c.dis === "flu" ? "Respiratory failure (pneumonia)" : "Respiratory failure"; }
+  if((P.miT || -1e9) > G.t - 2880) return "Myocardial infarction";
+  if((c.hyd || 0) >= 1.5) return "Dehydration (hypovolaemic shock)";
+  if(typeof IS !== "undefined" && IS && IS.cid === c.cid && loadOf("stim") > 1) return "Stimulant overdose (cardiac arrhythmia)";
+  if(inj.some(i => i.k === "tbi" && i.sev > .6 && i.heal < .35)) return "Traumatic brain injury (brain herniation)";
+  if(bmi(c) < 14) return "Starvation (cardiac arrest)";
+  if(c.org.heart < 25) return "Heart failure";
+  if(P.na > 165 || P.na < 115) return P.na > 165 ? "Hypernatraemia (dehydration)" : "Hyponatraemia";
+  return null;
+}
+function phArrest(c, rhythm){
+  const P = c.ph; P.arrests++;
+  const h = (G.t/60) % 24, night = h >= 23 || h < 6;
+  const helix = G.units.some(u => u.alive && u.div === "HELIX");
+  const fac = (c.cp || c.det) ? (helix ? 2 : 1) : (c.prio || 0) > G.t ? 2 : 0;
+  const near = free().filter(x => x !== c && x.block === c.block && upright(x));
+  const witness = fac > 0 || (!night && near.length > 0) || (c.carer && !night && chance(.6));
+  const cpr = fac > 0 || (witness && near.some(x => (x.skills || []).some(s => s === "first aid" || s === "field dressing")));
+  const shock = /fibrillation|tachycardia/.test(rhythm);
+  let p = !witness ? .01 : fac === 2 ? (shock ? .4 : .15) : cpr ? (shock ? .07 : .03) : .015;
+  if(P.map < 40 && P.fluid < .2) p *= .5;
+  phEv(c, `Cardiac arrest (${rhythm})`, "arrest", true);
+  G.today.arrests = (G.today.arrests || 0) + 1;
+  if(fac === 2 && G.med >= 1) G.med -= 1;
+  if(chance(p)){
+    const mins = fac === 2 ? rnd(4, 15) : rnd(8, 25);
+    P.dmg.brain = clamp(P.dmg.brain + mins*3 + rnd(0, 15), 0, 95); P.postT = G.t + 48*60; P.k = Math.min(P.k, 6); P.ph = Math.max(P.ph, 7.1); P.fluid += .2;
+    G.today.rosc = (G.today.rosc || 0) + 1;
+    phEv(c, `Resuscitated after ${mins} minutes of ${cpr ? "CPR" : "no circulation"}`, "rosc", true);
+    journal(c, "They say my heart stopped. I remember nothing between the floor and the ceiling of the CMU.", true);
+    if(!c.cp && !c.det){ c.prio = G.t + 3*1440; }
+    return false;
+  }
+  kill(c, primaryProcess(c) || (shock ? "Sudden cardiac death (ventricular fibrillation)" : "Cardiac arrest"), !c.det && !c.cp && !witness);
+  return true;
+}
+function resus(c, lvl){
+  const P = c.ph; if(!P || !c.alive) return 0; const used = [];
+  const pay = m => { if(G.med >= m){ G.med -= m; return true; } return false; };
+  if((P.map < 65 || (c.bloodVol ?? 100) < 80 || (c.hyd || 0) > 1) && pay(.5)){ P.fluid = Math.min(.6, P.fluid + .25); c.hyd = Math.max(0, (c.hyd || 0) - .6); used.push("IV fluids"); }
+  if(P.spo2 < 92 && pay(.1)){ P.o2T = G.t + 12*60; used.push("oxygen"); }
+  if(P.glu < 3.5 && pay(.2)){ P.glu += 6; P.gut += 25; used.push("IV glucose"); }
+  if(P.temp < 35){ P.warmT = G.t + 12*60; used.push("active warming"); }
+  if(P.rr < 9 && (((c.dep || {}).morphium || 0) > .3 || (typeof IS !== "undefined" && IS && IS.cid === c.cid)) && pay(.5)){ P.naloxT = G.t + 6*60; used.push("opioid reversal"); }
+  if(c.chronic && c.chronic.t1d && P.glu > 15 && P.ket > 2 && pay(1)){ c.chronic.t1d.missed = 0; P.ins += 3; P.fluid += .2; used.push("insulin infusion"); }
+  if(P.k > 6.3 && pay(.5)){ P.k -= 1.4; P.ins += .8; P.gut += 15; used.push("calcium, insulin and glucose for potassium"); }
+  if(P.k < 3 && pay(.3)){ P.k += .8; used.push("potassium replacement"); }
+  if(lvl >= 2 && P.af && P.hr > 120 && pay(.3)){ P.rateT = G.t + 24*60; used.push("heart rate control"); }
+  if(used.length){ phEv(c, `Treated: ${used.join(", ")}`, "rx"); hist(c, `Resuscitation: ${used.join(", ")}.`); }
+  return used.length;
+}
+const unstable = c => { const P = c.ph; return P && (P.map < 65 || P.spo2 < 90 || P.glu < 3.5 || P.temp < 35 || P.k > 6.3 || P.k < 3 || (P.ket > 3 && P.glu > 15) || (P.rr < 9 && P.gcs < 13)); };
+function physAll(){
+  const helix = G.units.some(u => u.alive && u.div === "HELIX");
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.org || !c.parts) continue;
+    physHourly(c);
+    if(!c.alive) continue;
+    if(unstable(c) && ((c.prio || 0) > G.t || ((c.cp || c.det) && helix && chance(c.cp ? .9 : .5)))) resus(c, 2);
+  }
+}
+function cmuResus(){ for(const c of living()) if(unstable(c) && G.med > 2) resus(c, 1); }
+function phChain(c){ return c.ph ? c.ph.ev.filter(e => G.t - e.t < 72*60 && e.k !== "rx" && e.k !== "afoff").slice(-7).map(e => e.x) : []; }
 function updateNutrients(c){
   const P = G.policy, F = FORMS[c.cp ? "fortified" : (P.form || "standard")], R = c.ateR || 0, O = c.ateO || 0, supp = P.supp || !!c.cp || (P.maternal && c.rp && (c.rp.preg || c.rp.lact));
   const menstruating = c.sex === "F" && c.age >= 15 && c.age <= 50 && !amenorrhea(c);
@@ -1849,7 +2161,7 @@ function dailyHealth(c){
   const P = G.policy, b = bmi(c), ind = indoorTemp(c), E = c.emo;
   c.hyg = clamp((c.hyg ?? 60) + (c.det ? -6 : ({open:8, restricted:1, shut:-8})[P.water]) - (c.sick && c.dis === "dys" ? 10 : 0) - (E.despair > 70 ? 4 : 0) - 2, 5, 95);
   const cold = Math.max(0, 16 - ind)*(1 - Math.min(.6, fatPct(c)/40))*(c.age > 70 ? 1.4 : 1)*(b < 16 ? 1.5 : 1)*(c.hyd > 1 ? 1.2 : 1);
-  c.core = clamp(37 - cold*.18 - (nv(c,"b1") < 10 ? .3 : 0), 28, 37.2);
+  if(!c.ph) c.core = clamp(37 - cold*.18 - (nv(c,"b1") < 10 ? .3 : 0), 28, 37.2);
   setDx(c, "hypothermia", c.core < 35.5 ? clamp((35.5 - c.core)/4, .1, 1) : 0);
   c.edema = nv(c,"protein") < 30 && b >= 15.5 ? Math.round((30 - nv(c,"protein"))*.12*10)/10 : 0;
   if(nv(c,"protein") < 30){ c.lean = Math.max(15, c.lean - (30 - nv(c,"protein"))*.004); c.w = c.fat + c.lean; }
@@ -1886,9 +2198,9 @@ function chronicDay(c){
     if(st.due >= 1){ if(G.med >= .5){ G.med -= .5; st.due -= 1; st.missed = 0; } else { st.missed++; if(st.missed === 1) hist(c, `No ${C.med.toLowerCase()} available: CMU stock exhausted.`); } }
     const m = st.missed;
     if(k === "t1d"){
-      setDx(c, "dka", m >= 2 ? clamp((m - 1)/3, .2, 1) : 0);
+      setDx(c, "dka", c.ph ? (c.ph.ket > 3 && c.ph.glu > 13 ? clamp((c.ph.ket - 2)/6, .2, 1) : 0) : m >= 2 ? clamp((m - 1)/3, .2, 1) : 0);
       if(c.dx.dka){ c.hyd += .4*c.dx.dka.sev; c.org.kidneys = clamp(c.org.kidneys - 8*c.dx.dka.sev, 0, 100); c.org.brain = clamp(c.org.brain - 6*c.dx.dka.sev, 0, 100); if(c.dx.dka.sev > .5 && chance(.4)) healthEvent(c, "Collapsed with diabetic ketoacidosis after days without insulin."); }
-      if(!m && c.lastAte < 800 && chance(.2)){ c.org.brain = clamp(c.org.brain - 6, 0, 100); if(chance(.06)){ kill(c, "Hypoglycaemia (insulin with no food)", !c.det); return; } healthEvent(c, "Hypoglycaemia: took insulin with almost nothing to eat. Found confused and sweating."); }
+      if(!c.ph && !m && c.lastAte < 800 && chance(.2)){ c.org.brain = clamp(c.org.brain - 6, 0, 100); if(chance(.06)){ kill(c, "Hypoglycaemia (insulin with no food)", !c.det); return; } healthEvent(c, "Hypoglycaemia: took insulin with almost nothing to eat. Found confused and sweating."); }
     } else if(k === "asthma"){
       if(chance(.012*(1 + cold*.08)*(1 + stress/60)*(m ? 3 : 1)*(c.job === "factory" ? 1.3 : 1))){ c.org.lungs = clamp(c.org.lungs - 15, 0, 100); if(m && chance(.07)){ kill(c, "Fatal asthma attack (no inhaler)", !c.det); return; } healthEvent(c, `Asthma attack${m ? " with no inhaler" : ""}.`, !!m); }
     } else if(k === "epilepsy"){
@@ -1943,6 +2255,7 @@ function psychDx(c, E, T){
   else if(!c.support) E.despair = clamp(E.despair + 1, 0, 100);
 }
 function glucoseOf(c, j){
+  if(c.ph) return Math.round(c.ph.glu*18);
   let g = 88 - Math.max(0, 1 - c.lastAte/tdee(c))*25 - (bmi(c) < 16 ? 10 : 0) + j*6;
   const t1 = c.chronic && c.chronic.t1d, t2 = c.chronic && c.chronic.t2d;
   if(t1){ if(t1.missed >= 1) g = 220 + t1.missed*90; else if(c.lastAte < 800) g = 55 - (800 - c.lastAte)/40; }
@@ -1995,7 +2308,7 @@ function labs(c){
   const j = n => Math.sin(+c.cid*1.37 + n*2.91 + Math.floor(G.t/1440)*.7)*.5;
   const D = c.dx || {}, O = c.org, b = bmi(c), sick = c.sick ? c.dis : null, sev = c.sev || 0, female = c.sex === "F";
   const inf = Object.values(c.parts || {}).some(p => p.inf), need = tdee(c), v = vitalSigns(c);
-  return [
+  const rows = [
     ["Sodium", 140 + c.hyd*4 - (sick === "dys" ? 5*sev : 0) - (D.kwash ? 3 : 0) + j(1)*3, "mmol/L", 135, 145, 0],
     ["Potassium", 4.2 - (sick === "dys" ? 1.2*sev : 0) - (D.refeeding ? .9*D.refeeding.sev : 0) - (b < 16 ? .3 : 0) + (O.kidneys < 40 ? 1 : 0) + (D.dka ? .8 : 0) + j(2)*.4, "mmol/L", 3.5, 5.1, 1],
     ["Phosphate", .75 + (c.phos ?? 100)/100*.55 + j(3)*.1, "mmol/L", .8, 1.5, 2],
@@ -2015,7 +2328,8 @@ function labs(c){
     ["Thiamine", 40 + nv(c,"b1")*1.3 + j(16)*5, "nmol/L", 70, 180, 0],
     ["Vitamin D", nv(c,"vitd")*1.05 + j(17)*4, "nmol/L", 50, 125, 0],
     ["Core temperature", v.temp, "°C", 36.1, 37.5, 1]
-  ].map(([n,val,u,lo,hi,dp]) => { const x = Math.max(0, val); return {n, v:x, u, lo, hi, dp, flag:x < lo ? "L" : x > hi ? "H" : ""}; });
+  ]; if(c.ph) physLabs(c, rows);
+  return rows.map(([n,val,u,lo,hi,dp]) => { const x = Math.max(0, val); return {n, v:x, u, lo, hi, dp, flag:x < lo ? "L" : x > hi ? "H" : ""}; });
 }
 function calcHealth(c){
   if(!c.org) return 80;
@@ -2024,6 +2338,7 @@ function calcHealth(c){
   return clamp(s*.7 + vital*.3 - c.emo.pain*.12 - c.injury*.25 - (c.sick ? c.sev*15 : 0), 0, 100);
 }
 function vitalSigns(c){
+  if(c.ph && c.alive){ const P = c.ph; return {hr:Math.round(P.hr), sys:Math.round(P.sys), dia:Math.round(P.dia), temp:P.temp, rr:Math.round(P.rr), spo2:Math.round(P.spo2), hb:P.hb, glu:Math.round(P.glu*18)}; }
   const b = bmi(c), O = c.org, E = c.emo, j = Math.sin(+c.cid + Math.floor(G.t/360))*.5 + .5;
   const fever = c.sick ? (c.dis === "tb" ? .5 + c.sev*.8 : .8 + c.sev*2.2) : 0;
   const hr = 72 - Math.max(0, 17.5 - b)*6 + c.hyd*14 + fever*8 + c.fear*.15 + E.pain*.12 + (100 - O.blood)*.25 + (100 - O.heart)*.1 + j*6 + (nv(c,"b1") < 20 ? 15 : 0) - Math.max(0, 36 - (c.core ?? 37))*8 + (c.dx && c.dx.anxiety ? 8 : 0) + (c.dx && c.dx.sepsis ? 25*c.dx.sepsis.sev : 0) + Math.max(0, 95 - (c.bloodVol ?? 100))*1.6;
@@ -2410,6 +2725,7 @@ function kill(c, cause, home=false){
   if(!c.alive) return;
   if(c.rp && (c.rp.preg || (c.rp.pp && G.t - c.rp.pp.t < 42*1440)) && G.repro){ G.repro.mat = (G.repro.mat || 0) + 1; logLine("CMU", `Maternal death: #${c.cid} ${c.name} (${cause.toLowerCase()})${c.rp.preg ? `, ${Math.floor(gaW(c.rp.preg))} weeks pregnant` : ""}.`, "x"); }
   if(c.rp && c.rp.preg) endPreg(c, "maternal death");
+  if(c.ph){ c.chain = phChain(c); c.ph.tr.push({t:G.t, hr:0, map:0, spo2:0, temp:Math.round(c.ph.temp*10)/10, glu:0, rr:0}); }
   c.alive = false; c.cause = cause; c.died = G.t; c.det = false; c.sick = false;
   G.today.deaths++; G.today.causes[cause] = (G.today.causes[cause]||0) + 1;
   G.deaths.unshift({cid:c.cid, name:c.name, t:G.t, cause, block:c.block});
@@ -2479,11 +2795,11 @@ function resolveInc(i){
     case "labour": case "obstetric":
       if(tgt && tgt.alive && tgt.rp){ const p = tgt.rp.preg; tgt.prio = G.t + 3*1440;
         if(p){ if(!p.lab) startLabour(tgt, "brought in by Civil Protection"); p.lab.cmu = true; if(p.lab.stuck || i.type === "obstetric") p.lab.cs = p.lab.obst || p.lab.cs; if(p.eclT && G.med >= 1){ G.med -= 1; p.comp.pe = Math.min(p.comp.pe, .7); p.eclT = null; } }
-        firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); tgt.loyalty += 5;
+        firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); resus(tgt, 2); tgt.loyalty += 5;
         tgt.notes.push({t:G.t, x:i.type === "labour" ? "Taken to the CMU maternity ward by Civil Protection." : "Obstetric emergency: transported to the CMU."}); }
       msg = `#${i.cid} transported to the CMU ${i.type === "labour" ? "maternity ward" : "for emergency obstetric care"}.`; break;
     case "trauma": case "collapse":
-      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
+      if(tgt && tgt.alive){ tgt.prio = G.t + 3*1440; tgt.hyd = Math.max(0, tgt.hyd - 1); firstAid(tgt, alive.some(u => u.div === "HELIX" || ((u.skills || {}).medicine || 0) > 50) ? 2 : 1); emergencyCare(tgt); resus(tgt, 2); tgt.loyalty += 4; tgt.notes.push({t:G.t, x:"Collapsed at home. Transported to the CMU and given priority care."}); }
       msg = `#${i.cid} stabilised and transported to the CMU.`; break;
     case "body":
       msg = `Remains of #${i.cid} removed from Block ${i.block}.`; break;
@@ -2626,6 +2942,7 @@ function hourly(){
   unitHourly();
   bleedHourly();
   reproHourly();
+  physAll();
   generate(hr);
   for(const i of [...G.inc]){
     if(i.exp && G.t >= i.exp && !i.workEnd && !G.units.some(u => u.task && u.task.inc === i.id)) expireInc(i);
@@ -2741,7 +3058,7 @@ function daily(){
   L.forEach(c => { if(!c.det) c.drank += waterNeed(c) * tap * (c.mob === "bedbound" && !cared(c) ? .3 : 1); });
   // medical triage
   const cap = cmuCapacity(); const usedT = cmuTrauma(cap), usedPts = usedT + homeVisits(cap - usedT); let slots = Math.min(Math.floor(cap - usedPts), Math.floor(G.med));
-  issueAidsDaily();
+  issueAidsDaily(); cmuResus();
   const patients = L.filter(c => c.sick || c.injury > 30).sort((a,b) => ((b.prio||0) > G.t) - ((a.prio||0) > G.t) || STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || (b.sev + b.injury/100) - (a.sev + a.injury/100));
   patients.forEach(c => { c.treated = slots > 0; if(slots > 0){ slots--; G.med -= 1; } });
   // contagion per block (SIR-style)
@@ -3191,6 +3508,7 @@ function vCity(){
         </div></div>`; })()}
       ${traumaHtml(L)}
       ${reproCityHtml(L)}
+      ${physCityHtml(L)}
       <div class="panel"><div class="panel-h"><span class="lbl">Population mood</span><span class="mono dim">avg sleep ${n1(avg(F, c => c.sleep))} h</span></div><div class="panel-b"><div class="bars">${moodBars(F)}</div></div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
     </div>
@@ -3430,17 +3748,107 @@ function bodySvg(c){
     ${["head","torso","rarm","larm","rleg","lleg"].map(mark).join("")}${marks}
   </svg>`;
 }
+function rhythmName(c){
+  const P = c.ph; if(!P || !c.alive) return "—";
+  return (P.af ? "Atrial fibrillation" : P.hr > 100 ? "Sinus tachycardia" : P.hr < 60 ? "Sinus bradycardia" : "Sinus rhythm") + ((P.miT || -1e9) > G.t - 2880 ? ", ST elevation" : "") + (P.k > 6 ? ", peaked T waves" : "") + (P.temp < 32 ? ", J waves" : "");
+}
+function monitorSvg(c){
+  const P = c.ph, W = 560, secs = 6, px = W/secs;
+  const rnd1 = n => { const x = Math.sin(n*12.9898 + +c.cid*.013 + Math.floor(G.t/30)*.37)*43758.5453; return x - Math.floor(x); };
+  const st = (P.miT || -1e9) > G.t - 2880 ? -.35 : 0, tA = P.k > 6 ? .7 : .3, pw = !P.af;
+  const shape = [[0,0],[.04,pw?-.08:0],[.08,pw?-.11:0],[.12,pw?-.04:0],[.16,0],[.18,.12],[.2,-1],[.22,.32],[.24,st],[.3,st],[.36,-tA*.55+st*.5],[.42,-tA],[.48,-tA*.35],[.54,0]];
+  let ecg = "", pl = "", t = .1, n = 0;
+  const y0 = 46, a = 30, y1 = 108, a1 = 18;
+  ecg += `M0 ${y0}`; pl += `M0 ${y1}`;
+  while(t < secs){
+    const rr = 60/Math.max(15, P.hr)*(P.af ? .6 + rnd1(n)*.8 : 1), k = Math.min(1, rr/.62);
+    for(const [dx, dy] of shape){ const x = (t + dx*k)*px; if(x > W) break; ecg += ` L${x.toFixed(1)} ${(y0 + dy*a + (P.af ? (rnd1(n*7 + dx*100) - .5)*3 : 0)).toFixed(1)}`; }
+    const amp = a1*clamp(P.perf.skin*P.sv/72, .08, 1.2);
+    for(let q = 0; q <= 8; q++){ const f = q/8, x = (t + .2 + f*rr*.95)*px; if(x > W) break; const y = y1 - amp*(f < .25 ? Math.sin(f/.25*Math.PI/2) : f < .45 ? 1 - (f - .25)*1.3 + (f > .38 ? .12 : 0) : Math.max(0, .74 - (f - .45)*1.35)); pl += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+    t += rr; n++;
+  }
+  let cap = "M0 140", tb = 0; const br = 60/Math.max(2, P.rr), ch = clamp(P.co2/40, .2, 2.5)*10;
+  while(tb < secs){ const x0 = tb*px, x1 = (tb + br*.45)*px, x2 = (tb + br*.55)*px, x3 = (tb + br)*px; cap += ` L${Math.min(W, x0 + 4).toFixed(1)} ${140 - ch} L${Math.min(W, x1).toFixed(1)} ${140 - ch*1.08} L${Math.min(W, x2).toFixed(1)} 140 L${Math.min(W, x3).toFixed(1)} 140`; tb += br; }
+  return `<svg viewBox="0 0 ${W} 150" style="width:100%;background:#050a0c;border:1px solid var(--line2);border-radius:4px" role="img" aria-label="Bedside monitor: ECG, pulse oximetry and capnography">
+    <path d="${ecg}" style="fill:none;stroke:#39d98a;stroke-width:1.6"/><path d="${pl}" style="fill:none;stroke:#4fc3f7;stroke-width:1.5"/><path d="${cap}" style="fill:none;stroke:#e6c35c;stroke-width:1.3"/>
+    <text x="6" y="12" style="fill:#39d98a;font:10px var(--mono)">II · ${esc(rhythmName(c))}</text><text x="6" y="76" style="fill:#4fc3f7;font:10px var(--mono)">PLETH</text><text x="6" y="122" style="fill:#e6c35c;font:10px var(--mono)">CO₂</text></svg>`;
+}
+function monitorHtml(c){
+  const P = c.ph; if(!P || !c.alive) return "";
+  const n = (l, v, u, col, bad) => `<div style="display:grid;gap:0"><span class="lbl" style="color:${col}">${l}</span><b class="mono" style="font-size:22px;color:${bad ? "var(--crit)" : col}">${v}</b><small class="dim">${u}</small></div>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px"><div style="flex:1 1 320px;min-width:0">${monitorSvg(c)}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;flex:0 0 auto">${n("HR", Math.round(P.hr), P.af ? "irregular" : "bpm", "#39d98a", P.hr > 130 || P.hr < 45)}${n("SpO₂", Math.round(P.spo2), "%", "#4fc3f7", P.spo2 < 90)}
+    ${n("NIBP", `${Math.round(P.sys)}/${Math.round(P.dia)}`, `MAP ${Math.round(P.map)}`, "var(--fg)", P.map < 65 || P.sys > 180)}${n("EtCO₂", Math.round(Math.max(0, P.co2 - 4)), `RR ${Math.round(P.rr)}`, "#e6c35c", P.rr < 9 || P.rr > 28)}
+    ${n("TEMP", P.temp.toFixed(1), "°C", "var(--warn)", P.temp < 35 || P.temp > 38.5)}${n("GCS", P.gcs, P.gcs >= 14 ? "alert" : P.gcs > 8 ? "drowsy" : "coma", "var(--fg)", P.gcs <= 8)}</div></div>`;
+}
+function trendSvg(c){
+  const T = (c.ph || {}).tr || []; if(T.length < 3) return "";
+  const W = 520, H = 120, x = k => 30 + k/(T.length - 1)*(W - 40);
+  const line = (f, lo, hi, col) => `<polyline points="${T.map((p, k) => `${x(k).toFixed(1)},${(H - 12 - clamp((f(p) - lo)/(hi - lo), 0, 1)*(H - 24)).toFixed(1)}`).join(" ")}" style="fill:none;stroke:${col};stroke-width:1.6"/>`;
+  return `<svg viewBox="0 0 ${W} ${H + 14}" style="width:100%;max-width:560px" role="img" aria-label="Vital sign trends over the last two days">
+    <line x1="30" x2="${W - 10}" y1="${H - 12}" y2="${H - 12}" style="stroke:var(--line2)"/>
+    ${line(p => p.hr, 20, 200, "#39d98a")}${line(p => p.map, 20, 200, "var(--fg)")}${line(p => p.spo2, 50, 100, "#4fc3f7")}${line(p => p.temp, 30, 42, "var(--warn)")}${line(p => p.glu, 0, 20, "var(--mal)")}
+    <text x="30" y="${H + 10}" style="font:10px var(--mono)"><tspan style="fill:#39d98a">heart rate</tspan> <tspan style="fill:var(--fg)">mean pressure</tspan> <tspan style="fill:#4fc3f7">SpO₂</tspan> <tspan style="fill:var(--warn)">temperature</tspan> <tspan style="fill:var(--mal)">glucose</tspan> <tspan style="fill:var(--dim)">· last ${T.length} h</tspan></text></svg>`;
+}
+function physHtml(c){
+  const P = c.ph; if(!P) return "";
+  const row = (l, v, bad) => `<div><span>${l}</span><span class="mono ${bad ? "crit" : ""}">${v}</span></div>`;
+  const dm = Object.entries(P.dmg).filter(([k,v]) => v >= 1);
+  return `<div><span class="lbl">Circulation, breathing and metabolism</span><div class="grid2" style="gap:14px;margin-top:6px">
+    <div class="cond">
+      ${row("Circulating volume", `${Math.round(P.vol*100)}% · blood ${Math.round(c.bloodVol ?? 100)}%${c.hyd > .3 ? " · dehydrated" : ""}${P.fluid > .05 ? ` · IV fluid ${Math.round(P.fluid*100)}%` : ""}`, P.vol < .8)}
+      ${row("Cardiac output", `${P.co.toFixed(1)} L/min · stroke ${Math.round(P.sv)} mL · resistance ${Math.round(P.svr*80)} dyn·s/cm⁵`, P.co < 3)}
+      ${row("Pressure", `MAP ${Math.round(P.map)} mmHg · shock index ${(P.hr/Math.max(1, P.sys)).toFixed(2)} · baroreflex ${Math.round(P.baro*100)}%`, P.map < 65)}
+      ${row("Autonomic drive", `${Math.round(P.S*100)}% sympathetic`)}
+      ${row("Oxygen", `delivery ${Math.round(P.do2)} · use ${Math.round(P.vo2)} mL/min · extraction ${Math.round(P.er*100)}%`, P.er > .5)}
+      ${row("Gas exchange", `PaO₂ ${Math.round(P.pao2)} · PaCO₂ ${Math.round(P.co2)} mmHg · ${Math.round(P.rr)}/min`, P.pao2 < 60 || P.co2 > 55)}
+      ${row("Acid–base", `pH ${P.ph.toFixed(2)} · HCO₃ ${Math.round(P.hco3)} · lactate ${P.lac.toFixed(1)}`, P.ph < 7.3 || P.lac > 4)}
+      ${row("Fuel", `glucose ${P.glu.toFixed(1)} mmol/L · liver glycogen ${Math.round(P.gly)} g · ketones ${P.ket.toFixed(1)}${P.ins > .05 ? ` · insulin on board` : ""}`, P.glu < 3.5 || P.glu > 15)}
+      ${row("Electrolytes", `K ${P.k.toFixed(1)} · Na ${Math.round(P.na)} mmol/L`, P.k > 6 || P.k < 3 || P.na < 128 || P.na > 152)}
+      ${row("Kidneys", `GFR ${Math.round(P.gfr)} · urine ${Math.round(P.uo)} mL/h · creatinine ${Math.round(P.cr)}`, P.gfr < 35)}
+      ${row("Temperature", `core ${P.temp.toFixed(1)} °C · set point ${P.set.toFixed(1)}${P.shiver > .1 ? " · shivering" : ""}`, P.temp < 35 || P.temp > 39)}
+      ${row("Heart", `${rhythmName(c)}${P.isch > .05 ? ` · ischaemia ${Math.round(P.isch*100)}%` : ""}${P.arrests ? ` · ${P.arrests} arrest${P.arrests > 1 ? "s" : ""}` : ""}`, P.isch > .3 || P.af)}
+      ${row("Consciousness", `GCS ${P.gcs}`, P.gcs <= 8)}
+    </div>
+    <div style="display:grid;gap:10px;align-content:start">
+      <div><span class="lbl">Organ perfusion</span><div class="bars" style="margin-top:6px">${Object.entries(PERF_N).map(([k,n]) => bar(n, Math.min(100, P.perf[k]*100))).join("")}</div></div>
+      ${dm.length ? `<div><span class="lbl">Accumulated injury from poor perfusion</span><div class="cond" style="margin-top:6px">${dm.map(([k,v]) => `<div><span>${ORGANS[k].n}</span><span class="mono ${v > 20 ? "crit" : "warn"}">−${Math.round(v)}%</span></div>`).join("")}</div></div>` : ""}
+    </div></div>
+    ${trendSvg(c) ? `<div style="margin-top:10px">${trendSvg(c)}</div>` : ""}
+    ${P.ev.length ? `<div style="margin-top:8px"><span class="lbl">Physiological events</span><div class="cond" style="margin-top:6px">${P.ev.slice(-10).reverse().map(e => `<div><span class="mono">${fmtT(e.t)}</span><span class="${["arrest","mi","stroke","shock","coma"].includes(e.k) ? "crit" : ""}">${esc(e.x)}</span></div>`).join("")}</div></div>` : ""}
+  </div>`;
+}
+function physLabs(c, rows){
+  const P = c.ph, set = (n, v) => { const r = rows.find(x => x[0] === n); if(r) r[1] = v; };
+  set("Sodium", P.na); set("Potassium", P.k); set("Glucose", P.glu); set("Ketones", P.ket); set("Creatinine", P.cr); set("Haemoglobin", P.hb); set("Core temperature", P.temp);
+  rows.push(["Lactate", P.lac, "mmol/L", .5, 2.2, 1], ["pH (arterial)", P.ph, "", 7.35, 7.45, 2], ["Bicarbonate", P.hco3, "mmol/L", 22, 28, 0], ["PaCO₂", P.co2, "mmHg", 35, 45, 0], ["PaO₂", P.pao2, "mmHg", 80, 100, 0],
+    ["Troponin (heart muscle)", (P.miT || -1e9) > G.t - 10*1440 ? 1800 + P.dmg.heart*30 : 4 + P.dmg.heart*15 + P.isch*25, "ng/L", 0, 14, 0]);
+}
+function physCityHtml(L){
+  const A = L.filter(c => c.ph);
+  const cnt = f => A.filter(f).length;
+  return `<div class="panel"><div class="panel-h"><span class="lbl">Acute physiology</span><span class="mono dim">${G.today.arrests || 0} arrests today · ${G.today.rosc || 0} resuscitated</span></div><div class="panel-b"><div class="cond">
+    <div><span>In shock (MAP &lt; 65)</span><span class="mono ${cnt(c => c.ph.map < 65) ? "crit" : ""}">${cnt(c => c.ph.map < 65)}</span></div>
+    <div><span>Hypoxic (SpO₂ &lt; 90%)</span><span class="mono">${cnt(c => c.ph.spo2 < 90)}</span></div>
+    <div><span>Hypoglycaemic / ketoacidotic</span><span class="mono">${cnt(c => c.ph.glu < 3.5)} / ${cnt(c => c.ph.ket > 3 && c.ph.ph < 7.3)}</span></div>
+    <div><span>Feverish / hypothermic</span><span class="mono">${cnt(c => c.ph.temp > 38.3)} / ${cnt(c => c.ph.temp < 35)}</span></div>
+    <div><span>Kidney injury / potassium danger</span><span class="mono">${cnt(c => c.ph.gfr < 35)} / ${cnt(c => c.ph.k > 6 || c.ph.k < 3)}</span></div>
+    <div><span>Atrial fibrillation</span><span class="mono">${cnt(c => c.ph.af)}</span></div>
+    <div><span>Unresponsive (GCS ≤ 8)</span><span class="mono ${cnt(c => c.ph.gcs <= 8) ? "crit" : ""}">${cnt(c => c.ph.gcs <= 8)}</span></div>
+    <div><span>Average resting heart rate</span><span class="mono">${Math.round(A.reduce((s,c) => s + c.ph.hr, 0)/Math.max(1, A.length))} bpm</span></div>
+  </div></div></div>`;
+}
 function vitalsHtml(c){
   const v = vitalSigns(c);
   const item = (l, val, unit, bad) => `<div class="vs${bad ? " bad" : ""}"><span class="lbl">${l}</span><b>${val}</b><small>${unit}</small></div>`;
-  return `<div class="vsg">
+  return `${monitorHtml(c)}<div class="vsg">
     ${item("Heart rate", v.hr, "bpm · 60–100", v.hr < 50 || v.hr > 100)}
     ${item("Blood pressure", `${v.sys}/${v.dia}`, "mmHg", v.sys < 90 || v.sys > 140)}
     ${item("Temperature", v.temp.toFixed(1), "°C", v.temp < 35.5 || v.temp > 37.8)}
     ${item("Respiration", v.rr, "breaths/min", v.rr > 20 || v.rr < 10)}
     ${item("SpO₂", v.spo2, "%", v.spo2 < 94)}
     ${item("Haemoglobin", v.hb.toFixed(1), "g/dL", v.hb < (c.sex === "M" ? 13 : 12))}
-    ${item("Blood glucose", v.glu, "mg/dL", v.glu < 70 || v.glu > 180)}
+    ${c.ph ? item("Blood glucose", c.ph.glu.toFixed(1), "mmol/L", c.ph.glu < 3.9 || c.ph.glu > 10) : item("Blood glucose", v.glu, "mg/dL", v.glu < 70 || v.glu > 180)}
     ${item("Sleep", n1(c.sleep), "hours last night", c.sleep < 6)}
   </div>`;
 }
@@ -3708,6 +4116,7 @@ function dossierTab(c){
     const last = c.journal && c.journal[c.journal.length - 1];
     const feel = [["Hunger",E.hunger],["Thirst",E.thirst],["Pain",E.pain],["Fatigue",E.fatigue],["Fear",c.fear],["Anger",c.resent],["Grief",E.grief],["Despair",E.despair]].sort((x,y) => y[1] - x[1]).slice(0,4);
     return `
+      ${!c.alive && (c.chain || []).length ? `<div><span class="lbl">Chain of events before death</span><div class="cond" style="margin-top:6px">${c.chain.map((x, k) => `<div><span class="mono">${k + 1}</span><span>${esc(x)}</span></div>`).join("")}<div><span class="mono">†</span><span class="crit">${esc(c.cause)}</span></div></div></div>` : ""}
       <div><span class="lbl">Vital signs</span><div style="margin-top:6px">${vitalsHtml(c)}</div></div>
       ${c.nut ? `<div><span class="lbl">Diagnoses</span><div style="margin-top:6px">${dxChips(c)}</div></div>` : ""}
       <div><span class="lbl">Clinical findings</span><div style="margin-top:6px">${alertsHtml(c)}</div></div>
@@ -3742,6 +4151,7 @@ function dossierTab(c){
           <div><span>Blood volume</span><span class="mono ${(c.bloodVol ?? 100) < 70 ? "crit" : (c.bloodVol ?? 100) < 88 ? "warn" : ""}">${Math.round(c.bloodVol ?? 100)}%${(c.bloodVol ?? 100) < 70 ? " · haemorrhagic shock" : ""}</span></div>
         </div>
       </div>
+      ${physHtml(c)}
       <div><span class="lbl">Organs and systems</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(ORGANS).map(k => `<tr><td style="white-space:nowrap">${ORGANS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.org[k]}%;background:${ocol(c.org[k])}"></s></span></td><td class="num">${Math.round(c.org[k])}</td><td class="${c.org[k] < 35 ? "crit" : c.org[k] < 60 ? "warn" : "dim"}">${esc(organNote(k, c.org[k], c))}</td></tr>`).join("")}</tbody></table></div></div>
       <div><span class="lbl">Injuries and disabilities</span><div style="margin-top:6px">${injuriesHtml(c)}</div></div>
       <div><span class="lbl">Body regions</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.keys(PARTS).map(k => `<tr><td>${PARTS[k].n}</td><td style="width:90px"><span class="meter" style="display:block"><s style="width:${c.parts[k].hp}%;background:${ocol(c.parts[k].hp)}"></s></span></td><td class="num">${Math.round(c.parts[k].hp)}</td><td class="${c.parts[k].wound ? "warn" : "dim"}">${esc(c.parts[k].wound || "Intact")}</td></tr>`).join("")}</tbody></table></div></div>
@@ -5102,6 +5512,14 @@ function vManual(full){
       <li>Open wounds can become infected (more with dirt, poor immunity, scurvy, diabetes and no cleaning), progressing to cellulitis, abscess, sepsis and, in limbs, gangrene that needs amputation. Dirty punctures and bites can cause tetanus. Open fractures can infect the bone.</li>
       <li>Healing speed depends on nutrition, age, diabetes, infection and care. Unset fractures in labourers shift and heal crooked; deep burns contract; brain injuries can leave cognitive impairment or epilepsy; repeated concussions cause post-concussion syndrome. Disabilities are permanent: they cut work capacity and mobility, add chronic pain and despair, and make people unfit for Civil Protection.</li>
       <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
+    <h3>Physiology: circulation, breathing and metabolism</h3><ul>
+      <li>Every person runs a physiological model each hour. Blood volume, dehydration, IV fluid, capillary leak and pregnancy set how much blood fills the heart. Heart muscle health, acidosis, temperature, potassium, sepsis and recent heart attacks set how hard it pumps. Heart rate comes from fear, pain, exertion, fever, anaemia, cold, starvation, stimulants and sleep. Vascular resistance comes from age, blood pressure disease, cold, sympathetic tone, sepsis, alcohol and spinal injury. Together they give cardiac output and blood pressure, and the baroreflex speeds the heart and tightens the vessels to defend pressure. The reflex weakens with age, diabetes, sedatives, hypothermia and high spinal injury.</li>
+      <li>Breathing follows metabolic demand, acidosis, low oxygen, pain and fear, and is suppressed by opioids, sedatives, alcohol, raised brain pressure and coma. CO₂ and alveolar oxygen follow ventilation, and saturation follows the oxygen–haemoglobin curve. Lung disease, pneumonia, a collapsed lung, rib fractures and fluid on the lungs all lower it. Oxygen delivery is cardiac output × haemoglobin × saturation. When the tissues need more than about half of what arrives, lactate builds and the blood turns acid.</li>
+      <li>Blood loss follows the real shock classes. Young people compensate with a racing heart until about 40% is gone; the old and the sick collapse sooner. Red cells are diluted as plasma refills and regrow slowly on iron, protein and healthy kidneys. Transfusion, IV fluids, oxygen, glucose, warming, insulin, potassium treatment, opioid reversal and heart-rate control are given at the CMU, by units at an incident, and by HELIX for officers and detainees.</li>
+      <li>Body temperature balances heat production (metabolism, work, shivering, which needs glucose) against heat loss to the room or the street, through body fat and clothing, wet canal work and alcohol. Fever raises the set point. Glucose is fed by meals and liver glycogen, which lasts about a day, then by protein. Insulin stores it; type 1 diabetics depend on supplied insulin and slide into ketoacidosis without it, or into hypoglycaemia if they take it with no food. Potassium, sodium, kidney filtration, urine output, creatinine and pH move with diarrhoea, refeeding, crush injuries, dehydration and shock.</li>
+      <li>Consciousness (GCS) falls with poor brain perfusion, hypoxia, low or very high glucose, acidosis, sodium extremes, hypothermia, CO₂, drugs, brain injury and sepsis. Low pressure and low oxygen injure the brain, heart, kidneys, liver and gut, and that damage heals slowly. A strained heart becomes ischaemic and can infarct; atrial fibrillation causes strokes; very high pressure causes bleeds. High or low potassium, acidosis, cold, stimulants and ischaemia cause ventricular fibrillation. Circulatory collapse ends in cardiac arrest. Survival depends on whether anyone sees it, whether they know CPR, and whether a defibrillator is close. Survivors may carry brain damage.</li>
+      <li>The citizen file shows a live bedside monitor (ECG lead II, pulse oximetry, capnography), a two-day trend chart, the haemodynamic and metabolic numbers, organ perfusion, lab results drawn from the model, and, after death, the chain of events that led there.</li>
+    </ul>
     <h3>Reproduction and the suppression field</h3><ul>
       <li>The Combine suppression field silences the hypothalamic signal that drives the reproductive system. Under full suppression, women have no periods, men produce almost no testosterone or sperm, and bones thin slowly. It can be reduced or disabled at the CMU. Overwatch confidence falls every day it is off, and further with every birth.</li>
       <li>Every adult has a reproductive system that runs day by day. Women have menstrual cycles with follicular, ovulatory and luteal phases; oestradiol, progesterone, LH, FSH, prolactin, testosterone and egg reserve (AMH) follow them, and ovarian reserve falls with age into perimenopause and menopause. Men have testosterone, LH and FSH, and sperm concentration, motility and morphology. Sperm takes about ten weeks to form, so it recovers slowly.</li>
