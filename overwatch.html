@@ -5612,6 +5612,7 @@ function reproTab(c){
       ${p.lab ? `<div><span>Labour</span><span class="crit">${Math.round((G.t - p.lab.t)/60)} h${p.lab.stuck ? " · obstructed" : ""}${p.lab.breech ? " · breech" : ""}${p.lab.cmu ? " · at the CMU" : " · at home"}</span></div>` : ""}
     </div></div>`; })() : "";
   return `
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="dim" style="font-size:12.5px">Work this person up as a hidden-diagnosis reproductive case.</span><button class="btn sm" data-rcase="${esc(c.cid)}">Reproductive case</button></div>
     ${reproAnatomy(c)}
     <div class="cond">
       <div><span>Status</span><span class="${st[1]}">${esc(st[0])}</span></div>
@@ -5871,6 +5872,7 @@ function monLoop(now){
   requestAnimationFrame(monLoop);
 }
 requestAnimationFrame(monLoop);
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-rcase]"); if(!b) return; const c = byCid(b.dataset.rcase); if(!c) return; newCase(c, "repro"); location.hash = "#cases"; if(VIEW === "cases") vCases(true); });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-case]"); if(!b) return; const c = byCid(b.dataset.case); if(!c) return; newCase(c); location.hash = "#cases"; if(VIEW === "cases") vCases(true); });
 function drawDossier(){
   const box = $("#dossier"); if(!box) return;
@@ -7517,7 +7519,7 @@ const CDX = Object.fromEntries(CASE_DX.map(d => [d.k, d]));
 // the suppression field shuts down reproductive hormones in most people: expected background, scored lightly and never urgent
 const CASE_BG = new Set(["amen", "hypogon", "azoo"]);
 const isBg = t => CASE_BG.has(t.k);
-function caseTruth(c){ return CASE_DX.map(d => { let v = 0; try { v = d.p(c) || 0; } catch(e){ v = 0; } return {k:d.k, sev:clamp(v, 0, 1)}; }).filter(x => x.sev > 0); }
+function caseTruth(c, mode){ return CASE_DX.filter(d => mode !== "repro" || isRepro(d)).map(d => { let v = 0; try { v = d.p(c) || 0; } catch(e){ v = 0; } return {k:d.k, sev:clamp(v, 0, 1)}; }).filter(x => x.sev > 0); }
 // investigations: what they cost and what they show
 const CTESTS = [
   ["fbc", "Full blood count and iron studies", 4], ["renal", "Kidney function and electrolytes", 4], ["glu", "Glucose and ketones", 1], ["lft", "Liver function and albumin", 4], ["crp", "CRP (inflammation)", 2],
@@ -7564,7 +7566,7 @@ function testResult(c, cs, k){
     case "usPelvis": { if(c.age < 18) return `<p class="dim">Not performed.</p>`; const A = f ? femAnat(c) : maleAnat(c); return `${A.svg.replace('class="ranat"', 'class="ranat" style="max-width:360px"')}<div class="cond">${A.F.map(([a, b, cl]) => `<div><span>${esc(a)}</span><span class="${cl || ""}">${esc(b)}</span></div>`).join("")}</div>`; }
     case "hcg": { if(!f) return `<p class="dim">Not applicable.</p>`; const pos = !!R.preg; const ga = pos ? gaW(R.preg) : 0, v = pos ? Math.round(R.preg.ect ? 900 + r()*1500 : (ga < 10 ? Math.min(100000, 25*Math.exp(ga*.83)) : ga < 20 ? 100000 - (ga - 10)*8000 : 20000)*(.8 + r()*.4)) : 2; return `<div class="cond">${line("Urine hCG", pos ? "Positive" : "Negative", pos)}${line("Serum β-hCG", `${v} mIU/mL`, pos)}</div>`; }
     case "hormones": { const rows = f ? [["Oestradiol", R.E2, "pg/mL"], ["Progesterone", R.P4, "ng/mL"], ["LH", R.LH, "IU/L"], ["FSH", R.FSH, "IU/L"], ["Prolactin", R.PRL, "ng/mL"], ["Testosterone", R.T, "ng/dL"], ["AMH (ovarian reserve)", R.AMH, "ng/mL"]] : [["Testosterone (morning)", R.T, "ng/dL"], ["LH", R.LH, "IU/L"], ["FSH", R.FSH, "IU/L"], ["Prolactin", R.PRL ?? 9, "ng/mL"]];
-      return `<div class="cond">${rows.map(([a, v, u]) => line(a, `${v ?? "—"} ${u}`, false)).join("")}${line("Cycle day", f && R.cycling ? `${R.cd} of ~${R.len}` : "—", false)}</div>`; }
+      return `<div class="cond">${rows.map(([a, v, u]) => line(a, `${v ?? "—"} ${u}`, false)).join("")}${f ? line("Cycle day", R.cycling ? `${R.cd} of ~${R.len}` : "—", false) : ""}</div>`; }
     case "semen": return f ? `<p class="dim">Not applicable.</p>` : `<div class="cond">${line("Concentration", `${r1(R.sc || 0)} million/mL (normal 16 or more)`, (R.sc || 0) < 16)}${line("Motility", `${Math.round(R.mot || 0)}% (normal 42% or more)`, (R.mot || 0) < 42)}${line("Volume", `${(R.obstruct ? .6 : 2.5 + r()).toFixed(1)} mL`, R.obstruct)}</div>`;
     case "psa": { if(f) return `<p class="dim">Not applicable.</p>`; const v = .8 + (c.age > 50 ? (c.age - 50)*.05 : 0) + tsev(cs, "bph")*5 + tsev(cs, "prca")*120 + r()*.5; return `<div class="cond">${line("PSA", `${v.toFixed(1)} ng/mL`, v > 4)}</div>`; }
     case "sti": { const ch = has(cs, "chl") && sens(.95), go = has(cs, "gon") && sens(.95), sd = c.rp && c.rp.dx && c.rp.dx.syph ? c.rp.dx.syph.days ?? 0 : -1, sy = has(cs, "syph") && sens(sd < 30 ? .78 : .98);
@@ -7619,17 +7621,17 @@ function caseExam(c, cs){
     <div class="cond">${order.filter(s => out[s] || normal[s]).map(s => line(s, esc((out[s] || [normal[s]]).join("; ")), !!out[s] && s !== "General")).join("")}</div>
     <p class="dim" style="font-size:11.5px">Pelvic and genital findings are recorded in writing, as a chaperoned examination would be.</p>`;
 }
-function newCase(c){
+function newCase(c, mode){
   G.cases = G.cases || {seq:1, list:[]};
-  const cs = {id:G.cases.seq++, cid:c.cid, t:G.t, truth:caseTruth(c), tests:[], pick:[], disp:"", done:false};
+  const cs = {id:G.cases.seq++, cid:c.cid, t:G.t, mode:mode || "general", truth:caseTruth(c, mode), tests:[], pick:[], disp:"", done:false};
   G.cases.list.unshift(cs); if(G.cases.list.length > 40) G.cases.list.pop();
   G.cases.cur = cs.id; return cs;
 }
-function randomCase(){
-  const pool = G.citizens.filter(c => c.alive && !c.gone && c.parts && !c.conv && !c.stk && c.age >= 18).map(c => [c, caseTruth(c)]).filter(([, t]) => t.length);
+function randomCase(mode){
+  const pool = G.citizens.filter(c => c.alive && !c.gone && c.parts && !c.conv && !c.stk && c.age >= 18 && (mode !== "repro" || c.rp)).map(c => [c, caseTruth(c, mode)]).filter(([, t]) => t.length);
   if(!pool.length) return null;
   const pool2 = pool.filter(([, t]) => t.some(x => !isBg(x))), rich = pool2.filter(([, t]) => t.filter(x => !isBg(x)).length >= 2), src = rich.length && chance(.7) ? rich : pool2.length ? pool2 : pool;
-  return newCase(pick(src)[0]);
+  return newCase(pick(src)[0], mode);
 }
 function urgencyOf(c, cs){
   const P = c.ph || {}, emerg = (P.map && P.map < 65) || (P.spo2 && P.spo2 < 88) || (P.gcs && P.gcs <= 8) || ["internal","ptx","ectopic","abruption","pph","dka","shock"].some(k => has(cs, k)) || tsev(cs, "sepsis") > .5 || tsev(cs, "headinj") > .6;
@@ -7646,6 +7648,85 @@ function scoreCase(c, cs){
   const score = Math.round(clamp(dxS - fp.length*8 - wasted.length*2 + (dispOk ? 10 : dispNear ? 0 : -15), 0, 100));
   return {score, hits, miss, fp, wasted, cost, urg};
 }
+// ---- reproductive case mode: the same engine, focused on the reproductive organs ----
+CASE_DX.push(
+  {k:"twins", n:"Twin pregnancy", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.n > 1 && !c.rp.preg.ect ? .5 : 0, ex:c => [["Obstetric", `Uterus large for dates; two fetal hearts heard at different rates`]], t:["usPelvis"], conf:"Ultrasound: two fetuses; check chorionicity before 14 weeks", key:"Higher risk of anaemia, pre-eclampsia, preterm birth and growth restriction."},
+  {k:"obstructed", n:"Obstructed or prolonged labour", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.lab && (c.rp.preg.lab.stuck || c.rp.preg.lab.obst) ? .9 : 0, ex:() => [["Obstetric", "Strong contractions but the head is not descending; caput and moulding; maternal exhaustion"]], t:["ctg"], conf:"Partogram: no progress in dilation or descent", key:"Leads to uterine rupture and fistula if not relieved: caesarean."},
+  {k:"breech", n:"Breech presentation", sys:"Obstetrics", p:c => { const p = c.rp && c.rp.preg; return p && ((p.lab && p.lab.breech) || (gaW(p) >= 36 && seeded(parseInt(c.cid, 10)*31337 + 5)() < .04)) ? .5 : 0; }, ex:() => [["Obstetric", "Hard, round head felt at the top of the uterus; soft breech over the pelvis; fetal heart heard above the navel"]], t:["usPelvis"], conf:"Ultrasound", key:"Offer external cephalic version at 36–37 weeks."},
+  {k:"hg", n:"Hyperemesis gravidarum", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.hg ? .6 : 0, ex:() => [["General", "Dry mouth, sunken eyes and weight loss from persistent vomiting"]], t:["urine", "renal"], conf:"Ketones in the urine, low potassium, weight loss over 5%", key:"Give thiamine before glucose: Wernicke encephalopathy is a known complication."},
+  {k:"rhsens", n:"Rhesus sensitisation", sys:"Obstetrics", p:c => c.rp && c.rp.sens && c.rp.preg ? .6 : 0, ex:() => [["Obstetric", "Usually no signs; fetal anaemia may show as fluid around the fetus on ultrasound"]], t:["usPelvis"], conf:"Antibody screen: anti-D detected in an Rh-negative mother", key:"Anti-D given after earlier births would have prevented it."},
+  {k:"tear", n:"Perineal tear after birth", sys:"Obstetrics", p:c => injOf(c, i => i.k === "puerperal").length ? .5 : 0, ex:c => injOf(c, i => i.k === "puerperal").map(i => ["Pelvic", `Sutured perineal tear, ${Math.round(i.heal*100)}% healed${i.inf > .3 ? "; red, swollen and discharging (infected)" : ""}`]), t:[], conf:"Inspection; grade the tear by depth", key:"Third- and fourth-degree tears involve the anal sphincter."}
+);
+["twins","obstructed","breech","hg","rhsens","tear"].forEach(k => CDX[k] = CASE_DX.find(d => d.k === k));
+CTESTS.push(["progD21", "Day-21 progesterone (ovulation)", 4], ["hvs", "Vaginal swab: pH and microscopy", 3], ["smear", "Cervical smear and HPV typing", 6], ["ctg", "CTG (fetal heart trace)", 4]);
+["progD21","hvs","smear","ctg"].forEach(k => CTEST[k] = {k, n:CTESTS.find(t => t[0] === k)[1], cr:CTESTS.find(t => t[0] === k)[2]});
+CDX.cxca.t.push("smear"); CDX.chl.t.push("hvs"); CDX.gon.t.push("hvs"); CDX.pid.t.push("hvs"); CDX.meno.t.push("hvs"); CDX.irregular.t.push("progD21"); CDX.pcos.t.push("progD21"); CDX.infertile.t.push("progD21");
+["abruption","fetaldeath","preeclampsia","iugr"].forEach(k => CDX[k].t.push("ctg"));
+const RSYS = new Set(["Obstetrics", "Gynaecology", "Andrology & urology", "Sexually transmitted infection"]);
+const isRepro = d => RSYS.has(d.sys) || d.k === "ppd";
+const RTESTS = ["hcg", "usPelvis", "hormones", "progD21", "hvs", "smear", "sti", "semen", "psa", "ctg", "urine", "bp", "fbc", "glu", "renal", "crp", "cult", "psych"];
+function reproTestResult(c, cs, k){
+  const r = seeded(cs.id*977 + k.length*31 + k.charCodeAt(0)), R = c.rp || {}, f = isF(c), D = R.dx || {};
+  if(k === "progD21"){ if(!f) return `<p class="dim">Not applicable.</p>`; const ov = R.cycling && !R.anov && !R.preg && !D.pcos && !D.meno, v = R.preg ? 60 + r()*40 : ov ? 32 + r()*20 : 2 + r()*5;
+    return `<div class="cond">${line("Progesterone, day 21", `${v.toFixed(1)} nmol/L`, !ov && !R.preg)}${line("Interpretation", v > 30 ? "Ovulation confirmed" : "No ovulation this cycle", v <= 30)}</div>`; }
+  if(k === "hvs"){ if(!f) return `<p class="dim">Not applicable.</p>`; const out = [];
+    let ph = 4.2; if(D.meno) ph = 6.5; if(R.pp && (G.t - R.pp.t)/1440 < 42) ph = 7; if(D.gon || D.pid) ph = 5.2;
+    out.push(line("pH", ph.toFixed(1), ph > 4.5));
+    out.push(line("Microscopy", D.gon ? "Many pus cells; Gram-negative intracellular diplococci" : D.chl || D.pid ? "Many pus cells; no organisms seen (suggests chlamydia)" : D.meno ? "Parabasal cells, few lactobacilli (atrophy)" : R.pp && (G.t - R.pp.t)/1440 < 42 ? "Red cells and decidual debris (lochia)" : "Lactobacilli; no pus cells", D.gon || D.chl || D.pid || D.meno));
+    if(R.cycling && !R.preg && R.cd <= (R.bleed || 0)) out.push(line("Note", "Menstrual blood present", false));
+    return `<div class="cond">${out.join("")}</div>`; }
+  if(k === "smear"){ if(!f) return `<p class="dim">Not applicable.</p>`; if(R.uterus === false) return `<p class="dim">No cervix (hysterectomy).</p>`; const ca = D.cxca ? D.cxca.sev : 0;
+    return `<div class="cond">${line("Cytology", ca > .25 ? "Severe dysplasia (HSIL); features suspicious for invasive carcinoma" : ca ? "High-grade dysplasia (HSIL)" : D.chl || D.gon ? "Inflammatory changes; no dysplasia" : "Negative for dysplasia (NILM)", !!ca)}${line("High-risk HPV", ca ? `Detected (type ${r() < .7 ? 16 : 18})` : r() < .08 ? "Detected (other type)" : "Not detected", !!ca)}</div>${ca ? `<p class="dim" style="font-size:11.5px">Refer for colposcopy and biopsy.</p>` : ""}`; }
+  if(k === "ctg"){ const p = R.preg; if(!p || p.ect || gaW(p) < 26) return `<p class="dim">Only meaningful from about 26 weeks.</p>`;
+    if(!p.fetal) return `<div class="cond">${line("CTG", "No fetal heart detected", true)}</div>`;
+    const bad = p.abrupt ? "late decelerations with every contraction; reduced variability" : p.comp && p.comp.pe > .6 ? "reduced variability (under 5 bpm)" : p.iugr ? "reduced variability; no accelerations" : "";
+    const ctx = p.lab ? `contractions ${p.lab.stuck ? "5" : "4"} in 10 minutes` : "no contractions";
+    return `<div class="cond">${line("Baseline", `${p.fhr || 140} bpm`, (p.fhr || 140) > 160 || (p.fhr || 140) < 110)}${line("Variability and decelerations", bad || "variability 5–25 bpm; accelerations present; no decelerations", !!bad)}${line("Uterine activity", ctx, !!p.lab)}${line("Interpretation", bad ? "Pathological: act now" : "Normal", !!bad)}</div>`; }
+  return testResult(c, cs, k);
+}
+function reproHistory(c, cs){
+  const R = c.rp || {}, D = R.dx || {}, f = isF(c), p = R.preg, pr = partnerOf(c), r = seeded(parseInt(c.cid, 10)*101 + 7), L = [];
+  L.push(line("Patient", `${c.age}-year-old ${f ? "woman" : "man"}${c.cp ? ", Civil Protection officer" : ""}${c.det ? ", held in the cells" : ""}`));
+  const concern = [];
+  if(f){
+    if(p && !p.ect){ const ga = gaW(p); concern.push(`${Math.floor(ga)} weeks pregnant`); if(p.abrupt) concern.push("sudden constant abdominal pain and dark bleeding"); if(p.prev) concern.push("painless bright-red bleeding"); if(p.comp && p.comp.pe) concern.push("headache, flashing lights and swollen hands"); if(p.hg) concern.push("cannot keep anything down"); if(ga > 20) concern.push(!p.fetal || p.abrupt ? "the baby has stopped moving" : p.iugr ? "fewer kicks than before" : "baby moving normally"); if(p.lab) concern.push(`contractions for ${Math.round((G.t - p.lab.t)/60)} hours`); }
+    if(p && p.ect) concern.push("one-sided lower abdominal pain and light spotting after a missed period");
+    if(D.endo) concern.push("severe period pain and pain during sex"); if(D.fibroids) concern.push("heavy periods with clots and flooding"); if(D.pid) concern.push("lower abdominal pain and fever");
+    if(D.chl || D.gon) concern.push("a change in discharge" + (D.gon ? ", yellow-green" : "")); if(D.syph && (D.syph.days ?? 0) < 60) concern.push("a painless sore she noticed"); if(D.cxca) concern.push("bleeding after sex and between periods");
+    if(D.pcos) concern.push("rare periods and unwanted hair growth"); if(D.peri || D.meno) concern.push("hot flushes and night sweats"); if(D.meno) concern.push("vaginal dryness"); if(D.mastitis) concern.push("a hot, painful breast while feeding");
+    if(D.ppd) concern.push("low mood and guilt since the birth"); if(D.infertile) concern.push("no pregnancy despite trying for a long time");
+    if(!concern.length) concern.push(D.fieldAmen || D.hypoAmen ? "her periods stopped" : "routine check");
+    L.push(line("Presenting concern", esc(concern.join("; ").replace(/^\w/, x => x.toUpperCase()))));
+    const lens = (R.cyc || []).map(x => x.len), cl = lens.length ? `${Math.min(...lens)}–${Math.max(...lens)} days` : `about ${R.len || 28} days`;
+    L.push(line("Menstrual", esc(`First period at ${11 + Math.floor(r()*5)}. ${p ? `LMP about ${Math.round(p.d/7 + 2)} weeks ago` : D.meno ? `No periods since about age ${R.menoAge || 50}` : R.cycling ? `Cycles ${cl}, bleeding ${R.bleed || 5} days, ${D.fibroids ? "heavy with clots" : "moderate"} flow; LMP ${Math.max(0, (R.cd || 1) - 1)} days ago` : "No periods for some time"}${D.endo ? "; pain before and during periods, needing to lie down" : ""}${D.cxca ? "; bleeding after intercourse" : ""}.`)));
+    L.push(line("Obstetric", esc(`G${R.g ?? 0} P${R.p ?? 0}${R.loss ? `, ${R.loss} loss${R.loss > 1 ? "es" : ""}` : ""}${R.pp ? `; delivered ${Math.round((G.t - R.pp.t)/1440)} days ago${R.pp.cs ? " by caesarean" : " vaginally"}${R.lact ? ", breastfeeding" : ""}` : ""}; blood group Rh ${R.rh === "neg" ? "negative" : "positive"}${R.sens ? " (antibodies noted before)" : ""}.`)));
+  } else {
+    if(D.orchitis) concern.push("a painful, swollen testicle with fever"); if(D.varicocele) concern.push("a dragging heaviness in the left scrotum"); if(D.bph || D.prca) concern.push("a weak stream, getting up at night, never feeling empty");
+    if(D.prca && D.prca.sev > .75) concern.push("back and hip pain, weight loss"); if(D.chl || D.gon) concern.push("stinging on passing urine" + (D.gon ? " and a thick discharge" : "")); if(D.syph && (D.syph.days ?? 0) < 60) concern.push("a painless sore on the penis");
+    if(D.ed) concern.push("difficulty getting or keeping an erection"); if(D.hypogon || D.fieldHypo) concern.push("tired, low sex drive, losing muscle"); if(D.infertile || (R.try && (R.sc || 0) < 15)) concern.push("no pregnancy with his partner despite trying");
+    if(!concern.length) concern.push("routine check");
+    L.push(line("Presenting concern", esc(concern.join("; ").replace(/^\w/, x => x.toUpperCase()))));
+    const ipss = Math.round(clamp((D.bph ? D.bph.sev*28 : 0) + (D.prca ? D.prca.sev*12 : 0) + (c.age > 55 ? 3 : 0) + r()*3, 0, 35));
+    L.push(line("Urinary and sexual", esc(`Urinary symptom score (IPSS) ${ipss}/35 (${ipss > 19 ? "severe" : ipss > 7 ? "moderate" : "mild"}); ${D.ed ? "erections unreliable" : "erections normal"}; libido ${R.lib > 60 ? "normal" : R.lib > 30 ? "reduced" : "very low"}.`), ipss > 19));
+  }
+  L.push(line("Sexual", esc(pr ? `One regular partner (#${pr.cid})${pr.rp && pr.rp.dx && (pr.rp.dx.chl || pr.rp.dx.gon || pr.rp.dx.syph) ? "; the partner has had symptoms too" : ""}` : "No current partner") + (R.method ? `; contraception: ${R.method}` : "; no contraception")));
+  L.push(line("Background", esc(`${(c.emo || {}).despair > 60 ? "Low mood; " : ""}${c.det ? "In custody; " : ""}Hormonal drive ${Math.round((R.H ?? 1)*100)}% (stress, hunger and the suppression field all lower it)`)));
+  return `<div class="cond">${L.join("")}</div>`;
+}
+function reproExam(c, cs){
+  const v = Object.assign({}, vitalSigns(c)), f = isF(c), R = c.rp || {}, out = {}, peS = tsev(cs, "preeclampsia");
+  v.sys += Math.round(peS ? 20 + peS*25 : 0); v.dia += Math.round(peS ? 12 + peS*14 : 0);
+  const add = (s, t) => (out[s] = out[s] || []).push(t);
+  for(const t of cs.truth){ const d = CDX[t.k]; try { (d.ex(c, t.sev) || []).forEach(([s, x]) => add(s, x)); } catch(e){} }
+  const p = R.preg;
+  const normal = f ? {Breast:R.lact ? "Lactating; no lumps or redness" : "Symmetrical; no lumps, skin changes or discharge", Abdomen:p && gaW(p) > 12 ? "Soft between contractions" : "Soft, non-tender; no masses", Obstetric:p && !p.ect && gaW(p) > 12 ? `Fundal height ${Math.round(gaW(p))} cm, appropriate for dates` : null,
+    Pelvic:R.uterus === false ? "Speculum: vaginal vault healed. Bimanual: no masses" : "Speculum: healthy cervix, normal discharge. Bimanual: normal-sized, mobile, non-tender uterus; no adnexal masses or tenderness"}
+    : {Abdomen:"Soft, non-tender; bladder not palpable", Genital:"Both testes present, normal size and consistency; no masses; epididymes normal. Rectal exam: smooth, normal-sized prostate"};
+  const order = ["General", "Skin", "Breast", "Abdomen", "Obstetric", "Pelvic", "Genital", "Musculoskeletal", "Mental state"];
+  return `<div class="vsg" style="margin-bottom:8px">${[["HR", v.hr, "bpm"], ["BP", `${v.sys}/${v.dia}`, "mmHg"], ["Temp", toF(v.temp).toFixed(1), "°F"], ["RR", v.rr, "/min"], ["SpO₂", v.spo2, "%"]].map(([a, b2, u]) => `<div class="vs"><span class="lbl">${a}</span><b>${b2}</b><small>${u}</small></div>`).join("")}</div>
+    <div class="cond">${order.filter(s => out[s] || normal[s]).map(s => line(s, esc((out[s] || [normal[s]]).join("; ")), !!out[s] && s !== "General")).join("")}</div>
+    <p class="dim" style="font-size:11.5px">Intimate examination recorded in writing, as a chaperoned examination would be.</p>`;
+}
 let CASEQ = "";
 function vCases(full){
   if(!full && $("#casev")) return;
@@ -7656,16 +7737,17 @@ function vCases(full){
   let body;
   if(!cs || !c){
     body = `<div class="panel"><div class="panel-b"><p>Each case is a real person in the city, drawn from the live simulation, with every diagnosis hidden. Take the history and examination, order investigations (they cost credits and some are imperfect), commit to a diagnosis list and a disposition, then see what was really going on and why.</p>
-      <div class="row" style="margin-top:8px"><button class="btn pri" id="cs-new">New random case</button></div></div></div>`;
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="cs-new">New general case</button><button class="btn" id="cs-newr">New reproductive case</button></div></div></div>`;
   } else {
-    const R = cs.done ? scoreCase(c, cs) : null;
-    const tests = CTESTS.map(([k, n, cr]) => { const done = cs.tests.includes(k); return `<div class="ctest${done ? " done" : ""}"><button class="btn sm${done ? "" : ""}" data-ct="${k}" ${done ? "disabled" : ""}>${esc(n)} <span class="dim">· ${cr} cr</span></button>${done ? `<div class="ctres">${testResult(c, cs, k)}</div>` : ""}</div>`; }).join("");
-    const sysG = [...new Set(CASE_DX.map(d => d.sys))];
-    const dxl = sysG.map(sy => `<div class="cdxg"><span class="lbl">${esc(sy)}</span>${CASE_DX.filter(d => d.sys === sy).map(d => `<label class="chk cdxi" data-n="${esc(d.n.toLowerCase())}"><input type="checkbox" data-cdx="${d.k}" ${cs.pick.includes(d.k) ? "checked" : ""} ${cs.done ? "disabled" : ""}> <span>${esc(d.n)}</span></label>`).join("")}</div>`).join("");
+    const R = cs.done ? scoreCase(c, cs) : null, RM = cs.mode === "repro";
+    const sexOk = k => isF(c) ? !["semen","psa"].includes(k) : !["hcg","progD21","hvs","smear","ctg"].includes(k);
+    const tests = CTESTS.filter(([k]) => (!RM || RTESTS.includes(k)) && sexOk(k)).sort((a, b) => RM ? RTESTS.indexOf(a[0]) - RTESTS.indexOf(b[0]) : 0).map(([k, n, cr]) => { const done = cs.tests.includes(k); return `<div class="ctest${done ? " done" : ""}"><button class="btn sm${done ? "" : ""}" data-ct="${k}" ${done ? "disabled" : ""}>${esc(n)} <span class="dim">· ${cr} cr</span></button>${done ? `<div class="ctres">${RM ? reproTestResult(c, cs, k) : testResult(c, cs, k)}</div>` : ""}</div>`; }).join("");
+    const DL = CASE_DX.filter(d => !RM || isRepro(d)), sysG = [...new Set(DL.map(d => d.sys))];
+    const dxl = sysG.map(sy => `<div class="cdxg"><span class="lbl">${esc(sy)}</span>${DL.filter(d => d.sys === sy).map(d => `<label class="chk cdxi" data-n="${esc(d.n.toLowerCase())}"><input type="checkbox" data-cdx="${d.k}" ${cs.pick.includes(d.k) ? "checked" : ""} ${cs.done ? "disabled" : ""}> <span>${esc(d.n)}</span></label>`).join("")}</div>`).join("");
     body = `<div class="grid2 casegrid">
       <div style="display:grid;gap:12px;align-content:start">
-        <div class="panel"><div class="panel-h"><span class="lbl">Case ${cs.id} · presentation</span><span class="mono dim">${fmtT(cs.t)}</span></div><div class="panel-b">${caseHistory(c, cs)}</div></div>
-        <div class="panel"><div class="panel-h"><span class="lbl">Examination</span></div><div class="panel-b">${caseExam(c, cs)}</div></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">${RM ? "Reproductive case" : "Case"} ${cs.id} · ${RM ? "reproductive history" : "presentation"}</span><span class="mono dim">${fmtT(cs.t)}</span></div><div class="panel-b">${RM ? reproHistory(c, cs) : caseHistory(c, cs)}</div></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">${RM ? "Focused examination" : "Examination"}</span></div><div class="panel-b">${RM ? reproExam(c, cs) : caseExam(c, cs)}</div></div>
         ${R ? `<div class="panel"><div class="panel-h"><span class="lbl">Result</span><b class="mono ${R.score >= 75 ? "ok" : R.score >= 50 ? "warn" : "crit"}">${R.score} / 100</b></div><div class="panel-b">
           <p>Disposition: you chose <b>${esc(cs.disp || "none")}</b>; the right call was <b>${esc(R.urg)}</b>. Investigations cost ${R.cost} credits${R.wasted.length ? `; ${R.wasted.length} did not bear on any diagnosis` : ""}.</p>
           <div class="cond">${cs.truth.slice().sort((a, b) => b.sev - a.sev).map(t => { const d = CDX[t.k], hit = R.hits.includes(t); return `<div><span class="${hit ? "ok" : "crit"}">${hit ? "✓" : "✗"} ${esc(d.n)} <span class="dim">(${isBg(t) ? "background: the suppression field" : sevW(t.sev)})</span></span><span>${esc((d.ex(c, t.sev) || []).map(x => x[1]).join("; "))}<br><span class="dim">Confirm: ${esc(d.conf)}${d.t.length ? ` · tests: ${d.t.map(k => CTEST[k].n).join(", ")}` : ""}${d.key ? ` · ${esc(d.key)}` : ""}</span></span></div>`; }).join("") || `<div><span>No condition</span><span>This patient was well.</span></div>`}
@@ -7682,13 +7764,14 @@ function vCases(full){
       </div></div>`;
   }
   $("#view").innerHTML = `<div id="casev"><div class="vhead"><div><h2>Case trainer</h2><p>Hidden-diagnosis clinical cases from the live city. Findings come from each person's real physiology, nutrition, injuries, infections, pregnancies, mental state and implants.</p></div><span class="lbl">${past.length} solved${avg !== null ? ` · average ${avg}` : ""}</span></div>${body}</div>`;
-  const nb = $("#cs-new"); if(nb) nb.onclick = () => { if(!randomCase()){ say("No suitable patients: nobody in the city has an active condition."); return; } CASEQ = ""; vCases(true); };
+  const nr = $("#cs-newr"); if(nr) nr.onclick = () => { if(!randomCase("repro")){ say("No suitable patients: nobody has a reproductive condition."); return; } CASEQ = ""; vCases(true); };
+  const nb = $("#cs-new"); if(nb) nb.onclick = () => { if(!randomCase(cs && cs.mode === "repro" ? "repro" : undefined)){ say("No suitable patients: nobody in the city has an active condition."); return; } CASEQ = ""; vCases(true); };
   const fb = $("#cs-file"); if(fb) fb.onclick = () => { CSEL = cs.cid; location.hash = "#citizens"; };
   $$("[data-ct]").forEach(b => b.onclick = () => { const k = b.dataset.ct; if(G.credits < CTEST[k].cr){ say("Not enough credits for that investigation."); return; } G.credits -= CTEST[k].cr; cs.tests.push(k); vCases(true); });
   $$("[data-cdx]").forEach(x => x.onchange = () => { const k = x.dataset.cdx; cs.pick = x.checked ? [...new Set([...cs.pick, k])] : cs.pick.filter(y => y !== k); });
   const q = $("#cdq"); if(q){ const ap = () => { const v = q.value.toLowerCase(); $$(".cdxi").forEach(l => l.style.display = !v || l.dataset.n.includes(v) ? "" : "none"); }; q.oninput = () => { CASEQ = q.value; ap(); }; ap(); }
   const ds = $("#cdisp"); if(ds) ds.onchange = () => { cs.disp = ds.value; };
-  const sb = $("#cs-sub"); if(sb) sb.onclick = () => { if(!cs.disp){ say("Choose a disposition before submitting."); return; } const tn = caseTruth(c); if(tn.length) cs.truth = tn; cs.done = true; cs.score = scoreCase(c, cs).score; vCases(true); };
+  const sb = $("#cs-sub"); if(sb) sb.onclick = () => { if(!cs.disp){ say("Choose a disposition before submitting."); return; } const tn = caseTruth(c, cs.mode); if(tn.length) cs.truth = tn; cs.done = true; cs.score = scoreCase(c, cs).score; vCases(true); };
 }
 
 /* ---------------- CELLS ---------------- */
