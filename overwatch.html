@@ -4713,10 +4713,22 @@ function bodyFigureSvg(c, exam){
   if(M.bump > 0){ const bw = W*.75 + M.bump*.2*u, by = yw + .15*u;
     s += `<ellipse cx="${X}" cy="${F1(by)}" rx="${F1(bw)}" ry="${F1(.45*u + M.bump*.55*u)}" style="fill:${clothed ? `url(#${id}c)` : `url(#${id}s)`}"/><ellipse cx="${F1(X - bw*.3)}" cy="${F1(by - .2*u)}" rx="${F1(bw*.35)}" ry="${F1(.3*u)}" style="fill:#fff;opacity:.12" filter="url(#${id}b)"/>${!clothed ? `<path d="M${X} ${F1(by - .3*u)} V${F1(by + .5*u)}" style="stroke:${dk};stroke-width:.7;opacity:.35"/>` : ""}`; }
   // underwear or clothes over the torso
-  if(!clothed && cl.k !== "none"){ const uw = "#c9c4b8";
+  if(!clothed && cl.k !== "none" && c.age < 18){ const uw = "#c9c4b8";
     s += `<path d="M${F1(X - W*1.0)} ${F1(yw + .4*u)} Q${X} ${F1(yw + .55*u)} ${F1(X + W*1.0)} ${F1(yw + .4*u)} L${F1(X + Hp*1.02)} ${F1(yh)} L${F1(X + Hp*.98)} ${F1(yk + .25*u)} L${F1(X + .12*u)} ${F1(yk + .02*u)} L${F1(X - .12*u)} ${F1(yk + .02*u)} L${F1(X - Hp*.98)} ${F1(yk + .25*u)} L${F1(X - Hp*1.02)} ${F1(yh)}Z" style="fill:${uw};stroke:${mixC(uw, "#000000", .3)};stroke-width:.6"/>`;
     if(f) s += `<path d="M${F1(X - Cw*.92)} ${F1(yc - .25*u)} Q${X} ${F1(yc - .05*u)} ${F1(X + Cw*.92)} ${F1(yc - .25*u)} L${F1(X + Cw*.9)} ${F1(yc + .35*u)} Q${X} ${F1(yc + .45*u)} ${F1(X - Cw*.9)} ${F1(yc + .35*u)}Z" style="fill:${uw};stroke:${mixC(uw, "#000000", .3)};stroke-width:.6"/>`; }
-  if(cl.k === "none") s += `<path d="M${F1(X - Hp*.9)} ${F1(yh - .1*u)} L${F1(X + Hp*.9)} ${F1(yh - .1*u)} L${F1(X + .35*u)} ${F1(yk + .5*u)} L${F1(X - .35*u)} ${F1(yk + .5*u)}Z" style="fill:#5b6268;stroke:#2c3135"/>`;
+  if(exam && c.age >= 18){   // plain anatomy, drawn like a medical-textbook figure
+    const Lk = lookOf(c), hairless = done("dermal");
+    const hc = mixC(mixC(HAIRC[Lk.hair], "#b8b6b1", clamp((c.age - Lk.greyAt)/30, 0, 1)), "#000000", .1);
+    if(f) for(const sd of [-1, 1]){ const bx = X + sd*Cw*.44, by = yc + .1*u, br = (.25 + M.heavy*.1 - M.starve*.08)*u;
+      s += `<ellipse cx="${F1(bx)}" cy="${F1(by + br*.95)}" rx="${F1(br*.95)}" ry="${F1(br*.28)}" style="fill:${dk};opacity:.35" filter="url(#${id}b)"/>`
+        + `<path d="M${F1(bx - br*.95)} ${F1(by + br*.15)} Q${F1(bx - br*.2)} ${F1(by + br*1.3)} ${F1(bx + br*.95)} ${F1(by + br*.2)}" style="fill:none;stroke:${dk};stroke-width:1;opacity:.5"/>`
+        + `<circle cx="${F1(bx + sd*br*.12)}" cy="${F1(by + br*.5)}" r="${F1(.065*u)}" style="fill:${mixC(skin, "#7a4a3a", .35)}"/><circle cx="${F1(bx + sd*br*.12)}" cy="${F1(by + br*.5)}" r="${F1(.022*u)}" style="fill:${mixC(skin, "#5a3226", .5)}"/>`; }
+    if(!hairless){
+      s += `<path d="M${F1(X - .34*u)} ${F1(yh - .08*u)} Q${X} ${F1(yh - .16*u)} ${F1(X + .34*u)} ${F1(yh - .08*u)} Q${F1(X + .18*u)} ${F1(yk - .1*u)} ${X} ${F1(yk + .06*u)} Q${F1(X - .18*u)} ${F1(yk - .1*u)} ${F1(X - .34*u)} ${F1(yh - .08*u)}Z" style="fill:${hc};opacity:.6" filter="url(#${id}b)"/>`;
+      if(!f) s += `<path d="M${X} ${F1(yw + .2*u)} V${F1(yh - .1*u)}" style="stroke:${hc};stroke-width:1.4;opacity:.3" filter="url(#${id}b)"/>`;
+    }
+  }
+  if(cl.k === "none" && !exam) s += `<path d="M${F1(X - Hp*.9)} ${F1(yh - .1*u)} L${F1(X + Hp*.9)} ${F1(yh - .1*u)} L${F1(X + .35*u)} ${F1(yk + .5*u)} L${F1(X - .35*u)} ${F1(yk + .5*u)}Z" style="fill:#5b6268;stroke:#2c3135"/>`;
   if(clothed){
     const len = cl.k === "coat" ? yn - .2*u : cl.k === "gown" ? yn - .5*u : yk + .05*u, wm = 1.05;
     let d = torsoD(wm);
