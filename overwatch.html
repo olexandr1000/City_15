@@ -511,6 +511,7 @@ function tdee(c){
   if(c.cp){ const u = unitOf(c); if(u && u.afx) e *= 1 + clamp(u.afx.kcal || 0, -.3, .6); }
   if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }
   if(c.rp && G && G.infants) e += reproKcal(c);   // cold thermogenesis
+  if(c._kidK) e += c._kidK;                          // food given to their children
   return e;
 }
 const waterNeed = c => 2.2 + (!c.det && JOBS[c.job].act >= 1.6 ? .6 : 0) + (c.rp ? (c.rp.preg ? .3 : 0) + (c.rp.lact ? .7*clamp(c.rp.lact.supply || 0, 0, 1) : 0) : 0);
@@ -2012,9 +2013,193 @@ function reproWorkF(c){
   return (R.dx.endo && R.phase === "menstrual" ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.ppd ? .8 : 1);
 }
 // ---- infants ----
+/* ---------------- children: growth to adulthood ----------------
+   Medians from the WHO growth standards (0-5 years) and reference (5-18 years). Each child follows a channel set by the parents'
+   heights; hunger, infection, rickets and anaemia slow growth; catch-up is strong before two and weak after, when the deficit becomes
+   permanent stunting. Puberty needs the GnRH pulse the suppression field silences: under full suppression it does not start. */
+const GT = {
+  M:{w:[[0,3.3],[.083,4.5],[.167,5.6],[.25,6.4],[.333,7],[.5,7.9],[.75,8.9],[1,9.6],[1.5,10.9],[2,12.2],[3,14.3],[4,16.3],[5,18.3],[6,20.5],[7,22.9],[8,25.4],[9,28.1],[10,31.2],[11,35],[12,39.9],[13,45.3],[14,50.8],[15,56],[16,60.8],[17,64.4],[18,67]],
+     h:[[0,49.9],[.083,54.7],[.167,58.4],[.25,61.4],[.333,63.9],[.5,67.6],[.75,72],[1,75.7],[1.5,82.3],[2,87.8],[3,96.1],[4,103.3],[5,110],[6,116],[7,121.7],[8,127.3],[9,132.6],[10,137.8],[11,143.1],[12,149.1],[13,156],[14,163.2],[15,169],[16,172.9],[17,175.2],[18,176.1]],
+     hc:[[0,34.5],[.083,37.3],[.167,39.1],[.25,40.5],[.5,43.3],[.75,45],[1,46.1],[1.5,47.4],[2,48.3],[3,49.5],[5,50.7],[10,52.5],[18,56]]},
+  F:{w:[[0,3.2],[.083,4.2],[.167,5.1],[.25,5.8],[.333,6.4],[.5,7.3],[.75,8.2],[1,8.9],[1.5,10.2],[2,11.5],[3,13.9],[4,16.1],[5,18.2],[6,20.2],[7,22.4],[8,25],[9,28.2],[10,31.9],[11,36],[12,41.5],[13,45.8],[14,49.4],[15,51.9],[16,53.5],[17,54.4],[18,56.7]],
+     h:[[0,49.1],[.083,53.7],[.167,57.1],[.25,59.8],[.333,62.1],[.5,65.7],[.75,70.1],[1,74],[1.5,80.7],[2,86.4],[3,95.1],[4,102.7],[5,109.4],[6,115.1],[7,120.8],[8,126.6],[9,132.5],[10,138.6],[11,144.8],[12,151.2],[13,156.4],[14,159.8],[15,161.7],[16,162.5],[17,162.9],[18,163.1]],
+     hc:[[0,33.9],[.083,36.5],[.167,38.3],[.25,39.5],[.5,42.2],[.75,43.8],[1,44.9],[1.5,46.2],[2,47.2],[3,48.5],[5,49.8],[10,51.5],[18,55]]}};
+const gTab = (T, a) => { if(a <= T[0][0]) return T[0][1]; for(let i = 1; i < T.length; i++) if(a <= T[i][0]){ const [a0, v0] = T[i - 1], [a1, v1] = T[i]; return v0 + (v1 - v0)*(a - a0)/(a1 - a0); } return T[T.length - 1][1]; };
+const gMed = (sx, k, a) => gTab(GT[sx][k], a);
+const hSD = (sx, a) => gMed(sx, "h", a)*(a < 10 ? .037 : .042), wSD = (sx, a) => gMed(sx, "w", a)*(a < 2 ? .12 : a < 10 ? .14 : .17);
+const ageForH = (sx, h) => { const T = GT[sx].h; if(h <= T[0][1]) return 0; for(let i = 1; i < T.length; i++) if(h <= T[i][1]){ const [a0, v0] = T[i - 1], [a1, v1] = T[i]; return a0 + (a1 - a0)*(h - v0)/(v1 - v0); } return 18; };
+const childAgeY = n => ((n.alive ? G.t : n.died) - n.born)/1440/365.25;
+const childCorr = n => { const a = childAgeY(n); return (n.ga || 40) < 37 && a < 2 ? Math.max(0, a - (40 - n.ga)*7/365.25) : a; };
+function childWHZ(n){ if(!n.len) return 0; const ah = ageForH(n.sex, n.len), wm = gMed(n.sex, "w", ah); return (n.w/1000 - wm)/(wm*(ah < 2 ? .1 : .13)); }
+const childHAZ = n => n.len ? (n.len - gMed(n.sex, "h", childCorr(n)))/hSD(n.sex, childCorr(n)) : 0;
+const childWAZ = n => (n.w/1000 - gMed(n.sex, "w", childCorr(n)))/wSD(n.sex, childCorr(n));
+const childKcal = n => { const a = childAgeY(n), kg = n.w/1000; return a < 3 ? 85*kg : a < 10 ? 950 + (a - 3)*110 : n.sex === "M" ? 1750 + (a - 10)*120 : 1650 + (a - 10)*60; };
+const fmtAgeD = d => d < 60 ? `${Math.max(0, Math.floor(d))} d` : d < 730 ? `${Math.floor(d/30.44)} mo` : `${Math.floor(d/365.25)} y ${Math.floor((d % 365.25)/30.44)} mo`;
+const zPct = z => { const t = 1/(1 + .2316419*Math.abs(z)), dd = .3989423*Math.exp(-z*z/2), pp = dd*t*(.3193815 + t*(-.3565638 + t*(1.781478 + t*(-1.821256 + t*1.330274)))); return Math.round((z > 0 ? 1 - pp : pp)*100); };
+const MILE = [["smile","Social smile",.115],["head","Holds the head steady",.25],["sit","Sits without support",.5],["crawl","Crawls",.75],["walk","Walks alone",1.04],["words","First words",1],["run","Runs",1.5],["sent","Two-word sentences",2],["toilet","Toilet trained",2.6],["read","Reads simple words",6]];
+function childInit(n){
+  if(n.len) return n;
+  const m = byCid(n.mom), d = n.dad ? byCid(n.dad) : null, ga = n.ga || 39, r = seeded((parseInt(n.cid, 10) || n.id)*733 + 1);
+  const g = (mu, sd) => mu + sd*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r());
+  const mh = m ? (m.h0 || m.h) : 163, dh = d ? (d.h0 || d.h) : 176, mp = (mh + dh + (n.sex === "M" ? 13 : -13))/2, adult = gMed(n.sex, "h", 18);
+  n.mp = mp; n.zg = clamp(((mp - adult)/(adult*.042))*.6 + g(0, .55), -2.6, 2.6);    // the parents' channel, regressed toward the mean
+  n.wzg = clamp(g(0, .6), -1.5, 1.5);
+  n.len = Math.max(30, 49.5 + (n.bw - 3300)/1000*3.8 - Math.max(0, 40 - ga)*1.1);
+  n.hc = Math.max(22, 34.3 + (n.bw - 3300)/1000*1.6 - Math.max(0, 40 - ga)*.6);
+  n.wz0 = clamp((n.bw/1000 - gMed(n.sex, "w", 0))/(gMed(n.sex, "w", 0)*.12), -4, 3);
+  // a child already alive when this record began starts at a plausible size for age, not birth length
+  const ad0 = G ? (G.t - n.born)/1440 : 0;
+  if(ad0 > 14){ const cA = ga < 37 && ad0 < 730 ? Math.max(0, ad0/365.25 - (40 - ga)*7/365.25) : ad0/365.25; n.len = gMed(n.sex, "h", cA)*(1 + n.zg*.019); n.hc = gMed(n.sex, "hc", cA); }
+  n.ma = ad0 > 14 ? ad0/365.25 : 0; n.st = 0; n.tan = 1; n.pd = clamp(g(0, .9), -2, 2); n.msv = .85 + r()*.3; n.ms = {}; n.gh = []; n.flag = {};
+  n.vd = m && m.nut ? nv(m, "vitd") : 40; n.fe = m && m.nut ? nv(m, "iron") : 45; n.pr = 50; n.rick = 0; n.kw = 0; n.anae = 0;
+  return n;
+}
+function childGrow(n, ad, N, m){
+  childInit(n);
+  const a = ad/365.25, corr = (n.ga || 40) < 37 && a < 2 ? Math.max(0, a - (40 - n.ga)*7/365.25) : a, sx = n.sex, F2 = n.flag = n.flag || {};
+  // micronutrients follow the household: vitamin D from the mother's stores (or supplements), iron, protein
+  const vdT = G.policy.supp ? 60 : m && m.nut ? nv(m, "vitd")*.9 : 30, feT = m && m.nut ? nv(m, "iron") : 35, prT = m && m.nut ? nv(m, "protein") : 40;
+  n.vd += (vdT - n.vd)*.02; n.fe += (feT*(a < .5 ? 1.2 : 1) - n.fe)*.02; n.pr += (Math.min(prT, 25 + N*45) - n.pr)*.05;
+  n.rick = clamp(n.rick + (n.vd < 25 && a > .4 && a < 5 ? .004 : -.002), 0, 1);
+  n.kw = a > .8 && a < 6 && n.pr < 28 ? clamp(n.kw + .01, 0, 1) : clamp(n.kw - .02, 0, 1);
+  n.anae = clamp((40 - n.fe)/30, 0, 1);
+  if(a > .5 && a < 6 && !n.diar && chance(.003*waterRisk()*(N < .8 ? 1.5 : 1))) n.diar = .25;
+  const ill = (n.diar > .2 ? .45 : 0) + (n.sepsis > .2 ? .6 : 0) + (n.kw > .3 ? .2 : 0);
+  const haz = childHAZ(n), whz = childWHZ(n);
+  // puberty: starvation slows maturation; the suppression field stops it at the threshold
+  const onset = (sx === "F" ? 10.5 : 11.5) + n.pd, arrest = (G.fieldLvl ?? .93) > .8, rate = (whz < -2 || haz < -2.5) ? .6 : 1;
+  if(arrest && n.ma + rate/365.25 >= onset){ if(!n.arrest && a > onset){ n.arrest = true; n.hx.push({t:G.t, x:"Puberty has not started: the suppression field silences the hormones that begin it."}); } }
+  else { n.ma += rate/365.25; if(n.arrest && !arrest){ n.arrest = false; n.hx.push({t:G.t, x:"Puberty began once the suppression field eased."}); } }
+  const tan = n.ma < onset ? 1 : Math.min(5, 2 + Math.floor((n.ma - onset)/(sx === "F" ? 1.1 : 1.2)));
+  if(tan > n.tan){ n.tan = tan; if(tan === 2) n.hx.push({t:G.t, x:`Puberty began (Tanner stage 2) at ${a.toFixed(1)} years.`}); }
+  if(sx === "F" && !n.men && n.ma >= onset + 2.3){ n.men = Math.round(ad); n.hx.push({t:G.t, x:`First period (menarche) at ${a.toFixed(1)} years.`}); }
+  // height: the median velocity at this stage of maturity, scaled to the child's channel; hunger, illness, rickets and anaemia slow it
+  const g = clamp(.45 + .55*Math.min(N, 1.05), 0, 1.05)*(1 - ill*.6)*(n.rick > .3 ? .9 : 1)*((n.hie || 0) > .5 ? .92 : 1)*(n.anae > .5 ? .95 : 1);
+  const plates = n.ma < (sx === "F" ? 16.5 : 18), late = n.arrest && a > onset + 1.5, mx = Math.min(n.ma, 17.9);
+  let dL = Math.max(0, gMed(sx, "h", mx + 1/365.25) - gMed(sx, "h", mx))*(1 + n.zg*.038)*(late ? .65 : 1)*g;
+  const gap = (n.zg - n.st - haz)*hSD(sx, corr);
+  if(gap > 0 && N > .95 && !ill) dL += gap*(corr < 2 ? .004 : .0006);     // catch-up: strong before two, weak after
+  if(gap < -1.5) dL *= .8;
+  if(corr > 2 && g < .95) n.st = clamp(n.st + (1 - g)*.0025, 0, 3.5);     // after two, lost growth stays lost
+  if(plates) n.len += dL;
+  // weight: toward the child's weight for their height, lower when underfed; diarrhoea strips it; protein oedema adds fluid
+  const ah = ageForH(sx, n.len);
+  let wT = (a < .5 ? gMed(sx, "w", corr)*(1 + n.wz0*.12*(1 - corr)) : gMed(sx, "w", ah)*(1 + n.wzg*.1))*(.72 + .28*Math.min(N, 1.1));
+  if(ad < 12) wT = n.bw/1000*(ad < 4 ? 1 - .018*ad : .93 + (ad - 4)*.0088);
+  n.w = Math.max(300, n.w + (wT*1000 - n.w)*(ad < 12 ? .5 : .05) - (n.diar > .2 ? n.w*.02 : 0) + (n.kw > .3 ? n.kw*15 : 0));
+  // head growth: smaller after brain injury or kernicterus, and with severe stunting
+  const hcT = gMed(sx, "hc", corr)*(1 + n.zg*.01 - (n.kern ? .05 : 0) - ((n.hie || 0) > .6 ? .05 : 0) - Math.max(0, -haz - 2)*.01); n.hc += (hcT - n.hc)*.02;
+  // milestones, delayed by prematurity (corrected age), stunting, brain injury, rickets and anaemia
+  const delay = 1 + (haz < -2 ? .2 : 0) + (n.hie || 0)*.6 + (n.kern ? .8 : 0) + (N < .7 ? .1 : 0) + (n.anae > .5 ? .1 : 0);
+  for(const [k, , med] of MILE){ if(n.ms[k]) continue; const ext = (k === "walk" || k === "run") && n.rick > .3 ? .3 : 0; if(corr >= med*n.msv*(delay + ext)) n.ms[k] = Math.round(ad); }
+  if(!n.gh.length || ad - n.gh[n.gh.length - 1][0] >= 30){ n.gh.push([Math.round(ad), Math.round(n.len*10)/10, Math.round(n.w/100)/10]); if(n.gh.length > 230) n.gh.shift(); }
+  const note = (k, cond, x) => { if(cond && !F2[k]){ F2[k] = 1; n.hx.push({t:G.t, x}); } };
+  note("stunt", a > 1 && haz < -2, `Stunted: height for age below the 3rd percentile (${a.toFixed(1)} years).`);
+  note("waste", a > .5 && whz < -2, "Wasted: weight for height far below normal (acute malnutrition).");
+  note("rick", n.rick > .4, "Rickets: soft bones from lack of vitamin D; wrists widening, legs beginning to bow.");
+  note("kw", n.kw > .4, "Kwashiorkor: swollen feet and face, peeling skin and thin, pale hair from protein lack.");
+  note("anae", n.anae > .6, "Pale and tired: iron-deficiency anaemia.");
+}
+// eighteen: the child is registered as an adult citizen, with the height their childhood gave them and looks from their parents
+function childToCitizen(n){
+  childInit(n);
+  const m = byCid(n.mom), d = n.dad ? byCid(n.dad) : null, par = [m, d].filter(x => x && x.rel);
+  const blk = m && m.alive && !m.gone ? m.block : d && d.alive && !d.gone ? d.block : pick(BLOCKS);
+  const c = genCit({cid:n.cid, age:18, sex:n.sex, name:n.name, h:Math.round(n.len), w:Math.round(n.w/100)/10, status:"CITIZEN", block:blk, origin:"Born in City 15", arrived:G.t});
+  const Lk = lookOf(c), pl = par.map(lookOf);
+  if(pl.length){ Lk.skin = clamp(Math.round(pl.reduce((s2, x) => s2 + x.skin, 0)/pl.length + (Math.random() - .5)), 0, SKIN.length - 1); Lk.hair = pick(pl).hair; Lk.eye = pick(pl).eye; }
+  c.rel = c.rel || [];
+  bodyX(c); c.bx.wear = clamp(n.st*1.2 + (n.kw ? 1 : 0) + (n.orph ? .5 : 0), -2, 8); c.h0 = c.h;
+  for(const p of par) linkRel(p, c, kin(c, "son", "daughter"), kin(p, "father", "mother"));
+  const haz = childHAZ(n);
+  hist(c, `Came of age in City 15 and was registered as an adult citizen at ${ftIn(c.h)}${haz < -2 ? ", stunted by childhood hunger" : ""}${n.arrest ? "; puberty never began under the suppression field" : ""}.`);
+  G.citizens.push(c);
+  logLine("CMU", `#${c.cid} ${c.name}, born in the city, turned 18 and was registered as an adult citizen of Block ${c.block}.`);
+}
+// a child drawn to scale: proportions by age, thin or swollen, bowed legs from rickets, in a Combine-issue tunic
+function childFigureSvg(n){
+  childInit(n);
+  const K = 5, GY = 452, X = 168, a = childAgeY(n), hin = n.len/2.54, Hs = hin*K, top = GY - Hs, m = byCid(n.mom), pl = m ? lookOf(m) : {skin:2, hair:"brown"};
+  const skin0 = SKIN[pl.skin] || SKIN[2], skin = n.alive ? mixC(skin0, "#d8d2c8", n.anae*.3) : mixC(skin0, "#9a9a9a", .55), dk = mixC(skin, "#000000", .35), hc = n.kw > .4 ? mixC(HAIRC[pl.hair] || "#5a3f2c", "#c8a070", .5) : HAIRC[pl.hair] || "#5a3f2c";
+  const whz = childWHZ(n), wast = clamp(-whz/3, 0, 1), plump = clamp(whz/2, 0, .6), kw = n.kw, rick = n.rick, f = n.sex === "F", tun = "#56636f";
+  const vbT = Math.max(0, Math.floor(GY - Math.max(30, hin + 8)*K - 6));
+  let s = `<svg class="bodyfig" viewBox="0 ${vbT} 330 ${470 - vbT}" role="img" aria-label="Figure of ${esc(n.name)}"><rect width="330" height="470" style="fill:var(--panel2)"/>`;
+  for(let inch = 0; inch <= 84; inch += 2){ const y = GY - inch*K, mj = inch % 6 === 0; if(y < vbT) break; s += `<line x1="0" x2="${mj ? 26 : 14}" y1="${y}" y2="${y}" style="stroke:var(--line2)"/>${mj && inch ? `<text x="2" y="${y - 2}" style="fill:var(--dim);font:8px var(--mono)">${Math.floor(inch/12)}′${inch % 12}″</text>` : ""}`; }
+  s += `<line x1="30" x2="306" y1="${F1(top)}" y2="${F1(top)}" style="stroke:var(--accent);stroke-dasharray:3 3;opacity:.7"/><text x="304" y="${F1(top - 3)}" text-anchor="middle" style="fill:var(--accent);font:600 9px var(--mono)" transform="translate(-14 0)">${ftIn(n.len)}</text><rect x="0" y="${GY}" width="330" height="18" style="fill:var(--bg)"/>`;
+  const face = (cx, cy, r) => `<circle cx="${F1(cx)}" cy="${F1(cy)}" r="${F1(r)}" style="fill:${skin};stroke:${dk};stroke-width:.6"/><path d="M${F1(cx - r*1.02)} ${F1(cy - r*.1)} Q${F1(cx)} ${F1(cy - r*1.45)} ${F1(cx + r*1.02)} ${F1(cy - r*.1)} Q${F1(cx + r*.6)} ${F1(cy - r*.75)} ${F1(cx)} ${F1(cy - r*.7)} Q${F1(cx - r*.6)} ${F1(cy - r*.75)} ${F1(cx - r*1.02)} ${F1(cy - r*.1)}Z" style="fill:${hc};opacity:${kw > .4 ? .6 : 1}"/>${f && a > 3 ? `<path d="M${F1(cx - r*1.02)} ${F1(cy - r*.1)} Q${F1(cx - r*1.15)} ${F1(cy + r*.8)} ${F1(cx - r*.8)} ${F1(cy + r*1.1)} M${F1(cx + r*1.02)} ${F1(cy - r*.1)} Q${F1(cx + r*1.15)} ${F1(cy + r*.8)} ${F1(cx + r*.8)} ${F1(cy + r*1.1)}" style="fill:none;stroke:${hc};stroke-width:${F1(r*.3)}"/>` : ""}<circle cx="${F1(cx - r*.35)}" cy="${F1(cy + r*.05)}" r="${F1(r*.09)}" style="fill:#2a2420"/><circle cx="${F1(cx + r*.35)}" cy="${F1(cy + r*.05)}" r="${F1(r*.09)}" style="fill:#2a2420"/>${wast > .4 ? `<path d="M${F1(cx - r*.5)} ${F1(cy - r*.1)} q${F1(r*.15)} ${F1(r*.12)} ${F1(r*.3)} 0 M${F1(cx + r*.2)} ${F1(cy - r*.1)} q${F1(r*.15)} ${F1(r*.12)} ${F1(r*.3)} 0" style="fill:none;stroke:${dk};stroke-width:.5"/>` : ""}<path d="M${F1(cx - r*.22)} ${F1(cy + r*.5)} q${F1(r*.22)} ${F1(wast > .3 || kw > .3 ? -r*.06 : r*.08)} ${F1(r*.44)} 0" style="fill:none;stroke:${dk};stroke-width:.6"/>`;
+  if(a < .55){
+    // a baby lies swaddled on a mat
+    const L = Hs, y = GY - .17*L*(1 + kw*.2);
+    s += `<rect x="${F1(X - L*.62)}" y="${F1(GY - 4)}" width="${F1(L*1.24)}" height="4" style="fill:#3c4247"/><ellipse cx="${F1(X + L*.1)}" cy="${F1(y)}" rx="${F1(L*.4)}" ry="${F1(L*.15*(1 - wast*.3 + kw*.2))}" style="fill:#8a8f93;stroke:#5b6268"/>` + face(X - L*.34, y - L*.02, L*.14*(1 + wast*.1));
+  } else if(!n.ms.walk){
+    // sitting
+    const u = Hs/4.4, hr = u*.55, cy = GY - u*2.55;
+    s += `<path d="M${F1(X - u*.6)} ${F1(GY - u*.9)} L${F1(X + u*1.6)} ${F1(GY - u*.25)} L${F1(X + u*1.6)} ${F1(GY)} L${F1(X - u*.5)} ${F1(GY)}Z" style="fill:${skin};stroke:${dk};stroke-width:.5"/>`
+      + `<path d="M${F1(X - u*.7*(1 - wast*.3 + kw*.3))} ${F1(cy + hr*1.1)} L${F1(X + u*.7*(1 - wast*.3 + kw*.3))} ${F1(cy + hr*1.1)} L${F1(X + u*.8*(1 - wast*.2 + kw*.4))} ${F1(GY - u*.6)} L${F1(X - u*.8*(1 - wast*.2 + kw*.4))} ${F1(GY - u*.6)}Z" style="fill:${tun};stroke:#3a434b"/>` + face(X, cy, hr*(1 + wast*.12));
+  } else {
+    // standing: the head is a quarter of a toddler's height and an eighth of an adult's; legs grow longest last
+    const hr0 = a < 2 ? 4.6 : a < 6 ? 4.6 + (a - 2)*.3 : a < 12 ? 5.8 + (a - 6)*.17 : Math.min(7.4, 6.8 + (a - 12)*.1), u = Hs/hr0;
+    const lf = (a < 2 ? .36 : a < 10 ? .36 + (a - 2)*.012 : .46) + (n.arrest && a > 14 ? .02 : 0), cr = GY - Hs*lf, ys = top + u*1.12;
+    const lw = u*(.24 + plump*.05)*(1 - wast*.45), sw = u*(.72 + (a > 12 && !f && n.tan >= 3 ? .12 : 0))*(1 - wast*.15), hw = u*(.56 + (f && n.tan >= 3 ? .14 : 0))*(1 - wast*.12);
+    for(const sd of [-1, 1]){ const hx = X + sd*hw*.55, kx = X + sd*(hw*.55 + rick*.35*u), ky = cr + (GY - cr)*.5, fx = X + sd*hw*.45;
+      s += `<path d="M${F1(hx)} ${F1(cr)} Q${F1(kx + sd*rick*.15*u)} ${F1(ky)} ${F1(fx)} ${F1(GY - u*.12)}" style="fill:none;stroke:${skin};stroke-width:${F1(lw*(1 + kw*.25))};stroke-linecap:round"/><ellipse cx="${F1(fx + sd*u*.05)}" cy="${F1(GY - u*.06)}" rx="${F1(u*.2*(1 + kw*.3))}" ry="${F1(u*.08)}" style="fill:${skin};stroke:${dk};stroke-width:.4"/>`;
+      s += `<path d="M${F1(X + sd*sw*.92)} ${F1(ys + u*.15)} L${F1(X + sd*(sw + u*.1))} ${F1(ys + (cr - ys)*.98)}" style="fill:none;stroke:${skin};stroke-width:${F1(lw*.78)};stroke-linecap:round"/>`; }
+    const bel = u*(kw*.35 + (a < 4 ? .12 : 0));
+    s += `<path d="M${F1(X - sw)} ${F1(ys + u*.08)} Q${X} ${F1(ys - u*.05)} ${F1(X + sw)} ${F1(ys + u*.08)} L${F1(X + sw*.9)} ${F1(ys + u*.5)} L${F1(X + hw + bel)} ${F1(cr - u*.3)} L${F1(X + hw*1.05)} ${F1(cr + u*.25)} L${F1(X - hw*1.05)} ${F1(cr + u*.25)} L${F1(X - hw - bel)} ${F1(cr - u*.3)} L${F1(X - sw*.9)} ${F1(ys + u*.5)}Z" style="fill:${tun};stroke:#3a434b"/>`;
+    s += `<rect x="${F1(X - u*.13)}" y="${F1(ys - u*.2)}" width="${F1(u*.26)}" height="${F1(u*.3)}" style="fill:${skin}"/>` + face(X, top + u*.5, u*.5*(1 + wast*.06));
+    if(rick > .3) s += `<text x="${F1(X + hw + u*.6)}" y="${F1((cr + GY)/2)}" style="fill:var(--warn);font:600 8px var(--mono)">bowed legs</text>`;
+    if(kw > .4) s += `<text x="${F1(X + hw + u*.6)}" y="${F1(GY - 4)}" style="fill:var(--warn);font:600 8px var(--mono)">oedema</text>`;
+  }
+  if(!n.alive) s += `<text x="${X}" y="${F1(GY - Hs/2)}" text-anchor="middle" style="fill:var(--crit);font:700 16px var(--mono);letter-spacing:3px;opacity:.85">DECEASED</text>`;
+  return s + `</svg>`;
+}
+// a growth chart: the WHO median and 2nd/0.1st percentile lines (±2 and -3 SD) for the child's sex, with the child's own measurements
+function growthChartSvg(n, k){
+  const W0 = 560, H0 = 190, l = 40, r = 10, t = 12, b = 20, maxA = Math.max(2, Math.min(18, Math.ceil(childAgeY(n) + 1)));
+  const lo = k === "h" ? 40 : 0, hi = k === "h" ? Math.max(100, gMed(n.sex, "h", maxA)*1.15) : Math.max(15, gMed(n.sex, "w", maxA)*1.5);
+  const xA = a => l + (W0 - l - r)*a/maxA, yV = v => t + (H0 - t - b)*(1 - (v - lo)/(hi - lo));
+  const line = z => { let d = ""; for(let a = 0; a <= maxA + .001; a += maxA/60){ const med = gMed(n.sex, k, a), v = med + z*(k === "h" ? hSD(n.sex, a) : wSD(n.sex, a)); d += `${d ? "L" : "M"}${F1(xA(a))} ${F1(yV(v))}`; } return d; };
+  let s = `<svg viewBox="0 0 ${W0} ${H0}" style="width:100%;max-width:560px;display:block;border:1px solid var(--line2);border-radius:2px;margin:4px 0 10px" role="img" aria-label="${k === "h" ? "Height" : "Weight"}-for-age chart" preserveAspectRatio="xMidYMid meet"><rect width="${W0}" height="${H0}" style="fill:var(--panel2)"/>`;
+  s += `<path d="${line(2)}" style="fill:none;stroke:var(--dim);stroke-width:.7;stroke-dasharray:3 2"/><path d="${line(0)}" style="fill:none;stroke:var(--accent);stroke-width:1"/><path d="${line(-2)}" style="fill:none;stroke:var(--warn);stroke-width:.8;stroke-dasharray:3 2"/><path d="${line(-3)}" style="fill:none;stroke:var(--crit);stroke-width:.8;stroke-dasharray:1 2"/>`;
+  for(let a = 0; a <= maxA; a += maxA > 6 ? 2 : 1) s += `<text x="${F1(xA(a))}" y="${H0 - 6}" text-anchor="middle" style="fill:var(--dim);font:8px var(--mono)">${a}y</text>`;
+  const st = k === "h" ? 12*2.54 : 20/2.20462;
+  for(let v = Math.ceil(lo/st)*st; v <= hi; v += st) s += `<text x="${l - 3}" y="${F1(yV(v) + 3)}" text-anchor="end" style="fill:var(--dim);font:8px var(--mono)">${k === "h" ? `${Math.round(v/2.54/12)}′` : `${Math.round(v*2.20462)}`}</text><line x1="${l}" x2="${W0 - r}" y1="${F1(yV(v))}" y2="${F1(yV(v))}" style="stroke:var(--line);opacity:.5"/>`;
+  const pts = (n.gh || []).map(([d, h, w]) => [xA(d/365.25), yV(k === "h" ? h : w)]);
+  pts.push([xA(childAgeY(n)), yV(k === "h" ? n.len : n.w/1000)]);
+  s += `<path d="M${pts.map(q => `${F1(q[0])} ${F1(q[1])}`).join(" L")}" style="fill:none;stroke:var(--fg);stroke-width:1.4"/>` + pts.slice(-1).map(q => `<circle cx="${F1(q[0])}" cy="${F1(q[1])}" r="2.4" style="fill:var(--fg)"/>`).join("");
+  if(k === "h" && n.mp && maxA >= 16) s += `<path d="M${F1(xA(maxA) - 4)} ${F1(yV(n.mp))} l4 -3 v6Z" style="fill:var(--accent)"/>`;
+  s += `<text x="${l + 4}" y="${t + 8}" style="fill:var(--dim);font:600 8px var(--mono)">${k === "h" ? "HEIGHT" : "WEIGHT"} FOR AGE · ${n.sex === "M" ? "BOYS" : "GIRLS"} · median, −2 and −3 SD</text>`;
+  return s + `</svg>`;
+}
+function childHtml(n){
+  childInit(n);
+  const ad = ((n.alive ? G.t : n.died) - n.born)/1440, a = ad/365.25, corr = childCorr(n), haz = childHAZ(n), waz = childWAZ(n), whz = childWHZ(n), m = byCid(n.mom), d = n.dad ? byCid(n.dad) : null;
+  const L = [], li = (x, cls) => L.push(`<li${cls ? ` class="${cls}"` : ""}>${esc(x)}</li>`);
+  li(`Age ${fmtAgeD(ad)}${(n.ga || 40) < 37 && a < 2 ? ` (corrected for prematurity: ${fmtAgeD(corr*365.25)})` : ""}; born at ${n.ga} weeks, ${lbOz(n.bw)}`);
+  li(`Height ${ftIn(n.len)} (${n.len.toFixed(1)} cm): ${zPct(haz) < 1 ? "below the 1st" : `${zPct(haz)}th`} percentile, z ${haz.toFixed(1)}`, haz < -2 ? "warn" : "");
+  li(`Weight ${a < 2 ? lbOz(n.w) : lbs(n.w/1000)}: weight for age z ${waz.toFixed(1)}; weight for height z ${whz.toFixed(1)}`, whz < -2 ? "warn" : "");
+  if(a < 3) li(`Head circumference ${(n.hc/2.54).toFixed(1)} in (${n.hc.toFixed(1)} cm)`);
+  const cls = [haz < -3 ? "severely stunted" : haz < -2 ? "stunted" : "", whz < -3 ? "severe acute malnutrition" : whz < -2 ? "wasted (acute malnutrition)" : "", waz < -2 ? "underweight" : ""].filter(Boolean);
+  li(cls.length ? `Nutrition: ${cls.join(", ")}` : "Nutrition: growing normally", cls.length ? "warn" : "");
+  li(`Fed by: ${n.feed}${n.orph ? " (orphaned)" : ""}`);
+  li(`Parents' target adult height ${ftIn(n.mp)}; on this course about ${ftIn(gMed(n.sex, "h", 18) + Math.min(haz, n.zg - n.st)*hSD(n.sex, 18))}`);
+  const ms = MILE.filter(([k]) => n.ms[k]).map(([k, nm]) => `${nm} at ${fmtAgeD(n.ms[k])}`), late = MILE.filter(([k, , med]) => !n.ms[k] && corr > med*1.5).map(([, nm]) => nm.toLowerCase());
+  const pub = a > 8 ? (n.arrest ? "No signs of puberty: held at the threshold by the suppression field" : `Tanner stage ${n.tan}${n.men ? `; first period at ${(n.men/365.25).toFixed(1)} years` : ""}`) : "";
+  const sg = [n.rick > .3 && "Rickets: widened wrists, beaded ribs, bowing legs (vitamin D lack)", n.kw > .3 && "Kwashiorkor: pitting oedema of the feet and face, flaky-paint skin, sparse pale hair", n.anae > .5 && "Pale conjunctivae and palms (iron-deficiency anaemia)", n.kern && "Kernicterus: abnormal movements and hearing loss", (n.hie || 0) > .5 && "Stiff limbs and delayed development after birth asphyxia", n.syph && a > .04 && "Congenital syphilis: snuffles, rash, swollen liver", n.diar > .2 && "Diarrhoea: sunken eyes, dry mouth"].filter(Boolean);
+  const list = (h, arr) => arr.length ? `<h4>${h}</h4><ul class="bodyfl">${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  return `<p style="margin:0 0 6px"><b>${esc(n.name)}</b> <span class="dim">· #${esc(n.cid)} · ${n.sex === "M" ? "boy" : "girl"}${n.alive ? "" : ` · died: ${esc(n.cause)}`}</span><br><span class="dim">Mother ${m ? `#${m.cid} ${esc(m.name)}` : `#${esc(n.mom)}`}${d ? ` · father #${d.cid} ${esc(d.name)}` : ""}</span></p>
+    <h4>Growth</h4><ul class="bodyfl">${L.join("")}</ul>${growthChartSvg(n, "h")}${growthChartSvg(n, "w")}
+    ${list("Milestones", ms.concat(late.length ? [`Not yet: ${late.join(", ")} (delayed)`] : []))}${pub ? list("Puberty", [pub]) : ""}${list("Signs", sg)}${list("History", (n.hx || []).slice(-12).reverse().map(h => `${fmtAgeD((h.t - n.born)/1440)}: ${h.x}`))}`;
+}
+function openChild(id){
+  const n = (G.infants || []).find(x => x.id === id); if(!n) return;
+  openModal(`Child · #${n.cid}`, `<div class="bodyv"><div class="bodyfig-w">${childFigureSvg(n)}</div><div class="bodyl">${childHtml(n)}</div></div>`, () => $(".sheet").classList.add("wide"));
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-child]"); if(b){ e.stopPropagation(); e.preventDefault(); openChild(+b.dataset.child); } }, true);
 function infantDaily(){
   G.repro = G.repro || {};
   const indoor = G.wx ? G.wx.indoor : 18, wr = waterRisk();
+  for(const c of G.citizens) if(c._kidK) c._kidK = 0;
   for(const n of G.infants){
     if(!n.alive) continue;
     const age = (G.t - n.born)/1440, kg = n.w/1000, m = byCid(n.mom), dad = n.dad ? byCid(n.dad) : null;
@@ -2023,18 +2208,27 @@ function infantDaily(){
     let milk = 0, src = "none";
     if(momOk && m.rp.lact){ milk = m.rp.lact.supply; src = "breast"; }
     if(milk < .6){ const wn = free().find(x => x !== m && x.rp && x.rp.lact && x.rp.lact.supply > .85 && m && x.block === m.block && x.traits.empathy > .4); if(wn){ milk = Math.max(milk, .7); src = "wet nurse"; n.wn = wn.cid; } }
-    if(milk < .8 && G.policy.formula && G.med >= .08){ G.med -= .08; milk = 1; src = src === "breast" ? "breast and formula" : "formula"; }
+    if(milk < .8 && age < 365 && G.policy.formula && G.med >= .08){ G.med -= .08; milk = 1; src = src === "breast" ? "breast and formula" : "formula"; }
     if(!momOk && !(dad && dad.alive && !dad.gone && !dad.det) && src === "none"){ const kin = m && (m.rel || []).map(r => byCid(r.cid)).find(x => x && x.alive && !x.gone && !x.det); if(!kin){ milk = 0; src = "abandoned"; } }
     n.feed = src;
-    const need = 115*kg, intake = need*milk*(n.sepsis > .3 || n.hie > .5 ? .6 : 1)*(n.diar > .2 ? .6 : 1);
-    n.w = Math.max(300, n.w + (intake - need*.8)/4.5 - (n.diar > .2 ? n.w*.03 : 0));
+    // from six months the child also eats from the household (from two, only from it): the family's hunger becomes the child's,
+    // and the parents give up part of their own ration to feed it
+    const carer = momOk ? m : dad && dad.alive && !dad.gone && !dad.det ? dad : (m && (m.rel || []).map(r => byCid(r.cid)).find(x => x && x.alive && !x.gone && !x.det)) || null;
+    let N = milk*(n.sepsis > .3 || n.hie > .5 ? .6 : 1)*(n.diar > .2 ? .6 : 1);
+    if(age >= 183){ const H = carer ? clamp(carer.i3/Math.max(1, tdee(carer)), 0, 1.1) : .7;
+      N = (age < 730 ? .45*Math.min(1, milk) + .55*H : H)*(n.sepsis > .3 ? .6 : 1)*(n.diar > .2 ? .7 : 1);
+      n.feed = carer ? (age < 730 && milk > .3 ? `${src} and household food` : "household food") : "Combine orphan ward";
+      if(!carer && !n.orph){ n.orph = true; n.hx.push({t:G.t, x:"No family left to feed them: taken into the Combine orphan ward."}); }
+      if(carer){ const other = carer === m && dad && dad.alive && !dad.gone && !dad.det ? dad : null, k = childKcal(n)*(age < 730 ? .55 : 1); carer._kidK = (carer._kidK || 0) + k*(other ? .55 : 1); if(other) other._kidK = (other._kidK || 0) + k*.45; } }
+    childGrow(n, age, N, carer || m);
     // cold: small babies lose heat fast; a mother's skin warms them
     n.cold = clamp(n.cold*.5 + Math.max(0, 20 - indoor)*(kg < 2 ? .09 : kg < 2.5 ? .05 : .02)*(momOk ? .45 : 1), 0, 1);
     // infection
     if(age < 28 && !n.sepsis && chance(.0025*(m && (m.hyg ?? 60) < 40 ? 2 : 1)*(n.ga < 37 ? 2.2 : 1)*(m && m.rp && (m.rp.dx.gon || m.rp.dx.chl) ? 1.6 : 1)*(n.cmu ? .6 : 1))) { n.sepsis = .2; n.hx.push({t:G.t, x:"Fever, poor feeding: neonatal sepsis."}); }
     if(n.sepsis){ const tx = (G.policy.births === "cmu" || G.policy.anc) && G.med >= .5 && chance(.7); if(tx) G.med -= .3; n.sepsis = clamp(n.sepsis + (tx ? -.2 : .14), 0, 1); if(n.sepsis <= 0){ n.sepsis = 0; n.hx.push({t:G.t, x:"Recovered from neonatal sepsis."}); } }
     if(!n.diar && src.includes("formula") && chance(.012*wr*(m ? 1.6 - (m.hyg ?? 60)/100 : 1.3))){ n.diar = .3; n.hx.push({t:G.t, x:"Diarrhoea from formula made with unsafe water."}); }
-    if(n.diar){ n.diar = clamp(n.diar + (G.med >= .2 && chance(.5) ? -.2 : .08), 0, 1); if(n.diar <= 0) n.diar = 0; }
+    // a newborn's diarrhoea spirals without treatment; an older child's episode usually runs its course in about a week
+    if(n.diar){ n.diar = clamp(n.diar + (G.med >= .2 && chance(.5) ? -.2 : age > 183 ? (chance(.25) ? .06 : -.05) : .08), 0, 1); if(n.diar <= 0) n.diar = 0; }
     // jaundice
     n.jaund = age > 1 && age < 14 ? clamp((age < 5 ? .25 + age*.08 : .6 - (age - 5)*.08) + (n.ga < 37 ? .15 : 0) + n.rh*.5, 0, 1) : 0;
     if(n.jaund > .85 && !n.kern && chance(.08)){ n.kern = true; n.hx.push({t:G.t, x:"Severe jaundice: kernicterus (brain damage)."}); }
@@ -2049,9 +2243,12 @@ function infantDaily(){
     if(n.diar > .5) A(.12*n.diar, "Infant diarrhoea and dehydration");
     if(n.rh > .7 && age < 10) A(.06, "Haemolytic disease of the newborn");
     if(n.syph && age > 14) A(.004, "Congenital syphilis");
-    if(n.w < n.bw*.72 && age > 7) A(.12 + (n.bw*.72 - n.w)/n.bw, "Starvation");
-    if(src === "abandoned" || (milk === 0 && age > 1)) A(.35, "Starvation (no one to feed the infant)");
-    A(.0003, "Sudden infant death");
+    const whz = childWHZ(n);
+    if(age > 7 && (age < 120 ? n.w < n.bw*.72 : whz < -3)) A(age < 120 ? .12 + (n.bw*.72 - n.w)/n.bw : .006 + (-3 - whz)*.01, "Starvation");
+    if(age >= 120 && whz < -2) A(.0006, "Severe acute malnutrition with infection");
+    if(n.kw > .5) A(.003*n.kw, "Kwashiorkor (protein malnutrition)");
+    if(age < 183 && (src === "abandoned" || (milk === 0 && age > 1))) A(.35, "Starvation (no one to feed the infant)");
+    if(age < 365) A(.0003, "Sudden infant death"); else A(age < 1826 ? .00003 : .00001, "Childhood illness");
     if(chance(h)){
       n.alive = false; n.cause = why; n.died = G.t; G.repro.infDeaths = (G.repro.infDeaths || 0) + 1; G.today.infDeaths = (G.today.infDeaths || 0) + 1; n.hx.push({t:G.t, x:`Died: ${why}.`});
       if(m && m.alive){ m.emo.grief = clamp(m.emo.grief + 65, 0, 100); m.emo.despair = clamp(m.emo.despair + 20, 0, 100); rhx(m, `Infant ${n.name} (#${n.cid}) died at ${Math.max(1, Math.round(age))} days: ${why.toLowerCase()}.`);
@@ -2060,6 +2257,10 @@ function infantDaily(){
       logLine("CMU", `Infant death: #${n.cid} ${n.name}, ${Math.max(1, Math.round(age))} days old (${why.toLowerCase()}).`, "x");
     }
   }
+  // at eighteen a child is registered as an adult citizen
+  const grown = G.infants.filter(n => n.alive && (G.t - n.born)/1440 >= 18*365.25);
+  grown.forEach(childToCitizen);
+  if(grown.length) G.infants = G.infants.filter(n => !grown.includes(n));
   if(G.infants.length > 80) G.infants = G.infants.filter(n => n.alive || G.t - n.died < 30*1440);
 }
 // ---- the suppression field ----
@@ -2824,15 +3025,15 @@ const free = () => G.citizens.filter(c => c.alive && !c.gone && !c.det && !c.cp)
 const byCid = cid => G.citizens.find(c => c.cid === cid);
 function genCid(){ let c; do{ c = String(rnd(10000, 99999)); }while(G && G.citizens.some(x => x.cid === c)); return c; }
 function genCit(o={}){
-  const sex = chance(.5) ? "M" : "F";
+  const sex = o.sex || (chance(.5) ? "M" : "F");
   const age = o.age ?? Math.round(clamp(19 + Math.abs(gauss(0,17)) + rnd(0,8), 18, 79));
-  const h = Math.round(sex === "M" ? gauss(176,7) : gauss(163,6.5));
+  const h = o.h ?? Math.round(sex === "M" ? gauss(176,7) : gauss(163,6.5));
   const b = clamp(gauss(o.bmi ?? 20.6, 1.7), 16.3, 27);
-  const w = Math.round(b*(h/100)**2*10)/10;
+  const w = o.w ?? Math.round(b*(h/100)**2*10)/10;
   const status = o.status || wpick({LOYALIST:8,CITIZEN:72,PROBATIONARY:15,"ANTI-CITIZEN":5});
   const loyalty = {LOYALIST:rnd(40,90),CITIZEN:rnd(-10,40),PROBATIONARY:rnd(-30,10),"ANTI-CITIZEN":rnd(-80,-30)}[status];
   const resent = status === "ANTI-CITIZEN" ? rnd(50,80) : rnd(5,38);
-  const c = {cid:o.cid || genCid(), name:`${pick(sex==="M"?FIRST_M:FIRST_F)} ${pick(LAST)}`, sex, age, h, w, w0:w,
+  const c = {cid:o.cid || genCid(), name:o.name || `${pick(sex==="M"?FIRST_M:FIRST_F)} ${pick(LAST)}`, sex, age, h, w, w0:w,
     block:o.block || pick(BLOCKS), apt:`Unit ${rnd(1,4)}${pad(rnd(1,20))}`, job:o.job || "none", status, loyalty, resent, fear:rnd(15,45),
     res:false, revealed:false, micro:clamp(gauss(64,10),25,95), hyd:0, sick:false, dis:null, sev:0, sickDay:0, treated:false, immune:{},
     injury:0, health:80, alive:true, gone:false, det:false, cause:"", died:null, inc:null, ate:0, drank:0, i3:0, lastAte:0, missed:0,
@@ -6337,9 +6538,10 @@ function cycleSvg(c){
     <text x="${W/2}" y="${Hh + 10}" text-anchor="middle" style="font:10px var(--mono)"><tspan style="fill:var(--accent)">oestradiol</tspan> <tspan style="fill:var(--ok)">progesterone</tspan> <tspan style="fill:var(--warn)">LH</tspan> <tspan style="fill:var(--crit)">period</tspan>${R.anov ? ` <tspan style="fill:var(--dim)">no ovulation this cycle</tspan>` : ` <tspan style="fill:var(--ok)">fertile window</tspan>`}</text></svg>`;
 }
 function infantRows(list){
-  return list.map(n => { const age = Math.max(0, Math.floor(((n.alive ? G.t : n.died) - n.born)/1440)), m = byCid(n.mom);
-    const issues = [n.rds && age < 10 ? "premature lungs" : "", n.hie ? "birth asphyxia" : "", n.cold > .3 ? "hypothermic" : "", n.sepsis ? "sepsis" : "", n.diar ? "diarrhoea" : "", n.jaund > .5 ? "jaundiced" : "", n.kern ? "kernicterus" : "", n.syph && age > 14 ? "congenital syphilis" : "", n.rh > .5 ? "rhesus disease" : "", n.w < n.bw*.85 && age > 7 ? "losing weight" : ""].filter(Boolean);
-    return `<tr${m ? ` class="click" data-cit="${m.cid}"` : ""}><td><span class="mono">#${esc(n.cid)}</span> ${esc(n.name)}<div class="dim" style="font-size:11.5px">${n.sex === "M" ? "boy" : "girl"} · mother #${esc(n.mom)}</div></td><td class="mono">${age} d</td><td class="mono">${n.ga} wk · ${lbOz(n.bw)}</td><td class="mono ${n.w < n.bw*.9 && age > 7 ? "crit" : ""}">${lbOz(n.w)}</td><td>${esc(n.feed)}</td><td class="${n.alive ? (issues.length ? "warn" : "ok") : "crit"}">${n.alive ? issues.join(", ") || "well" : `died: ${esc(n.cause)}`}</td></tr>`; }).join("");
+  return list.map(n => { const age = Math.max(0, Math.floor(((n.alive ? G.t : n.died) - n.born)/1440)), m = byCid(n.mom), haz = n.len ? childHAZ(n) : 0, whz = n.len ? childWHZ(n) : 0;
+    const issues = [n.rds && age < 10 ? "premature lungs" : "", n.hie ? "birth asphyxia" : "", n.cold > .3 ? "hypothermic" : "", n.sepsis ? "sepsis" : "", n.diar ? "diarrhoea" : "", n.jaund > .5 ? "jaundiced" : "", n.kern ? "kernicterus" : "", n.syph && age > 14 ? "congenital syphilis" : "", n.rh > .5 ? "rhesus disease" : "", n.w < n.bw*.85 && age > 7 && age < 120 ? "losing weight" : "",
+      age > 365 && haz < -2 ? "stunted" : "", age > 180 && whz < -2 ? "wasted" : "", n.rick > .3 ? "rickets" : "", n.kw > .3 ? "kwashiorkor" : "", n.anae > .5 ? "anaemic" : "", n.orph ? "orphaned" : "", n.arrest ? "puberty held by the field" : ""].filter(Boolean);
+    return `<tr${m ? ` class="click" data-cit="${m.cid}"` : ""}><td><span class="mono">#${esc(n.cid)}</span> ${esc(n.name)}<div class="dim" style="font-size:11.5px">${n.sex === "M" ? "boy" : "girl"} · mother #${esc(n.mom)}</div></td><td class="mono">${fmtAgeD(age)}</td><td class="mono">${n.ga} wk · ${lbOz(n.bw)}</td><td class="mono ${(age < 120 ? n.w < n.bw*.9 && age > 7 : whz < -2) ? "crit" : ""}">${age < 730 ? lbOz(n.w) : lbs(n.w/1000)}${n.len && age > 30 ? `<div class="dim" style="font-size:11px">${ftIn(n.len)}</div>` : ""}</td><td>${esc(n.feed)}</td><td class="${n.alive ? (issues.length ? "warn" : "ok") : "crit"}">${n.alive ? issues.join(", ") || "well" : `died: ${esc(n.cause)}`} <button class="btn sm" data-child="${n.id}" style="margin-left:4px">Growth</button></td></tr>`; }).join("");
 }
 /* ---------------- INTERNAL REPRODUCTIVE ANATOMY (atlas-style, front cutaway) ---------------- */
 const mmIn = mm => `${(mm/25.4).toFixed(mm < 25 ? 2 : 1)} in (${Math.round(mm)} mm)`;
@@ -6630,7 +6832,7 @@ function reproTab(c){
     <div><span class="lbl">${f ? "Hormone panel" : "Hormones and semen analysis"}</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${hormoneRows(c)}</tbody></table></div></div>
     ${sxSection(c)}
     <div><span class="lbl">Reproductive conditions</span><div class="cond" style="margin-top:6px">${dxs.length ? dxs.map(([k,d]) => `<div><span class="${RDX[k].sti || ["pid","cxca","prca","orchitis","mastitis"].includes(k) ? "crit" : "warn"}">${esc(RDX[k].n)}${d.known ? "" : ` <span class="dim">(undiagnosed)</span>`}</span><span>${esc(RDX[k].sx)}${d.sev ? ` · severity ${Math.round(d.sev*100)}%` : ""}</span></div>`).join("") : `<div><span class="ok">None</span><span></span></div>`}</div></div>
-    ${kids.length ? `<div><span class="lbl">Children born in the city</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Infant</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(kids)}</tbody></table></div></div>` : ""}
+    ${kids.length ? `<div><span class="lbl">Children born in the city</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Child</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(kids)}</tbody></table></div></div>` : ""}
     <div><span class="lbl">Reproductive history</span><div class="cond" style="margin-top:6px">${R.hx.length ? R.hx.slice(-12).reverse().map(h => `<div><span class="mono">${fmtT(h.t)}</span><span>${esc(h.x)}</span></div>`).join("") : `<div><span class="dim">Nothing recorded.</span><span></span></div>`}</div></div>`;
 }
 function reproCityHtml(L){
@@ -6668,7 +6870,7 @@ function reproPanel(){
     </div>
     ${Pg.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Mother</th><th>Gestation</th><th>Fetus</th><th>Complications</th><th>Status</th></tr></thead><tbody>${Pg.map(c => { const p = c.rp.preg, ga = gaW(p); const cmp = [p.comp.pe ? `pre-eclampsia ${Math.round(p.comp.pe*100)}%` : "", p.comp.gdm ? "diabetes" : "", p.hg ? "hyperemesis" : "", p.abrupt ? "abruption" : "", p.iugr ? "growth restricted" : "", p.rh > .2 ? "rhesus" : "", !p.fetal ? "fetal death" : ""].filter(Boolean);
       return `<tr class="click" data-cit="${c.cid}"><td><span class="mono">#${esc(c.cid)}</span> ${esc(c.name)}<div class="dim" style="font-size:11.5px">${c.age} · Block ${esc(c.block)} · G${c.rp.g} P${c.rp.p}</div></td><td class="mono">${Math.floor(ga)} wk${p.n > 1 ? " · twins" : ""}</td><td class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? lbOz(p.fw) : "—"}</td><td class="${cmp.length ? "crit" : "dim"}">${cmp.join(", ") || "none"}</td><td>${p.lab ? `<span class="crit">in labour${p.lab.stuck ? ", obstructed" : ""}</span>` : p.want > .1 ? "wanted" : p.want > -.25 ? "ambivalent" : "unwanted"}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
-    ${inf.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Infant</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(inf)}</tbody></table></div>` : ""}
+    ${inf.length ? `<div class="tbl-wrap" style="border:0;max-height:360px"><table><thead><tr><th>Child</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(inf)}</tbody></table></div>` : ""}
   </div>`;
 }
 function mobPanel(){
