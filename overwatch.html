@@ -7650,8 +7650,8 @@ function reproHistory(c, cs){
     const ipss = Math.round(clamp((D.bph ? D.bph.sev*28 : 0) + (D.prca ? D.prca.sev*12 : 0) + (c.age > 55 ? 3 : 0) + r()*3, 0, 35));
     L.push(line("Urinary and sexual", esc(`Urinary symptom score (IPSS) ${ipss}/35 (${ipss > 19 ? "severe" : ipss > 7 ? "moderate" : "mild"}); ${D.ed ? "erections unreliable" : "erections normal"}; libido ${R.lib > 60 ? "normal" : R.lib > 30 ? "reduced" : "very low"}.`), ipss > 19));
   }
-  const sxL = R.sx || [], sx30 = sxL.filter(e => G.t - e.t < 30*1440), sxCon = sx30.filter(e => e.prot === "condom").length;
-  L.push(line("Sexual", esc(`${sx30.length} encounter${sx30.length === 1 ? "" : "s"} in the last 30 days with ${new Set(sx30.map(e => e.w)).size} partner${new Set(sx30.map(e => e.w)).size === 1 ? "" : "s"}${sx30.length ? `, condoms ${sxCon ? `${sxCon} of ${sx30.length} times` : "never"}` : ""}; ${(R.sxP || []).length} partners on record; desire ${Math.round(desire(c)*100)}%.`)));
+  const sxL = (R.sx || []).filter(e => e.kind !== "solo"), sxSolo30 = (R.sx || []).filter(e => e.kind === "solo" && G.t - e.t < 30*1440).length, sx30 = sxL.filter(e => G.t - e.t < 30*1440), sxCon = sx30.filter(e => e.prot === "condom").length;
+  L.push(line("Sexual", esc(`${sx30.length} encounter${sx30.length === 1 ? "" : "s"} in the last 30 days with ${new Set(sx30.map(e => e.w)).size} partner${new Set(sx30.map(e => e.w)).size === 1 ? "" : "s"}${sx30.length ? `, condoms ${sxCon ? `${sxCon} of ${sx30.length} times` : "never"}` : ""}; ${(R.sxP || []).length} partners on record; masturbation ${sxSolo30 ? `${sxSolo30} time${sxSolo30 === 1 ? "" : "s"} in 30 days` : "not reported"}; desire ${Math.round(desire(c)*100)}%.`)));
   L.push(line("Partner", esc(pr ? `One regular partner (#${pr.cid})${pr.rp && pr.rp.dx && (pr.rp.dx.chl || pr.rp.dx.gon || pr.rp.dx.syph) ? "; the partner has had symptoms too" : ""}` : "No current partner") + (R.method ? `; contraception: ${R.method}` : "; no contraception")));
   L.push(line("Background", esc(`${(c.emo || {}).despair > 60 ? "Low mood; " : ""}${c.det ? "In custody; " : ""}Hormonal drive ${Math.round((R.H ?? 1)*100)}% (stress, hunger and the suppression field all lower it)`)));
   return `<div class="cond">${L.join("")}</div>`;
@@ -7861,7 +7861,7 @@ function sxEncounter(a, b, kind){
   if(!home && hr >= 22){ for(const c of [a, b]){ if(c === host) continue;
     if(chance(.06*({STABLE:1, MARGINAL:1.3, UNREST:1.6, JW:2.2, AJ:3}[G.alert] || 1))){ c.fear = clamp((c.fear || 0) + 12, 0, 100); violation(c, "C15-01", "Out after curfew"); (c === a ? oa : ob).push("Stopped by a patrol after curfew on the way home");
       if(chance(.15) && !c.inc) addInc("curfew", {sec:(c.ag && c.ag.sec) || "S3", cid:c.cid}); } } }
-  const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sx.unshift({id:eid, t:G.t - (G.t % 1440) + hr*60, w:o.cid, n:o.name, kind, dur:Math.round(dur), why:sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
+  const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sxLast = G.t; R.sx.unshift({id:eid, t:G.t - (G.t % 1440) + hr*60, w:o.cid, n:o.name, kind, dur:Math.round(dur), why:sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
     if(R.sx.length > 60) R.sx.pop(); R.sxN = (R.sxN || 0) + 1; R.sxP = R.sxP || []; if(!R.sxP.includes(o.cid)) R.sxP.push(o.cid);
     if(kind !== "partner"){ R.sxC = R.sxC || {}; R.sxC[o.cid] = (R.sxC[o.cid] || 0) + 1; } };
   rec(a, b, oa); rec(b, a, ob);
@@ -7893,16 +7893,41 @@ function sexDaily(){
         if(o && chance(desire(o)*.6)){ sxEncounter(c, o, partnerOf(o) ? "affair" : "casual"); done.add(c.cid); done.add(o.cid); } }
     }
   }
+  // without a partner for a while: the longer it has been and the higher the desire, the likelier
+  for(const c of L){
+    if(done.has(c.cid)) continue;
+    const R = c.rp, d = desire(c); if(d < .3) continue;
+    if(R.sxSoloT && G.t - R.sxSoloT < 1440) continue;
+    const pr = partnerOf(c), away = !pr || together(c, pr) < 1 || !sxOk(pr), days = (G.t - (R.sxLast ?? (G.t - 20*1440)))/1440;
+    if(days < (away ? 3 : 7)) continue;
+    if(chance(clamp((d - .25)*.35*clamp(days/7, .4, 2)*(isF(c) ? 1 : 1.4)*(c.cp ? .8 : 1), 0, .5))) sxSolo(c, pr, away);
+  }
+}
+function sxSolo(c, pr, away){
+  const R = c.rp, E = c.emo, out = [], w = {tension:4};
+  if(E.fatigue > 50 || (c.dx && c.dx.insomnia)) w.sleep = 3; if(stressOf(c) > .45) w.stress = 3; if(!pr && E.despair > 40) w.lonely = 3; if(pr && away) w.missing = 4; if(E.hope > 60) w.content = 1;
+  const k = wpick(w), why = {tension:"Relieving sexual tension", sleep:"To help with sleep", stress:"Stress relief", lonely:"Loneliness", missing:`Missing ${pr ? pr.name : "their partner"}`, content:"A quiet moment to themselves"}[k];
+  const dur = Math.round(clamp(gauss(isF(c) ? 11 : 8, 4), 2, 30));
+  out.push("Relieved tension");
+  if(k === "sleep"){ out.push("Fell asleep more easily"); E.fatigue = clamp(E.fatigue - 4, 0, 100); }
+  if(!isF(c) && R.dx.ed && chance(R.dx.ed.sev*.4)) out.push("Erection difficulty");
+  if(E.despair > 65 && chance(.3)){ out.push("Felt lonelier afterwards"); E.despair = clamp(E.despair + 2, 0, 100); }
+  else E.despair = clamp(E.despair - 3, 0, 100);
+  c.fear = clamp((c.fear || 0) - 2, 0, 100); E.hope = clamp(E.hope + 1, 0, 100);
+  R.sx = R.sx || []; R.sx.unshift({id:G.seq++, t:G.t - (G.t % 1440) + rnd(21, 24)*60 % 1440, w:null, n:"Alone", kind:"solo", dur, why, prot:"—", where:c.cp ? "in their quarters" : "at home", out});
+  if(R.sx.length > 60) R.sx.pop(); R.sxS = (R.sxS || 0) + 1; R.sxSoloT = G.t;
 }
 function sxSection(c){
   const R = c.rp; if(!R || c.age < 18) return "";
-  const L = R.sx || [], m30 = L.filter(e => G.t - e.t < 30*1440).length, pr = partnerOf(c);
+  const L = R.sx || [], l30 = L.filter(e => G.t - e.t < 30*1440), m30 = l30.filter(e => e.kind !== "solo").length, s30 = l30.length - m30, pr = partnerOf(c);
+  const lastP = R.sxLast !== undefined ? Math.floor((G.t - R.sxLast)/1440) : null;
   const ori = {het:c.sex === "F" ? "men" : "women", homo:c.sex === "F" ? "women" : "men", bi:"men and women"}[sxOri(c)];
-  const rows = L.slice(0, 25).map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td><button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button><div class="dim" style="font-size:11.5px">${e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("");
+  const rows = L.slice(0, 25).map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td>${e.kind === "solo" ? `<span>Alone</span>` : `<button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button>`}<div class="dim" style="font-size:11.5px">${e.kind === "solo" ? "solo" : e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("");
   return `<div><span class="lbl">Sexual activity</span><div class="cond" style="margin-top:6px">
       <div><span>Desire</span><span class="mono ${desire(c) < .2 ? "warn" : ""}">${Math.round(desire(c)*100)}% now · libido ${Math.round(R.lib)}${isF(c) ? "" : ` · testosterone ${R.T} ng/dL`}</span></div>
       <div><span>Attracted to</span><span>${ori}</span></div>
-      <div><span>Activity</span><span class="mono">${m30} in the last 30 days · ${R.sxN || 0} recorded · ${(R.sxP || []).length} partner${(R.sxP || []).length === 1 ? "" : "s"}</span></div>
+      <div><span>Activity, last 30 days</span><span class="mono">${m30} with a partner · ${s30} alone</span></div>
+      <div><span>On record</span><span class="mono">${R.sxN || 0} with partners (${(R.sxP || []).length} partner${(R.sxP || []).length === 1 ? "" : "s"}) · ${R.sxS || 0} alone${lastP !== null ? ` · last with a partner ${lastP} day${lastP === 1 ? "" : "s"} ago` : " · no partner on record"}</span></div>
       ${pr ? `<div><span>Relationship</span><span>${esc(pr.name)} · ${Math.round(sxQ(c, pr))}% satisfied</span></div>` : ""}
     </div>${rows ? `<div class="tbl-wrap" style="margin-top:6px"><table class="otab"><thead><tr><th>When</th><th>With</th><th class="num">Length</th><th>Reason</th><th>Protection</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="dim" style="font-size:12.5px;margin-top:6px">No recorded encounters.</p>`}</div>`;
 }
