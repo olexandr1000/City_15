@@ -4782,44 +4782,70 @@ function bodyFigureSvg(c, exam){
         + `<path d="${d}" style="fill:url(#${id}s)"/>`
         + `<ellipse cx="${F1(bx - rw*.25)}" cy="${F1(by - r*.05)}" rx="${F1(rw*.4)}" ry="${F1(r*.32)}" style="fill:#fff;opacity:.1" filter="url(#${id}b)"/>`
         + `<path d="M${F1(bx - rw*.8)} ${F1(by + r*.6)} Q${F1(bx)} ${F1(by + r*1.05)} ${F1(bx + rw*.8)} ${F1(by + r*.6)}" style="fill:none;stroke:${dk};stroke-width:.9;opacity:.45"/>`
-        + `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(Bq.ar)}" style="fill:${mixC(skin, "#6a3a2a", .28 + Bq.dark*.35)}"/><circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(.022*u)}" style="fill:${mixC(skin, "#4a2820", .5 + Bq.dark*.2)}"/>`; }
+        + (c.rp && c.rp.dx && c.rp.dx.mastitis && sd === (Bq.asym > 0 ? 1 : -1) ? `<path d="M${F1(nx)} ${F1(ny)} L${F1(bx + sd*rw*.9)} ${F1(t0 + r*.2)} Q${F1(bx + sd*rw*1.05)} ${F1(by + r*.5)} ${F1(bx + sd*rw*.5)} ${F1(by + r*.85)}Z" style="fill:#d04a3a;opacity:${F1(.2 + c.rp.dx.mastitis.sev*.3)}" filter="url(#${id}b)"/>` : "") + `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(Bq.ar)}" style="fill:${mixC(skin, "#6a3a2a", .28 + Bq.dark*.35)}"/><circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(.022*u)}" style="fill:${mixC(skin, "#4a2820", .5 + Bq.dark*.2)}"/>`; }
     // pregnancy darkens a line down the belly; births and weight gain leave stretch marks
     if(M.linea > 0) s += `<path d="M${X} ${F1(yw + .14*u)} V${F1(yh - .05*u)}" style="stroke:${mixC(skin, "#3a2418", .55)};stroke-width:1.1;opacity:${F1(.55*M.linea)}"/>`;
     if(M.stretch > 0) for(const sd of [-1, 1]) for(let k = 0; k < 6; k++){ const sx = X + sd*(W*.45 + k*.05*u), sy = yw + .2*u + k*.08*u;
       s += `<path d="M${F1(sx)} ${F1(sy)} q${F1(sd*.08*u)} ${F1(.04*u)} ${F1(sd*.14*u)} ${F1(.14*u)}" style="fill:none;stroke:${mixC(skin, M.bump > .2 ? "#b06a7a" : "#e8e0e0", .45)};stroke-width:.7;opacity:${F1(.55*M.stretch)}"/>`; }
     const Gn = genGenes(c), P2 = c.ph, ageL = clamp((c.age - 30)/50, 0, 1);
     // pubic hair: its own density and outline, thinning and greying with age
-    const hDen = (.32 + .3*Gn.hd)*(1 - clamp((c.age - 60)/40, 0, .5)), hw = (.3 + .08*Gn.hd)*u, hTop = yh - (.06 + Gn.hs*.08)*u;
+    const hDen = (.32 + .3*Gn.hd)*(1 - clamp((c.age - 60)/40, 0, .5))*(1 - clamp((c.age - lookOf(c).greyAt)/30, 0, 1)*.45), hw = (.3 + .08*Gn.hd)*u, hTop = yh - (.06 + Gn.hs*.08)*u;
     if(!hairless){
       s += `<path d="M${F1(X - hw)} ${F1(hTop + (f ? 0 : .04*u))} Q${X} ${F1(hTop - (f ? .02 + Gn.hs*.05 : .1)*u)} ${F1(X + hw)} ${F1(hTop + (f ? 0 : .04*u))} Q${F1(X + hw*.55)} ${F1(yk - .12*u)} ${X} ${F1(yk + .04*u)} Q${F1(X - hw*.55)} ${F1(yk - .12*u)} ${F1(X - hw)} ${F1(hTop + (f ? 0 : .04*u))}Z" style="fill:${hc};opacity:${F1(hDen)}" filter="url(#${id}b)"/>`;
       if(!f) s += `<path d="M${X} ${F1(yw + .2*u)} V${F1(yh - .1*u)}" style="stroke:${hc};stroke-width:${F1(.8 + Gn.hd*.8)};opacity:${F1(.2 + Gn.hd*.15)}" filter="url(#${id}b)"/>`;
     }
     const pelvInj = activeInj(c).find(i => i.part === "torso" && /pelvis|hip/.test(i.site) && i.sev > .35 && ["contusion","crush","fracture","gsw","stab"].includes(i.k));
-    const gc = mixC(skin, "#6a4034", .2), gd = mixC(skin, "#3a2018", .4);
+    const gc = mixC(skin, "#6a4034", .2), gd = mixC(skin, "#3a2018", .4), RD = (c.rp && c.rp.dx) || {};
+    const syphSore = RD.syph && (RD.syph.days ?? 0) < 60;   // primary chancre: a firm painless ulcer for the first weeks
     if(!done("sterile") && !f){
-      // scrotum: testis size and the lower side vary; age loosens it, cold draws it up, fluid swells it, hormone implants shrink the testes
-      const cold = P2 && P2.temp < 35.5 ? clamp((35.5 - P2.temp)/3, 0, 1) : 0, atro = aug("gonadal") || aug("androgen") ? .35 : 0, fatHide = clamp((M.fatP - .22)/.15, 0, 1);
+      // scrotum: testis size and the lower side vary; age loosens it, cold draws it up, fluid swells it, low testosterone or hormone implants shrink the testes
+      const cold = P2 && P2.temp < 35.5 ? clamp((35.5 - P2.temp)/3, 0, 1) : 0, fatHide = clamp((M.fatP - .22)/.15, 0, 1);
+      const lowT = c.rp && c.rp.T !== undefined ? clamp((350 - c.rp.T)/300, 0, .6) : 0, atro = Math.max(aug("gonadal") || aug("androgen") ? .35 : 0, lowT*.5);
       const ry0 = yk - .16*u, tw = .12*u*Gn.tes*(1 - atro*.5)*(1 + M.ed*.5), drop = (.12 + ageL*.08 + Gn.hang*.04 - cold*.07)*u;
+      const nT = c.rp && c.rp.testes !== undefined ? c.rp.testes : 2;   // a testis lost to torsion or surgery leaves that side empty
       for(const sd of [-1, 1]){ const low = (sd === 1) === Gn.lowL ? .035*u : 0, ty = ry0 + drop + low;
-        s += `<ellipse cx="${F1(X + sd*tw*.82)}" cy="${F1(ty)}" rx="${F1(tw)}" ry="${F1(tw*1.22)}" style="fill:${gc}"/><ellipse cx="${F1(X + sd*tw*.82 + .02*u)}" cy="${F1(ty + tw*.5)}" rx="${F1(tw*.8)}" ry="${F1(tw*.5)}" style="fill:${gd};opacity:.35" filter="url(#${id}b)"/>`; }
-      s += `<path d="M${X} ${F1(ry0 + .06*u)} V${F1(ry0 + drop + tw*1.15)}" style="stroke:${gd};stroke-width:.5;opacity:.45"/>`;
-      // penis: length and girth vary; cold shortens it and a heavy fat pad hides part of the shaft
-      const L = Math.max(.12*u, (.42*Gn.len*(1 - cold*.45) - fatHide*.12)*u), Wd = .13*u*Gn.gir, cv = Gn.curve*u*.6, ty = ry0 + L;
+        if(nT === 0 || (nT === 1 && sd === -1)){ s += `<ellipse cx="${F1(X + sd*tw*.6)}" cy="${F1(ry0 + drop*.8)}" rx="${F1(tw*.55)}" ry="${F1(tw*.7)}" style="fill:${gc}"/><path d="M${F1(X + sd*tw*.3)} ${F1(ry0 + drop*.5)} l${F1(sd*tw*.6)} ${F1(tw*.3)}" style="stroke:#8a4a4a;stroke-width:.6"/>`; continue; }
+        const orch = RD.orchitis && (Gn.lowL ? sd === 1 : sd === -1), vari = RD.varicocele && sd === 1;   // a varicocele is almost always on the left (the viewer's right)
+        const tr = tw*(orch ? 1.35 : 1)*(vari ? 1.12 : 1);
+        s += `<ellipse cx="${F1(X + sd*tr*.82)}" cy="${F1(ty)}" rx="${F1(tr)}" ry="${F1(tr*1.22)}" style="fill:${orch ? mixC(gc, "#c0503a", .3) : gc}"/><ellipse cx="${F1(X + sd*tr*.82 + .02*u)}" cy="${F1(ty + tr*.5)}" rx="${F1(tr*.8)}" ry="${F1(tr*.5)}" style="fill:${gd};opacity:.35" filter="url(#${id}b)"/>`;
+        if(vari) s += `<path d="M${F1(X + tr*.5)} ${F1(ty - tr*1.1)} q${F1(tr*.3)} ${F1(tr*.3)} 0 ${F1(tr*.6)} q${F1(-tr*.3)} ${F1(tr*.3)} 0 ${F1(tr*.6)}M${F1(X + tr*1.1)} ${F1(ty - tr*1)} q${F1(-tr*.3)} ${F1(tr*.35)} 0 ${F1(tr*.7)}" style="fill:none;stroke:#5a5a8a;stroke-width:.7;opacity:.55"/>`; }
+      s += `<path d="M${X} ${F1(ry0 + .06*u)} V${F1(ry0 + drop + tw*1.15)}" style="stroke:${gd};stroke-width:.4;opacity:.3"/>`;
+      // penis: length, girth and curve vary; cold shortens it and a heavy fat pad hides part of the shaft; shaded with a smooth gradient
+      const L = Math.max(.12*u, (.42*Gn.len*(1 - cold*.45) - fatHide*.12)*u), Wd = .13*u*Gn.gir, cv = Gn.curve*u*.25, ty = ry0 + L;
       const shaft = `M${F1(X - Wd/2)} ${F1(ry0)} C${F1(X - Wd/2)} ${F1(ry0 + L*.5)} ${F1(X - Wd/2 + cv*.6)} ${F1(ty - Wd*.6)} ${F1(X - Wd/2 + cv)} ${F1(ty - Wd*.35)} Q${F1(X + cv)} ${F1(ty + Wd*.45)} ${F1(X + Wd/2 + cv)} ${F1(ty - Wd*.35)} C${F1(X + Wd/2 + cv*.6)} ${F1(ty - Wd*.6)} ${F1(X + Wd/2)} ${F1(ry0 + L*.5)} ${F1(X + Wd/2)} ${F1(ry0)}Z`;
-      s += `<path d="${shaft}" style="fill:${mixC(gc, "#ffffff", .05)};stroke:${gd};stroke-width:.5;stroke-opacity:.55"/><path d="M${F1(X + Wd*.32 + cv*.5)} ${F1(ry0 + .02*u)} V${F1(ty - Wd*.4)}" style="stroke:${gd};stroke-width:${F1(Wd*.3)};opacity:.35" filter="url(#${id}b)"/><path d="M${F1(X - Wd*.2)} ${F1(ry0 + .03*u)} V${F1(ty - Wd*.6)}" style="stroke:#fff;stroke-width:${F1(Wd*.15)};opacity:.12"/>`;
-      if(Gn.circ) s += `<path d="M${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty - Wd*.2)} ${F1(X + Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty + Wd*.5)} ${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)}Z" style="fill:${mixC(gc, "#b06a60", .22)}"/><path d="M${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty - Wd*.2)} ${F1(X + Wd/2 + cv*.9)} ${F1(ty - Wd*.55)}" style="fill:none;stroke:${gd};stroke-width:.5;opacity:.6"/>`;
-      else s += `<path d="M${F1(X - Wd*.2 + cv)} ${F1(ty)} q${F1(Wd*.2)} ${F1(Wd*.15)} ${F1(Wd*.4)} 0" style="fill:none;stroke:${gd};stroke-width:.5;opacity:.6"/>`;
-      s += `<path d="M${F1(X + cv)} ${F1(ty + Wd*.02)} v${F1(Wd*.12)}" style="stroke:${gd};stroke-width:.45"/>`;
+      s += `<linearGradient id="${id}pg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${mixC(gc, "#ffffff", .08)}"/><stop offset=".45" stop-color="${mixC(gc, "#ffffff", .03)}"/><stop offset="1" stop-color="${mixC(gc, "#000000", .22)}"/></linearGradient>`;
+      s += `<path d="${shaft}" style="fill:url(#${id}pg);stroke:${gd};stroke-width:.45;stroke-opacity:.45"/>`;
+      if(Gn.circ) s += `<path d="M${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty - Wd*.2)} ${F1(X + Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty + Wd*.5)} ${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)}Z" style="fill:${mixC(gc, "#b06a60", .2)}"/><path d="M${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty - Wd*.2)} ${F1(X + Wd/2 + cv*.9)} ${F1(ty - Wd*.55)}" style="fill:none;stroke:${gd};stroke-width:.45;opacity:.5"/>`;
+      else s += `<ellipse cx="${F1(X + cv)}" cy="${F1(ty - Wd*.05)}" rx="${F1(Wd*.32)}" ry="${F1(Wd*.22)}" style="fill:${gd};opacity:.18" filter="url(#${id}b)"/>`;
+      if(syphSore) s += `<ellipse cx="${F1(X - Wd*.1 + cv*.5)}" cy="${F1(ry0 + L*.55)}" rx="${F1(Wd*.22)}" ry="${F1(Wd*.18)}" style="fill:#9a3a32;stroke:#c86a5a;stroke-width:.4"/>`;
       if(!hairless) s += `<ellipse cx="${X}" cy="${F1(ry0 - .01*u)}" rx="${F1(Wd*1.1)}" ry="${F1(.05*u)}" style="fill:${hc};opacity:${F1(hDen*.6)}" filter="url(#${id}b)"/>`;
       if(pelvInj) s += `<ellipse cx="${X}" cy="${F1(ry0 + drop)}" rx="${F1(tw*2)}" ry="${F1(tw*1.5)}" style="fill:#5a2f6a;opacity:${F1(.25 + pelvInj.sev*.3*(1 - pelvInj.heal))}" filter="url(#${id}b)"/>`;
     }
     if(!done("sterile") && f){
-      // mons and the cleft between the outer labia: fullness follows fat, thins after the menopause, swells after a birth
-      const pp = M.bump > 0 && !(c.rp && c.rp.preg) ? 1 : 0, full = Gn.mons*(.8 + clamp((M.fatP - .15)/.2, 0, 1)*.4)*(1 - clamp((c.age - 55)/40, 0, .35)), ct = yk - (.06 + .06*Gn.cleft)*u, cb = yk + .07*u;
-      s += `<ellipse cx="${X}" cy="${F1(yh + (yk - yh)*.4)}" rx="${F1(.26*u*full)}" ry="${F1(.17*u*full)}" style="fill:#fff;opacity:${F1(.05 + full*.04)}" filter="url(#${id}b)"/>`;
-      s += `<path d="M${F1(X - .06*u*Gn.lab)} ${F1(ct + .02*u)} Q${F1(X - .1*u*Gn.lab)} ${F1((ct + cb)/2)} ${F1(X - .02*u)} ${F1(cb + .01*u)}M${F1(X + .06*u*Gn.lab)} ${F1(ct + .02*u)} Q${F1(X + .1*u*Gn.lab)} ${F1((ct + cb)/2)} ${F1(X + .02*u)} ${F1(cb + .01*u)}" style="fill:none;stroke:${gd};stroke-width:${F1(1 + full*.6)};opacity:${F1(.22 + .1*Gn.lab)}" filter="url(#${id}b)"/>`;
-      s += `<path d="M${X} ${F1(ct)} Q${F1(X + .008*u)} ${F1((ct + cb)/2)} ${X} ${F1(cb)}" style="fill:none;stroke:${gd};stroke-width:.8;opacity:.75"/>`;
-      if(pp || pelvInj) s += `<ellipse cx="${X}" cy="${F1((ct + cb)/2)}" rx="${F1(.1*u)}" ry="${F1(.09*u)}" style="fill:${pelvInj ? "#5a2f6a" : "#a0504a"};opacity:${F1(pelvInj ? .25 + pelvInj.sev*.3*(1 - pelvInj.heal) : .2)}" filter="url(#${id}b)"/>`;
+      // What shows from the front when standing: the mons and the outer labia with the cleft between them.
+      // Fullness follows fat and estrogen; menopause thins and pales the tissue; pregnancy darkens and, late on, swells it;
+      // a birth leaves swelling and sometimes a stitched tear; each person's labial shape is her own.
+      const R2 = c.rp || {}, e2 = R2.E2 !== undefined ? clamp(R2.E2/120, .15, 1.4) : 1, meno = !!RD.meno;
+      const pw2 = M.pw, ppd = R2.pp ? (G.t - R2.pp.t)/1440 : 1e9, early = ppd < 42 ? 1 - ppd/42 : 0;
+      const atrophy = meno ? clamp((c.age - (R2.menoAge || 50))/15 + .3, .3, 1) : 0;
+      const full = (.9 + .1*e2)*Gn.mons*(.75 + clamp((M.fatP - .15)/.2, 0, 1)*.45 - M.starve*.25)*(1 - atrophy*.3)*(1 + clamp((pw2 - 28)/12, 0, 1)*.15 + early*.15 + M.ed*.2);
+      const pig = clamp(.15 + Math.min(R2.p || 0, 3)*.08 + clamp(pw2/30, 0, 1)*.3 + early*.2 - atrophy*.15, 0, .7);
+      const lc = mixC(gd, "#000000", pig*.25), ct = yk - (.06 + .06*Gn.cleft)*u, cb = yk + .07*u, mid = (ct + cb)/2;
+      s += `<ellipse cx="${X}" cy="${F1(yh + (yk - yh)*.4)}" rx="${F1(.26*u*full)}" ry="${F1(.17*u*full)}" style="fill:${mixC(skin, "#ffffff", .25)};opacity:${F1(.18 + full*.12)}" filter="url(#${id}b)"/>`;
+      // outer labia: each side's contour, softer and flatter with atrophy, darker with pigmentation
+      s += `<path d="M${F1(X - .06*u*Gn.lab)} ${F1(ct + .02*u)} Q${F1(X - .1*u*Gn.lab*full)} ${F1(mid)} ${F1(X - .02*u)} ${F1(cb + .01*u)}M${F1(X + .06*u*Gn.lab)} ${F1(ct + .02*u)} Q${F1(X + .1*u*Gn.lab*full)} ${F1(mid)} ${F1(X + .02*u)} ${F1(cb + .01*u)}" style="fill:none;stroke:${lc};stroke-width:${F1(1 + full*.6)};opacity:${F1(.2 + .1*Gn.lab + pig*.2)}" filter="url(#${id}b)"/>`;
+      s += `<path d="M${X} ${F1(ct)} Q${F1(X + .008*u)} ${F1(mid)} ${X} ${F1(cb)}" style="fill:none;stroke:${lc};stroke-width:.75;opacity:.7"/>`;
+      // in many women the inner labia show a little below the outer ones, more so with age and atrophy
+      if(Gn.hs > .45) s += `<path d="M${X} ${F1(mid)} q${F1(.012*u*Gn.lab)} ${F1(.04*u)} 0 ${F1(cb - mid + .015*u)}" style="fill:none;stroke:${mixC(lc, "#7a3a3a", .2)};stroke-width:${F1(.8 + (Gn.hs - .45)*1.5 + atrophy*.4)};opacity:.5"/>`;
+      // late pregnancy: swollen veins in some women
+      if(pw2 > 26 && Gn.cleft > 1.08) s += `<path d="M${F1(X - .1*u)} ${F1(ct + .02*u)} q${F1(-.03*u)} ${F1(.05*u)} 0 ${F1(.09*u)} q${F1(.03*u)} ${F1(.04*u)} 0 ${F1(.08*u)}" style="fill:none;stroke:#5a5a8a;stroke-width:.7;opacity:${F1(clamp((pw2 - 26)/10, 0, 1)*.5)}"/>`;
+      // after a birth: swelling, and a stitched tear while the birth wound heals
+      const tear = activeInj(c).find(i => i.k === "puerperal");
+      if(early > 0 || pelvInj) s += `<ellipse cx="${X}" cy="${F1(mid)}" rx="${F1(.1*u)}" ry="${F1(.09*u)}" style="fill:${pelvInj ? "#5a2f6a" : "#a0504a"};opacity:${F1(pelvInj ? .25 + pelvInj.sev*.3*(1 - pelvInj.heal) : .1 + early*.15)}" filter="url(#${id}b)"/>`;
+      if(tear && tear.heal < .8) s += [0, 1, 2].map(k => `<path d="M${F1(X - .025*u)} ${F1(cb - .005*u + k*.012*u)} h${F1(.05*u)}" style="stroke:#222;stroke-width:.4;opacity:${F1(.7*(1 - tear.heal))}"/>`).join("");
+      if(syphSore) s += `<ellipse cx="${F1(X + .035*u)}" cy="${F1(mid)}" rx="${F1(.022*u)}" ry="${F1(.018*u)}" style="fill:#9a3a32;stroke:#c86a5a;stroke-width:.4"/>`;
+      // excess androgen (PCOS): coarser hair that rises toward the navel
+      if(RD.pcos && !hairless) s += `<path d="M${X} ${F1(yw + .25*u)} V${F1(hTop)}" style="stroke:${hc};stroke-width:${F1(1 + RD.pcos.sev*1.5)};opacity:${F1(.15 + RD.pcos.sev*.25)}" filter="url(#${id}b)"/>`;
     }
   }
   if(cl.k === "none" && !exam) s += `<path d="M${F1(X - Hp*.9)} ${F1(yh - .1*u)} L${F1(X + Hp*.9)} ${F1(yh - .1*u)} L${F1(X + .35*u)} ${F1(yk + .5*u)} L${F1(X - .35*u)} ${F1(yk + .5*u)}Z" style="fill:#5b6268;stroke:#2c3135"/>`;
