@@ -1316,6 +1316,7 @@ function bodyX(c){
     wear:clamp(gauss(0, 1.5) + (bmi(c) < 18 ? 1 : 0), -2, 6), hLoss, kyph:clamp(20 + Math.max(0, c.age - 45)*.35 + gauss(0, 4), 10, 50),
     sco:Math.random() < .03 ? 10 + Math.random()*25 : Math.random()*6, scoS:Math.random() < .5 ? -1 : 1,
     sun:["canal","ration","sanit"].includes(c.job) ? .4 + Math.random()*.3 : Math.random()*.15, trench:0, chil:0, tinea:Math.random() < .12 ? .3 : 0,
+    alo:!f ? hairHeadGenes(c).nor*clamp((c.age - 20)/40, 0, 1.3)*.75 : 0, fphl:f ? hairHeadGenes(c).fp*clamp((c.age - 48)/50, 0, .3) : 0,
     lice:(c.hyg ?? 60) < 45 && Math.random() < .08 ? .2 : 0, scab:Math.random() < .025 ? .2 : 0, ill:[], jd:{[c.job]:Math.round(c.age > 20 ? 200 + Math.random()*1500 : 50)}, ij:0, sh:0, oh:0, wh:0};
   c.h0 = c.h + hLoss;    // the record holds today's height; what has already been lost is kept
   return c.bx;
@@ -1492,6 +1493,12 @@ function bodyDaily(c){
   const dm = c.chronic && (c.chronic.t1d || (c.chronic.t2d && !c.chronic.t2d.remit));
   if(dm && !activeInj(c).some(i => i.cause === "Diabetic foot ulcer") && chance((Object.values(c.chronic).some(s2 => s2.missed >= 2) ? .002 : .0003)*(age > 50 ? 1.5 : 1)*((c.hyg ?? 60) < 40 ? 1.5 : 1))){
     const pt = chance(.5) ? "lleg" : "rleg"; addInjury(c, "pressure", pt, .2 + Math.random()*.2, "Diabetic foot ulcer", "chronic", `${pt === "lleg" ? "left" : "right"} foot`); hist(c, "Diabetic foot ulcer."); }
+  // scalp: male-pattern loss needs androgens (the suppression field and castration slow it; lost follicles do not come back);
+  // female-pattern thinning comes with the menopause and excess androgen
+  { const HH = hairHeadGenes(c), andro = !f ? clamp((R.T ?? 550)/550, .03, 1.4) : 0;
+    if(X.alo === undefined) X.alo = !f ? HH.nor*clamp((age - 20)/40, 0, 1.3)*.75 : 0;
+    if(!f && age > 17) X.alo = Math.min(1, X.alo + HH.nor*andro*.00008);
+    if(f) X.fphl = Math.min(1, (X.fphl || 0) + HH.fp*((R.dx && R.dx.meno ? .00005 : .000008) + (R.dx && R.dx.pcos ? R.dx.pcos.sev*.00006 : 0))); }
   // the work the hands do: days at each job
   if(!c.det && act >= .85 && !["none","exempt"].includes(c.job)){ X.jd = X.jd || {}; X.jd[c.job] = Math.min(3650, (X.jd[c.job] || 0) + 1); }
   // self-harm: severe despair with depression, trauma or grief, and little support; superficial cuts to the forearm, recorded by the clinic
@@ -4765,6 +4772,91 @@ function injPos(i){
   return [60 + L*10, 50];
 }
 // ---- each person's own facial features, seeded by CID and kept with their look ----
+// ---- head hair: texture, volume, density, parting and hairline are the person's own; androgens, age, illness, hunger,
+// childbirth and washing change what grows ----
+function hairHeadGenes(c){
+  const Lk = lookOf(c); if(Lk.hh) return Lk.hh;
+  const r = seeded(parseInt(c.cid, 10)*5197 + 37), f = c.sex === "F", q = r();
+  const curl = Lk.skin >= 4 ? (q < .7 ? 3 : 2) : q < .5 ? 0 : q < .82 ? 1 : 2;     // 0 straight, 1 wavy, 2 curly, 3 coily
+  Lk.hh = {curl, vol:.8 + r()*.5, dens:.85 + r()*.3, part:["left","right","center","none"][Math.floor(r()*4)], peak:r() < .15, lineH:r(), nor:!f ? (Lk.recede ? .7 + r()*.6 : r()*.35) : 0, fp:f ? .3 + r()*.9 : 0, fringe:r() < (f ? .45 : .2), seed:Math.floor(r()*1e6)};
+  return Lk.hh;
+}
+// male-pattern stage (Norwood 1-7), female-pattern thinning, shedding (telogen effluvium), grease, grey and protein-lack changes
+function scalpState(c){
+  const H = hairHeadGenes(c), X = c.bx, f = c.sex === "F", va = visAge(c), R = c.rp || {}, D = c.dx || {}, b = bmi(c), Lk = lookOf(c);
+  const alo = X && X.alo !== undefined ? X.alo : (!f ? H.nor*clamp((c.age - 20)/40, 0, 1.3)*.75 : 0);
+  const fphl = f ? clamp((X && X.fphl !== undefined ? X.fphl : 0) + clamp((va - 50)/40, 0, .35)*(R.dx && R.dx.meno ? 1 : .5)*H.fp, 0, 1) : 0;
+  const ill = !!(X && X.ill && X.ill.some(e => { const d = (G.t - e.t)/1440; return d > 60 && d < 160; })), ppd = R.pp && G ? (G.t - R.pp.t)/1440 : 1e9;
+  const shed = clamp((ill ? .35 : 0) + (b < 16 ? (16 - b)*.15 : 0) + (ppd > 60 && ppd < 180 ? .3 : 0) + (X && X.cort > .7 ? (X.cort - .7)*.8 : 0) + (D.kwash ? .3 : 0) + (D.marasmus ? D.marasmus.sev*.3 : 0), 0, .8);
+  return {H, f, nor:f ? 1 : clamp(1 + alo*6, 1, 7), fphl, shed, greasy:clamp((35 - (c.hyg ?? 60))/30, 0, 1), grey:clamp((va - Lk.greyAt)/30, 0, 1) + ((c.trauma || 0) > 60 ? .15 : 0), kw:D.kwash ? D.kwash.sev : 0, dens:H.dens*(1 - shed*.6)*(1 - fphl*.45)};
+}
+// the hair on the head, front view, in the portrait's frame: {back} goes behind the shoulders, {front} over the face's edges
+function headHairSvg(c, g){
+  const SS = scalpState(c), H = SS.H, Lk = lookOf(c), st = Lk.style, f = SS.f, {cx, cy, rx, ry, eyY, chin, id} = g, r = seeded(H.seed);
+  let hc = g.hairC; if(SS.kw) hc = mixC(hc, "#c8a070", SS.kw*.5);
+  const dk = mixC(hc, "#000000", .45 + SS.greasy*.15), lt = mixC(hc, "#ffffff", .32), gr = "#c9c6bf";
+  const A = rx*g.brow*1.02, cS = cy - 4, Bv = ry - 1.7, yTop = cS - Bv, cv = [0, .6, 1.5, 2.8][H.curl];
+  if(g.shaved){ let o = `<path d="${g.scalpD}" style="fill:${hc};opacity:.2"/>`; for(let k = 0; k < 70; k++){ const a = Math.PI*(.05 + .9*r()), rr = .55 + r()*.45; o += `<circle cx="${F1(cx - Math.cos(a)*A*rr)}" cy="${F1(cS - Math.sin(a)*Bv*rr)}" r=".32" style="fill:${dk};opacity:.55"/>`; } return {back:"", front:o}; }
+  const lenK = {buzz:.12, crop:.55, short:.65, side:.85, messy:1, bob:1, bun:.5, tied:.45, braid:.45, long:1}[st] ?? .8;
+  const t = (1 + 2.2*H.vol*lenK + cv*lenK*1.5)*(.55 + .45*SS.dens)*(1 - SS.greasy*.3), tS = t*.62;
+  const nor = SS.nor, rC = clamp((nor - 2)/4, 0, 1)*.42*Bv, rT = clamp((nor - 1.3)/3, 0, 1)*.48*Bv, thinTop = nor >= 3 && nor < 4 ? clamp((nor - 3)*.8, .2, .8) : 0;
+  // a natural hairline sits about a third of the face above the brows, rounded, with corners at the temples (higher in men)
+  const yHL = cy - ry*(.72 + H.lineH*.08) - rC, yTm = yHL + (f ? 1.6 : .6) - rT + rC*.4;
+  const longS = st === "long" || st === "bob", yEnd = st === "long" ? cy + 48 : st === "bob" ? chin - 1 : cy - (f ? 0 : 1.5);
+  const sideX = A + tS + (st === "long" ? 3.5 : st === "bob" ? 2 : 0);
+  // the outline over the skull: smooth for straight hair, scalloped for curls and coils, tousled when messy
+  const outer = [];
+  for(let k = 0; k <= 16; k++){ const th = Math.PI*(1 - k/16), bump = H.curl >= 2 ? Math.abs(Math.sin(k*2.2 + H.seed % 7))*cv*.5*lenK : st === "messy" ? (r() - .3)*1.6 : 0;
+    const sn = Math.sin(th), tt = t*(1 - thinTop*.75*sn*sn);
+    outer.push([cx + (A + tS + bump*.6*sn)*Math.cos(th), cS - (Bv + tt + bump*sn)*sn]); }
+  const fr = H.fringe && f && ["bob","long","short"].includes(st);
+  const front = [];
+  if(fr){ const fy = eyY - 7.5, sw2 = H.part === "left" ? -1 : H.part === "right" ? 1 : 0;
+    front.push([cx + A*.97, fy - 2 + sw2*1.5], [cx + A*.55, fy + .6 + sw2], [cx, fy + 1], [cx - A*.55, fy + .6 - sw2], [cx - A*.97, fy - 2 - sw2*1.5]); }
+  else front.push([cx + A*.95, yTm + 3.2], [cx + A*.8, yTm], [cx + A*.42, yHL - .5 + (yTm - yHL)*.15], [cx, yHL + (H.peak ? 2.2 : 0)], [cx - A*.42, yHL - .5 + (yTm - yHL)*.15], [cx - A*.8, yTm], [cx - A*.95, yTm + 3.2]);
+  // the full shape: down the left side, over the top, down the right side, then in along the face to the hairline
+  let pts;
+  if(longS) pts = [[cx - A + .8, yEnd - 1], [cx - sideX, yEnd], [cx - sideX + .5, cy + 8], ...outer, [cx + sideX - .5, cy + 8], [cx + sideX, yEnd], [cx + A - .8, yEnd - 1], [cx + A - 1.3, cy + 8], [cx + A*.97, cy - 2], ...front, [cx - A*.97, cy - 2], [cx - A + 1.3, cy + 8]];
+  else pts = [[cx - A + 1.2, yEnd], [cx - A - tS*.6, yEnd - 1], [cx - A - tS*.95, cS + 1], ...outer.slice(1, -1), [cx + A + tS*.95, cS + 1], [cx + A + tS*.6, yEnd - 1], [cx + A - 1.2, yEnd], [cx + A - .9, cy - 6], ...front, [cx - A + .9, cy - 6]];
+  // advanced male-pattern loss: only a horseshoe over the ears and round the back is left
+  let horse = "";
+  if(nor >= 4){ const hb = cS - Bv*(.18 + (7 - nor)*.12);
+    for(const sd of [-1, 1]){ const q2 = [[cx + sd*(A - .5), yEnd], [cx + sd*(A + tS*.7), yEnd - 1.5], [cx + sd*(A + tS*.8), cS], [cx + sd*(A + tS*.5), hb], [cx + sd*(A - 1), hb + 1.5], [cx + sd*(A - .6), cS + 1]];
+      horse += `M${ptS(q2[0])}${cmrSeg(q2, true)}Z`; } }
+  const D = horse || `M${ptS(pts[0])}${cmrSeg(pts, true)}Z`;
+  let o = `<clipPath id="${id}hc"><path d="${D}"/></clipPath><path d="${D}" style="fill:url(#${id}h);opacity:${F1(st === "buzz" ? .5 : clamp(.55 + SS.dens*.45, 0, 1))}"/>`;
+  if(st === "buzz"){ for(let k = 0; k < 90; k++){ const a = Math.PI*r(), rr = Math.sqrt(r()); o += `<circle cx="${F1(cx + Math.cos(a)*A*rr)}" cy="${F1(cS - Math.sin(a)*Bv*rr)}" r=".3" style="fill:${dk};opacity:.5" clip-path="url(#${id}hc)"/>`; } }
+  o += `<g clip-path="url(#${id}hc)" style="fill:none;stroke-linecap:round">`;
+  // thinning crown and a widening part let the scalp show through
+  if(thinTop) o += `<ellipse cx="${cx}" cy="${F1(yTop + 2)}" rx="${F1(A*.5)}" ry="${F1(t*.6 + 3)}" style="fill:${g.skin};opacity:${F1(thinTop*.45)}" filter="url(#${id}b)"/>`;
+  const px = H.part === "left" ? cx - A*.32 : H.part === "right" ? cx + A*.32 : cx;
+  if(H.part !== "none" && H.curl < 2 && ["side","bob","long","short"].includes(st) && !horse) o += `<path d="M${F1(px)} ${F1(yTop - t*.8)} L${F1(px + (px - cx)*.15)} ${F1(Math.max(yHL - 1, yTop + 4))}" style="stroke:${g.skin};stroke-width:${F1(.5 + SS.fphl*2.4 + SS.shed*.8)};opacity:.85"/>`;
+  // texture: strands flowing from the part for straight and wavy hair, coils and curls drawn as small loops
+  const nS = Math.round((longS ? 70 : 46)*(.5 + .5*SS.dens)), wave = H.curl === 1 ? 1.4 : 0;
+  if(H.curl >= 2) for(let k = 0; k < nS*(H.curl === 3 ? 4 : 3); k++){ const a = Math.PI*r(), rr = r(), x = cx + Math.cos(a)*(A + tS*.6)*Math.sqrt(rr), y = longS && r() < .55 ? cy - 4 + r()*(yEnd - cy + 2) : cS - Math.sin(a)*(Bv + t*.7)*Math.sqrt(rr); const rad = (H.curl === 3 ? .42 : .75) + r()*.35, sx = x < cx ? -1 : 1, grey = r() < SS.grey + (Math.abs(x - cx) > A*.7 ? .2 : 0);
+    o += `<path d="M${F1(x - rad)} ${F1(y)} a${F1(rad)} ${F1(rad*.85)} 0 1 ${sx > 0 ? 1 : 0} ${F1(rad*2)} 0" style="stroke:${grey ? gr : k % 3 ? dk : lt};stroke-width:${F1(.25 + r()*.2)};opacity:${k % 3 ? .45 : .32}"/>`; }
+  else for(let k = 0; k < nS; k++){ const side = r() < .5 ? -1 : 1, ox = st === "bun" || st === "tied" || st === "braid" ? cx : px, a0 = Math.PI*(side < 0 ? .52 + r()*.46 : .02 + r()*.46);
+    const ex = cx + Math.cos(a0)*(A + tS*.4), ey0 = cS - Math.sin(a0)*(Bv + t*.4), ey = longS && Math.abs(ex - cx) > A*.7 ? ey0 + r()*(yEnd - ey0) : ey0 + r()*3, grey = r() < SS.grey + (Math.abs(ex - cx) > A*.7 ? .2 : 0);
+    const mx = (ox + ex)/2 + side*2, my = Math.min(yTop - t*.3, (yTop + ey)/2) - 1;
+    o += `<path d="M${F1(ox + side*.4)} ${F1(yTop - t*.75 + r()*1.5)} Q${F1(mx)} ${F1(my)} ${F1(ex)} ${F1(ey0)}${ey > ey0 + 2 ? ` T${F1(ex + side*(wave + r()))} ${F1((ey0 + ey)/2)} T${F1(ex + side*.3)} ${F1(ey)}` : ""}" style="stroke:${grey ? gr : k % 3 ? dk : lt};stroke-width:${F1(.3 + r()*.35)};opacity:${k % 3 ? .55 : .38}"/>`; }
+  // sheen across the crown (matte on coils, a hard greasy shine when unwashed), shadow at the roots
+  o += `<path d="M${F1(cx - A*.75)} ${F1(cS - Bv*.75)} Q${F1(cx - A*.1)} ${F1(yTop - t*.55)} ${F1(cx + A*.45)} ${F1(cS - Bv*.85)}" style="stroke:#fff;stroke-width:${F1(1 + t*.35)};opacity:${F1((H.curl >= 3 ? .06 : .14) + SS.greasy*.12)}" filter="url(#${id}b)"/>`;
+  o += `</g>`;
+  // the hairline: a soft root shadow and fine baby hairs on the forehead
+  if(!fr && !horse && st !== "buzz") o += `<path d="M${F1(cx - A*.84)} ${F1(yTm + .6)} Q${F1(cx - A*.45)} ${F1(yHL + .4)} ${F1(cx)} ${F1(yHL + (H.peak ? 2.8 : .6))} Q${F1(cx + A*.45)} ${F1(yHL + .4)} ${F1(cx + A*.84)} ${F1(yTm + .6)}" style="fill:none;stroke:${dk};stroke-width:.8;opacity:.25" filter="url(#${id}b)"/>`
+    + [...Array(9)].map((_, k) => { const x = cx - A*.7 + k*A*.175, y = yHL + (Math.abs(x - cx) > A*.45 ? (yTm - yHL)*.4 : 0) + (H.peak && Math.abs(x - cx) < 2 ? 2 : 0); return `<path d="M${F1(x)} ${F1(y - .3)} l${F1((r() - .5)*.8)} ${F1(.9 + r()*.8)}" style="stroke:${hc};stroke-width:.25;opacity:.55"/>`; }).join("");
+  if(st === "bun") o += `<circle cx="${cx}" cy="${F1(yTop - t - 4)}" r="6.5" style="fill:url(#${id}h)"/><path d="M${cx - 5} ${F1(yTop - t - 6)} q5 -3 10 0M${cx - 5.5} ${F1(yTop - t - 3)} q5.5 -2 11 0" style="fill:none;stroke:${dk};stroke-width:.5;opacity:.6"/>`;
+  // tousled: tufts lifting off the crown in different directions
+  if(st === "messy" && H.curl < 2) o += [-11, -5, 1, 7, 12].map((x, k) => `<path d="M${F1(cx + x)} ${F1(yTop - t + 1.6)} q${F1([-1.6, -.4, .8, 1.2, 2][k])} ${F1(-1.2 - (k % 2)*.6)} ${F1([-2.4, -.6, 1.2, 1.8, 2.6][k])} ${F1(-1.6 - (k % 2)*.6)}" style="fill:none;stroke:${hc};stroke-width:1.1;stroke-linecap:round;opacity:.9"/>`).join("");
+  if(horse){ o += `<ellipse cx="${F1(cx - A*.25)}" cy="${F1(yTop + 4)}" rx="${F1(A*.4)}" ry="3" style="fill:#fff;opacity:.16" filter="url(#${id}b)"/>`;
+    if(nor < 5.8) for(let k = 0; k < 14; k++){ const a = Math.PI*(.2 + .6*r()), x = cx + Math.cos(a)*A*.95, y = cS - Math.sin(a)*(Bv + .4); o += `<path d="M${F1(x)} ${F1(y)} q${F1((r() - .5)*3)} ${F1(-1 - r())} ${F1((r() - .5)*5)} ${F1(-.5)}" style="fill:none;stroke:${hc};stroke-width:.3;opacity:${F1((5.8 - nor)*.35)}"/>`; } }
+  // long hair behind the shoulders, and the hair behind the neck of a bob
+  let back = "";
+  if(["long","braid","tied","bob"].includes(st)){ const yb = st === "long" ? cy + 54 : st === "bob" ? chin + 1 : cy + 38, wb = A + tS + (st === "long" ? 5 : 2);
+    back = `<path d="M${F1(cx - A)} ${F1(cS - 10)} Q${F1(cx - wb - 2)} ${F1(cy + 20)} ${F1(cx - wb)} ${F1(yb)} L${F1(cx + wb)} ${F1(yb)} Q${F1(cx + wb + 2)} ${F1(cy + 20)} ${F1(cx + A)} ${F1(cS - 10)}Z" style="fill:${mixC(hc, "#000000", .3)}"/>`
+      + [...Array(10)].map((_, k) => `<path d="M${F1(cx - wb + 2 + k*(wb*2 - 4)/9)} ${F1(cy)} q${F1((r() - .5)*3)} ${F1((yb - cy)*.5)} ${F1((r() - .5)*2)} ${F1(yb - cy - 1)}" style="fill:none;stroke:${dk};stroke-width:.4;opacity:.5"/>`).join(""); }
+  return {back, front:o, t, yTop, nor, horse:!!horse};
+}
 function faceGenes(c){
   const Lk = lookOf(c); if(Lk.fg) return Lk.fg;
   const r = seeded(parseInt(c.cid, 10)*4241 + 91), g = (m, sd) => m + sd*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r()), f = c.sex === "F";
@@ -4874,7 +4966,8 @@ function portraitSvg(c, o = {}){
   const shade = mixC(skin, "#000000", .22), dark = mixC(skin, "#000000", .38);
   // proportions, from this person's own face
   const FG = faceGenes(c), FS = faceState(c);
-  const rx = clamp((f ? 17.5 : 19) + (b - 21)*.85, 13.5, 25), ry = (f ? 24 : 25.5)*FG.len, cx = 60, cy = 58, jaw = .82 + Lk.jaw*.25 + (f ? -.08 : 0) + FG.jawAdj;
+  const skw = FG.skw ?? (.94 + seeded(parseInt(c.cid, 10)*577 + 3)()*.12), tis = clamp((b - 21)*.32, -1.4, 3.2);
+  const rx = (f ? 17.8 : 19)*skw + tis*.45, ry = (f ? 24 : 25.5)*FG.len, cx = 60, cy = 58, jaw = .82 + Lk.jaw*.25 + (f ? -.08 : 0) + FG.jawAdj;
   const starve = clamp((18 - b)/4, 0, 1), heavy = clamp((b - 27)/6, 0, 1), puffy = clamp(Math.max((c.edema || 0)/3, c.bx ? fluidOf(c).face : 0), 0, 1);
   const fat = E.fatigue || 0, oldF = clamp((age - 35)/45, 0, 1);
   // feelings
@@ -4906,14 +4999,14 @@ function portraitSvg(c, o = {}){
   // the neck is a little over half the head's breadth, thicker with muscle and fat
   const neckW = rx*(f ? .5 : .56) + heavy*2 - starve*1.2 + (O.muscle ? clamp((O.muscle - 70)*.03, -.8, 1.2) : 0);
   const jw = rx*jaw*(1 + puffy*.1 + heavy*.08), chin = cy + ry + heavy*3;
-  const chk = rx*FG.cheek + FG.cb*.8 + puffy*2, cw = .75 - FG.chinP*.12;
-  const headD = `M${cx - rx*FG.brow} ${cy - 4} Q${cx - rx*FG.brow} ${cy - ry - 2} ${cx} ${cy - ry - 2} Q${cx + rx*FG.brow} ${cy - ry - 2} ${cx + rx*FG.brow} ${cy - 4} Q${cx + chk} ${cy + 14} ${cx + jw*cw} ${cy + ry - 5} Q${cx} ${chin + 3 + FG.chinP*2.5} ${cx - jw*cw} ${cy + ry - 5} Q${cx - chk} ${cy + 14} ${cx - rx*FG.brow} ${cy - 4}Z`;
+  const chk = rx*FG.cheek + FG.cb*.8 + puffy*2 + tis*.55, cw = .75 - FG.chinP*.12;
+  const headD = `M${cx - rx*FG.brow} ${cy - 4} C${F1(cx - rx*FG.brow*1.04)} ${F1(cy - ry*.62)} ${F1(cx - rx*.6)} ${F1(cy - ry - 2.3)} ${cx} ${F1(cy - ry - 2.3)} C${F1(cx + rx*.6)} ${F1(cy - ry - 2.3)} ${F1(cx + rx*FG.brow*1.04)} ${F1(cy - ry*.62)} ${cx + rx*FG.brow} ${cy - 4} Q${cx + chk} ${cy + 14} ${cx + jw*cw} ${cy + ry - 5} Q${cx} ${chin + 3 + FG.chinP*2.5} ${cx - jw*cw} ${cy + ry - 5} Q${cx - chk} ${cy + 14} ${cx - rx*FG.brow} ${cy - 4}Z`;
   const HO = !!o.headOnly, hi = mixC(skin, "#ffffff", .16), ir = EYEC[Lk.eye], stubC = mixC(hairC, "#000000", .15), lit = alive ? 1 : .4;
   // ----- drawing -----
   let s = (HO ? `<svg x="${o.x || 0}" y="${o.y || 0}" width="${o.w || 120}" height="${(o.w || 120)*1.25}" viewBox="0 0 120 150" overflow="visible">`
     : `<svg class="mug" data-cid="${esc(c.cid)}" viewBox="0 0 120 150" role="img" aria-label="Identification photo, CID ${esc(c.cid)}. Click for the full-body view.">`) + `
     <defs><radialGradient id="${id}f" cx="40%" cy="34%" r="72%"><stop offset="0" stop-color="${hi}"/><stop offset=".5" stop-color="${skin}"/><stop offset="1" stop-color="${shade}"/></radialGradient>
-      <linearGradient id="${id}h" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${mixC(hairC, "#ffffff", .2)}"/><stop offset=".45" stop-color="${hairC}"/><stop offset="1" stop-color="${mixC(hairC, "#000000", .4)}"/></linearGradient>
+      <linearGradient id="${id}h" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${mixC(hairC, "#ffffff", .2)}"/><stop offset=".45" stop-color="${hairC}"/><stop offset="1" stop-color="${mixC(hairC, "#000000", .28)}"/></linearGradient>
       <linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="8" y1="100" x2="112" y2="125"><stop offset="0" stop-color="${mixC(cloth, "#000000", .38)}"/><stop offset=".38" stop-color="${mixC(cloth, "#ffffff", .1)}"/><stop offset=".62" stop-color="${cloth}"/><stop offset="1" stop-color="${mixC(cloth, "#000000", .5)}"/></linearGradient>
       <radialGradient id="${id}i"><stop offset=".22" stop-color="${mixC(ir, "#000000", .45)}"/><stop offset=".42" stop-color="${mixC(ir, "#ffffff", .28)}"/><stop offset=".78" stop-color="${ir}"/><stop offset="1" stop-color="${mixC(ir, "#000000", .6)}"/></radialGradient>
       <radialGradient id="${id}w" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
@@ -4926,8 +5019,9 @@ function portraitSvg(c, o = {}){
       <filter id="${id}g"><feColorMatrix type="saturate" values="${alive ? 1 : .15}"/></filter></defs>
     ${HO ? "" : `<rect width="120" height="150" style="fill:var(--panel2)"/><rect width="120" height="150" style="fill:url(#${id}w)"/>${board}<ellipse cx="${cx + 9}" cy="${cy + 6}" rx="${rx + 6}" ry="${ry + 8}" style="fill:#000;opacity:.22" filter="url(#${id}d)"/>`}
     <g filter="url(#${id}g)"><g>${FS.anim ? FS.body : ""}`;
-  // long hair behind
-  if(!shaved && f && ["long","braid","tied"].includes(Lk.style)) s += `<path d="M${cx - rx + 2} ${cy - 18} Q${cx - rx - 6} ${cy + 30} ${cx - rx + 2} ${cy + (Lk.style === "long" ? 52 : 36)} L${cx + rx - 2} ${cy + (Lk.style === "long" ? 52 : 36)} Q${cx + rx + 6} ${cy + 30} ${cx + rx - 2} ${cy - 18}Z" style="fill:${mixC(hairC, "#000000", .25)}"/>`;
+  // hair: the part behind the shoulders now, the rest over the head after the face
+  const eyY0 = cy - 2 + FG.forehead*.6, HAIR = done("dermal") ? {back:"", front:""} : headHairSvg(c, {cx, cy, rx, ry, eyY:eyY0, chin, id, brow:FG.brow, hairC, skin, shaved, scalpD:headD});
+  s += HAIR.back;
   // shoulders and clothes
   const sh = (side) => { const lost = side < 0 ? armL : armR, part = side < 0 ? "rarm" : "larm", x = cx + side*sw;
     if(lost >= 3 && cyb(part)) return `<path d="M${cx + side*sw*.55} 103 Q${x} 101 ${x + side*2} 121 L${x + side*2} 155 L${cx + side*sw*.55} 155Z" style="fill:#5b6268;stroke:#2c3135"/><circle cx="${x - side*4}" cy="112" r="4" style="fill:#3c4247;stroke:#8a9399"/><circle cx="${x - side*4}" cy="112" r="1.4" style="fill:#c94a3a"/>`;
@@ -5068,26 +5162,7 @@ function portraitSvg(c, o = {}){
     if(fh === "goatee") s += `<path d="M${cx - 4} ${my + 3} Q${cx} ${chin + 4} ${cx + 4} ${my + 3}Z" style="fill:${bc}"/>`; }
   // hair
   const hy = cy - ry - 2;
-  if(shaved || bald){ if(bald && !shaved) s += `<path d="M${cx - rx} ${cy - 8} Q${cx - rx - 1} ${cy - 16} ${cx - rx + 3} ${cy - 18}M${cx + rx} ${cy - 8} Q${cx + rx + 1} ${cy - 16} ${cx + rx - 3} ${cy - 18}" style="fill:none;stroke:${hairC};stroke-width:3"/>`;
-    else if(!done("dermal")) s += `<path d="M${cx - rx + 1} ${cy - 6} Q${cx - rx} ${hy} ${cx} ${hy} Q${cx + rx} ${hy} ${cx + rx - 1} ${cy - 6}" style="fill:${hairC};opacity:.18"/>`; }
-  else {
-    const rec = !f && Lk.recede ? clamp((age - 30)/30, 0, 1)*5 : 0;
-    let capD = "";
-    const cap = (drop, fx) => { capD = `M${cx - rx - 1} ${cy - 4 + drop} Q${cx - rx - 2} ${hy - 4} ${cx} ${hy - 5} Q${cx + rx + 2} ${hy - 4} ${cx + rx + 1} ${cy - 4 + drop} Q${cx + rx - 3} ${cy - 15 + rec} ${cx + fx} ${cy - 17 + rec} Q${cx - rx + 4} ${cy - 16 + rec} ${cx - rx - 1} ${cy - 4 + drop}Z`; return `<path d="${capD}" style="fill:url(#${id}h)"/>`; };
-    const st = Lk.style;
-    if(st === "buzz") s += `<path d="M${cx - rx} ${cy - 6} Q${cx - rx - 1} ${hy - 1} ${cx} ${hy - 2} Q${cx + rx + 1} ${hy - 1} ${cx + rx} ${cy - 6} Q${cx} ${cy - 18 + rec} ${cx - rx} ${cy - 6}Z" style="fill:url(#${id}h);opacity:.75"/>` + `<path d="M${cx - rx} ${cy - 6} Q${cx - rx - 1} ${hy - 1} ${cx} ${hy - 2} Q${cx + rx + 1} ${hy - 1} ${cx + rx} ${cy - 6} Q${cx} ${cy - 18 + rec} ${cx - rx} ${cy - 6}Z" style="fill:url(#${id}s);opacity:.6"/>`;
-    else if(st === "crop" || st === "short") s += cap(0, 0);
-    else if(st === "side") s += cap(2, 8) + `<path d="M${cx - 6} ${hy - 4} q4 8 12 10" style="fill:none;stroke:${mixC(hairC, "#000000", .3)};stroke-width:.6"/>`;
-    else if(st === "messy") s += cap(1, -3) + `<path d="M${cx - 12} ${hy - 2} l-3 -4 M${cx - 2} ${hy - 4} l1 -4 M${cx + 9} ${hy - 2} l3 -4" style="stroke:${hairC};stroke-width:2.2;stroke-linecap:round"/>`;
-    else if(st === "bob") s += cap(14, 0);
-    else if(st === "bun") s += cap(3, 0) + `<circle cx="${cx}" cy="${hy - 6}" r="6.5" style="fill:url(#${id}h)"/><path d="M${cx - 5} ${hy - 8} q5 -3 10 0M${cx - 5.5} ${hy - 5} q5.5 -2 11 0" style="fill:none;stroke:${mixC(hairC, "#000000", .4)};stroke-width:.5;opacity:.6"/>`;
-    else s += cap(st === "long" ? 18 : 8, 4);
-    if(capD){ const hr = seeded(+c.cid*31 + 7), dk = mixC(hairC, "#000000", .45), lt = mixC(hairC, "#ffffff", .3);
-      s += `<clipPath id="${id}hc"><path d="${capD}"/></clipPath><g clip-path="url(#${id}hc)" style="fill:none;stroke-linecap:round">`;
-      for(let n = 0; n < 26; n++){ const x0 = cx - rx - 2 + hr()*(rx*2 + 4), part = st === "side" ? cx - 6 : cx, dir = x0 < part ? -1 : 1;
-        s += `<path d="M${(part + (x0 - part)*.15).toFixed(1)} ${(hy - 5).toFixed(1)} Q${(x0 + dir*2).toFixed(1)} ${(hy - 2 + hr()*3).toFixed(1)} ${(x0 + dir*(1 + hr()*2)).toFixed(1)} ${(cy - 6 + hr()*22).toFixed(1)}" style="stroke:${n % 3 ? dk : lt};stroke-width:${(.3 + hr()*.4).toFixed(2)};opacity:${n % 3 ? .55 : .35}"/>`; }
-      s += `<ellipse cx="${cx - rx*.35}" cy="${hy + 1}" rx="${rx*.45}" ry="3" style="fill:#fff;opacity:.12" filter="url(#${id}b)"/></g>`; }
-  }
+  s += HAIR.front;
   // scars, staples and implants on the head
   if(done("compliance")) s += `<path d="M${cx - 12} ${hy + 4} q12 -5 24 0" style="fill:none;stroke:#8a4a4a;stroke-width:1.2"/>` + [0,1,2,3,4].map(n => `<path d="M${cx - 10 + n*5} ${hy + 1.5 + Math.abs(n - 2)*.6} v3" style="stroke:#9aa3a8;stroke-width:.7"/>`).join("");
   if(aug("overwatch_link")) s += `<rect x="${cx - rx - 1}" y="${eyY - 10}" width="5" height="7" rx="1" style="fill:#3c4247;stroke:#8a9399;stroke-width:.5"/><circle cx="${cx - rx + 1.5}" cy="${eyY - 6.5}" r="1" style="fill:${alive ? "#6fd0f0" : "#555"}"/>`;
@@ -5919,7 +5994,8 @@ function bodyBackSvg(c, exam){
   for(const P of Object.values(L).filter(front)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`); if(clothed) s += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), `url(#${id}c)`, 1.12); }
   // neck, torso
   const sc = u/57, b = bmi(c), FG = faceGenes(c), heavy = clamp((b - 27)/6, 0, 1), starve = clamp((18 - b)/4, 0, 1), O = c.org || {};
-  const rx = clamp((f ? 17.5 : 19) + (b - 21)*.85, 13.5, 25), ry = (f ? 24 : 25.5)*FG.len, chin = 58 + ry + heavy*3, nwP = rx*(f ? .5 : .56) + heavy*2 - starve*1.2 + (O.muscle ? clamp((O.muscle - 70)*.03, -.8, 1.2) : 0);
+  const skw = FG.skw ?? (.94 + seeded(parseInt(c.cid, 10)*577 + 3)()*.12), tis = clamp((b - 21)*.32, -1.4, 3.2);
+  const rx = (f ? 17.8 : 19)*skw + tis*.45, ry = (f ? 24 : 25.5)*FG.len, chin = 58 + ry + heavy*3, nwP = rx*(f ? .5 : .56) + heavy*2 - starve*1.2 + (O.muscle ? clamp((O.muscle - 70)*.03, -.8, 1.2) : 0);
   const pX = px => X + (px - 60)*sc, pY = py => top + (py - 27)*sc, nh = nwP*sc;
   const hT = `translate(${F1(PS.head[0])} ${F1(PS.head[1]*.7)}) rotate(${F1(-PS.head[2])} ${X} ${F1(ys)})`;
   s += `<g transform="${hT}"><path d="M${F1(X - nh)} ${F1(pY(chin - 14))} C${F1(X - nh)} ${F1(ys - .3*u)} ${F1(X - nh*1.05)} ${F1(ys - .25*u)} ${F1(X - nh*1.15)} ${F1(ys - .1*u)} L${F1(X - nh*1.2)} ${F1(ys + .12*u)} L${F1(X + nh*1.2)} ${F1(ys + .12*u)} L${F1(X + nh*1.15)} ${F1(ys - .1*u)} C${F1(X + nh*1.05)} ${F1(ys - .25*u)} ${F1(X + nh)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1(pY(chin - 14))}Z" style="fill:url(#${id}s)"/></g>`;
@@ -5986,12 +6062,22 @@ function bodyBackSvg(c, exam){
     h += `<ellipse cx="${F1(cx)}" cy="${F1(cy)}" rx="${F1(Rx)}" ry="${F1(Ry)}" style="fill:${shaved ? mixC(skin, "#000000", .05) : skin}"/>`;
     if(c.cp && clothed) h += `<path d="M${F1(cx - Rx*1.04)} ${F1(cy + Ry*.35)} Q${F1(cx - Rx*1.1)} ${F1(cy - Ry*1.05)} ${F1(cx)} ${F1(cy - Ry*1.06)} Q${F1(cx + Rx*1.1)} ${F1(cy - Ry*1.05)} ${F1(cx + Rx*1.04)} ${F1(cy + Ry*.35)} L${F1(cx + Rx*.8)} ${F1(nape)} L${F1(cx - Rx*.8)} ${F1(nape)}Z" style="fill:#1e252b;stroke:#3c4650;stroke-width:.8"/>`;
     else if(shaved) h += [...Array(40)].map((_, k) => { const a = (k*2.39)%6.28, rr = Math.sqrt((k + .5)/40); return `<circle cx="${F1(cx + Math.cos(a)*Rx*.85*rr)}" cy="${F1(cy + Math.sin(a)*Ry*.85*rr)}" r=".35" style="fill:${hc};opacity:.6"/>`; }).join("");
-    else { const long = ["long","braid","tied"].includes(Lk.style) || (f && Lk.style === "bob"), hy = Lk.style === "long" ? ys + .9*u : Lk.style === "bob" ? pY(chin + 4) : nape;
-      h += `<path d="M${F1(cx - Rx*1.04)} ${F1(cy + Ry*.2)} Q${F1(cx - Rx*1.08)} ${F1(cy - Ry*1.06)} ${F1(cx)} ${F1(cy - Ry*1.08)} Q${F1(cx + Rx*1.08)} ${F1(cy - Ry*1.06)} ${F1(cx + Rx*1.04)} ${F1(cy + Ry*.2)} ${Lk.style === "long" || Lk.style === "bob" ? `L${F1(cx + Rx*(Lk.style === "long" ? 1.1 : 1.05))} ${F1(hy)} Q${F1(cx)} ${F1(hy + .05*u)} ${F1(cx - Rx*(Lk.style === "long" ? 1.1 : 1.05))} ${F1(hy)}` : `Q${F1(cx + Rx*.7)} ${F1(nape)} ${F1(cx)} ${F1(nape + 1)} Q${F1(cx - Rx*.7)} ${F1(nape)} ${F1(cx - Rx*1.04)} ${F1(cy + Ry*.2)}`}Z" style="fill:${hc}"/>`;
-      h += [...Array(9)].map((_, k) => `<path d="M${F1(cx - Rx*.8 + k*Rx*.2)} ${F1(cy - Ry*.9)} Q${F1(cx - Rx*.75 + k*Rx*.19)} ${F1(cy)} ${F1(cx - Rx*.85 + k*Rx*.21)} ${F1(Math.min(hy, nape + 4))}" style="fill:none;stroke:${mixC(hc, "#000000", .3)};stroke-width:.4;opacity:.5"/>`).join("");
-      if(Lk.style === "bun") h += `<circle cx="${F1(cx)}" cy="${F1(cy + Ry*.15)}" r="${F1(Rx*.38)}" style="fill:${mixC(hc, "#000000", .1)};stroke:${mixC(hc, "#000000", .35)};stroke-width:.5"/>`;
-      if(Lk.style === "tied" || Lk.style === "braid") h += `<path d="M${F1(cx - Rx*.12)} ${F1(cy + Ry*.3)} L${F1(cx - Rx*.1)} ${F1(ys + (Lk.style === "braid" ? 1.1 : .6)*u)} L${F1(cx + Rx*.1)} ${F1(ys + (Lk.style === "braid" ? 1.1 : .6)*u)} L${F1(cx + Rx*.12)} ${F1(cy + Ry*.3)}Z" style="fill:${hc}"/>` + (Lk.style === "braid" ? [...Array(8)].map((_, k) => `<path d="M${F1(cx - Rx*.1)} ${F1(cy + Ry*.4 + k*.12*u)} l${F1(Rx*.2)} ${F1(.05*u)}" style="stroke:${mixC(hc, "#000000", .35)};stroke-width:.6"/>`).join("") : "");
-      if(bald) h += `<ellipse cx="${F1(cx)}" cy="${F1(cy - Ry*.55)}" rx="${F1(Rx*.5*clamp((va - 50)/25, .3, 1))}" ry="${F1(Ry*.35*clamp((va - 50)/25, .3, 1))}" style="fill:${skin}"/>`; }
+    else { const SS = scalpState(c), HH = SS.H, st = Lk.style, rr = seeded(HH.seed + 5), cv = [0, .6, 1.5, 2.8][HH.curl], lenK = {buzz:.12, crop:.55, short:.65, side:.85, messy:1, bob:1, bun:.5, tied:.45, braid:.45, long:1}[st] ?? .8;
+      const T = (1 + 2.2*HH.vol*lenK + cv*lenK*1.5)*(.55 + .45*SS.dens)*(1 - SS.greasy*.3)*sc, hy = st === "long" ? ys + .9*u : st === "bob" ? pY(chin + 4) : nape, wide = st === "long" ? 1.1 : st === "bob" ? 1.06 : 1;
+      const hcol = SS.kw ? mixC(hc, "#c8a070", SS.kw*.5) : hc, dkh = mixC(hcol, "#000000", .4);
+      // the mass of hair over the back of the skull, scalloped for curls, down to the nape or past it
+      const pts = []; for(let k = 0; k <= 14; k++){ const th = Math.PI*(1 - k/14), bump = HH.curl >= 2 ? Math.abs(Math.sin(k*2.2))*cv*.5*lenK*sc : 0; pts.push([cx + (Rx + T*.62 + bump*.6)*Math.cos(th), cy - (Ry + T + bump)*Math.sin(th)]); }
+      // short hair tapers in to the neck at the nape; long hair falls straight
+      const nx2 = st === "long" || st === "bob" ? Rx*wide : Rx*.62, D = `M${F1(cx - nx2)} ${F1(hy)} Q${F1(cx - Rx*(st === "long" || st === "bob" ? wide : .98))} ${F1((cy + hy)/2)} ${ptS(pts[0])}${cmrSeg(pts)} Q${F1(cx + Rx*(st === "long" || st === "bob" ? wide : .98))} ${F1((cy + hy)/2)} ${F1(cx + nx2)} ${F1(hy)} Q${F1(cx)} ${F1(hy + (st === "long" ? .05*u : 1.5))} ${F1(cx - nx2)} ${F1(hy)}Z`;
+      h += `<clipPath id="${id}hb"><path d="${D}"/></clipPath><path d="${D}" style="fill:${hcol};opacity:${F1(st === "buzz" ? .5 : clamp(.55 + SS.dens*.45, 0, 1))}"/><g clip-path="url(#${id}hb)" style="fill:none">`;
+      if(HH.curl >= 2) for(let k = 0; k < 90; k++){ const x = cx + (rr()*2 - 1)*Rx, y = cy - Ry + rr()*(hy - cy + Ry), rad = (HH.curl === 3 ? .5 : .8)*sc*1.6; h += `<path d="M${F1(x - rad)} ${F1(y)} a${F1(rad)} ${F1(rad*.85)} 0 1 1 ${F1(rad*2)} 0" style="stroke:${rr() < SS.grey ? "#c9c6bf" : dkh};stroke-width:.35;opacity:${st === "long" ? .3 : .5}"/>`; }
+      else for(let k = 0; k < 26; k++){ const x0 = cx - Rx*.9 + k*Rx*.07, x1 = x0 + (x0 - cx)*.08 + (rr() - .5)*2; h += `<path d="M${F1(cx + (x0 - cx)*.2)} ${F1(cy - Ry - T*.6)} Q${F1(x0)} ${F1(cy - Ry*.4)} ${F1(x1)} ${F1(hy)}" style="stroke:${rr() < SS.grey ? "#c9c6bf" : dkh};stroke-width:.35;opacity:.5"/>`; }
+      // male-pattern loss shows from behind as a thinning crown that widens until only a horseshoe is left; female thinning spreads over the crown
+      if(SS.nor >= 3.2){ const k2 = clamp((SS.nor - 3.2)/2.6, 0, 1); h += `<ellipse cx="${F1(cx)}" cy="${F1(cy - Ry*(.62 - k2*.15))}" rx="${F1(Rx*(.25 + k2*.7))}" ry="${F1(Ry*(.22 + k2*.55))}" style="fill:${skin};opacity:${F1(.55 + k2*.45)}" filter="url(#${id}b)"/>`; }
+      if(SS.fphl > .2) h += `<ellipse cx="${F1(cx)}" cy="${F1(cy - Ry*.6)}" rx="${F1(Rx*.45)}" ry="${F1(Ry*.3)}" style="fill:${skin};opacity:${F1(SS.fphl*.5)}" filter="url(#${id}b)"/>`;
+      h += `<path d="M${F1(cx - Rx*.7)} ${F1(cy - Ry*.75)} Q${F1(cx)} ${F1(cy - Ry - T*.7)} ${F1(cx + Rx*.5)} ${F1(cy - Ry*.8)}" style="stroke:#fff;stroke-width:${F1(1 + T*.3)};opacity:${F1((HH.curl >= 3 ? .05 : .12) + SS.greasy*.12)}" filter="url(#${id}b)"/></g>`;
+      if(st === "bun") h += `<circle cx="${F1(cx)}" cy="${F1(cy + Ry*.15)}" r="${F1(Rx*.38)}" style="fill:${mixC(hcol, "#000000", .1)};stroke:${dkh};stroke-width:.5"/>`;
+      if(st === "tied" || st === "braid") h += `<path d="M${F1(cx - Rx*.12)} ${F1(cy + Ry*.3)} L${F1(cx - Rx*.1)} ${F1(ys + (st === "braid" ? 1.1 : .6)*u)} L${F1(cx + Rx*.1)} ${F1(ys + (st === "braid" ? 1.1 : .6)*u)} L${F1(cx + Rx*.12)} ${F1(cy + Ry*.3)}Z" style="fill:${hcol}"/>` + (st === "braid" ? [...Array(8)].map((_, k) => `<path d="M${F1(cx - Rx*.1)} ${F1(cy + Ry*.4 + k*.12*u)} l${F1(Rx*.2)} ${F1(.05*u)}" style="stroke:${dkh};stroke-width:.6"/>`).join("") : ""); }
     s += h + `</g>`; }
   // injuries seen from behind: the back, sacrum and heels, and wounds on the limbs
   let n = 0;
