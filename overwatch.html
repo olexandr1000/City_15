@@ -326,11 +326,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <div class="brief">
       <p>You are <b>Overwatch Dispatch</b> for City 15. Civil Protection units are yours to deploy, the ration supply is yours to set, and every citizen in the residential blocks is yours to keep fed, working and compliant.</p>
       <p>Each citizen is simulated: weight, metabolism, water, micronutrients, illness, fear and resentment. Rations cost credits. Workers fill the Factory 3 quota, and hungry or sick workers produce less. Cut rations and you save credits today, then pay for it in collapses, epidemics and unrest. Use too much force and resentment turns into resistance cells.</p>
-      <p>The Civil Administration measures you by one number, <b>Overwatch confidence</b>. If it reaches zero you are relieved of duty and given a permanent off-world assignment. Serve a full <b>30-day term</b> to earn a commendation.</p>
+      <p>The Civil Administration measures you by one number, <b>Overwatch confidence</b>. If it reaches zero you are relieved of duty and given a permanent off-world assignment. Serve a full <b>30-day term</b> to earn a commendation. In <b>sandbox</b> mode credits and medical supplies never run out and nothing ends the game: for testing, or just to watch the city.</p>
     </div>
     <div class="row">
       <div class="f" style="min-width:220px;flex:1"><label class="lbl" for="diff">Quota pressure</label>
-        <select class="inp" id="diff"><option value="standard">Standard: quota +3 units per day</option><option value="harsh">Harsh: quota +6 units per day, fewer credits</option></select></div>
+        <select class="inp" id="diff"><option value="standard">Standard: quota +3 units per day</option><option value="harsh">Harsh: quota +6 units per day, fewer credits</option><option value="sandbox">Sandbox: unlimited credits and supplies, no term end</option></select></div>
     </div>
     <div class="row"><button class="btn pri" id="begin">Begin new term</button><button class="btn" id="resume" hidden>Resume term</button></div>
     <p class="disclaim">Fan-made game in the Half-Life 2 setting. Not affiliated with Valve. Progress is saved in this browser.</p>
@@ -2607,7 +2607,7 @@ function genCit(o={}){
 
 /* ---------------- new game ---------------- */
 function newGame(diff){
-  G = {v:8, diff, t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
+  G = {v:8, diff, sandbox:diff === "sandbox", t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
     policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, triage:"severity", aids:"workers", homecare:false, field:"full", anc:false, births:"cmu", terms:"forbidden", maternal:false, formula:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
@@ -2952,6 +2952,7 @@ function cmuCapacity(){
 /* ---------------- main loop ---------------- */
 function step(){
   G.t++;
+  if(G.sandbox){ if(G.credits < 500000) G.credits = 1000000; if(G.med < 300) G.med = 500; }
   tasks();
   if(G.t % 60 === 0) hourly();
   if(G.t % 1440 === 0) daily();
@@ -3712,9 +3713,10 @@ function daily(){
   if((day + 1) % 4 === 0) trainArrival();
   if(G.paFx) Object.keys(G.paFx).forEach(k => { if(G.paFx[k] < G.t) delete G.paFx[k]; });
   // end conditions
-  if(G.conf <= 0) gameOver("relieved");
+  if(G.sandbox) G.conf = clamp(G.conf, 0, 100);
+  else if(G.conf <= 0) gameOver("relieved");
   else if(living().length < 25) gameOver("collapse");
-  else if(day >= TERM && !G.commended){ G.commended = true; showCommendation(); }
+  else if(day >= TERM && !G.commended && !G.sandbox){ G.commended = true; showCommendation(); }
   save(); dirty = true;
 }
 function trainArrival(){
@@ -3802,13 +3804,13 @@ function vitals(){
   const qp = G.prodToday/G.quota*100;
   $("#vitals").innerHTML =
     v("Stability", Math.round(G.stab), G.stab, sc, "Sociostability index, 0 to 100") +
-    v("Confidence", Math.round(G.conf), G.conf, cc, "Overwatch confidence. You are relieved at 0.") +
+    v("Confidence", Math.round(G.conf), G.conf, cc, G.sandbox ? "Overwatch confidence (sandbox: nothing happens at 0)" : "Overwatch confidence. You are relieved at 0.") +
     v("Quota today", `${Math.round(qp)}%`, qp, qp >= 100 ? "var(--ok)" : "var(--accent)", `${n0(G.prodToday)} of ${n0(G.quota)} units`) +
-    v("Credits", n0(G.credits), clamp(G.credits/60,0,100), G.credits < 0 ? "var(--crit)" : "var(--fg)", "Civil Administration credits") +
+    v("Credits", G.sandbox ? "∞" : n0(G.credits), G.sandbox ? 100 : clamp(G.credits/60,0,100), G.credits < 0 ? "var(--crit)" : "var(--fg)", G.sandbox ? "Sandbox: unlimited credits" : "Civil Administration credits") +
     v("Population", L, L/0.9, "var(--fg)", `${living().filter(inCell).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
   const day = Math.floor(G.t/1440) + 1;
   $("#clk").textContent = fmtT(G.t);
-  $("#clk2").textContent = (G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${degF0(G.wx.out)}` : "");
+  $("#clk2").textContent = (G.sandbox ? `SANDBOX · DAY ${day}` : G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${degF0(G.wx.out)}` : "");
   const p = $("#alertpill"); p.className = "alert al-" + G.alert; $("span", p).textContent = AL[G.alert].n;
   if(pinned && G.t < pinned.until){ $("#tick").textContent = pinned.x; $("#tick").className = pinned.hot ? "hot" : ""; }
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
@@ -7978,6 +7980,9 @@ function drawCells(D){
 function vDirectives(full){
   if(!full && hovering($("#view"))) return;
   $("#view").innerHTML = `
+    ${G.sandbox ? `<div class="panel" style="margin-bottom:14px"><div class="panel-h"><span class="lbl">Sandbox tools</span><span class="dim" style="font-size:12px">Credits and medical supplies are unlimited; nothing ends the game</span></div><div class="panel-b"><div class="row" style="align-items:center">
+      <button class="btn" data-sb="1">Advance 1 day</button><button class="btn" data-sb="7">Advance 7 days</button><button class="btn" data-sb="train">Relocation train</button>
+      <label class="lbl" for="sbconf" style="margin-left:8px">Confidence</label><input class="inp" id="sbconf" type="range" min="0" max="100" value="${Math.round(G.conf)}" style="width:160px" aria-label="Set confidence"><span class="mono" id="sbconfv">${Math.round(G.conf)}</span></div></div></div>` : ""}
     <div class="vhead"><div><h2>Directives</h2><p>Alert level sets daily fear and resentment pressure on every citizen. Public announcements have short-lived effects and a 3-hour cooldown.</p></div></div>
     <div class="grid2">
       <div class="panel"><div class="panel-h"><span class="lbl">Sociostability alert level</span></div><div class="panel-b">${Object.entries(AL).map(([k,a]) => `
@@ -7987,6 +7992,8 @@ function vDirectives(full){
         <button class="btn" data-pa="${p.id}" ${cd>0?"disabled":""} style="justify-content:flex-start;text-align:left;text-transform:none;letter-spacing:0;font-family:var(--sans);padding:10px 12px">
         <span style="display:grid;gap:2px"><b class="mono" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">${esc(p.n)}${cd>0?` · ${fmtDur(cd)}`:""}</b><span class="mono dim" style="font-size:12px">“${esc(p.t)}”</span><span style="font-size:12.5px">${esc(p.d)}</span></span></button>`; }).join("")}</div></div>
     </div>`;
+  $$("[data-sb]").forEach(b => b.onclick = () => { const k = b.dataset.sb; if(k === "train") trainArrival(); else { const d = +k; for(let n = 0; n < d*1440; n++) step(); } refresh(true); });
+  const sbc = $("#sbconf"); if(sbc){ sbc.oninput = () => { G.conf = +sbc.value; $("#sbconfv").textContent = sbc.value; vitals(); }; }
   $$("[data-al]").forEach(b => b.onclick = () => { if(G.alert === b.dataset.al) return; G.alert = b.dataset.al; say(ALINES[G.alert], G.alert === "JW" || G.alert === "AJ"); refresh(true); });
   $$("[data-pa]").forEach(b => b.onclick = () => {
     const p = PA.find(x => x.id === b.dataset.pa); G.paCool[p.id] = G.t + 180; say(p.t);
