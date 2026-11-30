@@ -326,13 +326,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <div class="brief">
       <p>You are <b>Overwatch Dispatch</b> for City 15. Civil Protection units are yours to deploy, the ration supply is yours to set, and every citizen in the residential blocks is yours to keep fed, working and compliant.</p>
       <p>Each citizen is simulated: weight, metabolism, water, micronutrients, illness, fear and resentment. Rations cost credits. Workers fill the Factory 3 quota, and hungry or sick workers produce less. Cut rations and you save credits today, then pay for it in collapses, epidemics and unrest. Use too much force and resentment turns into resistance cells.</p>
-      <p>The Civil Administration measures you by one number, <b>Overwatch confidence</b>. If it reaches zero you are relieved of duty and given a permanent off-world assignment. Serve a full <b>30-day term</b> to earn a commendation. In <b>sandbox</b> mode credits and medical supplies never run out and nothing ends the game: for testing, or just to watch the city.</p>
+      <p>The Civil Administration measures you by one number, <b>Overwatch confidence</b>. If it reaches zero you are relieved of duty and given a permanent off-world assignment. There is no end date: the city runs for as long as you keep it going. In <b>sandbox</b> mode credits and medical supplies never run out and nothing ends the game: for testing, or just to watch the city.</p>
     </div>
     <div class="row">
       <div class="f" style="min-width:220px;flex:1"><label class="lbl" for="diff">Quota pressure</label>
         <select class="inp" id="diff"><option value="standard">Standard: quota +3 units per day</option><option value="harsh">Harsh: quota +6 units per day, fewer credits</option><option value="sandbox">Sandbox: unlimited credits and supplies, no term end</option></select></div>
     </div>
-    <div class="row"><button class="btn pri" id="begin">Begin new term</button><button class="btn" id="resume" hidden>Resume term</button></div>
+    <div class="row"><button class="btn pri" id="begin">Begin a new city</button><button class="btn" id="resume" hidden>Resume</button></div>
     <p class="disclaim">Fan-made game in the Half-Life 2 setting. Not affiliated with Valve. Progress is saved in this browser.</p>
   </div>
 </div>
@@ -343,7 +343,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="3"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><circle cx="32" cy="32" r="11"/></g><circle cx="32" cy="32" r="4" fill="var(--accent)"/></svg>
       <div><b>Overwatch Dispatch</b><small>CITY 15 // SECTOR ADMIN</small></div>
     </div>
-    <div class="clock"><b id="clk">D1 06:00</b><small id="clk2">TERM DAY 1 OF 30</small></div>
+    <div class="clock"><b id="clk">D1 06:00</b><small id="clk2">DAY 1</small></div>
     <div class="speed" role="group" aria-label="Simulation speed">
       <button data-sp="0" title="Real time: one game minute per real minute (Space)">Real</button><button data-sp="1" title="Normal">1×</button><button data-sp="2" title="Fast">2×</button><button data-sp="3" title="Faster">4×</button><button data-sp="4" title="Fastest">8×</button>
     </div>
@@ -374,7 +374,6 @@ input[type=range]{width:100%;accent-color:var(--accent)}
    injuries, fear, resentment and resistance recruitment.
    ===================================================================== */
 const KEY = "c15_overwatch_sim_v1";
-const TERM = 30;
 const SPEEDS = [1/600, 3, 6, 12, 24];      // game minutes per 100 ms tick; 0 is real time, one game minute per real minute
 const KCAL_PRICE = 0.011;                  // credits per kcal distributed
 
@@ -1280,7 +1279,7 @@ const nv = (c, k) => c.nut ? c.nut[k] : (c.micro ?? 60);
 const indoorTemp = c => c && c.det ? 16 : c && c.cp ? 19 : (G && G.wx ? G.wx.indoor : 18);
 function updateWeather(keepOut){
   const d = Math.floor(G.t/1440);
-  const out = keepOut && G.wx ? G.wx.out : Math.round((2 - d*.12 + gauss(0, 2.5))*10)/10;
+  const out = keepOut && G.wx ? G.wx.out : Math.round((6 + 11*Math.cos(1.943 + d*2*Math.PI/365) + gauss(0, 2.5))*10)/10;
   G.wx = {out, indoor:Math.round((HEAT[G.policy.heat || "minimal"].indoor + Math.min(0, out)*.15)*10)/10};
 }
 function initHealth(c){
@@ -3693,7 +3692,7 @@ function daily(){
   const addC = (v, t) => { dc += v; why.push([v, t]); };
   addC(qr >= 1 ? Math.min(3, (qr-1)*15 + 1.5) : -Math.min(8, (1-qr)*20), `Production ${n0(G.prodToday)} of ${n0(G.quota)} quota (${Math.round(qr*100)}%)`);
   addC((G.stab - 60)/10, `Sociostability index ${Math.round(G.stab)}`);
-  addC(-(1 + day*.05), "Overwatch scrutiny (rises with each day of the term)");
+  addC(-(1 + Math.min(day, 30)*.05), "Overwatch scrutiny (rises through the first month, then holds)");
   if(G.today.deaths) addC(-Math.min(6, G.today.deaths*.35), `${G.today.deaths} citizen death(s): census miscount`);
   const open = G.inc.filter(i => G.t - i.t > 180 && IT[i.type].sev >= 2).length;
   if(open) addC(-open, `${open} incident(s) open for over 3 hours`);
@@ -3708,7 +3707,7 @@ function daily(){
   G.reports.unshift(rep);
   logLine("OVERWATCH", `Day ${day} evaluation: confidence ${dc >= 0 ? "+" : ""}${n1(dc)}. Production ${Math.round(qr*100)}% of quota. Deaths ${G.today.deaths}.`, "ow");
   // next day setup
-  G.quota += G.qinc;
+  if(day < 30) G.quota += G.qinc;   // the quota ramps up through the first month, then holds
   resetToday();
   if((day + 1) % 4 === 0) trainArrival();
   if(G.paFx) Object.keys(G.paFx).forEach(k => { if(G.paFx[k] < G.t) delete G.paFx[k]; });
@@ -3716,7 +3715,6 @@ function daily(){
   if(G.sandbox) G.conf = clamp(G.conf, 0, 100);
   else if(G.conf <= 0) gameOver("relieved");
   else if(living().length < 25) gameOver("collapse");
-  else if(day >= TERM && !G.commended && !G.sandbox){ G.commended = true; showCommendation(); }
   save(); dirty = true;
 }
 function trainArrival(){
@@ -3810,7 +3808,7 @@ function vitals(){
     v("Population", L, L/0.9, "var(--fg)", `${living().filter(inCell).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
   const day = Math.floor(G.t/1440) + 1;
   $("#clk").textContent = fmtT(G.t);
-  $("#clk2").textContent = (G.sandbox ? `SANDBOX · DAY ${day}` : G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${degF0(G.wx.out)}` : "");
+  $("#clk2").textContent = (G.sandbox ? `SANDBOX · DAY ${day}` : `DAY ${day}`) + (G.wx ? ` · ${degF0(G.wx.out)}` : "");
   const p = $("#alertpill"); p.className = "alert al-" + G.alert; $("span", p).textContent = AL[G.alert].n;
   if(pinned && G.t < pinned.until){ $("#tick").textContent = pinned.x; $("#tick").className = pinned.hot ? "hot" : ""; }
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
@@ -8049,7 +8047,7 @@ function vManual(full){
       <li>Six nutrient reserves deplete at clinical rates: thiamine in about three weeks, vitamin C in one to three months, niacin in about two months, iron and vitamin D over months. Each causes its own disease: beriberi (numb legs, then heart failure), Wernicke encephalopathy, scurvy (bleeding gums, reopened wounds), pellagra (dermatitis, diarrhoea, dementia), anaemia and osteomalacia. Low protein causes muscle loss and oedema, and the fluid hides weight loss on the scales.</li>
       <li>Ration formulation sets what the bars contain; the supplement covers the gaps. Women of reproductive age lose iron faster until starvation suppresses their cycle. Outdoor workers make some vitamin D. Moonshine dependence blocks thiamine.</li>
       <li>Refeeding syndrome: citizens who have starved for a week or more, or whose BMI is under 16, can die of heart arrhythmia if their intake suddenly jumps. Raise rations gradually after a famine. CMU care reduces the risk.</li>
-      <li>Winter deepens through the term. Block heating sets home temperature: cold raises energy needs, weakens immunity, spreads respiratory infection and causes hypothermia in thin and elderly citizens.</li>
+      <li>The seasons turn: the city starts in early winter, the coldest weeks come around day 70, then spring and summer follow before winter returns. Block heating sets home temperature: cold raises energy needs, weakens immunity, spreads respiratory infection and causes hypothermia in thin and elderly citizens.</li>
       <li>Hygiene follows water policy. Dirty, poorly fed citizens get infected wounds, which can become sepsis without CMU antibiotics.</li>
       <li>About a third of citizens have a chronic condition: diabetes, hypertension, asthma, epilepsy, COPD or heart disease. Each consumes medical supplies (half a supply per dose); when supplies run out, diabetics go into ketoacidosis, epileptics seize, asthmatics have attacks, and heart patients have heart attacks and strokes. Type 2 diabetes and hypertension go into remission when citizens lose enough weight.</li>
       <li>Each file has a full blood panel (electrolytes, phosphate, glucose, ketones, kidney and liver function, blood count, iron, inflammation, cortisol, vitamins) derived from the body's state, plus a medical history.</li></ul>
@@ -8147,7 +8145,7 @@ function vManual(full){
       <li>Workers produce in proportion to health, recent food intake and their resentment. Hungry workers produce about 30% less within days.</li>
       <li>If credits fall below zero, ration shipments are cut to half until the deficit is repaid. Overwatch also penalises any ration above the 2,000 kcal Union standard.</li>
       <li>The quota rises every day. A relocation train brings 3–7 new citizens every 4 days.</li></ul>
-    <h3>Overwatch confidence</h3><p>Moves daily with the quota, sociostability, a rising baseline of Overwatch scrutiny, deaths, unresolved incidents, resistance actions and deficits. Each lost unit costs 4 immediately. At 0 you are relieved of duty. The term ends at day ${TERM}, and you may keep serving after it.</p>
+    <h3>Overwatch confidence</h3><p>Moves daily with the quota, sociostability, a rising baseline of Overwatch scrutiny, deaths, unresolved incidents, resistance actions and deficits. Each lost unit costs 4 immediately. At 0 you are relieved of duty (never in sandbox mode). There is no end date; scrutiny rises through the first month and then holds.</p>
     <h3>Dispatch</h3><p>Success depends on total unit force against the incident's difficulty, scaled by posture. Hostile incidents can injure or kill units; units below 35% withdraw to the Nexus for treatment. Lethal force needs Judgment Waiver or Autonomous Judgment.</p>
     </div></div></div>`;
 }
@@ -8169,14 +8167,10 @@ function gameOver(kind){
   G.over = kind; G.speed = 0; save();
   const t = kind === "relieved" ? "Relieved of duty" : "City 15 is no longer viable";
   const msg = kind === "relieved" ? "Overwatch confidence has reached zero. Your dispatch authority is revoked. Report to the Nexus for permanent off-world assignment." : "Fewer than 25 citizens remain. Overwatch has declared City 15 non-viable and ordered its evacuation.";
-  openModal(t, `<div class="critbox">${msg}</div>${summary()}<div class="row"><button class="btn pri" id="again">Begin a new term</button><button class="btn" id="review">Review the city</button></div>`, () => {
+  openModal(t, `<div class="critbox">${msg}</div>${summary()}<div class="row"><button class="btn pri" id="again">Begin a new city</button><button class="btn" id="review">Review the city</button></div>`, () => {
     $("#again").onclick = () => { closeModal(); try{ localStorage.removeItem(KEY); }catch(e){} G = null; showStart(); };
     $("#review").onclick = closeModal;
   });
-}
-function showCommendation(){
-  const sp = G.speed; setSpeed(0);
-  openModal("Term complete: commendation", `<div class="okbox">Overwatch acknowledges ${TERM} days of service. City 15 remains under control. You may continue in extended service.</div>${summary()}<div class="row"><button class="btn pri" id="cont">Continue serving</button></div>`, () => { $("#cont").onclick = () => { closeModal(); setSpeed(sp || 1); }; });
 }
 
 /* ---------------- boot ---------------- */
@@ -8184,7 +8178,7 @@ function showStart(){
   $("#app").hidden = true; $("#start").hidden = false;
   const s = loadSave();
   const r = $("#resume");
-  if(s && !s.over){ r.hidden = false; r.textContent = `Resume term · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
+  if(s && !s.over){ r.hidden = false; r.textContent = `Resume · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
 }
 $("#begin").onclick = () => { newGame($("#diff").value); enter(); };
 function enter(){
