@@ -7839,7 +7839,7 @@ function sxEncounter(a, b, kind){
       if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd];
         const fec = f.age < 30 ? .32 : f.age < 35 ? .26 : f.age < 38 ? .18 : f.age < 40 ? .12 : f.age < 43 ? .06 : .02;
         const pf = {condom:.1, withdrawal:.3, calendar:.6, none:1}[pk] ?? 1;
-        const pAct = fec*dw*4.4*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1);
+        const pAct = fec*dw*3.8*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1);
         if(chance(pAct) && !R.concept) R.concept = {m:m.cid, t:G.t, eid, want:kind === "partner" ? coupleWant(f, m) : -.6}; } }
   }
   sxSti(a, b, pk, oa, ob);
