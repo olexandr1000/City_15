@@ -5302,6 +5302,33 @@ function hairDrive(c, M){
   const body = clamp((age - 14)/22, 0, 1)*(f ? .3 + (D.pcos ? D.pcos.sev*.9 : 0) : .35 + .65*Math.min(andro, 1.3))*(1 - clamp((age - 65)/30, 0, .5))*(1 - M.starve*.3);
   return {andro, meno, pubic, trail, escL, body, shed};
 }
+// body hair by region, each with its own genes and hormone sensitivity: male-pattern terminal hair (chest, belly, shoulders, back,
+// upper arms, buttocks) needs androgens and keeps developing into the thirties and forties; forearm, shin and thigh hair grows in both
+// sexes, finer and paler in women; finger and toe hair; lanugo, the down that grows over a starving body
+function bodyHairGenes(c){
+  const Lk = lookOf(c); if(Lk.bh) return Lk.bh;
+  const HG = hairGenes(c), r = seeded(parseInt(c.cid, 10)*7331 + 41), f = c.sex === "F", eth = Lk.skin >= 4 ? .7 : 1, g = m => clamp(m*(.6 + r()*.8)*eth, 0, 1.6);
+  // women carry latent follicles in the male pattern too, expressed only with excess androgen
+  Lk.bh = {chest:f ? g(.6) : HG.chest, ab:f ? g(.5) : g(.7)*Math.max(.3, HG.chest), sh:f ? 0 : r() < .3 ? g(.9) : g(.15), back:f ? 0 : r() < .3 ? g(1) : g(.15), arm:g(1)*HG.limb, upa:g(.5), leg:g(1)*HG.limb, th:g(.7), butt:g(f ? .1 : .5), toe:g(1), knk:g(.8), seed:Math.floor(r()*1e6)};
+  return Lk.bh;
+}
+function bodyHairDrive(c){
+  const f = c.sex === "F", B = bodyHairGenes(c), b = bmi(c), HD = hairDrive(c, {starve:clamp((18 - b)/4, 0, 1)}), age = c.age, D = (c.rp && c.rp.dx) || {}, O = c.org || {}, DX0 = c.dx || {};
+  const pcos = D.pcos ? D.pcos.sev : 0, dev = (a0, yrs) => clamp((age - a0)/yrs, 0, 1);
+  const liver = O.liver < 35 ? 1 - (35 - O.liver)/35*.6 : 1, nutr = 1 - clamp((17 - b)/4, 0, .4), old = 1 - clamp((age - 62)/30, 0, .55);
+  const mp = f ? pcos*.7 + (D.meno ? .05 : 0) : clamp(.3 + .7*HD.andro, .2, 1.3), amb = f ? .35 + .25*Math.min(HD.andro, 1.5) : .55 + .45*Math.min(HD.andro, 1.2);
+  return {chest:B.chest*mp*dev(15, 18)*liver*nutr*old, ab:B.ab*mp*dev(16, 18)*liver*nutr, sh:B.sh*mp*dev(22, 25)*liver*nutr, back:B.back*mp*dev(25, 25)*liver*nutr, upa:B.upa*mp*dev(16, 12)*nutr,
+    arm:B.arm*amb*dev(11, 8)*nutr*old, leg:B.leg*amb*dev(11, 8)*nutr*old*(age > 65 ? .8 : 1), th:B.th*(f ? .3 + pcos*.5 : mp)*dev(14, 10)*nutr, butt:B.butt*(f ? .15 + pcos*.4 : mp)*dev(16, 15)*nutr,
+    toe:B.toe*amb*dev(13, 8)*old*(age > 65 ? .6 : 1), knk:B.knk*amb*dev(13, 8), lanugo:clamp((15.8 - b)/3, 0, 1)*(DX0.marasmus || b < 15.5 ? 1 : .4), fem:f, pcos, andro:HD.andro, liver:liver < .95};
+}
+// a point on a limb: t along it, a across it (0 one edge, 1 the other)
+function limbPt(P, t, a){ if(!P || t > P.cut - .05) return null; const q = lerpN(P.N, t), q2 = lerpN(P.N, t + .05), dx = q2.x - q.x, dy = q2.y - q.y, Ln = Math.hypot(dx, dy) || 1, w = q.w*(P.N.shape ? P.N.shape(t) : 1)*(a - .5)*.75; return [q.x - dy/Ln*w, q.y + dx/Ln*w]; }
+// hair along a limb segment, lying down the limb and a little outward
+function limbHair(P, t0, t1, n, dn, o){
+  if(!P || P.cut < t0 + .1 || dn < .02) return ""; let tt = t0;
+  const gen = r => { tt = t0 + (Math.min(t1, P.cut - .03) - t0)*r(); return limbPt(P, tt, r()) || [-99, -99]; };
+  return strandField(o.seed, n, gen, x => x < 0 ? 0 : clamp(dn, 0, 1.3)*.75, {len:o.len, w:o.w, curl:o.curl ?? .15, jit:.5, ang:() => { const q = lerpN(P.N, tt), q2 = lerpN(P.N, tt + .04); return Math.atan2(q2.y - q.y, q2.x - q.x) + (P.vs ?? P.sd)*.3; }, cols:[o.col], grey:o.grey || 0, greyC:"#cfcac2", op:o.op ?? .6});
+}
 const hairCol = (c, lag) => { const Lk = lookOf(c); return {base:mixC(HAIRC[Lk.hair], "#1c140e", /blond/.test(Lk.hair) ? .35 : .12), grey:clamp((c.age - Lk.greyAt - lag)/28, 0, .9)}; };
 // hair as single strands: the follicles are seeded, so the same hairs stay put while density, length and colour follow the person's state
 function strandField(seed, n, gen, dens, o){
@@ -5367,7 +5394,13 @@ function skinNotes(c, M){
   if(Xs.trench > .15) out.push("Pale, swollen, blotchy feet with wrinkled skin (trench foot)");
   if((c.hyg ?? 60) < 35) out.push("Grimy, unwashed skin");
   if(!hairless){ const HD = hairDrive(c, M), HG = hairGenes(c);
-    if(!f && age >= 15){ const ch = HG.chest*HD.body; out.push(`Chest hair: ${ch < .08 ? "almost none" : ch < .35 ? "light" : ch < .75 ? "moderate" : "heavy"}${R.T !== undefined && R.T < 250 && ch > .02 ? ", thinned by low testosterone (the suppression field)" : ""}`); }
+    const BD = bodyHairDrive(c), lv = v => v < .08 ? "almost none" : v < .35 ? "light" : v < .75 ? "moderate" : "heavy";
+    if(age >= 13){ const parts2 = [];
+      if(!f || BD.pcos) parts2.push(`chest ${lv(BD.chest)}`, `belly ${lv(Math.max(BD.ab, BD.chest*.5))}`);
+      if(!f && BD.back + BD.sh > .1) parts2.push(`back and shoulders ${lv(Math.max(BD.back, BD.sh))}`);
+      parts2.push(`forearms ${lv(BD.arm)}`, `legs ${lv(BD.leg)}`);
+      out.push(`Body hair: ${parts2.join(", ")}${f && !BD.pcos ? " (fine and pale)" : ""}${!f && R.T !== undefined && R.T < 250 ? "; thinned by low testosterone (the suppression field)" : ""}${BD.liver ? "; sparse from liver failure" : ""}${age > 65 ? "; thinning on the lower legs with age" : ""}`); }
+    if(BD.lanugo > .05) out.push("Fine, pale downy hair over the back, arms and face (lanugo): the body's response to starvation");
     if(f && D.pcos) out.push("Coarse dark hair between the breasts and up the lower belly (hirsutism)");
     if(age >= 18) out.push(`Pubic hair: ${pubicDesc(c, M).replace(/^\w/, ch => ch.toLowerCase())}`); }
   return out;
@@ -5662,7 +5695,7 @@ function bodyFigureSvg(c, exam){
       s += `<ellipse cx="${X}" cy="${F1(yh + (yk - yh)*.4)}" rx="${F1(.26*u*mf)}" ry="${F1(.17*u*mf)}" style="fill:${mixC(skin, "#ffffff", .25)};opacity:${F1(.18 + mf*.12)}" filter="url(#${id}b)"/>`; }
     // pubic hair: seeded follicles in the person's own pattern; androgens, menopause, starvation, age and the months after a birth set how many grow
     const HG = hairGenes(c), HD = hairDrive(c, M), HC = hairCol(c, 8);
-    const hDen = clamp(HD.pubic*HG.dens, 0, 1.3), hw = (.3 + .07*HG.dens + (f ? 0 : .04))*u*(1 + M.heavy*.15), hTop = yh - (.06 + HG.top*.08)*u;
+    const hDen = clamp(HD.pubic*HG.dens, 0, 1.3), hw = (.24 + .05*HG.dens + (f ? 0 : .03))*u*(1 + M.heavy*.12), hTop = yk - (.38 + HG.top*.1)*u;
     const csD = c.rp && c.rp.csT ? (G.t - c.rp.csT)/1440 : 1e9, grow = csD < 60 ? clamp(csD/60, .1, 1) : 1;   // shaved for a caesarean, growing back
     if(!hairless && hDen > .03){
       const pH = yk + .05*u - hTop, navel = yw + .12*u, tTop = hTop - (hTop - navel)*HD.escL;
@@ -5873,23 +5906,27 @@ function bodyFigureSvg(c, exam){
         mk += `<path d="M${F1(x0)} ${F1(y0)} L${F1(x1)} ${F1(y1)}" style="stroke:${col};stroke-width:${kel ? 2.2 : 1};stroke-linecap:round;opacity:.85"/>`
           + (surg ? [...Array(Math.max(3, Math.round(len/(.08*u))))].map((_, k, A2) => { const t = (k + .5)/A2.length, px = x0 + (x1 - x0)*t, py = y0 + (y1 - y0)*t; return `<circle cx="${F1(px + (vert ? -1.2 : 0))}" cy="${F1(py + (vert ? 0 : -1.2))}" r=".35" style="fill:${col};opacity:.7"/><circle cx="${F1(px + (vert ? 1.2 : 0))}" cy="${F1(py + (vert ? 0 : 1.2))}" r=".35" style="fill:${col};opacity:.7"/>`; }).join("") : ""); } }
     s += mk;
-    // body hair: chest hair in men and in women with excess androgen; on the shins and forearms in both, finer and paler in women
-    if(!hairlessS){ const HG = hairGenes(c), HD = hairDrive(c, M), HCc = hairCol(c, 3);
-      const chD = f ? (RDs.pcos ? RDs.pcos.sev*.5 : 0) : clamp(HG.chest*HD.body, 0, 1.4);
-      if(chD > .02){ const nipY = yc + .05*u, nipX = .42*u;
-        const dens = (x, y) => { const dx = Math.abs(x - X); let d = 0;
-          d = Math.max(d, clamp((.2*u - dx)/(.06*u) + .5, 0, 1)*clamp((y - (yc - .25*u))/(.08*u), 0, 1)*clamp((yc + .55*u - y)/(.1*u), 0, 1)*.8);
-          d = Math.max(d, clamp(1 - Math.hypot(dx - nipX, y - nipY)/(.2*u), 0, 1)*.7);
-          if(HG.chest > .6 && !f) d = Math.max(d, (HG.chest - .6)*1.2*clamp((Cw*.75 - dx)/(.1*u), 0, 1)*clamp(1 - Math.abs(y - (yc - .05*u))/(.32*u), 0, 1));
-          if(y > yc + .3*u && y < yw + .1*u) d = Math.max(d, clamp((.05*u - dx)/(.04*u) + .5, 0, 1)*.55);
-          return d*chD; };
-        s += strandField(HG.seed + 5, 1500, r => [X - Cw*.85 + Cw*1.7*r(), yc - .35*u + (yw + .15*u - yc + .35*u)*r()], dens,
-          {len:.032*u*HG.len, w:.16 + .12*HG.coarse, curl:Math.max(.25, HG.curl*.5), jit:1, ang:x => Math.PI/2 + (x < X ? .45 : -.45), cols:[mixC(HCc.base, "#000000", .15), HCc.base], grey:HCc.grey, greyC:"#cfcac2", op:.8}); }
-      const lD = HD.body*HG.limb*(f ? .55 : 1), lc = f ? mixC(HCc.base, skin, .55) : mixC(HCc.base, skin, .12);
-      if(lD > .03) for(const P of parts){ const [t0, t1] = P.isArm ? [1.35, 1.98] : [1.08, 1.95]; if(P.cut < t0 + .1) continue; let tt = t0;
-        const gen = r => { tt = t0 + (Math.min(t1, P.cut - .03) - t0)*r(); const q = limbAt(P, tt, r()); return q || [-99, -99]; };
-        s += strandField(HG.seed + (P.isArm ? 101 : 211) + P.sd*7, P.isArm ? 140 : 220, gen, x => x < 0 ? 0 : clamp(lD, 0, 1.2)*.7,
-          {len:(f ? .03 : .04)*u, w:f ? .22 : .3, curl:.15, jit:.5, ang:() => { const q = lerpN(P.N, tt), q2 = lerpN(P.N, tt + .04); return Math.atan2(q2.y - q.y, q2.x - q.x) + P.sd*.3; }, cols:[lc], grey:HCc.grey*.6, greyC:"#cfcac2", op:f ? .45 : .6}); } }
+    // body hair, region by region, in each person's own pattern
+    if(!hairlessS){ const BD = bodyHairDrive(c), BG = bodyHairGenes(c), HG = hairGenes(c), HCc = hairCol(c, 6), sb = BG.seed;
+      const term = [mixC(HCc.base, "#000000", .15), HCc.base], lcol = BD.fem && !BD.pcos ? mixC(HCc.base, skin, .55) : mixC(HCc.base, skin, .12);
+      // the trunk: the sternum, round the nipples, across the pectorals in heavy patterns, the line down the belly and its spread, the shoulders
+      const trD = (x, y) => { const dx = Math.abs(x - X); let d = 0;
+        d = Math.max(d, BD.chest*clamp((.2*u - dx)/(.06*u) + .5, 0, 1)*clamp((y - (yc - .25*u))/(.08*u), 0, 1)*clamp((yc + .55*u - y)/(.1*u), 0, 1)*.85);
+        d = Math.max(d, BD.chest*clamp(1 - Math.hypot(dx - .42*u, y - (yc + .05*u))/(.2*u), 0, 1)*.75);
+        if(BG.chest > .6) d = Math.max(d, BD.chest*(BG.chest - .6)*1.3*clamp((Cw*.8 - dx)/(.1*u), 0, 1)*clamp(1 - Math.abs(y - (yc - .05*u))/(.32*u), 0, 1));
+        if(y > yc + .3*u && y < yh) d = Math.max(d, (BD.chest*.55 + BD.ab*.5)*clamp((.05*u + BD.ab*.25*u - dx)/(.05*u) + .5, 0, 1)*(y > yw + .1*u ? .8 : 1));
+        if(y < ys + .4*u) d = Math.max(d, BD.sh*.6*clamp((dx - S*.5)/(.15*u), 0, 1));
+        return d; };
+      if(BD.chest + BD.ab + BD.sh > .03) s += strandField(sb + 5, 1700, r => [X - S + 2*S*r(), ys - .1*u + (yh - ys + .1*u)*r()], trD,
+        {len:.032*u*HG.len, w:.16 + .12*HG.coarse, curl:Math.max(.25, HG.curl*.5), jit:1, ang:x => Math.PI/2 + (x < X ? .45 : -.45), cols:term, grey:HCc.grey, greyC:"#cfcac2", op:.8});
+      // limbs: forearms and shins carry the most, upper arms and thighs less
+      for(const P of parts){ const k = P.sd + 2;
+        if(P.isArm) s += limbHair(P, 1.12, 1.98, 160, BD.arm, {seed:sb + 100 + k, len:(f ? .028 : .038)*u, w:f ? .2 : .28, col:lcol, grey:HCc.grey*.6, op:f ? .45 : .6}) + limbHair(P, .45, .95, 80, BD.upa*.6, {seed:sb + 120 + k, len:.03*u, w:.22, col:lcol, op:.5});
+        else s += limbHair(P, 1.08, 1.95, 240, BD.leg, {seed:sb + 200 + k, len:(f ? .028 : .04)*u, w:f ? .2 : .28, col:lcol, grey:HCc.grey*.6, op:f ? .45 : .6}) + limbHair(P, .35, .95, 200, BD.th*.7, {seed:sb + 220 + k, len:.035*u, w:.24, col:lcol, op:.5}); }
+      // lanugo: a starving body grows fine pale down to hold its warmth
+      if(BD.lanugo > .05){ const lc2 = mixC(HCc.base, "#f0ece4", .5);
+        s += strandField(sb + 300, 900, r => [X - S*1.05 + 2.1*S*r(), ys + r()*(yh - ys)], () => BD.lanugo*.6, {len:.02*u, w:.14, curl:.2, jit:1.2, ang:x => Math.PI/2 + (x < X ? .6 : -.6), cols:[lc2], grey:0, greyC:lc2, op:.5});
+        for(const P of parts.filter(p => p.isArm)) s += limbHair(P, .3, 1.95, 160, BD.lanugo, {seed:sb + 310 + P.sd, len:.018*u, w:.12, col:lc2, op:.4}); } }
   }
   // implants and Combine hardware
   const dev = (x, y, w, h, lc) => `<rect x="${F1(x - w/2)}" y="${F1(y - h/2)}" width="${F1(w)}" height="${F1(h)}" rx="1.5" style="fill:#3c4247;stroke:#8a9399;stroke-width:.6"/>${lc ? `<circle cx="${F1(x)}" cy="${F1(y)}" r="1.1" style="fill:${alive ? lc : "#555"}"/>` : ""}`;
@@ -6064,9 +6101,19 @@ function bodyBackSvg(c, exam){
     if(Lk.skin >= 3 && seeded(SG.seed + 67)() < .05) mk += `<ellipse cx="${X}" cy="${F1(yh)}" rx="${F1(.2*u)}" ry="${F1(.14*u)}" style="fill:#4a5a7a;opacity:.25" filter="url(#${id}b)"/>`;
     if(X2.lice > .1){ let d = ""; for(let k = 0; k < Math.round(X2.lice*60); k++){ const a = r(), b2 = r(), dx = r(); d += `M${F1(X + (a*2 - 1)*(b2 < .5 ? S*.85 : W))} ${F1(b2 < .5 ? ys + .05*u + b2*.6*u : yw - .1*u + b2*.25*u)}l${F1((dx - .5)*.08*u)} ${F1(.06*u)}`; } mk += `<path d="${d}" style="fill:none;stroke:#9a3a3a;stroke-width:.6;opacity:.6"/>`; }
     if(FL.sacral > .25) mk += `<ellipse cx="${X}" cy="${F1(yh)}" rx="${F1(.32*u)}" ry="${F1(.2*u)}" style="fill:${hi};opacity:${F1(FL.sacral*.4)}" filter="url(#${id}b)"/>` + [0, 1, 2].map(k => `<circle cx="${F1(X - .1*u + k*.1*u)}" cy="${F1(yh + .02*u)}" r="1" style="fill:${dk};opacity:.4"/>`).join("");
-    // men's back hair follows the chest hair
-    const HG = hairGenes(c); if(!(done("dermal") || done("intake")) && !f && HG.chest*HD.body > .7){ const HC = hairCol(c, 3), dd = (HG.chest*HD.body - .7)*1.2;
-      mk += strandField(HG.seed + 9, 900, rr => [X - S*.9 + S*1.8*rr(), ys + rr()*(yh - ys)], (x, y) => (y < ys + .35*u || y > yw) ? dd*.6 : dd*.15, {len:.03*u, w:.18, curl:.3, jit:1.2, ang:x => Math.PI/2 + (x < X ? .3 : -.3), cols:[HC.base], grey:HC.grey, greyC:"#cfcac2", op:.6}); }
+    // body hair from behind: shoulders and back in male patterns, sparse on the buttocks, on the backs of the forearms, thighs and calves; lanugo
+    if(!(done("dermal") || done("intake"))){ const BD = bodyHairDrive(c), BG = bodyHairGenes(c), HC = hairCol(c, 6), sb = BG.seed + 900, lcol = BD.fem && !BD.pcos ? mixC(HC.base, skin, .55) : mixC(HC.base, skin, .12);
+      const bD = (x, y) => { const dx = Math.abs(x - X); let d = 0;
+        if(y < ys + .4*u) d = Math.max(d, BD.sh*.7*clamp((dx - nh)/(.12*u), 0, 1));
+        if(y > ys + .2*u && y < yw) d = Math.max(d, BD.back*.55*clamp(1 - dx/(Cw*.9), 0, 1));
+        if(y > yw - .15*u && y < yh) d = Math.max(d, BD.back*.8*clamp(1 - dx/(W*.8), 0, 1));
+        if(y > yh) d = Math.max(d, BD.butt*.45*clamp(1 - Math.abs(dx - Hp*.45)/(Hp*.5), 0, 1));
+        return d; };
+      if(BD.back + BD.sh + BD.butt > .05) mk += strandField(sb, 1400, rr => [X - S + 2*S*rr(), ys - .1*u + rr()*(yk - ys)], bD, {len:.03*u, w:.18, curl:.3, jit:1.2, ang:x => Math.PI/2 + (x < X ? .35 : -.35), cols:[HC.base, mixC(HC.base, "#000000", .15)], grey:HC.grey, greyC:"#cfcac2", op:.65});
+      for(const P of Object.values(L)){ const k = P.vs + 2;
+        if(P.isArm && !front(P)) mk += limbHair(P, 1.12, 1.98, 160, BD.arm*1.15, {seed:sb + 10 + k, len:(f ? .028 : .038)*u, w:f ? .2 : .28, col:lcol, grey:HC.grey*.6, op:f ? .45 : .6});
+        else if(!P.isArm) mk += limbHair(P, 1.1, 1.9, 200, BD.leg*.8, {seed:sb + 20 + k, len:(f ? .028 : .038)*u, w:f ? .2 : .26, col:lcol, op:.55}) + limbHair(P, .4, .95, 180, BD.th*.8, {seed:sb + 30 + k, len:.034*u, w:.22, col:lcol, op:.5}); }
+      if(BD.lanugo > .05){ const lc2 = mixC(HC.base, "#f0ece4", .5); mk += strandField(sb + 40, 1100, rr => [X - S + 2*S*rr(), ys + rr()*(yh - ys)], () => BD.lanugo*.7, {len:.018*u, w:.12, curl:.2, jit:1.2, ang:x => Math.PI/2 + (x < X ? .5 : -.5), cols:[lc2], grey:0, greyC:lc2, op:.42}); } }
     // back scars
     for(const i of scarList(c)) if(/back|spine|sacrum/.test(i.site || "")){ const y = /sacrum/.test(i.site) ? yh : /spine/.test(i.site) ? yc + .4*u : yw; mk += `<path d="M${F1(X - .12*u)} ${F1(y)} h${F1(.24*u)}" style="stroke:${mixC(skin, "#ffffff", .3)};stroke-width:1.1;opacity:.8"/>`; }
     s += mk;
@@ -6166,6 +6213,7 @@ function hfState(c){
     onycho:X.tinea > .5 && va > 35 ? clamp((X.tinea - .4)*1.5, 0, 1) : va > 65 ? .3 : 0, tinea:X.tinea, varic:va > 45 ? clamp(((jd.ration || 0) + (jd.factory || 0) + (jd.cmu || 0))/1500 + (va - 45)/60, 0, 1)*(f ? 1.2 : .8) : 0,
     chil:X.chil, trench:X.trench, scab:X.scab, pell:D.pellagra ? D.pellagra.sev : 0, sun:X.sun, oed:FL.ankle, ageSpots:va > 48 ? Math.min(8, Math.floor((va - 48)/4*SG.lent*1.5)) : 0, vit:SG.vit && c.age >= SG.vit.on,
     dm:!!(c.chronic && (c.chronic.t1d || c.chronic.t2d)), corn:clamp(((jd.sanit || 0) + (jd.ration || 0) + (jd.canal || 0))/1200, 0, 1),
+    bh:c.conv && (c.conv.done.includes("dermal") || c.conv.done.includes("intake")) ? null : bodyHairDrive(c), hcol:hairCol(c, 6),
     sides:{rarm:side("rarm"), larm:side("larm"), rleg:side("rleg"), lleg:side("lleg")}, fingersLost:pt => (c.disab || []).some(d => d.k === "amp_fingers" && d.part === pt), toesLost:pt => (c.disab || []).some(d => d.k === "amp_toes" && d.part === pt)};
 }
 function handsFeetSvg(c){
@@ -6226,6 +6274,10 @@ function handsFeetSvg(c){
       if(H.cuts) for(let k = 0; k < Math.round(H.cuts*4); k++) o += `<path d="M${F1((r0() - .5)*30)} ${F1(-r0()*40)} l${F1(3 + r0()*4)} ${F1(r0()*2)}" style="stroke:${mixC(skin, "#ffffff", .35)};stroke-width:.6"/>`;
       if(H.vit) o += `<path d="M-6 -30 q4 -5 9 -2 q4 4 0 8 q-6 3 -9 -6Z" style="fill:${mixC(skin, "#efe2d6", .62)};opacity:.85"/>`;
       if(H.dirt > .3) o += [0, 1, 2, 3].map(k => `<ellipse cx="${F1(F[k][0])}" cy="${F1(F[k][1] + 3)}" rx="3" ry="1.8" style="fill:#3a2a1a;opacity:${F1(H.dirt*.3)}"/>`).join("");
+      // hair on the back of the hand and the first segment of each finger
+      if(H.bh && H.bh.knk + H.bh.arm > .1){ const hcB = H.bh.fem && !H.bh.pcos ? mixC(H.hcol.base, skin, .5) : H.hcol.base, nH = Math.round(clamp(H.bh.arm, 0, 1.3)*30), nF = Math.round(clamp(H.bh.knk, 0, 1.3)*4);
+        for(let k = 0; k < nH; k++){ const x = (r0() - .5)*34, y = 10 - r0()*42; o += `<path d="M${F1(x)} ${F1(y)} l${F1(.8 + r0())} ${F1(2 + r0()*1.5)}" style="stroke:${hcB};stroke-width:.35;opacity:.6"/>`; }
+        F.forEach(([fx, fy, L0], k) => { if(lost && k >= 2) return; for(let j = 0; j < nF; j++) o += `<g transform="rotate(${F[k][4]} ${fx} ${fy})"><path d="M${F1(fx - 2.5 + j*1.6)} ${F1(fy - L0*.16 - r0()*L0*.12)} l.5 -2.2" style="stroke:${hcB};stroke-width:.35;opacity:.6"/></g>`; }); }
     }
     // scabies: burrows and papules in the finger webs and at the wrist
     if(H.scab > .1) o += [-10, 0, 10].map(x => `<path d="M${F1(x - 2)} -46 q1.5 -2 3 0 t3 0" style="fill:none;stroke:#6a6a6a;stroke-width:.5;opacity:.8"/><circle cx="${F1(x)}" cy="-44" r=".9" style="fill:#b0404a"/>`).join("") + `<circle cx="-8" cy="12" r=".9" style="fill:#b0404a"/><circle cx="6" cy="14" r=".9" style="fill:#b0404a"/>`;
@@ -6250,6 +6302,10 @@ function handsFeetSvg(c){
       if(S2.frost > .1 || S2.gang) o += `<path d="${fp(tx, ty - L*.4, tw*sw, L*.6)}" style="fill:${S2.gang ? "#1e1a18" : "#3a2a3a"};opacity:${F1(S2.gang ? .9 : .35 + S2.frost*.55)}"/>`;
       o += `</g>`;
       if(H.tinea > .3 && k < 4) o += `<path d="M${F1(tx + tw*.55)} ${F1(ty + 2)} l1 -6" style="stroke:#f0ece4;stroke-width:1.4;opacity:${F1(H.tinea*.8)}"/><circle cx="${F1(tx + tw*.55)}" cy="${F1(ty + 3)}" r="1.4" style="fill:#c86a6a;opacity:${F1(H.tinea*.4)}"/>`; });
+    // hair on the big toe and the top of the foot
+    if(H.bh && H.bh.toe > .1){ const hcB = H.bh.fem && !H.bh.pcos ? mixC(H.hcol.base, skin, .5) : H.hcol.base; const rr = seeded(H.HN.seed + (mir > 0 ? 3 : 4));
+      for(let k = 0; k < Math.round(clamp(H.bh.toe, 0, 1.3)*6); k++) o += `<path d="M${F1(-17 + rr()*6)} ${F1(-74 - rr()*5)} l.6 -2.2" style="stroke:${hcB};stroke-width:.35;opacity:.6"/>`;
+      for(let k = 0; k < Math.round(clamp(H.bh.toe, 0, 1.3)*14); k++) o += `<path d="M${F1(-14 + rr()*26)} ${F1(-30 - rr()*30)} l.6 -2.4" style="stroke:${hcB};stroke-width:.35;opacity:.5"/>`; }
     if(H.toesLost(pt)) o += `<path d="M10 -70 q6 3 12 -2" style="fill:none;stroke:${mixC(skin, "#ffffff", .3)};stroke-width:1.1"/>`;
     if(H.oed > .3) o += [0, 1, 2].map(k => `<circle cx="${F1(-6 + k*6)}" cy="-20" r="1.3" style="fill:${dk};opacity:.4"/>`).join("") + `<ellipse cx="-4" cy="-35" rx="10" ry="12" style="fill:#fff;opacity:.12"/>`;
     if(H.trench > .15) o += [...Array(6)].map((_, k) => `<path d="M${F1(-14 + k*5)} -58 q2 3 0 6" style="fill:none;stroke:${dk};stroke-width:.4;opacity:${F1(H.trench*.6)}"/>`).join("") + `<ellipse cx="2" cy="-40" rx="14" ry="16" style="fill:#6a5a7a;opacity:${F1(H.trench*.2)}" filter="url(#${id}b)"/>`;
