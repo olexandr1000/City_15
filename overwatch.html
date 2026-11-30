@@ -5474,13 +5474,25 @@ function bodyModel(c){
     return N; };
   const leg = sd => { const p = sd < 0 ? "rleg" : "lleg", m = muF("leg", p), gy = f ? 1 + Math.max(-.3, gyF)*.28 : 1 + gyF*.1;
     // knee breadth about 10 cm; the narrowest part of the leg, just above the ankle bones, only about 5-6 cm across from the front
-    const th = cm(((f ? 34 : 38)*m.m*fr + (f ? 2.6 : 2.2)*fT*gy)/Math.PI), kn = cm(((f ? 33 : 35)*fr + .9*fT + ed*2)/Math.PI*.95), cf = cm(((f ? 29 : 32)*m.m*fr + (f ? 1.5 : 1.2)*fT + ed*2)/Math.PI*.92), an = cm(((f ? 19.5 : 21)*fr + .3*fT + ed*6)/Math.PI*.82);
+    const th = cm(((f ? 36 : 41)*m.m*fr + (f ? 2.6 : 2.2)*fT*gy)/Math.PI), kn = cm(((f ? 33 : 35)*fr + .9*fT + ed*2)/Math.PI*.86), cf = cm(((f ? 29.5 : 32.5)*m.m*fr + (f ? 1.5 : 1.2)*fT + ed*2)/Math.PI*1.0), an = cm(((f ? 19.5 : 21)*fr + .3*fT + ed*6)/Math.PI*.82);
     const top0 = Math.max(Hp*.96, th*1.05), kx = X + sd*Math.max(Hp*(f ? .36 : .42), kn*.5 + .02*u, th*.42), ax = X + sd*Math.max(Hp*(f ? .34 : .38), an*.5 + .05*u);
     const N = [{x:X + sd*Hp*.5, y:yk - .55*u, w:top0}, {x:kx, y:yn, w:kn}, {x:ax, y:ya, w:an}, {x:ax + sd*.08*u, y:GY - .01*u, w:an*.8}];
-    // the thigh tapers to the knee; the calf swells high on the outside and low on the inside, then the shin narrows fast to the ankle
-    const C = [[0, top0], [.28, Math.max(top0*.95, th*1.06)], [.6, th*(1 + m.d*.05)], [.82, (th + kn)/2*1.04 + cm(1)*Math.max(0, m.d)*1.5], [.97, kn], [1.1, Math.max(kn*.97, cf*.94)], [1.3, Math.max(cf*(1 + m.d*.06), kn*.98)], [1.45, cf*.95], [1.62, cf*.72 + an*.28], [1.8, an], [1.92, an*1.04], [2, an*1.14], [3, an*.8]];
-    const Co = [[0, 0], [.38, -.012*u], [.62, .008*u], [.87, -.02*u*(1 + Math.max(0, m.d))], [1.05, 0], [1.28, .012*u], [1.48, -.014*u*(1 + Math.max(0, m.d)*.5)], [1.75, -.004*u], [2, 0], [3, 0]];
-    N.shape = t => prof(C, t)/Math.max(.01, lerpN(N, t).w); N.off = t => prof(Co, t); N.lat = -sd;
+    // the leg's outer and inner outlines drawn separately, as half-widths from the bone axis (front view):
+    // outside - the hip and vastus lateralis full high, a long flat run down the IT band to the knee, the fibular head, the outer calf
+    //   peaking high, then a straight slim shin to the outer ankle bone, which sits low
+    // inside - the adductors full at the top, a shallow hollow down the thigh, the teardrop vastus medialis just above the knee, the knee's
+    //   inner bulge and a dip below it, the inner calf peaking lower and further out, then a quick taper into the slim lower third
+    //   (soleus and Achilles) down to the inner ankle bone, which sits higher
+    // muscle sharpens the swells; fat rounds them off, pads the inner knee and fills the lower shin ("no ankle")
+    const soft = clamp((fatP - (f ? .24 : .15))/.16, 0, 1.3), bm = clamp(.7 + m.d*1.3, .25, 1.5)*(1 - Math.min(1, soft)*.55), sb = f ? Math.max(0, gyF)*cm(1.4) : 0;
+    const lo = an*(1 + soft*.22 + ed*.15), cfo = cf*(1 - soft*.04), kh = kn/2, th2 = th/2, tk = (a, k) => a + (kh - a)*k;
+    const Ot = [[0, top0*.5], [.2, Math.max(top0*.47, th2*1.1) + sb], [.45, th2*(1.03 + m.d*.03) + sb*.4], [.72, tk(th2*.96, .35)], [.9, tk(th2*.9, .75)], [1, kh*.98],
+      [1.07, kh*(.98 + bm*.02)], [1.22, cfo*.5*(.92 + bm*.05)], [1.42, cfo*.5*(.86 + soft*.06)], [1.62, (lo*.5)*1.12 + cfo*.5*.06*soft], [1.8, lo*.5],
+      [1.92, an*.5*1.18], [1.97, an*.5*1.16], [2, an*.57], [3, an*.4]];
+    const It = [[0, top0*.5], [.15, Math.max(top0*.46, th2*1.06)], [.45, th2*(.95 + soft*.04)], [.7, tk(th2*.86, .3) + soft*cm(.4)], [.86, tk(th2*.88, .45) + bm*cm(.55) + (f ? soft*cm(.9) : 0)],
+      [.98, kh*1.04 + (f ? soft*cm(.6) : 0)], [1.08, kh*(.95 - bm*.02) + soft*cm(.5)], [1.32, cfo*.5*(1.04 + bm*.07)], [1.5, cfo*.5*(.9 + soft*.05)],
+      [1.66, lo*.5*(1.22 + soft*.12)], [1.8, lo*.5], [1.88, an*.5*1.22], [1.95, an*.5*1.14], [2, an*.57], [3, an*.4]];
+    N.shape = t => (prof(Ot, t) + prof(It, t))/Math.max(.01, lerpN(N, t).w); N.off = t => (prof(Ot, t) - prof(It, t))/2; N.lat = -sd;
     N.foot = {fw:cm((f ? 8.8 : 9.8)*fr + ed*1.6), aw:an*1.14};
     return N; };
   const stretch = f || heavy > .6 ? clamp(Math.min(parity, 4)*.25 + (heavy - .6)*.6, 0, 1) : 0, linea = pw > 14 ? clamp((pw - 14)/10, 0, 1) : 0;
@@ -5592,7 +5604,9 @@ function limbAnatomy(P, dk, hi, u, def, fid, back, age = 35, fat = .2){
       o += ln(limbLine(N, .68, .94, t => .45 + (t - .68)*.4), hi, 1.8, .05 + def*.18, true) + ln(limbLine(N, .68, .94, t => -.45 - (t - .68)*.4), hi, 1.8, .05 + def*.18, true)
         + blob(.98, 0, kw*.22, .07*u, dk, .1 + def*.1) + ln([at(1.0, -.5), at(1.02, 0), at(1.0, .5)], dk, 1, .14 + def*.15 + sk*.1, true)
         + blob(1.24, .38, wAt(1.24)*.2, .2*u, hi, .08 + def*.2) + blob(1.27, -.38, wAt(1.27)*.21, .22*u, hi, .08 + def*.2)
-        + ln(limbLine(N, 1.3, 1.46, 0), dk, 2.6, .04 + def*.16, true) + ln(limbLine(N, 1.62, 1.95, 0), hi, 2, .06 + def*.12, true); } }
+        + ln(limbLine(N, 1.3, 1.46, 0), dk, 2.6, .04 + def*.16, true) + ln(limbLine(N, 1.62, 1.97, 0), hi, 2, .08 + def*.12, true)
+        // the hollows either side of the Achilles tendon, down to the ankle bones
+        + blob(1.9, .58, wAt(1.9)*.12, .12*u, dk, .1 + def*.12) + blob(1.88, -.58, wAt(1.88)*.12, .12*u, dk, .1 + def*.12); } }
   else { if(P.cut < 1.1) return "";
     soft += limbShade(N, .15, Math.min(P.cut, 1.98), dk, hi, fid);
     // how far the elbow is bent, and which side of the arm is the inside of the bend
@@ -5636,8 +5650,17 @@ function thighContact(NL, NR, yTop, u, dk, hi, fid, lead){
 function footPath(N, sd, GY, u, fill, o = {}){
   const a = N[2], F = N.foot || {fw:a.w*1.4, aw:a.w}, lat = sd, fw = F.fw/2, aw = F.aw/2, cx = a.x, ya = a.y, out = lat*.03*u;
   const eL = limbEdge(N, 1.72, 2, -sd), eM = limbEdge(N, 1.72, 2, sd), op = o.op !== undefined ? `;opacity:${o.op}` : "";
-  if(o.back){ const pts = [...eL, [cx + lat*aw*.78, ya + .1*u], [cx + lat*aw*1.0, GY - .12*u], [cx + lat*aw*.7, GY - .01*u], [cx, GY + .01*u], [cx - lat*aw*.7, GY - .01*u], [cx - lat*aw*1.0, GY - .12*u], [cx - lat*aw*.8, ya + .06*u], ...eM.reverse()];
-    return `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${op}"/>` + (o.dk ? [-1, 1].map(k => `<path d="M${F1(cx + k*aw*.42)} ${F1(ya - .25*u)} Q${F1(cx + k*aw*.3)} ${F1(ya + .05*u)} ${F1(cx + k*aw*.5)} ${F1(GY - .18*u)}" style="fill:none;stroke:${o.dk};stroke-width:${F1(aw*.12)};opacity:.13;stroke-linecap:round"/>`).join("") + `<path d="M${F1(cx - lat*aw*.7)} ${F1(GY - .06*u)} Q${F1(cx)} ${F1(GY + .005*u)} ${F1(cx + lat*aw*.7)} ${F1(GY - .06*u)}" style="fill:none;stroke:${o.dk};stroke-width:.6;opacity:.35"/>` : ""); }
+  if(o.back){
+    // from behind: the slim Achilles between the two ankle bones (the inner one higher), the skin tucking in under each, then the
+    // rounded heel, a little narrower than the ankle, with the outer edge of the foot just showing at the ground
+    const pts = [...eL, [cx + lat*aw*.96, ya + .05*u], [cx + lat*aw*.84, ya + .13*u], [cx + lat*aw*.88, GY - .08*u], [cx + lat*aw*1.0, GY - .03*u], [cx + lat*aw*.72, GY - .002*u], [cx, GY + .008*u],
+      [cx - lat*aw*.66, GY - .004*u], [cx - lat*aw*.84, GY - .06*u], [cx - lat*aw*.82, ya + .1*u], [cx - lat*aw*.94, ya + .02*u], ...eM.reverse()];
+    let o2 = `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${op}"/>`;
+    if(o.dk) o2 += ``
+      + `<ellipse cx="${F1(cx + lat*aw*.78)}" cy="${F1(ya + .03*u)}" rx="${F1(aw*.17)}" ry="${F1(aw*.24)}" style="fill:#fff;opacity:.06"/><ellipse cx="${F1(cx - lat*aw*.8)}" cy="${F1(ya - .03*u)}" rx="${F1(aw*.17)}" ry="${F1(aw*.24)}" style="fill:#fff;opacity:.08"/>`
+      + `<ellipse cx="${F1(cx)}" cy="${F1(GY - .07*u)}" rx="${F1(aw*.55)}" ry="${F1(.035*u)}" style="fill:#fff;opacity:.06"/>`
+      + `<path d="M${F1(cx - lat*aw*.55)} ${F1(GY - .03*u)} Q${F1(cx)} ${F1(GY - .005*u)} ${F1(cx + lat*aw*.6)} ${F1(GY - .03*u)}" style="fill:none;stroke:${o.dk};stroke-width:.5;opacity:.22"/>`;
+    return o2; }
   const top = o.boot ? GY - .07*u : GY - .045*u;
   const pts = [...eL, [cx + lat*aw*1.0, ya + .07*u], [cx + lat*(aw*.6 + fw*.4), ya + .2*u], [cx + lat*fw*.96 + out, top - .04*u], [cx + lat*fw*.9 + out, top + .015*u], [cx - lat*fw*.95 + out, top + .015*u], [cx - lat*fw*1.0 + out, top - .05*u], [cx - lat*(aw*.55 + fw*.45), ya + .17*u], [cx - lat*aw*1.0, ya + .02*u], ...eM.reverse()];
   let s2 = `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${op}"/>`;
