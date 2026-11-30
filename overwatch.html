@@ -2955,6 +2955,7 @@ function step(){
   tasks();
   if(G.t % 60 === 0) hourly();
   if(G.t % 1440 === 0) daily();
+  if(G.sandbox && G.conf < 0) G.conf = 0;
 }
 function tasks(){
   for(const u of G.units){
