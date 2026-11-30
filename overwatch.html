@@ -4594,6 +4594,13 @@ function bodyGenes(c){
     bs:f ? clamp(g(.5, .2), .08, 1) : 0, bw:clamp(g(1, .12), .75, 1.3), bset:clamp(g(0, .6), -1.2, 1.2), bsp:clamp(g(1, .09), .82, 1.18), bpt:r(), ar:clamp(g(1, .22), .6, 1.5), asym:clamp(g(0, .035), -.07, .07)};
   return Lk.bd;
 }
+function genGenes(c){
+  const Lk = lookOf(c); if(Lk.gd) return Lk.gd;
+  const r = seeded(parseInt(c.cid, 10)*7907 + 11), g = (m, sd) => m + sd*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r());
+  Lk.gd = {len:clamp(g(1, .16), .65, 1.45), gir:clamp(g(1, .12), .75, 1.3), circ:r() < .3, tes:clamp(g(1, .12), .7, 1.3), lowL:r() < .65, hang:clamp(g(1, .15), .7, 1.35), curve:clamp(g(0, .08), -.18, .18),
+    hd:clamp(g(1, .25), .4, 1.6), hs:r(), mons:clamp(g(1, .15), .7, 1.35), cleft:clamp(g(1, .15), .7, 1.35), lab:clamp(g(1, .2), .6, 1.5)};
+  return Lk.gd;
+}
 const bmp = (t, m, sd) => Math.exp(-((t - m)*(t - m))/(2*sd*sd));
 function bodyModel(c){
   const K = 5, GY = 452, X = 168, hin = c.h/2.54, Hs = hin*K, top = GY - Hs, u = Hs/7.4;
@@ -4626,11 +4633,11 @@ function bodyModel(c){
     {x:X + sd*(S + .1*u + heavy*.05*u), y:ys + 2.98*u*aF, w:.11*u}];
     N.shape = t => 1 + (.09 + mus*.06)*bmp(t, .42, .2) + .14*bmp(t, 1.28, .2) - .1*bmp(t, 1, .08); return N; };
   const leg = sd => { const N = [
-    {x:X + sd*Hp*.48, y:yk - .4*u, w:.6*u*limbW*(f ? 1.06 : 1)*(.9 + .1*hipF)},
+    {x:X + sd*Hp*.5, y:yk - .55*u, w:Hp*.96*(.88 + .12*limbW)},
     {x:X + sd*Hp*.42, y:yn, w:.28*u*limbW},
     {x:X + sd*Hp*.4, y:ya, w:.15*u*(1 + ed*.6 + heavy*.2)},
     {x:X + sd*(Hp*.4 + .1*u), y:GY - .02*u, w:.24*u}];
-    N.shape = t => t > 2 ? 1 : 1 + .06*bmp(t, .2, .2) + (.24 + mus*.06)*bmp(t, 1.32, .2) - .08*bmp(t, 1, .1); return N; };
+    N.shape = t => t > 2 ? 1 : 1 + .1*bmp(t, .45, .22) + (.24 + mus*.06)*bmp(t, 1.32, .2) - .08*bmp(t, 1, .1); return N; };
   const stretch = f || heavy > .6 ? clamp(Math.min(parity, 4)*.25 + (heavy - .6)*.6, 0, 1) : 0, linea = pw > 14 ? clamp((pw - 14)/10, 0, 1) : 0;
   return {K, GY, X, hin, top, u, f, S, Cw, W:W + bump*.3*u, Hp, ys, yc, yw, yh, yk, yn, ya, arm, leg, starve, heavy, mus, bump, pw, ed, stk, C, br, parity, fatP, stretch, linea};
 }
@@ -4736,13 +4743,14 @@ function bodyFigureSvg(c, exam){
     s += prosth(P);
   }
   // torso
-  const torsoD = (wm = 1) => { const L = [[0, ys - .14*u], [.3*u, ys - .12*u], [S*.72, ys - .07*u], [S*.98, ys + .16*u], [S*.96, ys + .4*u], [Cw, ys + .72*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], [Hp*.97, yk + .18*u], [Hp*.84, yk + .42*u], [.16*u, yk + .14*u], [0, yk + .03*u]];
+  const LN = M.leg(-1), legOut = [yk + .02*u, yk + .26*u, yk + .48*u].map(y => { const t = clamp((y - LN[0].y)/(LN[1].y - LN[0].y), 0, 1), q = lerpN(LN, t); return [y, X - q.x + q.w*LN.shape(t)/2 - .04*u]; });
+  const torsoD = (wm = 1) => { const L = [[0, ys - .14*u], [.3*u, ys - .12*u], [S*.72, ys - .07*u], [S*.98, ys + .16*u], [S*.96, ys + .4*u], [Cw, ys + .72*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .06*u]];
     const P = L.map(([dx, y]) => [X - dx*wm, y]).concat(L.slice(1, -1).reverse().map(([dx, y]) => [X + dx*wm, y]));
     return `M${ptS(P[0])}${cmrSeg(P, true)}Z`; };
   // head and neck from the portrait, drawn first so the collar overlaps the neck
   const sc = u/57;
   s += portraitSvg(c, {headOnly:true, k:"fb", x:F1(X - 60*sc), y:F1(top - 27*sc), w:F1(120*sc)});
-  s += `<path d="${torsoD()}" style="fill:url(#${id}s)"/>`;
+  s += `<path d="${torsoD()}" style="fill:url(#${id}s);stroke:url(#${id}s);stroke-width:1.2;stroke-linejoin:round"/>`;
   // anatomy visible on the bare body
   if(!clothed){
     s += `<g style="fill:none;stroke:${dk};stroke-linecap:round">`;
@@ -4758,7 +4766,7 @@ function bodyFigureSvg(c, exam){
     s += `<ellipse cx="${X}" cy="${F1(by + bh*.92)}" rx="${F1(bw*.8)}" ry="${F1(bh*.18)}" style="fill:${clothed ? "#000" : dk};opacity:${F1(.25 + M.bump*.3)}" filter="url(#${id}b)"/>`
       + `<ellipse cx="${X}" cy="${F1(by)}" rx="${F1(bw)}" ry="${F1(bh)}" style="fill:${clothed ? `url(#${id}c)` : `url(#${id}s)`}"/>`
       + `<path d="M${F1(X - bw*.98)} ${F1(by - bh*.2)} Q${F1(X - bw*1.02)} ${F1(by + bh*.75)} ${F1(X - bw*.2)} ${F1(by + bh)}M${F1(X + bw*.98)} ${F1(by - bh*.2)} Q${F1(X + bw*1.02)} ${F1(by + bh*.75)} ${F1(X + bw*.2)} ${F1(by + bh)}" style="fill:none;stroke:${clothed ? "#000" : dk};stroke-width:${F1(1.2 + M.bump)};opacity:${F1(.15 + M.bump*.25)}" filter="url(#${id}b)"/>`
-      + `<ellipse cx="${F1(X - bw*.22)}" cy="${F1(by - bh*.15)}" rx="${F1(bw*.45)}" ry="${F1(bh*.5)}" style="fill:#fff;opacity:${F1(.08 + M.bump*.1)}" filter="url(#${id}b)"/>`
+      + `<ellipse cx="${F1(X - bw*.22)}" cy="${F1(by - bh*.15)}" rx="${F1(bw*.45)}" ry="${F1(bh*.5)}" style="fill:${clothed ? "#fff" : mixC(skin, "#ffffff", .28)};opacity:${F1(clothed ? .08 + M.bump*.1 : .3 + M.bump*.3)}" filter="url(#${id}b)"/>`
       + (!clothed ? `<circle cx="${X}" cy="${F1(by - bh*.05)}" r="1.4" style="fill:${dk};opacity:.5"/>` : ""); }
   // underwear or clothes over the torso
   if(!clothed && cl.k !== "none" && c.age < 18){ const uw = "#c9c4b8";
@@ -4779,9 +4787,39 @@ function bodyFigureSvg(c, exam){
     if(M.linea > 0) s += `<path d="M${X} ${F1(yw + .14*u)} V${F1(yh - .05*u)}" style="stroke:${mixC(skin, "#3a2418", .55)};stroke-width:1.1;opacity:${F1(.55*M.linea)}"/>`;
     if(M.stretch > 0) for(const sd of [-1, 1]) for(let k = 0; k < 6; k++){ const sx = X + sd*(W*.45 + k*.05*u), sy = yw + .2*u + k*.08*u;
       s += `<path d="M${F1(sx)} ${F1(sy)} q${F1(sd*.08*u)} ${F1(.04*u)} ${F1(sd*.14*u)} ${F1(.14*u)}" style="fill:none;stroke:${mixC(skin, M.bump > .2 ? "#b06a7a" : "#e8e0e0", .45)};stroke-width:.7;opacity:${F1(.55*M.stretch)}"/>`; }
+    const Gn = genGenes(c), P2 = c.ph, ageL = clamp((c.age - 30)/50, 0, 1);
+    // pubic hair: its own density and outline, thinning and greying with age
+    const hDen = (.32 + .3*Gn.hd)*(1 - clamp((c.age - 60)/40, 0, .5)), hw = (.3 + .08*Gn.hd)*u, hTop = yh - (.06 + Gn.hs*.08)*u;
     if(!hairless){
-      s += `<path d="M${F1(X - .34*u)} ${F1(yh - .08*u)} Q${X} ${F1(yh - .16*u)} ${F1(X + .34*u)} ${F1(yh - .08*u)} Q${F1(X + .18*u)} ${F1(yk - .1*u)} ${X} ${F1(yk + .06*u)} Q${F1(X - .18*u)} ${F1(yk - .1*u)} ${F1(X - .34*u)} ${F1(yh - .08*u)}Z" style="fill:${hc};opacity:.6" filter="url(#${id}b)"/>`;
-      if(!f) s += `<path d="M${X} ${F1(yw + .2*u)} V${F1(yh - .1*u)}" style="stroke:${hc};stroke-width:1.4;opacity:.3" filter="url(#${id}b)"/>`;
+      s += `<path d="M${F1(X - hw)} ${F1(hTop + (f ? 0 : .04*u))} Q${X} ${F1(hTop - (f ? .02 + Gn.hs*.05 : .1)*u)} ${F1(X + hw)} ${F1(hTop + (f ? 0 : .04*u))} Q${F1(X + hw*.55)} ${F1(yk - .12*u)} ${X} ${F1(yk + .04*u)} Q${F1(X - hw*.55)} ${F1(yk - .12*u)} ${F1(X - hw)} ${F1(hTop + (f ? 0 : .04*u))}Z" style="fill:${hc};opacity:${F1(hDen)}" filter="url(#${id}b)"/>`;
+      if(!f) s += `<path d="M${X} ${F1(yw + .2*u)} V${F1(yh - .1*u)}" style="stroke:${hc};stroke-width:${F1(.8 + Gn.hd*.8)};opacity:${F1(.2 + Gn.hd*.15)}" filter="url(#${id}b)"/>`;
+    }
+    const pelvInj = activeInj(c).find(i => i.part === "torso" && /pelvis|hip/.test(i.site) && i.sev > .35 && ["contusion","crush","fracture","gsw","stab"].includes(i.k));
+    const gc = mixC(skin, "#6a4034", .2), gd = mixC(skin, "#3a2018", .4);
+    if(!done("sterile") && !f){
+      // scrotum: testis size and the lower side vary; age loosens it, cold draws it up, fluid swells it, hormone implants shrink the testes
+      const cold = P2 && P2.temp < 35.5 ? clamp((35.5 - P2.temp)/3, 0, 1) : 0, atro = aug("gonadal") || aug("androgen") ? .35 : 0, fatHide = clamp((M.fatP - .22)/.15, 0, 1);
+      const ry0 = yk - .16*u, tw = .12*u*Gn.tes*(1 - atro*.5)*(1 + M.ed*.5), drop = (.12 + ageL*.08 + Gn.hang*.04 - cold*.07)*u;
+      for(const sd of [-1, 1]){ const low = (sd === 1) === Gn.lowL ? .035*u : 0, ty = ry0 + drop + low;
+        s += `<ellipse cx="${F1(X + sd*tw*.82)}" cy="${F1(ty)}" rx="${F1(tw)}" ry="${F1(tw*1.22)}" style="fill:${gc}"/><ellipse cx="${F1(X + sd*tw*.82 + .02*u)}" cy="${F1(ty + tw*.5)}" rx="${F1(tw*.8)}" ry="${F1(tw*.5)}" style="fill:${gd};opacity:.35" filter="url(#${id}b)"/>`; }
+      s += `<path d="M${X} ${F1(ry0 + .06*u)} V${F1(ry0 + drop + tw*1.15)}" style="stroke:${gd};stroke-width:.5;opacity:.45"/>`;
+      // penis: length and girth vary; cold shortens it and a heavy fat pad hides part of the shaft
+      const L = Math.max(.12*u, (.42*Gn.len*(1 - cold*.45) - fatHide*.12)*u), Wd = .13*u*Gn.gir, cv = Gn.curve*u*.6, ty = ry0 + L;
+      const shaft = `M${F1(X - Wd/2)} ${F1(ry0)} C${F1(X - Wd/2)} ${F1(ry0 + L*.5)} ${F1(X - Wd/2 + cv*.6)} ${F1(ty - Wd*.6)} ${F1(X - Wd/2 + cv)} ${F1(ty - Wd*.35)} Q${F1(X + cv)} ${F1(ty + Wd*.45)} ${F1(X + Wd/2 + cv)} ${F1(ty - Wd*.35)} C${F1(X + Wd/2 + cv*.6)} ${F1(ty - Wd*.6)} ${F1(X + Wd/2)} ${F1(ry0 + L*.5)} ${F1(X + Wd/2)} ${F1(ry0)}Z`;
+      s += `<path d="${shaft}" style="fill:${mixC(gc, "#ffffff", .05)};stroke:${gd};stroke-width:.5;stroke-opacity:.55"/><path d="M${F1(X + Wd*.32 + cv*.5)} ${F1(ry0 + .02*u)} V${F1(ty - Wd*.4)}" style="stroke:${gd};stroke-width:${F1(Wd*.3)};opacity:.35" filter="url(#${id}b)"/><path d="M${F1(X - Wd*.2)} ${F1(ry0 + .03*u)} V${F1(ty - Wd*.6)}" style="stroke:#fff;stroke-width:${F1(Wd*.15)};opacity:.12"/>`;
+      if(Gn.circ) s += `<path d="M${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty - Wd*.2)} ${F1(X + Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty + Wd*.5)} ${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)}Z" style="fill:${mixC(gc, "#b06a60", .22)}"/><path d="M${F1(X - Wd/2 + cv*.9)} ${F1(ty - Wd*.55)} Q${F1(X + cv)} ${F1(ty - Wd*.2)} ${F1(X + Wd/2 + cv*.9)} ${F1(ty - Wd*.55)}" style="fill:none;stroke:${gd};stroke-width:.5;opacity:.6"/>`;
+      else s += `<path d="M${F1(X - Wd*.2 + cv)} ${F1(ty)} q${F1(Wd*.2)} ${F1(Wd*.15)} ${F1(Wd*.4)} 0" style="fill:none;stroke:${gd};stroke-width:.5;opacity:.6"/>`;
+      s += `<path d="M${F1(X + cv)} ${F1(ty + Wd*.02)} v${F1(Wd*.12)}" style="stroke:${gd};stroke-width:.45"/>`;
+      if(!hairless) s += `<ellipse cx="${X}" cy="${F1(ry0 - .01*u)}" rx="${F1(Wd*1.1)}" ry="${F1(.05*u)}" style="fill:${hc};opacity:${F1(hDen*.6)}" filter="url(#${id}b)"/>`;
+      if(pelvInj) s += `<ellipse cx="${X}" cy="${F1(ry0 + drop)}" rx="${F1(tw*2)}" ry="${F1(tw*1.5)}" style="fill:#5a2f6a;opacity:${F1(.25 + pelvInj.sev*.3*(1 - pelvInj.heal))}" filter="url(#${id}b)"/>`;
+    }
+    if(!done("sterile") && f){
+      // mons and the cleft between the outer labia: fullness follows fat, thins after the menopause, swells after a birth
+      const pp = M.bump > 0 && !(c.rp && c.rp.preg) ? 1 : 0, full = Gn.mons*(.8 + clamp((M.fatP - .15)/.2, 0, 1)*.4)*(1 - clamp((c.age - 55)/40, 0, .35)), ct = yk - (.06 + .06*Gn.cleft)*u, cb = yk + .07*u;
+      s += `<ellipse cx="${X}" cy="${F1(yh + (yk - yh)*.4)}" rx="${F1(.26*u*full)}" ry="${F1(.17*u*full)}" style="fill:#fff;opacity:${F1(.05 + full*.04)}" filter="url(#${id}b)"/>`;
+      s += `<path d="M${F1(X - .06*u*Gn.lab)} ${F1(ct + .02*u)} Q${F1(X - .1*u*Gn.lab)} ${F1((ct + cb)/2)} ${F1(X - .02*u)} ${F1(cb + .01*u)}M${F1(X + .06*u*Gn.lab)} ${F1(ct + .02*u)} Q${F1(X + .1*u*Gn.lab)} ${F1((ct + cb)/2)} ${F1(X + .02*u)} ${F1(cb + .01*u)}" style="fill:none;stroke:${gd};stroke-width:${F1(1 + full*.6)};opacity:${F1(.22 + .1*Gn.lab)}" filter="url(#${id}b)"/>`;
+      s += `<path d="M${X} ${F1(ct)} Q${F1(X + .008*u)} ${F1((ct + cb)/2)} ${X} ${F1(cb)}" style="fill:none;stroke:${gd};stroke-width:.8;opacity:.75"/>`;
+      if(pp || pelvInj) s += `<ellipse cx="${X}" cy="${F1((ct + cb)/2)}" rx="${F1(.1*u)}" ry="${F1(.09*u)}" style="fill:${pelvInj ? "#5a2f6a" : "#a0504a"};opacity:${F1(pelvInj ? .25 + pelvInj.sev*.3*(1 - pelvInj.heal) : .2)}" filter="url(#${id}b)"/>`;
     }
   }
   if(cl.k === "none" && !exam) s += `<path d="M${F1(X - Hp*.9)} ${F1(yh - .1*u)} L${F1(X + Hp*.9)} ${F1(yh - .1*u)} L${F1(X + .35*u)} ${F1(yk + .5*u)} L${F1(X - .35*u)} ${F1(yk + .5*u)}Z" style="fill:#5b6268;stroke:#2c3135"/>`;
