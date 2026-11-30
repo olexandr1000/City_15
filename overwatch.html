@@ -3729,6 +3729,13 @@ function compactDead(){
     if(c.rp){ if(c.rp.sx) c.rp.sx = c.rp.sx.slice(0, 12); if(c.rp.hx) c.rp.hx = c.rp.hx.slice(-12); delete c.rp.fac; }
     c.cmp = true;
   }
+  // a month on, move them out of the active population into a small capped archive (the death register keeps the dead)
+  const keep = new Set([...G.units.map(u => u.pid), ...G.infants.filter(n => n.alive).map(n => n.mom), ...G.inc.map(i => i.cid), CSEL].filter(Boolean).map(String));
+  const out = G.citizens.filter(c => c.cmp && G.t - c.endT > 30*1440 && !keep.has(String(c.cid)));
+  if(out.length){ G.archive = G.archive || [];
+    for(const c of out) G.archive.push({cid:c.cid, name:c.name, sex:c.sex, age:c.age, block:c.block, cause:c.cause || (c.alive ? "Left the city" : "Deceased"), t:c.endT});
+    if(G.archive.length > 600) G.archive.splice(0, G.archive.length - 600);
+    const ids = new Set(out.map(c => c.cid)); G.citizens = G.citizens.filter(c => !ids.has(c.cid)); }
 }
 function trainArrival(){
   const n = rnd(3,7), arr = [];
