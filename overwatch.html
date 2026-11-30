@@ -632,6 +632,8 @@ const DISAB = {
   phantom:{n:"Phantom limb pain", work:.05, pain:16},
   fistula:{n:"Obstetric fistula (incontinence)", work:.2, pain:6},
   hemiparesis:{n:"Weakness down one side after a stroke", work:.45, mob:.5, cog:.1, pain:4},
+  aphonia:{n:"Larynx removed (no voice)", work:.1},
+  apparatus:{n:"Eyes replaced by an optical apparatus", work:0, pain:6},
   blind_eye:{n:"Blind in one eye", work:.1, cog:.05, acc:1.5},
   paraplegia:{n:"Paralysed below the waist", work:.55, mob:1, pain:15},
   cognitive:{n:"Cognitive impairment after brain injury", work:.25, cog:.25},
@@ -2149,7 +2151,7 @@ function physAll(){
 function cmuResus(){ for(const c of living()) if(unstable(c) && G.med > 2) resus(c, 1); }
 function phChain(c){ return c.ph ? c.ph.ev.filter(e => G.t - e.t < 72*60 && e.k !== "rx" && e.k !== "afoff").slice(-7).map(e => e.x) : []; }
 function updateNutrients(c){
-  const P = G.policy, F = FORMS[c.cp ? "fortified" : (P.form || "standard")], R = c.ateR || 0, O = c.ateO || 0, supp = P.supp || !!c.cp || (P.maternal && c.rp && (c.rp.preg || c.rp.lact));
+  const P = G.policy, F = FORMS[c.cp ? "fortified" : (P.form || "standard")], R = c.ateR || 0, O = c.ateO || 0, supp = P.supp || !!c.cp || !!c.conv || (P.maternal && c.rp && (c.rp.preg || c.rp.lact));
   const menstruating = c.sex === "F" && c.age >= 15 && c.age <= 50 && !amenorrhea(c);
   const bleeding = c.injury > 30 || (c.sick && (c.dis === "tb" || c.dis === "dys")) || !!c.dx.scurvy;
   const outdoor = !c.det && (c.job === "canal" || c.job === "ration" || c.job === "sanit");
@@ -2418,7 +2420,7 @@ function buildRelations(cits, rename){
   });
   cits.forEach(c => { if(chance(.5)){ const f = pick(cits); if(f !== c) linkRel(c, f, "friend"); } });
 }
-const REL_FX = {recruited:{hope:5, fear:3}, death:{grief:45,resent:12,fear:4,hope:-15}, relocated:{grief:30,resent:10,fear:6,hope:-12}, detained:{grief:6,resent:8,fear:8,hope:-5}, injured:{resent:6,fear:3}, escaped:{grief:10,hope:6}};
+const REL_FX = {converted:{grief:55, resent:22, fear:15, hope:-20}, recruited:{hope:5, fear:3}, death:{grief:45,resent:12,fear:4,hope:-15}, relocated:{grief:30,resent:10,fear:6,hope:-12}, detained:{grief:6,resent:8,fear:8,hope:-5}, injured:{resent:6,fear:3}, escaped:{grief:10,hope:6}};
 function relLine(kind, c, t){
   const nm = c.name.split(" ")[0], who = `${nm}, my ${t},`;
   if(kind === "death"){
@@ -2489,6 +2491,7 @@ const THOUGHTS = {
   calm:["An ordinary day. Work, ration, curfew. I'm grateful for ordinary.","I traded a button for a pencil stub. I'm writing this with it.","{rel} and I shared the window tonight and said nothing. It was enough."]
 };
 function dailyThought(c){
+  if(c.conv) return;
   const E = c.emo;
   const cand = [["hunger",E.hunger],["thirst",E.thirst],["pain",E.pain],["fatigue",E.fatigue*.8],["fear",c.fear],["resent",c.resent*.9],["grief",c.lastLoss ? E.grief*1.1 : 0],["despair",E.despair*.9],["hope",E.hope > 60 ? E.hope*.8 : 0]];
   if(c.sick) cand.push([c.dis, 60 + c.sev*40]);
@@ -2748,7 +2751,7 @@ function dispatch(i, units, posture){
 function blockFx(block, fear, res){ free().forEach(c => { if(c.block === block){ c.fear = clamp(c.fear + fear, 0, 100); c.resent = clamp(c.resent + res, 0, 100); } }); }
 function violation(c, code, disp){ c.viol.push({t:G.t, code, disp}); }
 function detain(c, why){
-  if(living().filter(x => x.det).length >= 10){ c.fear += 6; violation(c, why, "Warned (cells full)"); logLine("DISPATCH", `Holding cells full. #${c.cid} released with a warning.`); return false; }
+  if(living().filter(inCell).length >= 10){ c.fear += 6; violation(c, why, "Warned (cells full)"); logLine("DISPATCH", `Holding cells full. #${c.cid} released with a warning.`); return false; }
   if(c.dealer){ c.dealer = false; G.bm = clamp(G.bm - 15, 0, 100); logLine("DISPATCH", `#${c.cid} confirmed as a black-market dealer. Market activity −15.`); }
   c.det = true; c.detT = G.t; c.inc = null; G.today.detained++; violation(c, why, "Detained"); notifyRel(c, "detained"); return true;
 }
@@ -2921,12 +2924,12 @@ function worstCondition(c){
 /* ---------------- disease ---------------- */
 function infect(c, d){ c.sick = true; c.dis = d; c.sickDay = 0; const b = bmi(c); c.sev = clamp(.22 + Math.random()*.35 + (b<17?.2:0) + (c.micro<30?.12:0), .1, 1); c.treated = false; }
 function seedDisease(block){ const t = free().filter(c => c.block === block && !c.sick); if(t.length) infect(pick(t), chance(.6) ? "dys" : "flu"); }
-const waterRisk = () => ({open:1, restricted:1.7, shut:2.6})[G.policy.water];
+const waterRisk = () => ({open:1, restricted:1.7, shut:2.6})[G.policy.water]*clamp(1 - .15*((G.stkEff && G.stkEff.water) || 0), .45, 1);
 function sanitFactor(){ const L = living().length, s = free().filter(c => c.job === "sanit" && c.injury < 50).length; return 1 + Math.max(0, 1 - s/(L/12))*2; }
 function cmuCapacity(){
   const staff = free().filter(c => c.job === "cmu" && c.injury < 50 && upright(c) && !(c.sick && c.sev > .5)).length;
   const helix = G.units.filter(u => u.alive && u.div === "HELIX" && !u.task && u.loc === "S1").length;
-  return staff*3 + helix*4;
+  return staff*3 + helix*4 + Math.round(((G.stkEff && G.stkEff.medical) || 0)*3);
 }
 
 /* ---------------- main loop ---------------- */
@@ -2957,7 +2960,7 @@ function tasks(){
 function hourly(){
   const hr = (G.t/60) % 24;
   const P = G.policy;
-  lifeHour(hr);
+  lifeHour(hr); convHourly();
   // production
   if(hr >= 8 && hr < 18){
     const riotS4 = G.inc.some(i => i.type === "riot" && i.sec === "S4");
@@ -3002,6 +3005,7 @@ const LACT = {
   trade:{n:"Trading on the black market", col:"#e0a030", out:true, ill:"market"}, scavenge:{n:"Scavenging", col:"#b07a3c", out:true}, steal:{n:"Stealing", col:"#e05050", out:true, ill:"theft"},
   inform:{n:"Informing at the Nexus", col:"#dddddd", out:true}, protest:{n:"Protesting", col:"#ff6b6b", out:true, ill:"assembly"}, meet:{n:"At a resistance meeting", col:"#b06bd6", ill:"assembly"},
   op:{n:"On a resistance operation", col:"#c77dff", out:true}, escape:{n:"Escaping the city", col:"#d16bd6", out:true, ill:"escape"},
+  conv:{n:"In the conversion theatre", col:"#5a2a5a"}, stalker:{n:"Stalker service", col:"#8c8c8c"},
   patrol:{n:"On patrol", col:"#4fa3d1", out:true}, duty:{n:"On duty at the Nexus", col:"#4fa3d1"}, deployed:{n:"Deployed to an incident", col:"#e05050", out:true}, squad:{n:"With the squad", col:"#4caf7d"},
   family:{n:"Visiting family", col:"#7fc8a9", out:true}, train:{n:"Training", col:"#c9a227"}, deal:{n:"Dealing on the side", col:"#e0a030", out:true}, med:{n:"In HELIX care", col:"#4fc3f7"}, interro:{n:"Interrogating", col:"#b06bd6"}
 };
@@ -3023,7 +3027,7 @@ function chooseGoal(c){
     escape:((c.resent > 65 || c.revealed) ? 48 : 0)*T.courage + E.despair*.25 + (c.status === "ANTI-CITIZEN" ? 10 : 0) - (c.rel || []).filter(r => r.t !== "friend").length*5, grieve:E.grief*.75, heal:E.pain*.55 + (c.sick ? c.sev*50 : 0)};
   return Object.entries(s).sort((a,b) => b[1] - a[1])[0][0];
 }
-function sectorRisk(sec){ const al = {STABLE:1, MARGINAL:1.15, UNREST:1.35, JW:1.7, AJ:2.1}[G.alert] || 1; return clamp((.03 + cover(sec)*.08)*al*(G.paFx.inspect > G.t ? 1.3 : 1), 0, .9); }
+function sectorRisk(sec){ const al = {STABLE:1, MARGINAL:1.15, UNREST:1.35, JW:1.7, AJ:2.1}[G.alert] || 1; return clamp((.03 + cover(sec)*.08 + ((G.stkEff && G.stkEff.sensor && G.stkEff.sensor[sec]) || 0)*.12)*al*(G.paFx.inspect > G.t ? 1.3 : 1), 0, .9); }
 // utilities: every option gets a score built from named reasons, so the player can see why
 function citizenOptions(c, h){
   const E = c.emo, T = c.traits, A = c.ag, fi = foodInsecurity(c), night = curfewH(h), goal = A.goal, P = G.policy;
@@ -3236,6 +3240,8 @@ function lifeHour(h){
     if(!c.alive || c.gone || !c.parts || !c.emo || !c.traits) continue;
     if(!c.ag) initAgent(c);
     if(c.cp){ const u = unitOf(c); if(u && u.alive) officerHour(u, c, h); continue; }
+    if(c.stk){ c.ag.act = "stalker"; c.ag.sec = c.stk.sec; c.ag.tl[h] = "stalker"; continue; }
+    if(c.conv){ c.ag.act = "conv"; c.ag.sec = "S1"; c.ag.tl[h] = "conv"; continue; }
     if(c.det){ c.ag.act = "home"; c.ag.sec = "S1"; c.ag.tl[h] = "det"; continue; }
     const A = c.ag;
     const bedbound = c.mob === "bedbound" || (c.ph && c.ph.gcs < 12) || (c.sick && c.sev > .75);
@@ -3272,6 +3278,214 @@ function lifeDaily(){
   G.resPlan = clamp((G.resPlan || 0) - 1, 0, 120);
 }
 window.__lifeStats = () => { const F = free().filter(c => c.ag), n = {}; F.forEach(c => n[c.ag.act] = (n[c.ag.act] || 0) + 1); return {acts:n, plan:Math.round(G.resPlan || 0), tok:Math.round(F.reduce((s,c) => s + c.ag.tok, 0)/Math.max(1, F.length))}; };
+/* ---------------- conversion: the Stalker programme ---------------- */
+// Detainees and disgraced officers are surgically reduced, stage by stage, into biomechanical servants of the
+// Combine. Each stage is a real procedure with risk and recovery, and takes away part of the body and the self.
+// The build decides what they become: a Stalker for the Citadel, or a fixture of the city's machinery.
+const inCell = c => c.det && !c.conv && !c.stk;
+const CMOD = {
+  intake:{n:"Processing and intake", proc:"injection", days:1, cost:0, self:-5, req:true, d:"Catalogued under a new number, shaved, sedated; a restraint port and biosignal fitted."},
+  compliance:{n:"Cortical compliance column", proc:"neuro", days:10, cost:300, self:-45, d:"The frontal cortex is severed from the will. They obey, and little else remains."},
+  vocal:{n:"Laryngeal excision", proc:"endo", days:5, cost:80, self:-8, d:"The larynx is removed. What is left can only make the sounds Stalkers make."},
+  sterile:{n:"Gonadal excision", proc:"minor", days:2, cost:40, self:-2, d:"Reproduction is removed. It has no purpose in a servant."},
+  gut:{n:"Gastrointestinal excision and nutrient line", proc:"major", days:14, cost:350, self:-8, d:"The stomach and most of the bowel are removed and a line delivers Combine nutrient paste. They never eat again."},
+  arms:{n:"Arm replacement with manipulator actuators", proc:"limb", days:20, cost:600, self:-10, limb:"arm", d:"Both arms are amputated at the shoulder and replaced with jointed manipulators."},
+  legs:{n:"Leg replacement with stilt actuators", proc:"limb", days:20, cost:600, self:-8, limb:"leg", d:"Both legs are amputated above the knee and replaced with the stilted gait of a Stalker."},
+  apparatus:{n:"Optical apparatus and cutting beam", proc:"ocular", days:8, cost:400, self:-6, d:"The eyes are replaced by a head-mounted optic and an industrial cutting beam."},
+  dermal:{n:"Dermal stripping and grafting", proc:"major", days:10, cost:200, self:-4, d:"Skin and hair are stripped and replaced with pale synthetic graft that never heals cleanly."},
+  pain:{n:"Nociceptive retention", proc:"neuro", days:6, cost:150, self:0, d:"Pain pathways are left intact and amplified. The subject feels everything that is done to them, forever."},
+  harness:{n:"Service harness", proc:"major", days:7, cost:300, self:-6, req:true, d:"The spinal port that joins the subject to the work they were made for."}
+};
+const CORDER = ["intake","compliance","vocal","sterile","gut","arms","legs","apparatus","dermal","pain","harness"];
+const CPURP = {
+  citadel:{n:"Stalker for Citadel service", d:"Transferred to the Citadel on completion. Overwatch pays a bounty and confidence rises.", w:{compliance:.2, vocal:.05, gut:.1, arms:.15, legs:.15, apparatus:.15, dermal:.05, sterile:.05}},
+  factory:{n:"Factory 3 labour unit", d:"Wired into the assembly line. Works around the clock without rations or rest.", w:{compliance:.25, arms:.3, gut:.15, vocal:.05, apparatus:.1}},
+  water:{n:"Waterworks maintenance unit", d:"Lives in the canal works. Cleaner water means less dysentery in the blocks.", w:{compliance:.25, legs:.25, gut:.15, arms:.1, dermal:.05}},
+  sensor:{n:"Scanner node", d:"Hardwired into the scanner network of one sector. Offences there are seen far more often.", w:{compliance:.3, apparatus:.35, vocal:.05}},
+  medical:{n:"CMU theatre assistant", d:"Holds, lifts and cuts in the CMU theatre. Adds care capacity.", w:{compliance:.35, arms:.3, apparatus:.1}},
+  display:{n:"Penitent exhibit", d:"Displayed at the Trainstation as a lesson. Fear rises; so does hatred. Works best when the subject is still aware.", w:{pain:.35, vocal:.1, dermal:.15, compliance:-.25}}
+};
+const CBUILDS = {
+  stalker:{n:"Full Stalker (canonical)", p:"citadel", m:["compliance","vocal","sterile","gut","arms","legs","apparatus","dermal"]},
+  factory:{n:"Factory labour unit", p:"factory", m:["compliance","vocal","sterile","gut","arms","apparatus"]},
+  water:{n:"Waterworks unit", p:"water", m:["compliance","sterile","gut","legs","dermal"]},
+  sensor:{n:"Scanner node", p:"sensor", m:["compliance","vocal","apparatus"]},
+  medical:{n:"Theatre assistant", p:"medical", m:["compliance","vocal","sterile","arms","apparatus"]},
+  penitent:{n:"Penitent exhibit (punishment)", p:"display", m:["vocal","dermal","pain"]},
+  custom:{n:"Custom build", p:"factory", m:[]}
+};
+let CONVUI = {build:"stalker", p:"citadel", mods:new Set(CBUILDS.stalker.m), sec:"S3"};
+function convPlan(mods, p){ return CORDER.filter(k => CMOD[k].req || mods.has(k)).map(k => k === "harness" && p === "citadel" ? null : k).filter(Boolean); }
+function convQuality(mods, p){ const W = CPURP[p].w; let q = .35; for(const [k,v] of Object.entries(W)) if(mods.has(k)) q += v; return clamp(q, .1, 1.2); }
+function convRisk(c, k, done){
+  const PT = PROCT[CMOD[k].proc];
+  let r = PT.base*(1 + Math.max(0, c.age - 40)*.025)*(c.health < 60 ? 1.6 : 1)*(bmi(c) < 17.5 ? 1.4 : 1)*(1 + done*.12)*(helixOn() ? 1 : 1.8);
+  if(c.dx && (c.dx.sepsis || c.dx.pneumonia)) r *= 2;
+  return clamp(r, 0, .9);
+}
+function convFrag(c){
+  const s = c.conv ? c.conv.self : 0, aware = !c.conv || !c.conv.done.includes("compliance");
+  const F = s > 70 ? ["They wrote a number on my forehead. Not my CID. A new one.", "The man in the next cell screamed all night. In the morning they wheeled him past my door and he was quiet.", "I say my name out loud every hour so I don't lose it.", "A HELIX unit measured my arms today. He wouldn't look at my face."]
+    : s > 40 ? ["The arms are not my arms. I tell them to stop and they keep working.", "I can't remember my daughter's face. I remember the colour of her coat.", "There is a hum where my thoughts used to be.", "I tried to scream when they started. Nothing came out."]
+    : ["cold. the light. the hum.", "work. the hum is kind when I work.", "...name...", "the floor is warm where the others stood."];
+  return aware && c.conv && c.conv.done.includes("pain") ? "Everything hurts and they want me to feel it. I feel all of it." : pick(F);
+}
+function sentenceConv(c, build, p, mods, sec, by){
+  if(!c || !c.alive || c.conv || c.stk) return false;
+  if(!c.det){ c.det = true; c.detT = G.t; }
+  const plan = convPlan(mods, p);
+  c.conv = {build, p, sec:sec || "S3", plan, done:[], mods:[...mods], start:G.t, nextT:G.t, self:100, state:"active", by:by || "Dispatch", des:`STK-${String(rnd(1000, 9999))}`, wait:""};
+  c.inc = null; c.notes.push({t:G.t, x:`Sentenced to conversion: ${CPURP[p].n}.`}); hist(c, `Sentenced to conversion (${CBUILDS[build] ? CBUILDS[build].n : "custom"}).`);
+  notifyRel(c, "converted");
+  free().forEach(x => { x.fear = clamp(x.fear + (x.block === c.block ? 6 : 1), 0, 100); if(x.block === c.block) x.resent = clamp(x.resent + 4, 0, 100); });
+  G.conf += c.revealed ? 1.5 : .4; G.today.conv = (G.today.conv || 0) + 1;
+  logLine("NEXUS", `#${c.cid} ${c.name} sentenced to conversion: ${CPURP[p].n.toLowerCase()} (${plan.length} stages). Designation ${c.conv.des}.`, "x");
+  say(`Attention: a detainee has been reassigned to the conversion programme. Compliance is mandatory.`);
+  journal(c, "They read me a sentence I didn't understand. Then they took my clothes and my name.", true);
+  return true;
+}
+function convStage(c){
+  const C = c.conv, k = C.plan[C.done.length], M = CMOD[k], PT = PROCT[M.proc];
+  if(!k){ convComplete(c); return; }
+  if(G.t < C.nextT) return;
+  if(c.health < 30 && k !== "intake"){ C.wait = "too weak for the next stage: HELIX stabilisation"; if(G.med >= 1){ G.med -= .5; c.prio = G.t + 1440; if(c.ph && unstable(c)) resus(c, 2); } return; }
+  if(G.credits < M.cost || G.med < PT.med){ C.wait = "awaiting credits or medical supplies"; return; }
+  C.wait = ""; G.credits -= M.cost; G.med -= PT.med;
+  const risk = convRisk(c, k, C.done.length);
+  if(chance(risk*.15*(PT.anest ? 1 : .3))){ logLine("NEXUS", `${C.des} (#${c.cid}) died during conversion: ${M.n.toLowerCase()}.`, "x"); kill(c, `Died during conversion (${M.n.toLowerCase()})`); return; }
+  const dummy = {record:[], aug:{}}, pseudo = {n:M.n, proc:M.proc, limb:M.limb};
+  const cxs = PT.cx.filter(x => x !== "nonunion" && x !== "personality" && chance(risk*CX[x].p*1.1));
+  const E = c.emo;
+  if(k === "intake"){ c.fear = 100; c.hyg = 70; E.hope = Math.min(E.hope, 10); }
+  else if(k === "compliance"){ c.org.brain = clamp(c.org.brain - 25, 0, 100); addDisab(c, "cognitive", "head", "cortical compliance column"); Object.assign(c.traits, {conformity:.99, courage:.05, empathy:.05, temper:.05}); c.res = false; c.loyalty = 100; c.resent = 0; }
+  else if(k === "vocal") addDisab(c, "aphonia", "head", "laryngeal excision");
+  else if(k === "sterile" && c.rp){ c.rp.org.gon = 0; if(isF(c)){ c.rp.uterus = false; c.rp.preg = null; } else c.rp.testes = 0; }
+  else if(k === "gut"){ C.tube = true; c.org.gut = 15; }
+  else if(k === "arms" || k === "legs"){ const parts = k === "arms" ? ["larm","rarm"] : ["lleg","rleg"];
+    for(const part of parts){ loseLimb(c, part, 3, M.n.toLowerCase()); activeInj(c).filter(i => i.part === part).forEach(i => { i.tx.surg = true; i.bleed = 0; });
+      const s = addInjury(c, "stump", part, .45, M.n, "cp", `${side(part)} ${AMP_SITE[limbOf(part)][3]}`); s.tx.surg = true; s.tx.clean = true; s.bleed = 0;
+      c.aids = (c.aids || []).filter(a => a.part !== part); c.aids.push({k:k === "arms" ? "hook" : "leg", part, q:1, wear:0, t:G.t, src:"Combine actuator", cyber:true}); }
+    refreshMob(c); }
+  else if(k === "apparatus") addDisab(c, "apparatus", "head", "optical apparatus");
+  else if(k === "dermal"){ c.org.skin = Math.min(c.org.skin, 45); const b = addInjury(c, "burn", "torso", .5, "Dermal stripping", "cp", "back and chest"); b.tx.burn = true; b.tx.clean = true; }
+  else if(k === "pain") C.painLock = true;
+  else if(k === "harness") C.harness = C.p;
+  if(PT.h >= 3 && k !== "arms" && k !== "legs"){ const si = addInjury(c, "laceration", "torso", Math.min(.6, .12 + PT.rec/60), M.n, "cp", M.proc === "neuro" ? "scalp" : M.proc === "ocular" ? "orbits" : "operative site"); si.tx.clean = true; si.tx.close = true; si.bleed = 0; }
+  if(PT.bleed) c.bloodVol = clamp((c.bloodVol ?? 100) - PT.bleed*100*(.6 + Math.random()*.5), 30, 100);
+  E.pain = clamp(E.pain + PT.rec*1.6, 0, 100);
+  for(const x of cxs){ applyCx(dummy, c, x, pseudo); if(!c.alive) return; }
+  recomputeParts(c); c.prio = G.t + M.days*1440;
+  if(G.med >= 2) emergencyCare(c);
+  C.self = clamp(C.self + M.self*(C.done.includes("compliance") && k !== "compliance" ? .5 : 1), 0, 100);
+  C.done.push(k); C.nextT = G.t + M.days*1440*(cxs.length ? 1.4 : 1);
+  hist(c, `Conversion stage ${C.done.length}/${C.plan.length}: ${M.n}${cxs.length ? ` (complications: ${cxs.map(x => CX[x].n.toLowerCase()).join(", ")})` : ""}.`);
+  logLine("NEXUS", `${C.des}: ${M.n.toLowerCase()} complete (${C.done.length}/${C.plan.length})${cxs.length ? `, with ${cxs.map(x => CX[x].n.toLowerCase()).join(", ")}` : ""}.`);
+  journal(c, convFrag(c), true);
+  if(C.done.length >= C.plan.length) convComplete(c);
+}
+function convComplete(c){
+  const C = c.conv; C.state = "complete";
+  const q = convQuality(new Set(C.mods), C.p);
+  if(C.p === "citadel"){ c.gone = true; c.det = false; c.cause = "Transferred to the Citadel as a Stalker"; G.conf += 4; G.credits += 350; notifyRel(c, "relocated");
+    logLine("OVERWATCH", `${C.des} (formerly #${c.cid} ${c.name}) transferred to the Citadel. Overwatch acknowledges the contribution: 350 credits.`, "ow"); return; }
+  c.stk = {p:C.p, sec:C.p === "sensor" ? C.sec : C.p === "factory" ? "S4" : C.p === "water" ? "S5" : C.p === "medical" ? "S1" : "S2", since:G.t, q, des:C.des};
+  logLine("NEXUS", `${C.des} (formerly #${c.cid} ${c.name}) entered service: ${CPURP[C.p].n.toLowerCase()}.`, "u");
+  if(C.p === "display") say("Citizens: observe the penitent at the Trainstation. This is the cost of non-compliance.", true);
+}
+function convDaily(){
+  const eff = {factory:0, water:0, sensor:{}, medical:0, display:0};
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.conv) continue;
+    const C = c.conv, E = c.emo;
+    if(C.tube){ if(G.med >= .25){ G.med -= .25; C.fed = true; } else { C.fed = false; hist(c, "No nutrient paste: the line ran dry."); } }
+    if(C.painLock) E.pain = Math.max(E.pain, 75);
+    const aware = !C.done.includes("compliance");
+    if(aware){ E.despair = clamp(E.despair + 4, 0, 100); E.hope = Math.max(0, E.hope - 4); c.trauma = clamp((c.trauma || 0) + 3, 0, 100); c.fear = Math.max(c.fear, 80); }
+    else { E.despair = Math.min(E.despair, 40); E.grief = Math.min(E.grief, 10); c.fear = Math.min(c.fear, 30); }
+    if(C.state === "active"){ c.prio = Math.max(c.prio || 0, G.t + 1440); if(injuryNeeds(c).some(n => n.urg >= 85) && G.med >= 2) emergencyCare(c); convStage(c); }
+    if(!c.alive || c.gone) continue;
+    if(c.stk){
+      const S = c.stk; S.days = (S.days || 0) + 1; S.q = Math.min(1, S.q);
+      for(const k of ["heart","kidneys","liver","lungs","immune"]) c.org[k] = clamp(c.org[k] - .25, 0, 100);
+      c.org.brain = clamp(c.org.brain - .12, 0, 100);
+      const w = S.q*clamp(c.health/80, .2, 1)*(C.tube && !C.fed ? .3 : 1);
+      if(S.p === "sensor") eff.sensor[S.sec] = (eff.sensor[S.sec] || 0) + w; else eff[S.p] += w;
+      if(chance(.1)) journal(c, convFrag(c), true);
+    } else if(chance(.25)) journal(c, convFrag(c), true);
+  }
+  G.stkEff = eff;
+  if(eff.display > 0){ free().forEach(x => { x.fear = clamp(x.fear + 1.2*eff.display, 0, 100); x.resent = clamp(x.resent + .6*eff.display, 0, 100); }); G.conf += .12*eff.display; }
+}
+function convHourly(){ const e = G.stkEff; if(e && e.factory > 0){ const out = e.factory*.9; G.prodToday += out; G.credits += out*5; } }
+function convertUnit(u){
+  const p = person(u); if(!p || !u.alive) return;
+  dischargeUnit(u, true);
+  G.units.forEach(o => { if(o.alive && person(o)){ o.cond = clamp((o.cond || 0) + 8, 0, 100); const q = person(o); if(q.traits && !hasAug(o, "memory")) o.moral = clamp((o.moral || 0) + 6*q.traits.empathy, 0, 100); } });
+  sentenceConv(p, CONVUI.build, CONVUI.p, CONVUI.mods, CONVUI.sec, "Overwatch tribunal");
+  logLine("OVERWATCH", `${u.des} stripped of rank and committed to the conversion programme. All units take note.`, "x");
+}
+function convPanel(){
+  const subj = living().filter(c => inCell(c));
+  const act = G.citizens.filter(c => c.alive && !c.gone && c.conv && c.conv.state === "active");
+  const stk = G.citizens.filter(c => c.alive && !c.gone && c.stk);
+  const B = CONVUI, plan = convPlan(B.mods, B.p);
+  const days = plan.reduce((s,k) => s + CMOD[k].days, 0), cost = plan.reduce((s,k) => s + CMOD[k].cost, 0), med = plan.reduce((s,k) => s + PROCT[CMOD[k].proc].med, 0), q = convQuality(B.mods, B.p);
+  return `<div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Conversion programme · Nexus theatre</span><span class="dim" style="font-size:12px">${act.length} in conversion · ${stk.length} in service · not counted against the cells</span></div>
+    <div class="panel-b" style="display:grid;gap:10px">
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+        <label class="lbl" for="cvbuild">Build</label><select class="inp" id="cvbuild" style="width:auto">${Object.entries(CBUILDS).map(([k,b]) => `<option value="${k}"${B.build === k ? " selected" : ""}>${esc(b.n)}</option>`).join("")}</select>
+        <label class="lbl" for="cvpurp">Purpose</label><select class="inp" id="cvpurp" style="width:auto">${Object.entries(CPURP).map(([k,P]) => `<option value="${k}"${B.p === k ? " selected" : ""}>${esc(P.n)}</option>`).join("")}</select>
+        ${B.p === "sensor" ? `<label class="lbl" for="cvsec">Sector</label><select class="inp" id="cvsec" style="width:auto">${Object.entries(SECT).map(([k,S]) => `<option value="${k}"${B.sec === k ? " selected" : ""}>${esc(S.n)}</option>`).join("")}</select>` : ""}
+      </div>
+      <p class="dim" style="font-size:12.5px">${esc(CPURP[B.p].d)}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 16px">${CORDER.filter(k => !CMOD[k].req).map(k => `<label class="chk" title="${esc(CMOD[k].d)}"><input type="checkbox" data-cvm="${k}" ${B.mods.has(k) ? "checked" : ""}> <span>${esc(CMOD[k].n)} <span class="dim">· ${PROCT[CMOD[k].proc].n.toLowerCase()} · ${CMOD[k].days} d</span></span></label>`).join("")}</div>
+      <div class="cond">
+        <div><span>Procedure plan</span><span style="font-size:12.5px">${plan.map((k, i) => `${i + 1}. ${esc(k === "harness" ? `${CMOD.harness.n} (${CPURP[B.p].n.toLowerCase()})` : CMOD[k].n)}`).join(" → ")}</span></div>
+        <div><span>Programme</span><span class="mono">${plan.length} stages · at least ${days} days · ${cost} cr · ${med} supplies · expected service value ${Math.round(Math.min(1, q)*100)}%</span></div>
+        <div><span>What remains</span><span>${B.mods.has("compliance") ? "The will is severed: compliant, quiet, mostly gone." : `<span class="crit">No compliance column: the subject stays aware of everything.</span>`}${B.mods.has("pain") ? ` <span class="crit">Pain is retained and amplified.</span>` : ""}</span></div>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><select class="inp" id="cvsubj" style="width:auto" aria-label="Subject">${subj.length ? subj.map(c => `<option value="${c.cid}">#${c.cid} ${esc(c.name)} · ${c.revealed ? "confirmed anti-citizen" : "detainee"} · age ${c.age} · health ${Math.round(c.health)}</option>`).join("") : `<option value="">No detainees in the cells</option>`}</select>
+        <button class="btn bad" id="cvgo" ${subj.length ? "" : "disabled"}>Sentence to conversion</button></div>
+    </div>
+    ${act.length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Subject</th><th>Build</th><th>Progress</th><th>Next</th><th class="num">Self</th><th class="num">Health</th></tr></thead><tbody>${act.map(c => { const C = c.conv, nk = C.plan[C.done.length];
+      return `<tr class="click" data-cvc="${c.cid}"><td><span class="mono" style="color:var(--mal)">${esc(C.des)}</span><div class="dim" style="font-size:11.5px">#${esc(c.cid)} ${esc(c.name)}</div></td><td style="font-size:12.5px">${esc(CPURP[C.p].n)}</td>
+        <td style="width:110px"><span class="meter" style="display:block"><s style="width:${C.done.length/C.plan.length*100}%;background:var(--mal)"></s></span><span class="mono dim" style="font-size:11px">${C.done.length}/${C.plan.length}</span></td>
+        <td style="font-size:12.5px">${nk ? esc(CMOD[nk].n) : "—"}<div class="dim" style="font-size:11.5px">${C.wait ? `<span class="warn">${esc(C.wait)}</span>` : C.nextT > G.t ? `in ${fmtDur(C.nextT - G.t)}` : "due"}</div></td>
+        <td class="num ${C.self < 30 ? "crit" : ""}">${Math.round(C.self)}%</td><td class="num"><span style="color:${hcol(c.health)}">${Math.round(c.health)}</span></td></tr>`; }).join("")}</tbody></table></div>` : ""}
+    ${stk.length ? `<div class="tbl-wrap" style="border:0"><table><thead><tr><th>Stalker</th><th>Service</th><th class="num">Days</th><th class="num">Value</th><th class="num">Health</th><th>Nutrient line</th></tr></thead><tbody>${stk.map(c => { const S = c.stk, C = c.conv;
+      return `<tr class="click" data-cvc="${c.cid}"><td><span class="mono" style="color:var(--mal)">${esc(S.des)}</span><div class="dim" style="font-size:11.5px">formerly #${esc(c.cid)} ${esc(c.name)}</div></td><td style="font-size:12.5px">${esc(CPURP[S.p].n)}${S.p === "sensor" ? ` · ${esc(SECT[S.sec].s)}` : ""}</td>
+        <td class="num">${S.days || 0}</td><td class="num">${Math.round(S.q*100)}%</td><td class="num"><span style="color:${hcol(c.health)}">${Math.round(c.health)}</span></td><td>${C.tube ? (C.fed === false ? `<span class="crit">empty</span>` : "fed") : `<span class="dim">eats</span>`}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
+  </div>`;
+}
+function bindConv(){
+  const b = $("#cvbuild"); if(!b) return;
+  b.onchange = () => { CONVUI.build = b.value; if(b.value !== "custom"){ CONVUI.p = CBUILDS[b.value].p; CONVUI.mods = new Set(CBUILDS[b.value].m); } refresh(true); };
+  $("#cvpurp").onchange = e => { CONVUI.p = e.target.value; CONVUI.build = "custom"; refresh(true); };
+  const sc = $("#cvsec"); if(sc) sc.onchange = e => { CONVUI.sec = e.target.value; };
+  $$("[data-cvm]").forEach(x => x.onchange = () => { if(x.checked) CONVUI.mods.add(x.dataset.cvm); else CONVUI.mods.delete(x.dataset.cvm); CONVUI.build = "custom"; refresh(true); });
+  $("#cvgo").onclick = () => { const c = byCid($("#cvsubj").value); if(!c) return;
+    openModal(`Sentence #${c.cid} to conversion`, `<div class="critbox">${esc(c.name)} will be surgically converted over at least ${convPlan(CONVUI.mods, CONVUI.p).reduce((s,k) => s + CMOD[k].days, 0)} days into a ${esc(CPURP[CONVUI.p].n.toLowerCase())}. The process cannot be reversed. Their family and block will know.</div><div class="sheet-f"><button class="btn" id="cv-c">Cancel</button><button class="btn bad" id="cv-g">Sentence</button></div>`,
+      () => { $("#cv-c").onclick = closeModal; $("#cv-g").onclick = () => { sentenceConv(c, CONVUI.build, CONVUI.p, new Set(CONVUI.mods), CONVUI.sec); closeModal(); refresh(true); }; }); };
+  $$("[data-cvc]").forEach(tr => tr.onclick = () => { CSEL = tr.dataset.cvc; CTAB = "conv"; location.hash = "#citizens"; });
+}
+function convTab(c){
+  const C = c.conv; if(!C) return `<p class="dim">Not in the conversion programme.</p>`;
+  const st = c.gone ? "Transferred to the Citadel" : !c.alive ? `Died: ${c.cause}` : C.state === "complete" ? `In service: ${CPURP[C.p].n.toLowerCase()}` : C.wait ? C.wait : `Stage ${C.done.length + 1} of ${C.plan.length} ${C.nextT > G.t ? `in ${fmtDur(C.nextT - G.t)}` : "due"}`;
+  const lt = limbsText(c);
+  return `
+    <div class="cond">
+      <div><span>Designation</span><span class="mono" style="color:var(--mal)">${esc(C.des)}</span></div>
+      <div><span>Sentence</span><span>${esc(CPURP[C.p].n)} · ${esc(CBUILDS[C.build] ? CBUILDS[C.build].n : "custom")} · by ${esc(C.by)} · ${fmtT(C.start)}</span></div>
+      <div><span>Status</span><span class="${c.alive && !c.gone ? "warn" : "crit"}">${esc(st)}</span></div>
+      <div><span>What remains of the self</span><span><span class="meter" style="display:inline-block;width:120px;vertical-align:middle"><s style="width:${C.self}%;background:var(--mal)"></s></span> <span class="mono">${Math.round(C.self)}%</span> · ${C.done.includes("compliance") ? "compliant, unaware" : "aware"}</span></div>
+      ${C.tube ? `<div><span>Nutrient line</span><span class="${C.fed === false ? "crit" : ""}">${C.fed === false ? "Empty: no medical supplies" : "Combine paste, 0.25 supplies a day"}</span></div>` : ""}
+      ${C.painLock ? `<div><span>Nociceptive retention</span><span class="crit">Pain held at or above 75</span></div>` : ""}
+      ${lt ? `<div><span>Limbs</span><span>${esc(lt)}, replaced by actuators</span></div>` : ""}
+      ${c.stk ? `<div><span>Service</span><span class="mono">${c.stk.days || 0} days · value ${Math.round(c.stk.q*100)}% · organs failing slowly</span></div>` : ""}
+    </div>
+    <div><span class="lbl">Procedure plan</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${C.plan.map((k, i) => `<tr><td class="mono">${i + 1}</td><td><b class="${C.done.includes(k) ? "dim" : ""}">${esc(CMOD[k].n)}</b><div class="dim" style="font-size:11.5px">${esc(CMOD[k].d)}</div></td><td class="${C.done.includes(k) ? "crit" : "dim"}" style="white-space:nowrap">${C.done.includes(k) ? "done" : i === C.done.length ? "next" : "pending"}</td></tr>`).join("")}</tbody></table></div></div>
+    <div><span class="lbl">Inner monologue</span><div style="margin-top:6px">${(c.journal || []).slice(-6).reverse().map(j => `<p class="quote"><small>${fmtT(j.t)}</small>“${esc(j.x)}”</p>`).join("") || `<p class="dim">Nothing.</p>`}</div></div>`;
+}
 function generate(hr){
   const F = free(), L = F.length; if(!L) return;
   const night = hr >= 22 || hr < 6, day = hr >= 8 && hr < 20;
@@ -3353,7 +3567,7 @@ function daily(){
   const F = free(), L = living();
   updateWeather();
   // detainees eat prison rations
-  L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : 700); c.drank += c.noWater ? 0 : Math.max(1.5, waterNeed(c)*.75); c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
+  L.filter(c => c.det).forEach(c => { const pk = c.conv ? (c.conv.tube && c.conv.fed === false ? 0 : c.stk ? 1700 : 1900) : 700; c.ate += c.noFood ? 0 : pk; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : pk); if(c.conv){ c.drank += waterNeed(c); return; } c.drank += c.noWater ? 0 : Math.max(1.5, waterNeed(c)*.75); c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
   // tap water
   const tap = {open:1, restricted:.55, shut:0}[P.water];
   L.forEach(c => { if(!c.det) c.drank += waterNeed(c) * tap * (c.mob === "bedbound" && !cared(c) ? .3 : 1); });
@@ -3427,7 +3641,7 @@ function daily(){
   officerDaily(A); unitSocialDaily(); recruitDaily();
   accidentsDaily([...free(), ...living().filter(c => c.det), ...G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA").map(person).filter(Boolean)]);
   fightsDaily();
-  mobilityDaily(); lifeDaily();
+  mobilityDaily(); lifeDaily(); convDaily();
   fieldDaily(); infantDaily();
   if(G.units.some(u => u.alive && u.div === "HELIX")) living().filter(c => c.det).forEach(c => firstAid(c, 2));
   living().forEach(c => { if(!c.det) dailyThought(c); });
@@ -3531,8 +3745,9 @@ function finishInterrogation(u){
     if(!c.res) c.loyalty -= 10;
   }
 }
-function release(c){ c.det = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); c.notes.push({t:G.t, x:"Released from holding cells."}); logLine("DISPATCH", `#${c.cid} released from holding.`); dirty = true; }
+function release(c){ if(c.conv || c.stk) return; c.det = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); c.notes.push({t:G.t, x:"Released from holding cells."}); logLine("DISPATCH", `#${c.cid} released from holding.`); dirty = true; }
 function relocate(c){
+  if(c.conv || c.stk) return;
   c.det = false; c.gone = true; c.cause = "Permanent off-world relocation (Nova Prospekt)"; blockFx(c.block, 8, 4); notifyRel(c, "relocated");
   G.conf += c.revealed ? 1 : -.3;
   say(`Citizen #${c.cid} transferred to Nova Prospekt. Permanent off-world relocation.`); dirty = true;
@@ -3572,7 +3787,7 @@ function vitals(){
     v("Confidence", Math.round(G.conf), G.conf, cc, "Overwatch confidence. You are relieved at 0.") +
     v("Quota today", `${Math.round(qp)}%`, qp, qp >= 100 ? "var(--ok)" : "var(--accent)", `${n0(G.prodToday)} of ${n0(G.quota)} units`) +
     v("Credits", n0(G.credits), clamp(G.credits/60,0,100), G.credits < 0 ? "var(--crit)" : "var(--fg)", "Civil Administration credits") +
-    v("Population", L, L/0.9, "var(--fg)", `${living().filter(c=>c.det).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
+    v("Population", L, L/0.9, "var(--fg)", `${living().filter(inCell).length} detained, ${G.citizens.filter(c=>!c.alive).length} deceased`);
   const day = Math.floor(G.t/1440) + 1;
   $("#clk").textContent = fmtT(G.t);
   $("#clk2").textContent = (G.commended ? `TERM DAY ${day} · EXTENDED` : `TERM DAY ${day} OF ${TERM}`) + (G.wx ? ` · ${degF0(G.wx.out)}` : "");
@@ -3584,7 +3799,7 @@ function vitals(){
 const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
-  const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(c=>c.det).length], reports:[G.reports.length]};
+  const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(inCell).length], reports:[G.reports.length]};
   const html = VIEWS.map(([k,l]) => `<a href="#${k}" class="${k===VIEW?"on":""}">${l}${cnt[k] ? `<em class="tab${cnt[k][1]?" hot":""}">${cnt[k][0]}</em>` : ""}</a>`).join("");
   if($("#nav").innerHTML !== html) $("#nav").innerHTML = html;
 }
@@ -3844,7 +4059,7 @@ function vCity(){
   $("#view").innerHTML = `
     <div class="vhead"><div><h2>City status</h2><p>Live population health and social indicators. Trends update at the end of each day.</p></div></div>
     <div class="tiles">
-      <div class="tile"><span class="lbl">Living population</span><b>${L.length}</b><span>${L.filter(c=>c.det).length} detained · ${G.citizens.filter(c=>!c.alive).length} deceased · ${G.citizens.filter(c=>c.gone&&c.alive).length} gone</span></div>
+      <div class="tile"><span class="lbl">Living population</span><b>${L.length}</b><span>${L.filter(inCell).length} detained · ${G.citizens.filter(c=>!c.alive).length} deceased · ${G.citizens.filter(c=>c.gone&&c.alive).length} gone</span></div>
       <div class="tile"><span class="lbl">Avg intake / need</span><b class="${intake/need<.8?"crit":intake/need<.95?"warn":"ok"}">${Math.round(intake/need*100)}%</b><span>${n0(intake)} of ${n0(need)} kcal per day (3-day average)</span></div>
       <div class="tile"><span class="lbl">Mean BMI</span><b class="${avg(L,bmi)<18.5?"warn":""}">${n1(avg(L,bmi))}</b><span>${L.filter(c=>bmi(c)<18.5).length} underweight (BMI below 18.5)</span></div>
       <div class="tile"><span class="lbl">Sick</span><b class="${L.filter(c=>c.sick).length>8?"crit":""}">${L.filter(c=>c.sick).length}</b><span>CMU capacity ${cmuCapacity()} per day · ${Math.floor(G.med)} med. supplies</span></div>
@@ -4469,6 +4684,7 @@ function dossierTab(c){
   const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
   if(CTAB === "repro") return reproTab(c);
   if(CTAB === "life") return lifeTab(c);
+  if(CTAB === "conv") return convTab(c);
   if(CTAB === "overview"){
     const last = c.journal && c.journal[c.journal.length - 1];
     const feel = [["Hunger",E.hunger],["Thirst",E.thirst],["Pain",E.pain],["Fatigue",E.fatigue],["Fear",c.fear],["Anger",c.resent],["Grief",E.grief],["Despair",E.despair]].sort((x,y) => y[1] - x[1]).slice(0,4);
@@ -4657,13 +4873,14 @@ function drawDossier(){
   const tgt = c.inc && G.inc.find(i => i.id === c.inc);
   const alive = c.alive && !c.gone, m = mood(c);
   const tabs = [["overview","Overview"],["life","Life"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"],["record","Record"]];
+  if(c.conv) tabs.splice(1, 0, ["conv","Conversion"]);
   setHTML(box, `
     <div class="panel-h"><span class="lbl">Citizen file</span><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></div>
     <div class="panel-b">
       <div class="dhead">${mug(c)}
         <div style="min-width:0"><div class="mono" style="font:600 24px/1 var(--mono);color:var(--accent)">#${c.cid}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
           <p class="dim" style="font-size:12.5px">${c.sex === "M" ? "Male" : "Female"}, ${c.age} · ${ftIn(c.h)} · ${lbs(c.w)}<br>Block ${esc(c.block)} ${esc(c.apt)} · ${esc(JOBS[c.job].n)}</p>
-          ${alive ? `<p style="margin-top:4px;font-size:12.5px">Mood: <b class="${m[1]}">${m[0]}</b>${c.det ? ` · <span class="warn">In holding cells</span>` : ""}</p>` : ""}</div>
+          ${alive ? (c.conv ? `<p style="margin-top:4px;font-size:12.5px;color:var(--mal)">${esc(c.conv.des)} · ${c.stk ? esc(CPURP[c.stk.p].n) : `in the conversion theatre, stage ${c.conv.done.length}/${c.conv.plan.length}`}</p>` : `<p style="margin-top:4px;font-size:12.5px">Mood: <b class="${m[1]}">${m[0]}</b>${c.det ? ` · <span class="warn">In holding cells</span>` : ""}</p>`) : ""}</div>
         ${alive ? `<div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 26px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div>` : `<div class="critbox hscore">${esc(c.cause || "Deceased")}${c.died !== null ? ` · ${fmtT(c.died)}` : ""}</div>`}
       </div>
       ${tgt ? `<div class="warnbox">Open incident: ${esc(IT[tgt.type].n)}. <a href="#command" data-goinc="${tgt.id}" style="color:inherit">Open in Command</a></div>` : ""}
@@ -5955,7 +6172,7 @@ function unitTab(u, p){
       ${u.corruptFound ? `<div><span>Investigation</span><span class="crit">Accepting black-market bribes</span></div>` : ""}
       ${u.infilFound ? `<div><span>Investigation</span><span class="crit">Contact with the resistance</span></div>` : ""}
     </div>
-    ${u.alive && u.rank !== "OTA" ? `<div class="row"><button class="btn" data-uact="audit">Internal investigation · 100 cr</button>${u.infilFound || u.corruptFound ? `<button class="btn bad" data-uact="arrest">Arrest and strip rank</button>` : ""}<button class="btn bad" data-uact="discharge">Discharge</button></div>` : ""}
+    ${u.alive && u.rank !== "OTA" ? `<div class="row"><button class="btn" data-uact="audit">Internal investigation · 100 cr</button>${u.infilFound || u.corruptFound ? `<button class="btn bad" data-uact="arrest">Arrest and strip rank</button>` : ""}<button class="btn bad" data-uact="discharge">Discharge</button>${u.demerits >= 3 || u.infilFound || u.corruptFound || u.defected ? `<button class="btn bad" data-uact="convert">Strip rank and convert</button>` : ""}</div>` : ""}
     <div><span class="lbl">Service record</span><div class="cond" style="margin-top:6px">${[...(u.record || [])].reverse().slice(0, 14).map(r => `<div><span class="mono">${fmtT(r.t)}</span><span>${esc(r.x)}</span></div>`).join("") || `<span class="dim">Nothing recorded.</span>`}</div></div>`;
 }
 function drawUnitProfile(){
@@ -5996,6 +6213,7 @@ function drawUnitProfile(){
     else if(a === "lead"){ const sq = squadOf(u); if(sq){ const old = G.units.find(x => x.id === sq.leader); sq.leader = u.id; sq.cohesion = Math.max(0, sq.cohesion - 6);
       sqMembers(sq).forEach(o => { if(o !== u && rankIx(o.rank) > rankIx(u.rank)){ tie(o, u).a -= 12; const q = person(o); if(q) q.resent = clamp(q.resent + 6, 0, 100); } });
       unitRec(u, `Appointed leader of squad ${sq.call} by Dispatch.`); if(old) unitRec(old, `Relieved of command of squad ${sq.call}.`); logLine("NEXUS", `${u.des} appointed leader of ${sq.call}.`, "u"); } }
+    else if(a === "convert"){ openModal(`Convert ${u.des}`, `<div class="critbox">The unit is stripped of rank and committed to the conversion programme as a ${esc(CPURP[CONVUI.p].n.toLowerCase())} (build chosen in the Holding cells view). Every other unit's conditioning rises; the empathetic ones carry the guilt.</div><div class="sheet-f"><button class="btn" id="dc-c">Cancel</button><button class="btn bad" id="dc-g">Convert</button></div>`, () => { $("#dc-c").onclick = closeModal; $("#dc-g").onclick = () => { convertUnit(u); closeModal(); re(); }; }); return; }
     else if(a === "arrest" || a === "discharge"){ openModal(a === "arrest" ? `Arrest ${u.des}` : `Discharge ${u.des}`, `<div class="warnbox">${a === "arrest" ? "The unit is stripped of rank and placed in the holding cells as an anti-citizen." : "The unit returns to the residential blocks as a citizen. Their neighbours remember the mask."}</div><div class="sheet-f"><button class="btn" id="dc-c">Cancel</button><button class="btn bad" id="dc-g">${a === "arrest" ? "Arrest" : "Discharge"}</button></div>`, () => { $("#dc-c").onclick = closeModal; $("#dc-g").onclick = () => { dischargeUnit(u, a === "arrest"); closeModal(); re(); }; }); return; }
     re();
   });
@@ -6205,7 +6423,7 @@ function squadTab(u, p){
 /* ---------------- CELLS ---------------- */
 function vCells(full){
   if(!full && hovering($("#view"))) return;
-  const D = living().filter(c => c.det);
+  const D = living().filter(inCell);
   $("#view").innerHTML = `
     <div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and at least 51 fl oz of water a day. Each day in a cell raises their fear and resentment.</p></div><span class="lbl">${D.length} of 10 occupied</span></div>
     <div class="tbl-wrap" id="cells">${D.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Held</th><th>Health</th><th>Intelligence</th><th>Actions</th></tr></thead><tbody>${D.map(c => {
@@ -6219,10 +6437,13 @@ function vCells(full){
       <p><b>Interrogation room:</b> conduct the interrogation yourself, turn by turn: questions, rapport, pressure, coercive conditions, force and substances, each acting on the subject's body and mind. Statements are not labelled true or false. Coercion makes subjects talk more and lie, confabulate and accuse innocents more often.</p>
       <p><b>Quick:</b> a unit questions the subject on its own (JURY units are faster and more reliable).</p>
       <p><b>Nova Prospekt:</b> permanent removal by train. Their block grows afraid and resentful. Overwatch approves only when the detainee is a confirmed anti-citizen.</p>
-      <p><b>Amputate:</b> execution. Large fear and resentment in their block; heavy resentment if they were innocent.</p></div></div>`;
+      <p><b>Amputate:</b> execution. Large fear and resentment in their block; heavy resentment if they were innocent.</p>
+      <p><b>Conversion:</b> staged surgical reduction into a Stalker or a fixture of the city's machinery. Irreversible.</p></div></div>
+    ${convPanel()}`;
   $$("[data-x]").forEach(b => b.onclick = () => { const c = byCid(b.dataset.c); if(!c) return;
     ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate})[b.dataset.x](c); if(b.dataset.x !== "room") refresh(true); });
   $$("[data-lead]").forEach(b => b.onclick = () => { const l = (G.leads||[]).find(x => x.id === +b.dataset.lead); if(l) actOnLead(l); });
+  bindConv();
 }
 
 /* ---------------- DIRECTIVES ---------------- */
@@ -6325,6 +6546,11 @@ function vManual(full){
       <li>Open wounds can become infected (more with dirt, poor immunity, scurvy, diabetes and no cleaning), progressing to cellulitis, abscess, sepsis and, in limbs, gangrene that needs amputation. Dirty punctures and bites can cause tetanus. Open fractures can infect the bone.</li>
       <li>Healing speed depends on nutrition, age, diabetes, infection and care. Unset fractures in labourers shift and heal crooked; deep burns contract; brain injuries can leave cognitive impairment or epilepsy; repeated concussions cause post-concussion syndrome. Disabilities are permanent: they cut work capacity and mobility, add chronic pain and despair, and make people unfit for Civil Protection.</li>
       <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
+    <h3>The conversion programme</h3><ul>
+      <li>Detainees, and officers stripped of rank for misconduct, infiltration or corruption, can be sentenced to conversion: the Combine practice that produces Stalkers. Conversion is a sequence of real surgical stages: intake, a cortical compliance column, laryngeal excision, gonadal excision, removal of the gut with a nutrient line, replacement of the arms and legs with actuators, an optical apparatus with a cutting beam, dermal stripping, nociceptive retention and a service harness. Each stage uses the surgical procedure, risk, complication and recovery system, and costs credits and medical supplies. Stages wait while the subject is too weak, and subjects can die on the table.</li>
+      <li>Builds decide what they become. A full Stalker is transferred to the Citadel for a bounty and Overwatch's approval. A Factory 3 labour unit works around the clock. A waterworks unit cuts dysentery. A scanner node makes one sector far more watched. A theatre assistant adds CMU capacity. A penitent exhibit is kept aware and in pain at the Trainstation as a lesson: fear rises across the city, and so does hatred. Modules can be chosen one by one; how well a subject serves depends on which ones fit the purpose.</li>
+      <li>Each stage takes away part of the self. Without the compliance column the subject stays aware of everything; with it, little remains. Families grieve and their blocks harden. Officers learn that it can happen to them. Stalkers in service live on nutrient paste and decline slowly until they die.</li>
+    </ul>
     <h3>The living city</h3><ul>
       <li>Every citizen decides what to do each hour. Each option is scored from named reasons: hunger, fatigue, pain, fear, anger, despair, grief, loneliness, personality (courage, obedience, temper, empathy), loyalty, family needs, ration tokens, the day's goal, and how likely they are to be seen. The Life tab shows what they are doing, why, the day hour by hour, their closest people and their decisions.</li>
       <li>Options include sleeping, working a shift, queueing for rations, resting, visiting, caring for family, going to the CMU, drinking, hiding, walking at night, black-market trading, scavenging in the canals or the Outlands, stealing, informing, protesting, resistance meetings and operations, and escaping. Each day they also choose a goal: survive, keep the family alive, keep their head down, earn Loyalist status, fight the Combine, escape, grieve or get treatment.</li>
