@@ -2951,7 +2951,7 @@ function cmuCapacity(){
 /* ---------------- main loop ---------------- */
 function step(){
   G.t++;
-  if(G.sandbox){ if(G.credits < 500000) G.credits = 1000000; if(G.med < 300) G.med = 500; }
+  if(G.sandbox){ if(G.credits < 500000) G.credits = 1000000; if(G.med < 300) G.med = 500; if(G.conf < 0) G.conf = 0; }
   tasks();
   if(G.t % 60 === 0) hourly();
   if(G.t % 1440 === 0) daily();
@@ -3704,7 +3704,8 @@ function daily(){
   G.conf = clamp(G.conf + dc, 0, 100);
   const snap = snapshot();
   const rep = {day: day, ledger, why, dc, qr, snap, deaths:G.today.deaths, causes:{...G.today.causes}, resolved:G.today.resolved, incidents:G.today.incidents, missed:G.today.missed, served:G.today.served};
-  G.reports.unshift(rep);
+  G.reports.unshift(rep); if(G.reports.length > 120) G.reports.length = 120;
+  compactDead();
   logLine("OVERWATCH", `Day ${day} evaluation: confidence ${dc >= 0 ? "+" : ""}${n1(dc)}. Production ${Math.round(qr*100)}% of quota. Deaths ${G.today.deaths}.`, "ow");
   // next day setup
   if(day < 30) G.quota += G.qinc;   // the quota ramps up through the first month, then holds
@@ -3716,6 +3717,18 @@ function daily(){
   else if(G.conf <= 0) gameOver("relieved");
   else if(living().length < 25) gameOver("collapse");
   save(); dirty = true;
+}
+// a persistent city must not grow its save without limit: three days after someone dies or leaves,
+// drop what only matters to the living (physiology trends, daily-life state) and trim long logs
+function compactDead(){
+  for(const c of G.citizens){
+    if((c.alive && !c.gone) || c.cmp) continue;
+    c.endT = c.endT ?? c.died ?? G.t; if(G.t - c.endT < 3*1440) continue;
+    delete c.ph; delete c.ag;
+    for(const k of ["journal", "mh", "viol", "inj"]) if(Array.isArray(c[k])) c[k] = c[k].slice(-8);
+    if(c.rp){ if(c.rp.sx) c.rp.sx = c.rp.sx.slice(0, 12); if(c.rp.hx) c.rp.hx = c.rp.hx.slice(-12); delete c.rp.fac; }
+    c.cmp = true;
+  }
 }
 function trainArrival(){
   const n = rnd(3,7), arr = [];
