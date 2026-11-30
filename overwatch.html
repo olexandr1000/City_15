@@ -247,6 +247,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 @media (max-width:520px){.dhead{grid-template-columns:72px minmax(0,1fr)}.dhead .hscore{grid-column:1/-1}}
 .mug{width:100%;max-width:100%;aspect-ratio:4/5;display:block;border:1px solid var(--line2);border-radius:2px}
 .ranat{width:100%;max-width:460px;display:block;margin:0 auto 8px;border:1px solid var(--line2);border-radius:2px}
+.casegrid{align-items:start}
+.ctests{display:grid;gap:6px}.ctest .btn{width:100%;justify-content:space-between;text-transform:none;letter-spacing:0;font-family:var(--sans)}.ctest.done .btn{opacity:.75}
+.ctres{margin:6px 0 4px;padding:8px;border:1px solid var(--line);border-radius:2px;background:var(--panel2)}
+.cdxl{display:grid;gap:10px;max-height:460px;overflow:auto;padding-right:4px}.cdxg{display:grid;gap:4px}.cdxg .lbl{margin-bottom:2px}
 .mug[data-cid]{cursor:zoom-in}.mug[data-cid]:hover{border-color:var(--accent)}
 .bodyv{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:720px){.bodyv{grid-template-columns:1fr}}
@@ -3807,7 +3811,7 @@ function vitals(){
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
 }
 
-const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["cmu","CMU ward"],["cases","Case trainer"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(inCell).length], reports:[G.reports.length]};
@@ -5867,6 +5871,7 @@ function monLoop(now){
   requestAnimationFrame(monLoop);
 }
 requestAnimationFrame(monLoop);
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-case]"); if(!b) return; const c = byCid(b.dataset.case); if(!c) return; newCase(c); location.hash = "#cases"; if(VIEW === "cases") vCases(true); });
 function drawDossier(){
   const box = $("#dossier"); if(!box) return;
   const c = CSEL && byCid(CSEL);
@@ -5886,7 +5891,7 @@ function drawDossier(){
       </div>
       ${tgt ? `<div class="warnbox">Open incident: ${esc(IT[tgt.type].n)}. <a href="#command" data-goinc="${tgt.id}" style="color:inherit">Open in Command</a></div>` : ""}
       ${alive ? `<div class="row">
-        ${!c.det ? `<button class="btn pri" data-act="arrest" ${c.inc ? "disabled" : ""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>` : `<a class="btn" href="#cells">Holding cells</a>`}
+        ${!c.det ? `<button class="btn pri" data-act="arrest" ${c.inc ? "disabled" : ""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>` : `<a class="btn" href="#cells">Holding cells</a>`}<button class="btn" data-case="${esc(c.cid)}" title="Open this person as a hidden-diagnosis case">Present as case</button>
         <select class="inp" id="setstat" style="width:auto" aria-label="Civil status">${STATUSES.map(s => `<option${s === c.status ? " selected" : ""}>${s}</option>`).join("")}</select>
         <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).filter(([k]) => k !== "cp").map(([k,J]) => `<option value="${k}"${k === c.job ? " selected" : ""}>${esc(J.n)}</option>`).join("")}</select>
       </div>` : ""}
@@ -7405,6 +7410,287 @@ function squadTab(u, p){
       ${u.divertFound ? `<p class="warn" style="font-size:12.5px;margin-top:6px">Investigation found this unit diverting CP rations to family (${u.divert} times).</p>` : ""}` : `<p class="dim" style="font-size:13px;margin-top:6px">No family in the city${hasAug(u,"memory") ? ": memory replaced" : ""}.</p>`}</div>`;
 }
 
+/* ---------------- CASE TRAINER: hidden-diagnosis clinical cases built from the live simulation ---------------- */
+const sevW = s => s > .75 ? "severe" : s > .5 ? "marked" : s > .25 ? "moderate" : "mild";
+const rdx = (c, k) => c.rp && c.rp.dx && c.rp.dx[k] ? (c.rp.dx[k].sev ?? .5) : 0;
+const dxv = (c, k) => c.dx && c.dx[k] ? (c.dx[k].sev ?? .5) : 0;
+const injOf = (c, f) => (c.inj ? activeInj(c) : []).filter(f);
+const unitAug = c => { const u = c.cp ? unitOf(c) : null; return u && u.aug ? u : null; };
+// every condition the simulation can produce: how to detect it, what the examination shows, how to confirm it
+const CASE_DX = [
+  // nutrition and metabolism
+  {k:"scurvy", n:"Scurvy (vitamin C deficiency)", sys:"Nutrition", p:c => dxv(c, "scurvy"), ex:(c, s) => [["Skin", "Perifollicular haemorrhages and corkscrew hairs on the shins; scattered bruises"], ["Mouth", "Swollen, spongy, purple gums that bleed on touch"], ...(s > .5 ? [["Musculoskeletal", "Painful, tender legs; old scars breaking down"]] : [])], t:["micro"], conf:"Plasma vitamin C low", key:"Appears after one to three months without vitamin C. Gum disease, perifollicular bleeding and corkscrew hairs are the classic triad."},
+  {k:"beriberi", n:"Beriberi (thiamine deficiency)", sys:"Nutrition", p:c => dxv(c, "beriberi"), ex:(c, s) => [["Neurological", "Reduced sensation in a stocking distribution; ankle reflexes absent; calf muscles tender"], ...(s > .5 ? [["Cardiovascular", "Tachycardia, raised JVP and bilateral pitting oedema (wet beriberi)"]] : [])], t:["micro", "abg"], conf:"Whole-blood thiamine low; lactate raised in wet beriberi", key:"Starch-heavy rations without thiamine cause dry (neuropathic) or wet (high-output heart failure) beriberi within weeks."},
+  {k:"wernicke", n:"Wernicke encephalopathy", sys:"Nutrition", p:c => dxv(c, "wernicke"), ex:() => [["Neurological", "Horizontal nystagmus and lateral gaze palsy; wide-based ataxic gait; confused and inattentive"]], t:["micro"], conf:"Clinical diagnosis supported by low thiamine", key:"Confusion, ataxia and eye signs; only a minority show all three. Give thiamine before glucose."},
+  {k:"pellagra", n:"Pellagra (niacin deficiency)", sys:"Nutrition", p:c => dxv(c, "pellagra"), ex:() => [["Skin", "Symmetrical dark, scaly dermatitis on sun-exposed skin, with a ring around the neck (Casal necklace)"], ["Abdomen", "Loose stools; smooth red tongue"], ["Mental state", "Poor memory and disorientation"]], t:["micro"], conf:"Clinical: the 3 Ds (dermatitis, diarrhoea, dementia)", key:"Maize- or starch-based diets low in niacin and tryptophan."},
+  {k:"anaemia", n:"Iron-deficiency anaemia", sys:"Nutrition", p:c => dxv(c, "anaemia"), ex:(c, s) => [["General", "Conjunctival pallor; spoon-shaped nails (koilonychia)"], ...(s > .5 ? [["Cardiovascular", "Resting tachycardia with a soft ejection flow murmur"]] : [])], t:["fbc"], conf:"Low haemoglobin, low MCV (microcytic), low ferritin", key:"Ferritin is the most specific test, but it rises with inflammation and can hide deficiency."},
+  {k:"osteomalacia", n:"Osteomalacia (vitamin D deficiency)", sys:"Nutrition", p:c => dxv(c, "osteomalacia"), ex:() => [["Musculoskeletal", "Diffuse bone tenderness; proximal muscle weakness with a waddling gait"]], t:["micro", "renal", "xray"], conf:"Low vitamin D and phosphate; Looser zones on X-ray", key:"Too little sunlight and dietary vitamin D; fractures follow minor falls."},
+  {k:"marasmus", n:"Marasmus (severe protein-energy malnutrition)", sys:"Nutrition", p:c => dxv(c, "marasmus"), ex:c => [["General", `Severe wasting: hollow temples, visible ribs, loss of buttock and limb fat; BMI ${n1(bmi(c))}`]], t:[], conf:"Anthropometry: BMI and mid-upper arm circumference", key:"Refeed slowly: phosphate, potassium and magnesium can crash (refeeding syndrome)."},
+  {k:"kwash", n:"Protein malnutrition with oedema", sys:"Nutrition", p:c => dxv(c, "kwash"), ex:() => [["General", "Pitting oedema of the ankles and a puffy face that mask weight loss; flaky skin; thin, pale hair"]], t:["lft"], conf:"Low albumin", key:"Oedema can make a starving patient look well-nourished; weight alone misleads."},
+  {k:"refeeding", n:"Refeeding syndrome", sys:"Nutrition", p:c => dxv(c, "refeeding"), ex:() => [["Cardiovascular", "Irregular pulse; new ankle oedema"], ["Neurological", "Generalised weakness"]], t:["renal", "trop"], conf:"Phosphate and potassium fall within days of starting food", key:"Most dangerous in the first 72 hours of refeeding a starved patient."},
+  {k:"starve_syn", n:"Semi-starvation syndrome", sys:"Mental health", p:c => dxv(c, "starvation"), ex:() => [["Mental state", "Preoccupied with food, irritable, apathetic; slowed thinking"]], t:["psych"], conf:"History of prolonged restriction; resolves with refeeding", key:"The Minnesota experiment: depression, obsession with food and social withdrawal follow starvation."},
+  {k:"dehydration", n:"Dehydration", sys:"Nutrition", p:c => (c.hyd || 0) >= .5 ? clamp(c.hyd/2, .2, 1) : 0, ex:() => [["General", "Dry mucous membranes, reduced skin turgor, sunken eyes"], ["Cardiovascular", "Tachycardia and a postural drop in blood pressure"]], t:["renal"], conf:"Raised sodium and urea out of proportion to creatinine", key:"Water rationing raises urea first; watch for acute kidney injury."},
+  {k:"hypothermia", n:"Hypothermia", sys:"Environmental", p:c => dxv(c, "hypothermia"), ex:(c, s) => [["General", s > .5 ? "Cold, pale, no longer shivering; slurred speech" : "Cold to the touch, shivering violently"], ["Cardiovascular", "Slow pulse"]], t:["trop"], conf:"Core temperature below 95 °F (35 °C); J waves on ECG", key:"Shivering stops below about 90 °F (32 °C): its absence is a bad sign, not recovery."},
+  // infection
+  {k:"sepsis", n:"Sepsis", sys:"Infection", p:c => dxv(c, "sepsis"), ex:() => [["General", "Febrile with rigors, mottled skin, capillary refill over 3 seconds"], ["Cardiovascular", "Tachycardia and hypotension"], ["Neurological", "New confusion"]], t:["crp", "abg", "cult", "fbc"], conf:"Raised lactate, CRP and white cells; positive blood cultures", key:"Look for the source. Lactate over 4 mmol/L or hypotension despite fluids means septic shock."},
+  {k:"pneumonia", n:"Pneumonia", sys:"Infection", p:c => dxv(c, "pneumonia"), ex:() => [["Respiratory", "Dull to percussion at one base, with bronchial breathing and coarse crackles; productive cough"]], t:["cxr", "crp", "sputum"], conf:"Consolidation on chest X-ray", key:"CURB-65 guides admission: confusion, urea, respiratory rate, blood pressure, age."},
+  {k:"tetanus", n:"Tetanus", sys:"Infection", p:c => dxv(c, "tetanus"), ex:() => [["Neurological", "Trismus, fixed grimace (risus sardonicus), spasms triggered by touch or noise; arched back (opisthotonus)"]], t:[], conf:"Clinical diagnosis, with a contaminated wound in the history", key:"No laboratory test confirms tetanus; puncture wounds and bites are the usual source."},
+  {k:"flu", n:"Influenza-like illness", sys:"Infection", p:c => c.sick && c.dis === "flu" ? c.sev || .4 : 0, ex:() => [["General", "Febrile and flushed; aching muscles"], ["Respiratory", "Dry cough; coryza; clear chest"]], t:["flu"], conf:"Influenza PCR swab", key:"Spreads fast in crowded blocks; watch for secondary bacterial pneumonia."},
+  {k:"dys", n:"Dysentery (shigellosis)", sys:"Infection", p:c => c.sick && c.dis === "dys" ? c.sev || .4 : 0, ex:() => [["Abdomen", "Cramping lower abdominal tenderness; bloody, mucoid diarrhoea"], ["General", "Dehydrated"]], t:["stool", "renal"], conf:"Stool culture grows Shigella", key:"Contaminated water: rationing and shutoffs make it worse."},
+  {k:"tb", n:"Pulmonary tuberculosis", sys:"Infection", p:c => c.sick && c.dis === "tb" ? c.sev || .4 : 0, ex:() => [["General", "Weight loss and night sweats"], ["Respiratory", "Chronic cough, sometimes with blood; crackles at the lung apex"]], t:["cxr", "sputum"], conf:"Acid-fast bacilli on sputum smear; upper-lobe cavities on chest X-ray", key:"Detention and crowding drive transmission. Isolate until sputum is negative."},
+  {k:"woundinf", n:"Wound infection or cellulitis", sys:"Infection", p:c => Math.max(0, ...injOf(c, i => i.inf > .3).map(i => i.inf)), ex:c => injOf(c, i => i.inf > .3).map(i => ["Skin", `Spreading redness, warmth and pus around the ${i.site} wound`]), t:["cult", "crp"], conf:"Wound swab culture", key:"Mark the edge of the redness to track spread."},
+  {k:"gangrene", n:"Gangrene", sys:"Trauma & surgery", p:c => injOf(c, i => i.gang).length ? .8 : 0, ex:c => injOf(c, i => i.gang).map(i => ["Skin", `Black, cold, foul-smelling tissue at the ${i.site}, with a line of demarcation`]), t:[], conf:"Clinical; X-ray may show gas in the tissues", key:"Wet gangrene with gas is a surgical emergency."},
+  // trauma
+  {k:"fracture", n:"Fracture", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => i.k === "fracture").map(i => i.sev)), ex:c => injOf(c, i => i.k === "fracture").map(i => ["Musculoskeletal", `${i.site}: swelling, point tenderness${i.sev > .4 && !i.tx.splint && !i.tx.surg ? ", deformity and crepitus" : ""}${i.open ? ", with bone through the skin (open)" : ""}${i.tx.splint ? "; splinted" : ""}`]), t:["xray"], conf:"X-ray", key:"Image the joints above and below the injury."},
+  {k:"internal", n:"Internal bleeding", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => i.k === "internal").map(i => i.sev)), ex:() => [["Abdomen", "Distended, tender abdomen with guarding; bruising of the flanks"], ["Cardiovascular", "Tachycardia and narrowing pulse pressure"]], t:["fbc", "usAbd"], conf:"Free fluid on bedside ultrasound (FAST); falling haemoglobin", key:"Haemoglobin lags behind acute blood loss; trust the pulse and blood pressure."},
+  {k:"ptx", n:"Pneumothorax", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => i.k === "pneumothorax").map(i => i.sev)), ex:(c, s) => [["Respiratory", `Reduced breath sounds and hyper-resonance on one side${s > .6 ? "; trachea deviated away (tension)" : ""}`]], t:["cxr"], conf:"Chest X-ray", key:"Tension pneumothorax is a clinical diagnosis: decompress before the X-ray."},
+  {k:"headinj", n:"Head injury (concussion or brain injury)", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => i.k === "tbi" || i.k === "concussion").map(i => i.sev)), ex:c => [["Neurological", `GCS ${c.ph ? c.ph.gcs : 15}; ${injOf(c, i => i.k === "tbi").length ? "unequal pupils and a scalp haematoma" : "headache, slowed responses, no focal deficit"}`]], t:["ct"], conf:"CT head", key:"A second impact before a concussion heals can be catastrophic."},
+  {k:"spinal", n:"Spinal cord injury", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => i.k === "spinal").map(i => i.sev)), ex:() => [["Neurological", "A sensory level on the trunk; weak or flaccid legs; reflexes lost below the injury"]], t:["ct"], conf:"MRI of the spine", key:"Immobilise until imaging clears the spine."},
+  {k:"burn", n:"Burns", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => i.k === "burn").map(i => i.sev)), ex:c => injOf(c, i => i.k === "burn").map(i => ["Skin", `${i.site}: ${i.sev > .66 ? "white, leathery, painless (full thickness)" : i.sev > .33 ? "blistered, wet and very painful (partial thickness)" : "red and painful (superficial)"}`]), t:[], conf:"Clinical assessment of depth and area", key:"Full-thickness burns are painless because the nerves are destroyed."},
+  {k:"wound", n:"Open wound (laceration, stab, gunshot or bite)", sys:"Trauma & surgery", p:c => Math.max(0, ...injOf(c, i => ["laceration","stab","gsw","bite","puncture"].includes(i.k)).map(i => i.sev)), ex:c => injOf(c, i => ["laceration","stab","gsw","bite","puncture"].includes(i.k)).map(i => ["Skin", `${injName(i)}${i.tx.close ? ", sutured" : ", open"}${i.bleed > .15 ? ", still bleeding" : ""}`]), t:[], conf:"Inspection", key:"Check tetanus status for every contaminated wound."},
+  // organs and physiology
+  {k:"aki", n:"Acute kidney injury", sys:"Organ failure", p:c => (c.ph && c.ph.gfr < 35) || c.org.kidneys < 40 ? clamp((50 - c.org.kidneys)/40, .3, 1) : 0, ex:() => [["General", "Passing little urine; ankle oedema"]], t:["renal"], conf:"Rising creatinine and urea; watch potassium", key:"Pre-renal causes (dehydration, blood loss) are the commonest and reversible."},
+  {k:"liver", n:"Liver failure", sys:"Organ failure", p:c => c.org.liver < 40 ? clamp((45 - c.org.liver)/40, .3, 1) : 0, ex:(c, s) => [["General", "Jaundiced skin and eyes"], ["Abdomen", "Enlarged, tender liver"], ...(s > .6 ? [["Neurological", "Flapping tremor (asterixis); drowsy"]] : [])], t:["lft"], conf:"Raised ALT and bilirubin; low albumin", key:"Moonshine and paracetamol are the usual culprits in the city."},
+  {k:"hf", n:"Heart failure", sys:"Organ failure", p:c => c.org.heart < 45 ? clamp((50 - c.org.heart)/40, .3, 1) : 0, ex:() => [["Cardiovascular", "Raised JVP, a third heart sound, pitting oedema to the knees"], ["Respiratory", "Fine crackles at both lung bases"]], t:["trop", "cxr"], conf:"ECG, chest X-ray (big heart, fluid), echocardiogram", key:"Breathless lying flat (orthopnoea) is a sensitive symptom."},
+  {k:"af", n:"Atrial fibrillation", sys:"Organ failure", p:c => c.ph && c.ph.af ? .5 : 0, ex:() => [["Cardiovascular", "Irregularly irregular pulse; the apex rate exceeds the radial rate"]], t:["trop"], conf:"ECG: no P waves, irregular QRS", key:"Stroke risk: weigh anticoagulation."},
+  {k:"shock", n:"Shock (circulatory failure)", sys:"Organ failure", p:c => c.ph && c.ph.map < 65 ? clamp((70 - c.ph.map)/25, .4, 1) : 0, ex:c => [["Cardiovascular", `Mean arterial pressure ${Math.round(c.ph.map)} mmHg; cold, clammy peripheries`]], t:["abg"], conf:"Hypotension with raised lactate", key:"Find the type: bleeding, sepsis, heart failure or obstruction."},
+  {k:"hypogly", n:"Hypoglycaemia", sys:"Organ failure", p:c => c.ph && c.ph.glu < 3.5 ? .6 : 0, ex:() => [["Neurological", "Sweaty, tremulous and confused"]], t:["glu"], conf:"Capillary glucose under 70 mg/dL", key:"Check glucose in every confused patient."},
+  {k:"dka", n:"Diabetic ketoacidosis", sys:"Endocrine", p:c => dxv(c, "dka"), ex:() => [["General", "Dehydrated, with deep sighing breaths (Kussmaul) and pear-drop breath"], ["Abdomen", "Diffuse abdominal pain"]], t:["glu", "abg"], conf:"High glucose, ketones over 3 mmol/L, pH under 7.3, low bicarbonate", key:"Missed insulin is the commonest trigger; potassium falls with treatment."},
+  // chronic disease
+  {k:"t1d", n:"Type 1 diabetes", sys:"Endocrine", p:c => c.chronic && c.chronic.t1d ? .5 + (c.chronic.t1d.missed ? .3 : 0) : 0, ex:() => [["General", "Thin; thirsty and passing a lot of urine"]], t:["glu", "hba1c"], conf:"High glucose and HbA1c; ketones", key:""},
+  {k:"t2d", n:"Type 2 diabetes", sys:"Endocrine", p:c => c.chronic && c.chronic.t2d ? .5 : 0, ex:() => [["General", "Central obesity; dark velvety skin folds (acanthosis nigricans)"]], t:["glu", "hba1c"], conf:"HbA1c 6.5% or higher", key:""},
+  {k:"htn", n:"Hypertension", sys:"Cardiovascular", p:c => c.chronic && c.chronic.htn ? .5 : 0, ex:() => [["Cardiovascular", "Raised blood pressure on repeated readings; forceful apex beat"]], t:["bp"], conf:"Repeated or ambulatory blood pressure", key:""},
+  {k:"cad", n:"Coronary heart disease", sys:"Cardiovascular", p:c => c.chronic && c.chronic.cad ? .5 : 0, ex:() => [["Cardiovascular", "Chest tightness on exertion relieved by rest; often a normal examination"]], t:["trop"], conf:"ECG changes; raised troponin in an acute event", key:""},
+  {k:"asthma", n:"Asthma", sys:"Respiratory", p:c => c.chronic && c.chronic.asthma ? .5 : 0, ex:() => [["Respiratory", "Widespread expiratory wheeze"]], t:["spiro"], conf:"Reversible airflow obstruction on spirometry", key:""},
+  {k:"copd", n:"COPD", sys:"Respiratory", p:c => c.chronic && c.chronic.copd ? .5 : 0, ex:() => [["Respiratory", "Barrel chest, pursed-lip breathing, quiet breath sounds with wheeze"]], t:["spiro", "cxr"], conf:"FEV1/FVC below 0.7 after bronchodilator", key:""},
+  {k:"epilepsy", n:"Epilepsy", sys:"Neurological", p:c => c.chronic && c.chronic.epilepsy ? .5 : 0, ex:() => [["Neurological", "Scars from tongue biting; normal between seizures"]], t:[], conf:"Clinical history; EEG", key:""},
+  // mind
+  {k:"depression", n:"Major depressive episode", sys:"Mental health", p:c => dxv(c, "depression"), ex:() => [["Mental state", "Low mood and loss of interest, slowed speech and movement, poor eye contact; wakes early"]], t:["psych"], conf:"PHQ-9 of 10 or more and a clinical interview", key:"Always ask about suicidal thoughts."},
+  {k:"anxiety", n:"Anxiety disorder with panic attacks", sys:"Mental health", p:c => dxv(c, "anxiety"), ex:() => [["Mental state", "Restless and hypervigilant, with a fine tremor; describes panic attacks"]], t:["psych"], conf:"GAD-7 of 10 or more", key:"Exclude thyrotoxicosis, withdrawal and arrhythmia."},
+  {k:"ptsd", n:"Post-traumatic stress disorder", sys:"Mental health", p:c => dxv(c, "ptsd"), ex:() => [["Mental state", "Startles easily, avoids talk of custody and raids, describes nightmares and flashbacks"]], t:["psych"], conf:"PCL-5 of 33 or more", key:"Symptoms persist for more than a month after the trauma."},
+  {k:"insomnia", n:"Chronic insomnia", sys:"Mental health", p:c => dxv(c, "insomnia"), ex:() => [["Mental state", "Tired and irritable; sleeping under five hours for weeks"]], t:["psych"], conf:"Sleep history", key:""},
+  {k:"helpless", n:"Learned helplessness", sys:"Mental health", p:c => dxv(c, "helpless"), ex:() => [["Mental state", "Passive and flat; automatic compliance; no initiative"]], t:["psych"], conf:"Clinical", key:""},
+  {k:"burnout", n:"Occupational burnout", sys:"Mental health", p:c => dxv(c, "burnout"), ex:() => [["Mental state", "Exhausted and cynical about duty"]], t:["psych"], conf:"Clinical", key:""},
+  {k:"moral", n:"Moral injury", sys:"Mental health", p:c => dxv(c, "moral"), ex:() => [["Mental state", "Guilt and shame over specific acts on duty; intrusive memories"]], t:["psych"], conf:"Clinical", key:"Distinct from PTSD: driven by guilt rather than fear."},
+  {k:"grief", n:"Prolonged grief", sys:"Mental health", p:c => dxv(c, "grief"), ex:() => [["Mental state", "Intense yearning for the deceased; cannot accept the loss"]], t:["psych"], conf:"Clinical, after more than six months", key:""},
+  {k:"psychosis", n:"Brief psychotic episode", sys:"Mental health", p:c => dxv(c, "psychosis"), ex:() => [["Mental state", "Responding to unseen voices; disorganised speech; paranoid beliefs"]], t:["psych", "tox"], conf:"Clinical; toxicology to exclude drug-induced psychosis", key:""},
+  {k:"withdrawal", n:"Substance dependence", sys:"Mental health", p:c => Math.max(0, ...Object.values(c.dep || {}).filter(d => d > .25)), ex:c => [["General", `Signs of dependence: ${Object.entries(c.dep || {}).filter(([, d]) => d > .25).map(([k]) => (SUBST[k] ? SUBST[k].n : k).toLowerCase()).join(", ")}; sweating, tremor and dilated pupils when overdue`]], t:["tox"], conf:"Urine toxicology", key:""},
+  // pregnancy
+  {k:"preg", n:"Intrauterine pregnancy", sys:"Obstetrics", p:c => c.rp && c.rp.preg && !c.rp.preg.ect ? .3 : 0, ex:c => { const ga = gaW(c.rp.preg); return [["Obstetric", ga > 12 ? `Gravid uterus; fundal height about ${Math.round(ga)} cm${c.rp.preg.fetal ? "; fetal heart heard" : ""}` : "Uterus soft and slightly enlarged; breasts tender"]]; }, t:["hcg", "usPelvis"], conf:"Positive hCG; ultrasound", key:"Test for pregnancy in every woman of reproductive age with abdominal pain or amenorrhoea."},
+  {k:"ectopic", n:"Ectopic pregnancy", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.ect ? .9 : 0, ex:() => [["Pelvic", "One-sided adnexal tenderness and light vaginal bleeding; cervical motion tenderness"], ["Abdomen", "Lower abdominal pain; shoulder-tip pain if bleeding into the abdomen"]], t:["hcg", "usPelvis"], conf:"Positive hCG with an empty uterus on ultrasound", key:"A ruptured ectopic is a leading cause of early maternal death."},
+  {k:"preeclampsia", n:"Pre-eclampsia", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.comp && c.rp.preg.comp.pe ? c.rp.preg.comp.pe : 0, ex:() => [["Cardiovascular", "Blood pressure 140/90 or higher; swollen face and hands"], ["Neurological", "Brisk reflexes"]], t:["bp", "urine"], conf:"Hypertension after 20 weeks with protein in the urine", key:"Delivery is the only cure."},
+  {k:"gdm", n:"Gestational diabetes", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.comp && c.rp.preg.comp.gdm ? .5 : 0, ex:() => [["Obstetric", "Fundal height large for dates"]], t:["glu", "usPelvis"], conf:"Glucose tolerance test", key:""},
+  {k:"abruption", n:"Placental abruption", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.abrupt ? .9 : 0, ex:() => [["Obstetric", "Painful, woody-hard uterus; dark vaginal bleeding; fetal distress"]], t:["usPelvis"], conf:"Clinical; ultrasound may show the clot", key:"Bleeding seen can be far less than the true loss."},
+  {k:"praevia", n:"Placenta praevia", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.prev ? .6 : 0, ex:() => [["Obstetric", "Painless bright-red bleeding; soft, non-tender uterus. Digital examination is contraindicated"]], t:["usPelvis"], conf:"Ultrasound placental position", key:"Never examine the cervix digitally until praevia is excluded."},
+  {k:"iugr", n:"Fetal growth restriction", sys:"Obstetrics", p:c => c.rp && c.rp.preg && c.rp.preg.iugr ? .6 : 0, ex:() => [["Obstetric", "Fundal height small for dates"]], t:["usPelvis"], conf:"Ultrasound biometry below the 10th centile", key:"Maternal starvation is the driver here."},
+  {k:"fetaldeath", n:"Intrauterine fetal death", sys:"Obstetrics", p:c => c.rp && c.rp.preg && !c.rp.preg.fetal ? .9 : 0, ex:() => [["Obstetric", "No fetal heart heard; no fetal movements"]], t:["usPelvis"], conf:"Ultrasound: no cardiac activity", key:""},
+  {k:"pph", n:"Postpartum haemorrhage", sys:"Obstetrics", p:c => injOf(c, i => i.k === "pph").length ? .9 : 0, ex:() => [["Obstetric", "Soft, boggy uterus above the navel; heavy bleeding with clots"]], t:["fbc"], conf:"Blood loss over 500 mL after birth", key:"The four Ts: tone, trauma, tissue, thrombin."},
+  {k:"ppd", n:"Postpartum depression", sys:"Mental health", p:c => rdx(c, "ppd"), ex:() => [["Mental state", "Tearful, guilty, struggling to bond with the baby; onset within weeks of the birth"]], t:["psych"], conf:"Edinburgh Postnatal Depression Scale of 13 or more", key:""},
+  {k:"mastitis", n:"Mastitis", sys:"Obstetrics", p:c => rdx(c, "mastitis"), ex:() => [["Breast", "A red, hot, tender wedge in one breast; fever"]], t:["crp"], conf:"Clinical; milk culture if it does not settle", key:"Keep feeding or expressing from the affected side."},
+  // gynaecology and reproductive endocrinology
+  {k:"pcos", n:"Polycystic ovary syndrome", sys:"Gynaecology", p:c => rdx(c, "pcos"), ex:() => [["Skin", "Excess hair on the face, chest and lower abdomen; acne; dark velvety skin folds"], ["Pelvic", "Normal-sized uterus; history of rare periods"]], t:["hormones", "usPelvis"], conf:"Two of three: anovulation, raised androgens, polycystic ovaries on ultrasound", key:""},
+  {k:"endo", n:"Endometriosis", sys:"Gynaecology", p:c => rdx(c, "endo"), ex:() => [["Pelvic", "Fixed, tender uterus; tender nodules behind the cervix; tender adnexa"]], t:["usPelvis"], conf:"Laparoscopy; ultrasound may show an endometrioma", key:"Average delay to diagnosis is years: severe period pain is not normal."},
+  {k:"fibroids", n:"Uterine fibroids", sys:"Gynaecology", p:c => rdx(c, "fibroids"), ex:() => [["Pelvic", "Bulky, firm, irregular uterus"], ["General", "Pale from heavy periods"]], t:["usPelvis", "fbc"], conf:"Pelvic ultrasound", key:""},
+  {k:"pid", n:"Pelvic inflammatory disease", sys:"Gynaecology", p:c => rdx(c, "pid"), ex:() => [["Pelvic", "Cervical motion tenderness, tender adnexa, purulent discharge; fever"]], t:["sti", "usPelvis"], conf:"Clinical; NAAT; ultrasound for a tubo-ovarian abscess", key:"Treat on suspicion: tubal scarring causes infertility and ectopic pregnancy."},
+  {k:"cxca", n:"Cervical cancer", sys:"Gynaecology", p:c => rdx(c, "cxca"), ex:(c, s) => [["Pelvic", `${s > .25 ? "Friable, exophytic cervical lesion that bleeds on contact" : "Irregular bleeding; cervix looks almost normal"}${s > .5 ? "; thickening beside the uterus" : ""}`]], t:["usPelvis"], conf:"Colposcopy and biopsy", key:""},
+  {k:"meno", n:"Menopause", sys:"Gynaecology", p:c => rdx(c, "meno"), ex:() => [["Pelvic", "Pale, thin, dry vaginal tissue; no periods for over a year"]], t:["hormones"], conf:"Raised FSH and low oestradiol", key:""},
+  {k:"peri", n:"Perimenopause", sys:"Gynaecology", p:c => rdx(c, "peri"), ex:() => [["General", "Hot flushes; irregular cycles"]], t:["hormones"], conf:"Clinical; FSH fluctuates", key:""},
+  {k:"amen", n:"Hypothalamic amenorrhoea (stress, hunger or the suppression field)", sys:"Gynaecology", p:c => c.rp && c.rp.preg ? 0 : Math.max(rdx(c, "fieldAmen"), rdx(c, "hypoAmen")), ex:() => [["Pelvic", "No periods; thin, pale vaginal tissue"]], t:["hormones", "hcg"], conf:"Low LH, FSH and oestradiol with a negative pregnancy test", key:"Low energy, stress and the suppression field all silence the hypothalamus."},
+  {k:"irregular", n:"Irregular, often anovulatory cycles", sys:"Gynaecology", p:c => rdx(c, "irregular"), ex:() => [["Pelvic", "Normal examination; cycle diary irregular"]], t:["hormones"], conf:"Mid-luteal progesterone low (no ovulation)", key:""},
+  {k:"infertile", n:"Infertility", sys:"Gynaecology", p:c => rdx(c, "infertile"), ex:() => [["General", "Normal examination"]], t:["hormones", "semen"], conf:"No conception after 12 months of trying; investigate both partners", key:""},
+  // andrology and urology
+  {k:"hypogon", n:"Hypogonadism (including the suppression field)", sys:"Andrology & urology", p:c => Math.max(rdx(c, "hypogon"), rdx(c, "fieldHypo")), ex:() => [["Genital", "Small, soft testes; reduced body hair; reduced muscle bulk"]], t:["hormones"], conf:"Low morning testosterone; LH and FSH low (central cause) or high (testicular cause)", key:""},
+  {k:"azoo", n:"Azoospermia or low sperm count", sys:"Andrology & urology", p:c => Math.max(rdx(c, "azoo"), rdx(c, "oligo")), ex:() => [["Genital", "Examination often normal"]], t:["semen"], conf:"Semen analysis, repeated", key:""},
+  {k:"ed", n:"Erectile dysfunction", sys:"Andrology & urology", p:c => rdx(c, "ed"), ex:() => [["Genital", "Normal genital examination"]], t:["hormones", "glu"], conf:"Clinical; check glucose, lipids and testosterone", key:"Often the first sign of vascular disease."},
+  {k:"varicocele", n:"Varicocele", sys:"Andrology & urology", p:c => rdx(c, "varicocele"), ex:() => [["Genital", "A 'bag of worms' above the left testis that fills on straining (Valsalva)"]], t:["usPelvis"], conf:"Scrotal Doppler ultrasound", key:"A new right-sided varicocele needs a scan for a mass."},
+  {k:"orchitis", n:"Epididymo-orchitis", sys:"Andrology & urology", p:c => rdx(c, "orchitis"), ex:() => [["Genital", "Swollen, red, tender testis, eased by lifting it (Prehn sign); fever"]], t:["usPelvis", "sti", "urine"], conf:"Urine NAAT; Doppler ultrasound shows increased flow (torsion shows none)", key:"Exclude torsion first: it needs surgery within six hours."},
+  {k:"bph", n:"Benign prostatic enlargement", sys:"Andrology & urology", p:c => rdx(c, "bph"), ex:(c, s) => [["Genital", "Rectal exam: smooth, symmetrical, rubbery, enlarged prostate"], ...(s > .6 ? [["Abdomen", "Dull, palpable bladder (retaining urine)"]] : [])], t:["psa", "usPelvis", "renal"], conf:"Post-void residual on bladder scan; PSA mildly raised", key:""},
+  {k:"prca", n:"Prostate cancer", sys:"Andrology & urology", p:c => rdx(c, "prca"), ex:(c, s) => [["Genital", "Rectal exam: hard, irregular, nodular prostate"], ...(s > .75 ? [["Musculoskeletal", "Bony tenderness over the pelvis and spine"]] : [])], t:["psa", "usPelvis", "xray"], conf:"Markedly raised PSA; MRI and biopsy; bone scan", key:""},
+  // sexually transmitted infections
+  {k:"chl", n:"Chlamydia", sys:"Sexually transmitted infection", p:c => rdx(c, "chl"), ex:c => [[isF(c) ? "Pelvic" : "Genital", isF(c) ? "Mucopurulent cervicitis; the cervix bleeds on contact" : "Scant clear urethral discharge; stinging on passing urine"]], t:["sti"], conf:"NAAT on urine or swab", key:"Usually silent: screen sexually active young adults."},
+  {k:"gon", n:"Gonorrhoea", sys:"Sexually transmitted infection", p:c => rdx(c, "gon"), ex:c => [[isF(c) ? "Pelvic" : "Genital", isF(c) ? "Purulent yellow-green cervical discharge" : "Thick yellow-green urethral discharge"]], t:["sti"], conf:"NAAT or culture; Gram stain shows intracellular diplococci", key:"Rising antibiotic resistance: culture before treatment where possible."},
+  {k:"syph", n:"Syphilis", sys:"Sexually transmitted infection", p:c => rdx(c, "syph"), ex:c => { const d = c.rp.dx.syph.days ?? 0; return d < 60 ? [[isF(c) ? "Pelvic" : "Genital", "A single painless, firm ulcer with a clean base"], ["General", "Rubbery, painless swollen nodes in both groins"]] : d < 200 ? [["Skin", "A non-itchy, copper-coloured rash on the palms and soles; mouth ulcers"], ["General", "Generalised lymph node swelling"]] : [["General", "No signs (latent stage)"]]; }, t:["sti"], conf:"RPR/VDRL reactive, confirmed by TPPA", key:"The 'great imitator': test for it whenever a rash or ulcer does not fit."},
+  // officers' implants
+  {k:"implant", n:"Implant malfunction or rejection", sys:"Combine implants", p:c => { const u = unitAug(c); if(!u) return 0; return Math.max(0, ...Object.values(u.aug).filter(a => !a.dead).map(a => a.fault ? .7 : (a.rej || 0) > .5 ? a.rej : 0)); }, ex:c => { const u = unitAug(c); return Object.entries(u.aug).filter(([, a]) => !a.dead && (a.fault || (a.rej || 0) > .5)).map(([k, a]) => ["Implants", `${AUGS[k] ? AUGS[k].n : k}: ${a.fault ? `malfunction (${a.fault})` : "red, swollen, warm port site with serous discharge"}`]); }, t:["implant", "crp"], conf:"Implant diagnostic readout", key:""}
+];
+const CDX = Object.fromEntries(CASE_DX.map(d => [d.k, d]));
+// the suppression field shuts down reproductive hormones in most people: expected background, scored lightly and never urgent
+const CASE_BG = new Set(["amen", "hypogon", "azoo"]);
+const isBg = t => CASE_BG.has(t.k);
+function caseTruth(c){ return CASE_DX.map(d => { let v = 0; try { v = d.p(c) || 0; } catch(e){ v = 0; } return {k:d.k, sev:clamp(v, 0, 1)}; }).filter(x => x.sev > 0); }
+// investigations: what they cost and what they show
+const CTESTS = [
+  ["fbc", "Full blood count and iron studies", 4], ["renal", "Kidney function and electrolytes", 4], ["glu", "Glucose and ketones", 1], ["lft", "Liver function and albumin", 4], ["crp", "CRP (inflammation)", 2],
+  ["abg", "Arterial blood gas and lactate", 5], ["micro", "Vitamin panel (C, thiamine, D)", 8], ["hba1c", "HbA1c", 3], ["trop", "ECG and troponin", 6], ["bp", "Repeated blood pressure readings", 1],
+  ["urine", "Urinalysis", 1], ["cxr", "Chest X-ray", 10], ["xray", "Skeletal X-rays", 12], ["ct", "CT head and spine", 40], ["usAbd", "Bedside abdominal ultrasound (FAST)", 8],
+  ["usPelvis", "Pelvic, obstetric or scrotal ultrasound", 15], ["hcg", "Pregnancy test (hCG)", 1], ["hormones", "Reproductive hormone panel", 10], ["semen", "Semen analysis", 6], ["psa", "PSA", 4],
+  ["sti", "STI screen (NAAT, syphilis serology)", 8], ["cult", "Blood and wound cultures", 8], ["stool", "Stool microscopy and culture", 5], ["sputum", "Sputum microscopy (incl. acid-fast)", 5], ["flu", "Influenza PCR swab", 4],
+  ["spiro", "Spirometry", 4], ["tox", "Urine toxicology", 4], ["psych", "Psychiatric screening scales", 1], ["implant", "Implant diagnostics (officers)", 6]
+];
+const CTEST = Object.fromEntries(CTESTS.map(([k, n, cr]) => [k, {k, n, cr}]));
+const has = (cs, k) => cs.truth.some(t => t.k === k);
+const tsev = (cs, k) => (cs.truth.find(t => t.k === k) || {}).sev || 0;
+function labRows(c, names){ return labs(c).filter(l => names.some(n => l.n.startsWith(n))).map(l => `<tr><td>${esc(l.n)}</td><td class="num ${l.flag ? "crit" : ""}">${l.v.toFixed(l.dp)}</td><td>${esc(l.u)}</td><td class="dim">${l.lo}–${l.hi}</td><td class="${l.flag ? "crit" : ""}">${l.flag}</td></tr>`).join(""); }
+const tbl = rows => `<div class="tbl-wrap"><table class="otab"><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+const line = (k, v, bad) => `<div><span>${esc(k)}</span><span class="${bad ? "crit" : ""}">${v}</span></div>`;
+function testResult(c, cs, k){
+  const r = seeded(cs.id*977 + k.length*31 + k.charCodeAt(0)), sens = p => r() < p, P = c.ph, R = c.rp || {}, f = isF(c);
+  switch(k){
+    case "fbc": return tbl(labRows(c, ["Haemoglobin", "MCV", "Ferritin", "White cells"]));
+    case "renal": return tbl(labRows(c, ["Sodium", "Potassium", "Phosphate", "Creatinine", "Urea"]));
+    case "glu": return tbl(labRows(c, ["Glucose", "Ketones"]));
+    case "lft": return tbl(labRows(c, ["ALT", "Albumin"])) + `<div class="cond">${line("Bilirubin", `${(.6 + Math.max(0, 60 - c.org.liver)*.12).toFixed(1)} mg/dL`, c.org.liver < 50)}</div>`;
+    case "crp": return tbl(labRows(c, ["CRP"]));
+    case "abg": return P ? tbl(labRows(c, ["pH", "Bicarbonate", "PaCO", "PaO", "Lactate"])) : `<p class="dim">No physiology telemetry.</p>`;
+    case "micro": return tbl(labRows(c, ["Vitamin C", "Thiamine", "Vitamin D"])) + `<div class="cond">${line("Niacin (urine metabolite)", nv(c, "b3") < 30 ? "Low" : "Normal", nv(c, "b3") < 30)}</div>`;
+    case "hba1c": { const v = c.chronic && (c.chronic.t1d || c.chronic.t2d) ? 7.4 + (c.chronic.t1d ? 1.5 : 0) + r()*1.5 : 5.2 + r()*.4; return `<div class="cond">${line("HbA1c", `${v.toFixed(1)}% (normal under 5.7%)`, v >= 6.5)}</div>`; }
+    case "trop": { const v = vitalSigns(c), ecg = [P && P.af ? "atrial fibrillation, no P waves" : v.hr > 100 ? "sinus tachycardia" : v.hr < 55 ? "sinus bradycardia" : "sinus rhythm", `rate ${v.hr}`, P && P.k > 6 ? "peaked T waves" : P && P.k < 3 ? "flat T waves with U waves" : "", P && P.temp < 33 ? "J (Osborn) waves" : "", P && P.isch > .3 ? "ST depression in the lateral leads" : "", c.org.heart < 45 ? "left ventricular hypertrophy" : ""].filter(Boolean);
+      return `<div class="cond">${line("ECG", esc(ecg.join("; ")), P && (P.af || P.k > 6 || P.isch > .3))}</div>` + tbl(labRows(c, ["Troponin"])); }
+    case "bp": { const v = vitalSigns(c), peS = tsev(cs, "preeclampsia"), hi = c.chronic && c.chronic.htn || peS; const ds = peS ? 20 + peS*25 : hi ? 18 : 0, dd = peS ? 12 + peS*14 : hi ? 10 : 0; const rd = [0, 1, 2].map(n => `${Math.round(v.sys + ds + (r() - .5)*10)}/${Math.round(v.dia + dd + (r() - .5)*6)}`); return `<div class="cond">${line("Three readings", rd.join(", ") + " mmHg", hi)}</div>`; }
+    case "urine": { const prot = has(cs, "preeclampsia"), ket = labs(c).find(l => l.n.startsWith("Ketones")), inf = has(cs, "chl") || has(cs, "gon") || has(cs, "orchitis");
+      return `<div class="cond">${line("Protein", prot ? "+++" : "negative", prot)}${line("Ketones", ket && ket.flag ? "++" : "negative", ket && ket.flag)}${line("Leucocytes", inf ? "++ (sterile pyuria)" : "negative", inf)}${line("Blood", has(cs, "prca") || has(cs, "bph") ? "+" : "negative", has(cs, "prca"))}${line("Specific gravity", (c.hyd || 0) >= .5 ? "1.032 (concentrated)" : "1.015", (c.hyd || 0) >= .5)}</div>`; }
+    case "cxr": { const fx = injOf(c, i => i.k === "fracture" && /rib/.test(i.site)), out = [];
+      if(has(cs, "pneumonia")) out.push("Dense consolidation with air bronchograms at one base"); if(has(cs, "tb")) out.push("Cavitating lesion in the right upper lobe");
+      if(has(cs, "ptx")) out.push(`Visible lung edge with no lung markings beyond it${tsev(cs, "ptx") > .6 ? "; mediastinum shifted" : ""}`); if(fx.length) out.push(`Rib fracture${fx.length > 1 ? "s" : ""}`);
+      if(has(cs, "hf")) out.push("Enlarged heart, upper-lobe venous diversion, small effusions"); if(has(cs, "copd")) out.push("Hyperinflated lungs with flattened diaphragms"); if(has(cs, "beriberi") && tsev(cs, "beriberi") > .5) out.push("Enlarged heart (high-output failure)");
+      return `<div class="cond">${line("Chest X-ray", esc(out.join("; ") || "No abnormality"), out.length)}</div>`; }
+    case "xray": { const fx = injOf(c, i => i.k === "fracture"), out = fx.map(i => `${i.open ? "Open" : "Closed"} fracture, ${i.site}${i.tx.surg ? ", fixed with plates" : ""}${i.heal > .5 ? ", callus forming" : ""}`);
+      if(has(cs, "osteomalacia")) out.push("Low bone density with Looser zones (pseudofractures) in the pubic rami"); if(has(cs, "prca") && tsev(cs, "prca") > .75) out.push("Dense (sclerotic) deposits in the pelvis and lumbar spine");
+      if(has(cs, "gangrene")) out.push("Gas in the soft tissues around the necrotic area");
+      return `<div class="cond">${line("Skeletal X-rays", esc(out.join("; ") || "No fracture or bone abnormality"), out.length)}</div>`; }
+    case "ct": { const out = []; injOf(c, i => i.k === "tbi").forEach(i => out.push(i.sev > .6 ? "Subdural haematoma with midline shift" : "Small contusions in the frontal lobes")); if(injOf(c, i => i.k === "fracture" && /skull/.test(i.site)).length) out.push("Depressed skull fracture"); if(has(cs, "spinal")) out.push("Vertebral fracture with retropulsed fragment compressing the cord");
+      return `<div class="cond">${line("CT", esc(out.join("; ") || "No acute intracranial or spinal injury"), out.length)}</div>`; }
+    case "usAbd": return `<div class="cond">${line("FAST scan", has(cs, "internal") ? "Free fluid in Morison's pouch and around the spleen" : has(cs, "ectopic") && injOf(c, i => i.k === "internal").length ? "Free fluid in the pelvis" : "No free fluid", has(cs, "internal"))}${has(cs, "bph") ? line("Bladder", `${Math.round(20 + tsev(cs, "bph")*500)} mL after voiding`, tsev(cs, "bph") > .5) : ""}</div>`;
+    case "usPelvis": { if(c.age < 18) return `<p class="dim">Not performed.</p>`; const A = f ? femAnat(c) : maleAnat(c); return `${A.svg.replace('class="ranat"', 'class="ranat" style="max-width:360px"')}<div class="cond">${A.F.map(([a, b, cl]) => `<div><span>${esc(a)}</span><span class="${cl || ""}">${esc(b)}</span></div>`).join("")}</div>`; }
+    case "hcg": { if(!f) return `<p class="dim">Not applicable.</p>`; const pos = !!R.preg; const ga = pos ? gaW(R.preg) : 0, v = pos ? Math.round(R.preg.ect ? 900 + r()*1500 : (ga < 10 ? Math.min(100000, 25*Math.exp(ga*.83)) : ga < 20 ? 100000 - (ga - 10)*8000 : 20000)*(.8 + r()*.4)) : 2; return `<div class="cond">${line("Urine hCG", pos ? "Positive" : "Negative", pos)}${line("Serum β-hCG", `${v} mIU/mL`, pos)}</div>`; }
+    case "hormones": { const rows = f ? [["Oestradiol", R.E2, "pg/mL"], ["Progesterone", R.P4, "ng/mL"], ["LH", R.LH, "IU/L"], ["FSH", R.FSH, "IU/L"], ["Prolactin", R.PRL, "ng/mL"], ["Testosterone", R.T, "ng/dL"], ["AMH (ovarian reserve)", R.AMH, "ng/mL"]] : [["Testosterone (morning)", R.T, "ng/dL"], ["LH", R.LH, "IU/L"], ["FSH", R.FSH, "IU/L"], ["Prolactin", R.PRL ?? 9, "ng/mL"]];
+      return `<div class="cond">${rows.map(([a, v, u]) => line(a, `${v ?? "—"} ${u}`, false)).join("")}${line("Cycle day", f && R.cycling ? `${R.cd} of ~${R.len}` : "—", false)}</div>`; }
+    case "semen": return f ? `<p class="dim">Not applicable.</p>` : `<div class="cond">${line("Concentration", `${r1(R.sc || 0)} million/mL (normal 16 or more)`, (R.sc || 0) < 16)}${line("Motility", `${Math.round(R.mot || 0)}% (normal 42% or more)`, (R.mot || 0) < 42)}${line("Volume", `${(R.obstruct ? .6 : 2.5 + r()).toFixed(1)} mL`, R.obstruct)}</div>`;
+    case "psa": { if(f) return `<p class="dim">Not applicable.</p>`; const v = .8 + (c.age > 50 ? (c.age - 50)*.05 : 0) + tsev(cs, "bph")*5 + tsev(cs, "prca")*120 + r()*.5; return `<div class="cond">${line("PSA", `${v.toFixed(1)} ng/mL`, v > 4)}</div>`; }
+    case "sti": { const ch = has(cs, "chl") && sens(.95), go = has(cs, "gon") && sens(.95), sd = c.rp && c.rp.dx && c.rp.dx.syph ? c.rp.dx.syph.days ?? 0 : -1, sy = has(cs, "syph") && sens(sd < 30 ? .78 : .98);
+      return `<div class="cond">${line("Chlamydia NAAT", ch ? "Detected" : "Not detected", ch)}${line("Gonorrhoea NAAT", go ? "Detected" : "Not detected", go)}${line("RPR / TPPA", sy ? `Reactive 1:${sd < 60 ? 16 : 64} / positive` : "Non-reactive", sy)}${line("HIV antigen/antibody", "Negative", false)}</div><p class="dim" style="font-size:11.5px">NAAT sensitivity ~95%; RPR can still be negative in the first weeks of a chancre.</p>`; }
+    case "cult": { const org = ["Escherichia coli", "Staphylococcus aureus", "Streptococcus pneumoniae", "Klebsiella pneumoniae"][Math.floor(r()*4)], pos = has(cs, "sepsis") && sens(.7), w = has(cs, "woundinf");
+      return `<div class="cond">${line("Blood cultures", pos ? `${org} grown at 18 hours` : "No growth at 48 hours", pos)}${w ? line("Wound swab", "Staphylococcus aureus, heavy growth", true) : ""}</div>`; }
+    case "stool": return `<div class="cond">${line("Stool", has(cs, "dys") ? "Red and white cells; Shigella flexneri grown" : "No pathogens", has(cs, "dys"))}</div>`;
+    case "sputum": return `<div class="cond">${line("Sputum", has(cs, "tb") && sens(.6) ? "Acid-fast bacilli seen (2+)" : has(cs, "pneumonia") ? "Gram-positive diplococci (S. pneumoniae)" : "Normal flora", has(cs, "tb") || has(cs, "pneumonia"))}</div><p class="dim" style="font-size:11.5px">A single smear misses about 40% of tuberculosis.</p>`;
+    case "flu": return `<div class="cond">${line("Influenza PCR", has(cs, "flu") ? "Influenza A detected" : "Not detected", has(cs, "flu"))}</div>`;
+    case "spiro": { const ob = has(cs, "copd") ? .58 : has(cs, "asthma") ? .66 : .8; return `<div class="cond">${line("FEV1/FVC", `${ob.toFixed(2)}${has(cs, "asthma") ? " (improves to 0.78 after a bronchodilator)" : ""}`, ob < .7)}</div>`; }
+    case "tox": { const d = Object.entries(c.dep || {}).filter(([, v]) => v > .1); return `<div class="cond">${line("Urine toxicology", d.length ? d.map(([k]) => SUBST[k] ? SUBST[k].n : k).join(", ") + " detected" : "Negative", d.length)}</div>`; }
+    case "psych": { const E = c.emo || {}, phq = Math.round(clamp(E.despair/100*18 + dxv(c, "depression")*8 + rdx(c, "ppd")*6, 0, 27)), gad = Math.round(clamp((c.fear || 0)/100*14 + dxv(c, "anxiety")*8, 0, 21)), pcl = Math.round(clamp((c.trauma || 0)*.5 + dxv(c, "ptsd")*30, 0, 80));
+      return `<div class="cond">${line("PHQ-9 (depression)", `${phq} / 27`, phq >= 10)}${line("GAD-7 (anxiety)", `${gad} / 21`, gad >= 10)}${line("PCL-5 (trauma)", `${pcl} / 80`, pcl >= 33)}${R.pp ? line("Edinburgh postnatal scale", `${Math.round(clamp(phq*.8 + rdx(c, "ppd")*10, 0, 30))} / 30`, rdx(c, "ppd") > 0) : ""}</div>`; }
+    case "implant": { const u = unitAug(c); if(!u) return `<p class="dim">No implants.</p>`; return `<div class="cond">${Object.entries(u.aug).filter(([, a]) => !a.dead).map(([k, a]) => line(AUGS[k] ? AUGS[k].n : k, `integrity ${Math.round(a.integ)}% · rejection ${Math.round((a.rej || 0)*100)}%${a.fault ? ` · FAULT: ${esc(a.fault)}` : ""}`, a.fault || (a.rej || 0) > .5)).join("")}</div>`; }
+  }
+  return "";
+}
+// what the patient says, and the history a clinician would take
+function caseHistory(c, cs){
+  const truth = cs.truth.slice().sort((a, b) => b.sev - a.sev), R = c.rp || {}, f = isF(c);
+  const sx = [];
+  for(const t of truth){ const d = DX[t.k] || DX[{starve_syn:"starvation"}[t.k]] || RDX[t.k]; if(d && d.sx) (Array.isArray(d.sx) ? d.sx.slice(0, 1 + Math.round(t.sev*2)) : [d.sx]).forEach(x => sx.push(x)); }
+  injOf(c, i => i.sev > .2).forEach(i => sx.push(`pain at the ${i.site}${i.cause ? ` (${i.cause.toLowerCase()})` : ""}`));
+  if((c.emo || {}).pain > 50) sx.push("pain they rate as severe");
+  const cc = sx.length ? sx[0] : "feeling unwell";
+  const since = Math.max(1, Math.round((G.t - Math.min(...truth.map(t => { const s = (c.dx && c.dx[t.k] && c.dx[t.k].since) || (c.rp && c.rp.dx && c.rp.dx[t.k] && c.rp.dx[t.k].since) || G.t - 3*1440; return s; }), G.t - 1440))/1440));
+  const job = JOBS[c.job] ? JOBS[c.job].n : c.job, u = unitAug(c);
+  const pmh = Object.keys(c.chronic || {}).map(k => `${CHRONIC[k].n}${c.chronic[k].missed ? ` (missed ${c.chronic[k].missed} doses of ${CHRONIC[k].med.toLowerCase()})` : ""}`);
+  const soc = [`Lives in Block ${c.block}${c.det ? "; currently in a holding cell" : ""}`, `works as ${job}`, `ration bars: ${(FORMS[c.cp ? "fortified" : (G.policy.form || "standard")] || FORMS.standard).n.toLowerCase()}`, `water ${G.policy.water}`, `heating ${G.policy.heat || "minimal"}`, (c.hyg ?? 60) < 35 ? "struggles to keep clean" : "", Object.keys(c.dep || {}).some(k => c.dep[k] > .1) ? "uses black-market substances" : "", partnerOf(c) ? "has a partner" : "no partner"].filter(Boolean);
+  const obs = f && R.g !== undefined ? `G${R.g} P${R.p}${R.loss ? ` (${R.loss} loss${R.loss > 1 ? "es" : ""})` : ""}; ${R.preg ? `pregnant by dates (LMP about ${Math.round(R.preg.d/7 + 2)} weeks ago)` : R.cycling ? `last period about ${Math.max(0, R.cd - 1)} days ago, cycles ~${R.len} days` : R.dx && R.dx.meno ? "post-menopausal" : "no periods for some time"}${R.pp ? `; gave birth ${Math.round((G.t - R.pp.t)/1440)} days ago${R.pp.cs ? " by caesarean" : ""}${R.lact ? ", breastfeeding" : ""}` : ""}` : "";
+  return `<div class="cond">
+    ${line("Patient", `${c.age}-year-old ${f ? "woman" : "man"} · ${ftIn(c.h)} · ${lbs(c.w)}${c.cp ? ` · Civil Protection officer` : ""}`)}
+    ${line("Presenting complaint", esc(cc.replace(/^\w/, x => x.toUpperCase())))}
+    ${line("History", esc(`Over about ${since} day${since > 1 ? "s" : ""}: ${sx.slice(0, 6).join("; ") || "vague malaise"}.`))}
+    ${line("Past history", esc(pmh.join("; ") || "Nothing significant"))}
+    ${obs ? line("Obstetric and menstrual", esc(obs)) : ""}
+    ${line("Social", esc(soc.join("; ")))}
+    ${u ? line("Implants", esc(Object.keys(u.aug).filter(k => !u.aug[k].dead).map(k => AUGS[k] ? AUGS[k].n : k).join(", "))) : ""}
+  </div>`;
+}
+function caseExam(c, cs){
+  const v = Object.assign({}, vitalSigns(c)), b = bmi(c), P = c.ph, out = {};
+  // blood pressure the conditions themselves raise
+  const peS = tsev(cs, "preeclampsia"), htnU = c.chronic && c.chronic.htn ? 1 : 0;
+  v.sys += Math.round(peS ? 20 + peS*25 : htnU*18); v.dia += Math.round(peS ? 12 + peS*14 : htnU*10);
+  const add = (sys, t) => (out[sys] = out[sys] || []).push(t);
+  add("General", `${b < 16 ? "Emaciated" : b < 18.5 ? "Thin" : b < 25 ? "Normal build" : b < 30 ? "Overweight" : "Obese"} (BMI ${n1(b)})${(c.hyg ?? 60) < 35 ? ", unwashed" : ""}${P && P.spo2 < 90 ? ", centrally cyanosed" : ""}${c.edema > .5 ? ", oedematous" : ""}${P && P.gcs < 15 ? `, GCS ${P.gcs}` : ", alert"}`);
+  for(const t of cs.truth){ const d = CDX[t.k]; try { (d.ex(c, t.sev) || []).forEach(([s, x]) => add(s, x)); } catch(e){} }
+  const order = ["General", "Skin", "Mouth", "Cardiovascular", "Respiratory", "Abdomen", "Neurological", "Musculoskeletal", "Breast", "Obstetric", "Pelvic", "Genital", "Implants", "Mental state"];
+  const normal = {Cardiovascular:"Heart sounds normal, no oedema", Respiratory:"Chest clear", Abdomen:"Soft and non-tender", Neurological:"No focal deficit", "Mental state":"Settled, appropriate affect"};
+  return `<div class="vsg" style="margin-bottom:8px">${[["HR", v.hr, "bpm"], ["BP", `${v.sys}/${v.dia}`, "mmHg"], ["Temp", toF(v.temp).toFixed(1), "°F"], ["RR", v.rr, "/min"], ["SpO₂", v.spo2, "%"], ["Glucose", v.glu, "mg/dL"]].map(([a, b2, u]) => `<div class="vs"><span class="lbl">${a}</span><b>${b2}</b><small>${u}</small></div>`).join("")}</div>
+    <div class="cond">${order.filter(s => out[s] || normal[s]).map(s => line(s, esc((out[s] || [normal[s]]).join("; ")), !!out[s] && s !== "General")).join("")}</div>
+    <p class="dim" style="font-size:11.5px">Pelvic and genital findings are recorded in writing, as a chaperoned examination would be.</p>`;
+}
+function newCase(c){
+  G.cases = G.cases || {seq:1, list:[]};
+  const cs = {id:G.cases.seq++, cid:c.cid, t:G.t, truth:caseTruth(c), tests:[], pick:[], disp:"", done:false};
+  G.cases.list.unshift(cs); if(G.cases.list.length > 40) G.cases.list.pop();
+  G.cases.cur = cs.id; return cs;
+}
+function randomCase(){
+  const pool = G.citizens.filter(c => c.alive && !c.gone && c.parts && !c.conv && !c.stk && c.age >= 18).map(c => [c, caseTruth(c)]).filter(([, t]) => t.length);
+  if(!pool.length) return null;
+  const pool2 = pool.filter(([, t]) => t.some(x => !isBg(x))), rich = pool2.filter(([, t]) => t.filter(x => !isBg(x)).length >= 2), src = rich.length && chance(.7) ? rich : pool2.length ? pool2 : pool;
+  return newCase(pick(src)[0]);
+}
+function urgencyOf(c, cs){
+  const P = c.ph || {}, emerg = (P.map && P.map < 65) || (P.spo2 && P.spo2 < 88) || (P.gcs && P.gcs <= 8) || ["internal","ptx","ectopic","abruption","pph","dka","shock"].some(k => has(cs, k)) || tsev(cs, "sepsis") > .5 || tsev(cs, "headinj") > .6;
+  if(emerg) return "emergency";
+  if(cs.truth.some(t => t.sev > .55 && !isBg(t)) || ["sepsis","pneumonia","preeclampsia","praevia","fetaldeath","tetanus","wernicke","refeeding","aki","liver","hf","psychosis","fracture","orchitis","pid"].some(k => has(cs, k))) return "admit";
+  return cs.truth.some(t => !isBg(t)) ? "outpatient" : "discharge";
+}
+function scoreCase(c, cs){
+  const T = cs.truth, picked = new Set(cs.pick), w = t => isBg(t) ? .25 : .6 + t.sev;
+  const hits = T.filter(t => picked.has(t.k)), miss = T.filter(t => !picked.has(t.k)), fp = cs.pick.filter(k => !T.some(t => t.k === k));
+  const dxS = T.length ? 100*hits.reduce((s, t) => s + w(t), 0)/T.reduce((s, t) => s + w(t), 0) : (cs.pick.length ? 60 : 100);
+  const useful = new Set(T.flatMap(t => CDX[t.k].t)), wasted = cs.tests.filter(k => !useful.has(k)), cost = cs.tests.reduce((s, k) => s + CTEST[k].cr, 0);
+  const urg = urgencyOf(c, cs), dispOk = cs.disp === urg, dispNear = Math.abs(["discharge","outpatient","admit","emergency"].indexOf(cs.disp) - ["discharge","outpatient","admit","emergency"].indexOf(urg)) === 1;
+  const score = Math.round(clamp(dxS - fp.length*8 - wasted.length*2 + (dispOk ? 10 : dispNear ? 0 : -15), 0, 100));
+  return {score, hits, miss, fp, wasted, cost, urg};
+}
+let CASEQ = "";
+function vCases(full){
+  if(!full && $("#casev")) return;
+  G.cases = G.cases || {seq:1, list:[]};
+  const cs = G.cases.list.find(x => x.id === G.cases.cur), c = cs && byCid(cs.cid);
+  const past = G.cases.list.filter(x => x.done);
+  const avg = past.length ? Math.round(past.reduce((s, x) => s + x.score, 0)/past.length) : null;
+  let body;
+  if(!cs || !c){
+    body = `<div class="panel"><div class="panel-b"><p>Each case is a real person in the city, drawn from the live simulation, with every diagnosis hidden. Take the history and examination, order investigations (they cost credits and some are imperfect), commit to a diagnosis list and a disposition, then see what was really going on and why.</p>
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="cs-new">New random case</button></div></div></div>`;
+  } else {
+    const R = cs.done ? scoreCase(c, cs) : null;
+    const tests = CTESTS.map(([k, n, cr]) => { const done = cs.tests.includes(k); return `<div class="ctest${done ? " done" : ""}"><button class="btn sm${done ? "" : ""}" data-ct="${k}" ${done ? "disabled" : ""}>${esc(n)} <span class="dim">· ${cr} cr</span></button>${done ? `<div class="ctres">${testResult(c, cs, k)}</div>` : ""}</div>`; }).join("");
+    const sysG = [...new Set(CASE_DX.map(d => d.sys))];
+    const dxl = sysG.map(sy => `<div class="cdxg"><span class="lbl">${esc(sy)}</span>${CASE_DX.filter(d => d.sys === sy).map(d => `<label class="chk cdxi" data-n="${esc(d.n.toLowerCase())}"><input type="checkbox" data-cdx="${d.k}" ${cs.pick.includes(d.k) ? "checked" : ""} ${cs.done ? "disabled" : ""}> <span>${esc(d.n)}</span></label>`).join("")}</div>`).join("");
+    body = `<div class="grid2 casegrid">
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="panel"><div class="panel-h"><span class="lbl">Case ${cs.id} · presentation</span><span class="mono dim">${fmtT(cs.t)}</span></div><div class="panel-b">${caseHistory(c, cs)}</div></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">Examination</span></div><div class="panel-b">${caseExam(c, cs)}</div></div>
+        ${R ? `<div class="panel"><div class="panel-h"><span class="lbl">Result</span><b class="mono ${R.score >= 75 ? "ok" : R.score >= 50 ? "warn" : "crit"}">${R.score} / 100</b></div><div class="panel-b">
+          <p>Disposition: you chose <b>${esc(cs.disp || "none")}</b>; the right call was <b>${esc(R.urg)}</b>. Investigations cost ${R.cost} credits${R.wasted.length ? `; ${R.wasted.length} did not bear on any diagnosis` : ""}.</p>
+          <div class="cond">${cs.truth.slice().sort((a, b) => b.sev - a.sev).map(t => { const d = CDX[t.k], hit = R.hits.includes(t); return `<div><span class="${hit ? "ok" : "crit"}">${hit ? "✓" : "✗"} ${esc(d.n)} <span class="dim">(${isBg(t) ? "background: the suppression field" : sevW(t.sev)})</span></span><span>${esc((d.ex(c, t.sev) || []).map(x => x[1]).join("; "))}<br><span class="dim">Confirm: ${esc(d.conf)}${d.t.length ? ` · tests: ${d.t.map(k => CTEST[k].n).join(", ")}` : ""}${d.key ? ` · ${esc(d.key)}` : ""}</span></span></div>`; }).join("") || `<div><span>No condition</span><span>This patient was well.</span></div>`}
+          ${R.fp.map(k => `<div><span class="warn">✗ ${esc(CDX[k].n)}</span><span class="dim">Not present. Its confirming test: ${esc(CDX[k].conf)}.</span></div>`).join("")}</div>
+          <div class="row" style="margin-top:8px"><button class="btn pri" id="cs-new">Next case</button><button class="btn" id="cs-file">Open the patient's file</button></div></div></div>` : ""}
+      </div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="panel"><div class="panel-h"><span class="lbl">Investigations</span><span class="mono dim">${cs.tests.reduce((s, k) => s + CTEST[k].cr, 0)} cr spent</span></div><div class="panel-b"><div class="ctests">${tests}</div></div></div>
+        <div class="panel"><div class="panel-h"><span class="lbl">Diagnoses</span><span class="mono dim">${cs.pick.length} selected</span></div><div class="panel-b">
+          <input class="inp" id="cdq" placeholder="Filter conditions…" value="${esc(CASEQ)}" aria-label="Filter conditions" style="margin-bottom:8px">
+          <div class="cdxl">${dxl}</div>
+          <div class="row" style="margin-top:10px;align-items:center"><label class="lbl" for="cdisp">Disposition</label><select class="inp" id="cdisp" style="width:auto" ${cs.done ? "disabled" : ""}>${[["", "Choose…"], ["discharge", "Discharge, no follow-up"], ["outpatient", "Outpatient treatment and follow-up"], ["admit", "Admit to the CMU ward"], ["emergency", "Emergency: resuscitate now"]].map(([k, n]) => `<option value="${k}"${cs.disp === k ? " selected" : ""}>${n}</option>`).join("")}</select>
+          ${cs.done ? "" : `<button class="btn pri" id="cs-sub">Submit diagnosis</button>`}</div></div></div>
+      </div></div>`;
+  }
+  $("#view").innerHTML = `<div id="casev"><div class="vhead"><div><h2>Case trainer</h2><p>Hidden-diagnosis clinical cases from the live city. Findings come from each person's real physiology, nutrition, injuries, infections, pregnancies, mental state and implants.</p></div><span class="lbl">${past.length} solved${avg !== null ? ` · average ${avg}` : ""}</span></div>${body}</div>`;
+  const nb = $("#cs-new"); if(nb) nb.onclick = () => { if(!randomCase()){ say("No suitable patients: nobody in the city has an active condition."); return; } CASEQ = ""; vCases(true); };
+  const fb = $("#cs-file"); if(fb) fb.onclick = () => { CSEL = cs.cid; location.hash = "#citizens"; };
+  $$("[data-ct]").forEach(b => b.onclick = () => { const k = b.dataset.ct; if(G.credits < CTEST[k].cr){ say("Not enough credits for that investigation."); return; } G.credits -= CTEST[k].cr; cs.tests.push(k); vCases(true); });
+  $$("[data-cdx]").forEach(x => x.onchange = () => { const k = x.dataset.cdx; cs.pick = x.checked ? [...new Set([...cs.pick, k])] : cs.pick.filter(y => y !== k); });
+  const q = $("#cdq"); if(q){ const ap = () => { const v = q.value.toLowerCase(); $$(".cdxi").forEach(l => l.style.display = !v || l.dataset.n.includes(v) ? "" : "none"); }; q.oninput = () => { CASEQ = q.value; ap(); }; ap(); }
+  const ds = $("#cdisp"); if(ds) ds.onchange = () => { cs.disp = ds.value; };
+  const sb = $("#cs-sub"); if(sb) sb.onclick = () => { if(!cs.disp){ say("Choose a disposition before submitting."); return; } const tn = caseTruth(c); if(tn.length) cs.truth = tn; cs.done = true; cs.score = scoreCase(c, cs).score; vCases(true); };
+}
+
 /* ---------------- CELLS ---------------- */
 function vCells(full){
   const D = living().filter(inCell);
@@ -7616,7 +7902,7 @@ function vManual(full){
     </div></div></div>`;
 }
 
-const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
+const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, cmu:vCMU, cases:vCases, directives:vDirectives, reports:vReports, manual:vManual};
 
 /* ---------------- end states ---------------- */
 function summary(){
