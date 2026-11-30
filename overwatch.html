@@ -190,7 +190,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .seg label:last-child{border-right:0}
 .seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
 .seg input{position:absolute;opacity:0;pointer-events:none}
-.chk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;cursor:pointer}
+.chk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;cursor:pointer;min-width:0;max-width:100%}
+#cvsubj,#cvbuild,#cvpurp,#cvsec{max-width:100%;min-width:0}
 .chk input{margin-top:4px;accent-color:var(--accent)}
 .wchart{max-width:460px}
 .proj{display:grid;gap:8px}
@@ -202,6 +203,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
 /* citizens */
 .cgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:14px;align-items:start}
+@media (min-width:1151px){.cellgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
 @media (max-width:1150px){.cgrid{grid-template-columns:minmax(0,1fr)}}
 .clist{max-height:calc(100vh - 250px)}
 @media (max-width:1150px){.clist{max-height:360px}}
@@ -3474,7 +3476,7 @@ function bindConv(){
   $("#cvgo").onclick = () => { const c = byCid($("#cvsubj").value); if(!c) return;
     openModal(`Sentence #${c.cid} to conversion`, `<div class="critbox">${esc(c.name)} will be surgically converted over at least ${convPlan(CONVUI.mods, CONVUI.p).reduce((s,k) => s + CMOD[k].days, 0)} days into a ${esc(CPURP[CONVUI.p].n.toLowerCase())}. The process cannot be reversed. Their family and block will know.</div><div class="sheet-f"><button class="btn" id="cv-c">Cancel</button><button class="btn bad" id="cv-g">Sentence</button></div>`,
       () => { $("#cv-c").onclick = closeModal; $("#cv-g").onclick = () => { sentenceConv(c, CONVUI.build, CONVUI.p, new Set(CONVUI.mods), CONVUI.sec); closeModal(); refresh(true); }; }); };
-  $$("[data-cvc]").forEach(tr => tr.onclick = () => { CSEL = tr.dataset.cvc; CTAB = "conv"; location.hash = "#citizens"; });
+  $$("[data-cvc]").forEach(tr => tr.onclick = () => { CSEL = tr.dataset.cvc; CTAB = "conv"; if($("#cellsmain")){ drawCells(living().filter(inCell)); drawDossier(); } else location.hash = "#citizens"; });
 }
 function convTab(c){
   const C = c.conv; if(!C) return `<p class="dim">Not in the conversion programme.</p>`;
@@ -4241,6 +4243,7 @@ function vCitizens(full){
   drawDossier();
 }
 function drawCList(){
+  if(!$("#clist")) return;
   const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
   const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
     det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone,
@@ -7009,13 +7012,25 @@ function squadTab(u, p){
 
 /* ---------------- CELLS ---------------- */
 function vCells(full){
-  if(!full && hovering($("#view"))) return;
   const D = living().filter(inCell);
-  $("#view").innerHTML = `
-    <div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and at least 51 fl oz of water a day. Each day in a cell raises their fear and resentment.</p></div><span class="lbl">${D.length} of 10 occupied</span></div>
+  const inConv = c => c && c.alive && !c.gone && (c.conv || c.stk);
+  if(!CSEL || !(D.some(c => c.cid === CSEL) || inConv(byCid(CSEL)))) CSEL = D.length ? D[0].cid : CSEL;
+  if(full || !$("#cellsmain")){
+    $("#view").innerHTML = `<div class="vhead"><div><h2>Holding cells</h2><p>Nexus detention, 10 cells. Detainees get 700 kcal and at least 51 fl oz of water a day. Each day in a cell raises their fear and resentment. Select a detainee to open their file.</p></div><span class="lbl" id="cellcount"></span></div>
+    <div class="cgrid cellgrid"><div id="cellsmain" style="min-width:0"></div><div class="panel" id="dossier"></div></div>`;
+    full = true;
+  }
+  $("#cellcount").textContent = `${D.length} of 10 occupied`;
+  if(full || !hovering($("#cellsmain"))) drawCells(D);
+  if(D.some(c => c.cid === CSEL) || inConv(byCid(CSEL))) drawDossier();
+  else $("#dossier").innerHTML = `<div class="panel-h"><span class="lbl">Detainee file</span></div><div class="empty">No one is held. Detainees' files open here.</div>`;
+}
+function drawCells(D){
+  const box = $("#cellsmain");
+  box.innerHTML = `
     <div class="tbl-wrap" id="cells">${D.length ? `<table><thead><tr><th>CID</th><th>Name</th><th>Held</th><th>Health</th><th>Intelligence</th><th>Actions</th></tr></thead><tbody>${D.map(c => {
       const busy = G.units.some(u => u.alive && u.task && (u.task.cid === c.cid || (u.task.then && u.task.then.cid === c.cid)));
-      return `<tr><td class="id">#${c.cid}</td><td>${esc(c.name)}<div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
+      return `<tr class="click${CSEL === c.cid ? " sel" : ""}" data-csel="${c.cid}" tabindex="0" title="Open file"><td class="id">#${c.cid}</td><td><b>${esc(c.name)}</b><div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
       <td><span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span></td>
       <td>${c.revealed?`<span class="crit">Confirmed anti-citizen</span>`:busy?`<span class="warn">Interrogation in progress</span>`:`<span class="dim">Unknown</span>`}</td>
       <td><div class="row"><button class="btn sm pri" data-x="room" data-c="${c.cid}" ${busy||IS?"disabled":""}>Interrogation room</button><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""} title="A unit questions the subject on its own">Quick</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
@@ -7027,9 +7042,11 @@ function vCells(full){
       <p><b>Amputate:</b> execution. Large fear and resentment in their block; heavy resentment if they were innocent.</p>
       <p><b>Conversion:</b> staged surgical reduction into a Stalker or a fixture of the city's machinery. Irreversible.</p></div></div>
     ${convPanel()}`;
-  $$("[data-x]").forEach(b => b.onclick = () => { const c = byCid(b.dataset.c); if(!c) return;
+  $$("[data-x]", box).forEach(b => b.onclick = e => { e.stopPropagation(); const c = byCid(b.dataset.c); if(!c) return;
     ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate})[b.dataset.x](c); if(b.dataset.x !== "room") refresh(true); });
-  $$("[data-lead]").forEach(b => b.onclick = () => { const l = (G.leads||[]).find(x => x.id === +b.dataset.lead); if(l) actOnLead(l); });
+  $$("[data-lead]", box).forEach(b => b.onclick = () => { const l = (G.leads||[]).find(x => x.id === +b.dataset.lead); if(l) actOnLead(l); });
+  $$("tr[data-csel]", box).forEach(tr => { const go = () => { CSEL = tr.dataset.csel; drawCells(living().filter(inCell)); drawDossier(); if(innerWidth <= 1150) $("#dossier").scrollIntoView({behavior:"smooth", block:"start"}); };
+    tr.onclick = e => { if(!e.target.closest("button, a, input, select")) go(); }; tr.onkeydown = e => { if(e.key === "Enter" && e.target === tr) go(); }; });
   bindConv();
 }
 
@@ -7135,6 +7152,7 @@ function vManual(full){
       <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
     <h3>Portraits and the full-body view</h3><ul>
       <li>Every portrait is drawn from the person's live record: build, age, illness, feelings, injuries, implants and conversion all show in the face. Click any portrait to open the full-body view: a to-scale figure with a ruler, clothed or stripped for examination, with each wound, cast, stump, prosthesis and implant drawn where it is and listed beside it.</li>
+      <li>In the Holding cells, select a detainee's row to open their full file beside the list, with every tab, the portrait and the full-body view; conversion subjects open there too.</li>
     </ul>
     <h3>The conversion programme</h3><ul>
       <li>Detainees, and officers stripped of rank for misconduct, infiltration or corruption, can be sentenced to conversion: the Combine practice that produces Stalkers. Conversion is a sequence of real surgical stages: intake, a cortical compliance column, laryngeal excision, gonadal excision, removal of the gut with a nutrient line, replacement of the arms and legs with actuators, an optical apparatus with a cutting beam, dermal stripping, nociceptive retention and a service harness. Each stage uses the surgical procedure, risk, complication and recovery system, and costs credits and medical supplies. Stages wait while the subject is too weak, and subjects can die on the table.</li>
