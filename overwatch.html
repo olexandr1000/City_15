@@ -495,7 +495,7 @@ function tdee(c){
   const act = c.det ? 1.2 : c.mob === "bedbound" ? 1.15 : c.mob === "housebound" ? 1.3 : JOBS[c.job].act*(c.mob === "aided" ? 1.08 : 1);
   let e = bmr(c) * act; const b = bmi(c);
   if(b < 18.5) e *= 1 - Math.min(.15, (18.5-b)*.05);   // adaptive thermogenesis
-  if(c.cp){ const u = unitOf(c); if(u && hasAug(u, "grafts")) e *= 1.12; }
+  if(c.cp){ const u = unitOf(c); if(u && u.afx) e *= 1 + clamp(u.afx.kcal || 0, -.3, .6); }
   if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }
   if(c.rp && G && G.infants) e += reproKcal(c);   // cold thermogenesis
   return e;
@@ -700,7 +700,7 @@ function aidNeeds(c){
 }
 function legCap(c, part){
   const lv = lostLvl(c, part);
-  if(lv >= 1){ const pr = aidOn(c, "leg", part); return pr ? [0, .9, .78, .55][lv]*(.55 + .45*pr.q) : 0; }
+  if(lv >= 1){ const pr = aidOn(c, "leg", part); return pr ? (pr.cyber ? .95 : [0, .9, .78, .55][lv]*(.55 + .45*pr.q)) : 0; }
   let cap = lv === 0 ? .85 : 1;
   for(const i of activeInj(c)){ if(i.part !== part) continue;
     if(i.k === "fracture" && i.sev > .35 && i.heal < .8) cap = Math.min(cap, i.tx.splint || i.tx.surg ? .3 : .1);
@@ -817,6 +817,7 @@ function mobilityDaily(){
     for(const a of c.aids || []){
       if(a.wear >= 1) continue;
       const use = (a.k === "chair" || a.k === "crutch") ? (m.aid === a.k ? 1 : .2) : 1;
+      if(a.cyber) continue;
       a.wear = Math.min(1, a.wear + use/AIDS[a.k].life*(1 + (1 - a.q)*1.5)*(JOBS[c.job] && JOBS[c.job].act >= 1.6 && !c.cp ? 1.4 : 1)*(c.cp ? 1.3 : 1));
       if(a.wear >= 1){ hist(c, `${AIDS[a.k].n} broke (${a.src}).`); journal(c, ({crutch:"The crutch snapped on the stairs. I went down hard.", chair:"A wheel came off the chair. I'm stuck where I sat.", leg:"The socket of my leg cracked through. I'm back to hopping.", hook:"The cable on the hook snapped. It won't open."})[a.k], true);
         if(a.k === "crutch" && chance(.4)) injure(c, rnd(8,22), "fall", "Fell when a crutch broke", "accident"); }
@@ -839,7 +840,7 @@ function disabFx(c){
   const f = {work:0, mob:0, cog:0, pain:0, acc:1}; let keep = 1;
   for(const d of c.disab || []){ const D = DISAB[d.k]; if(!D) continue;
     const ad = D.limb === "arm" && D.lvl >= 1 ? aidOn(c, "hook", d.part) : D.limb === "leg" && D.lvl >= 1 ? aidOn(c, "leg", d.part) : null;
-    keep *= 1 - (D.work || 0)*(ad && D.limb === "arm" ? 1 - .45*ad.q : 1); f.mob = Math.max(f.mob, (D.mob || 0)*(ad && D.limb === "leg" ? 1 - .5*ad.q : 1)); f.cog += D.cog || 0; f.pain += (D.pain || 0)*(ad ? .85 : 1); f.acc *= D.acc || 1; }
+    keep *= 1 - (D.work || 0)*(ad && D.limb === "arm" ? 1 - (ad.cyber ? .9 : .45*ad.q) : 1); f.mob = Math.max(f.mob, (D.mob || 0)*(ad && D.limb === "leg" ? 1 - .5*ad.q : 1)); f.cog += D.cog || 0; f.pain += (D.pain || 0)*(ad ? .85 : 1); f.acc *= D.acc || 1; }
   f.work = 1 - keep; return f;
 }
 function addDisab(c, k, part, cause){
@@ -1004,7 +1005,7 @@ function bleedHourly(){
           hist(c, i.tq === "belt" ? "A neighbour pulled a belt tight round the limb as a tourniquet." : c.cp ? "Squad medic applied a tourniquet." : c.det ? "Guards tied off the limb." : "A neighbour with first-aid training applied a tourniquet."); }
       } else if(byst && !i.byst && i.k !== "internal"){ i.byst = true; i.bleed *= .55; }
       b += i.bleed; if(!worst || i.bleed > worst.bleed) worst = i;
-      const clot = (nv(c,"vitc") < 20 ? .04 : .12)*(i.k === "internal" ? .1 : 1)*(c.org.blood < 50 ? .6 : 1);
+      const clot = (nv(c,"vitc") < 20 ? .04 : .12)*(i.k === "internal" ? .1 : 1)*(c.org.blood < 50 ? .6 : 1)*(c.augPh ? 1 + c.augPh.coag*3 : 1);
       i.bleed = Math.max(i.k === "internal" ? .25*i.sev : i.k === "amputation" && !i.tq && i.lvl >= 2 ? (i.lvl === 3 ? 2.2 : 1.2) : i.k === "pph" && !i.tx.surg && !i.tx.mass ? .45*i.sev : 0, i.bleed - clot);
       if(i.tq && i.k === "amputation" && !i.tx.surg && !i.tqIsch && G.t - i.tqT > 360 && i.lvl < 3){ i.tqIsch = true; i.lvl++; i.site = `${side(i.part)} ${AMP_SITE[limbOf(i.part)][i.lvl]}`; loseLimb(c, i.part, i.lvl, "tourniquet left on too long"); hist(c, "The tourniquet stayed on for six hours without surgery. The tissue below it died; the limb is lost higher up."); }
     }
@@ -1372,7 +1373,7 @@ function gnrh(c){
     opioids:Math.min(.6, ((c.dep || {}).morphium || 0)*.6),
     alcohol:Math.min(.3, ((c.dep || {}).moonshine || 0)*.3),
     lactation:R.lact ? clamp(.85 - (R.lact.days || 0)/300 - (R.lact.supply < .5 ? .3 : 0), 0, .9) : 0,
-    implants:u && hasAug(u, "grafts") ? .85 : 0
+    implants:u && u.afx ? clamp(u.afx.gonad || 0, 0, .97) : 0
   };
   let H = 1; for(const v of Object.values(fac)) H *= 1 - v;
   return {H:clamp(H, 0, 1), fac};
@@ -1663,7 +1664,7 @@ function reproF(c){
 }
 function reproM(c){
   const R = c.rp, E = c.emo, {H, fac} = gnrh(c); R.H = H; R.fac = fac;
-  const u = c.cp ? unitOf(c) : null, graft = !!(u && hasAug(u, "grafts"));
+  const u = c.cp ? unitOf(c) : null, graft = !!(u && u.afx && (u.afx.andro || 0) > .5);
   const ageF = c.age < 35 ? 1 : clamp(1 - (c.age - 35)*.008, .55, 1), testF = R.testes >= 2 ? 1 : R.testes === 1 ? .72 : 0, leydig = R.org.gon/100*testF;
   const Tt = graft ? 1150 : 610*ageF*Math.pow(H, .8)*leydig*(bmi(c) > 30 ? .75 : 1)*(c.dx.depression ? .9 : 1);
   R.T = Math.round(R.T + (Tt - R.T)*.25);
@@ -1860,7 +1861,8 @@ function physHourly(c, quiet){
   const drunk = ((c.dep || {}).moonshine || 0) > .3 && (h >= 20 || h < 2);
   const amb = (P.warmT || 0) > G.t ? 26 : outdoor && G.wx ? G.wx.out : indoorTemp(c);
   const inIS = typeof IS !== "undefined" && IS && IS.cid === c.cid && !IS.ended;
-  const dep = Math.max(0, (inIS ? loadOf("dep") : 0) + (((c.dep || {}).morphium || 0) > .3 ? .25 : 0) + (drunk ? .35 : 0) - ((P.naloxT || 0) > G.t ? 1.5 : 0));
+  const AP = c.augPh || null;
+  const dep = Math.max(0, ((inIS ? loadOf("dep") : 0) + (((c.dep || {}).morphium || 0) > .3 ? .25 : 0) + (drunk ? .35 : 0))*(1 - (AP ? AP.sedres : 0)) - ((P.naloxT || 0) > G.t ? 1.5 : 0));
   const stim = inIS ? loadOf("stim") : 0;
   const inj = c.inj ? activeInj(c) : [];
   const sepsis = D.sepsis ? D.sepsis.sev : 0;
@@ -1875,7 +1877,7 @@ function physHourly(c, quiet){
   const bv = (c.bloodVol ?? 100)/100;
   if(bv > P.lastBV + .001 && !P.trans) P.hb *= P.lastBV/bv;           // plasma refill dilutes the red cells
   P.trans = false; P.lastBV = bv;
-  const hbT = (c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100)*(ga > 20 ? .9 : 1);
+  const hbT = (c.sex === "M" ? 15 : 13.5)*(.45 + .55*O.blood/100)*(ga > 20 ? .9 : 1)*(AP ? 1 + AP.hb : 1);
   P.hb = clamp(P.hb + clamp((hbT - P.hb)*.01, -.02, .006*O.kidneys/100), 2, 20);
   P.fluid = Math.max(0, (P.fluid || 0)*.85);
   const vaso = clamp(sepsis*.55 + (spinal ? .35 : 0) + dep*.12 + (drunk ? .08 : 0) + (nv(c,"b1") < 15 ? .25 : 0) + (ga > 14 && ga < 34 ? .1 : 0) - (amb < 12 && !drunk ? .05 : 0), 0, .8);
@@ -1891,7 +1893,8 @@ function physHourly(c, quiet){
   const refl = clamp(1 - Math.max(0, c.age - 60)*.012 - (c.chronic && (c.chronic.t1d || c.chronic.t2d) ? .15 : 0) - dep*.35 - (spinal ? .85 : 0) - Math.max(0, 34 - P.temp)*.12, .05, 1);
   // --- the heart ---
   const Ct = clamp(O.heart/100*(P.ph < 7.2 ? Math.max(.4, 1 - (7.2 - P.ph)*2) : 1)*(P.temp < 32 ? Math.max(.3, 1 - (32 - P.temp)*.12) : 1)*(1 - sepsis*.25)*(P.k > 6.5 || P.k < 2.8 ? .8 : 1)*(1 + S*.2)*((c.phos ?? 100) < 40 ? .75 : 1)*((P.miT || -1e9) > G.t - 4320 ? .8 : 1), .05, 1.5);
-  let hr = 66 - fit*8 + (isF(c) ? 3 : 0) + S*45 + fever*10 + Math.max(0, 11 - P.hb)*4 + (nv(c,"b1") < 18 ? 12 : 0) + (ga > 20 ? 12 : 0) - Math.max(0, 15.5 - b)*5 + (P.af ? ((P.rateT || 0) > G.t ? 8 : 22) : 0);
+  let hr = 66 - fit*8 + (isF(c) ? 3 : 0) + S*45 + fever*10 + Math.max(0, 11 - P.hb)*4 + (nv(c,"b1") < 18 ? 12 : 0) + (ga > 20 ? 12 : 0) - Math.max(0, 15.5 - b)*5 + (P.af ? ((P.rateT || 0) > G.t ? 8 : 22) : 0) + (AP ? AP.hr : 0);
+  if(AP && AP.brady && dep > .2) hr *= .75;
   if(P.temp < 35) hr *= clamp((P.temp - 24)/12, .2, 1);
   if(icp > 15) hr -= (icp - 15)*.8;                    // Cushing reflex
   if(spinal) hr = Math.min(hr, 55);
@@ -1919,23 +1922,23 @@ function physHourly(c, quiet){
   const demand = (1 + fever*.12 + ex*1.5 + P.shiver*.8 + sepsis*.3)*clamp(bmrF/Math.pow(c.w/70, .75), .8, 1.2);   // ventilation scales with body size
   const acid = Math.max(0, 7.38 - P.ph);
   let rr = (13 + acid*70 + (P.spo2 < 92 ? (92 - P.spo2)*.45 : 0) + E.pain*.03 + c.fear*.03 + fever*2.5 + ex*8 + (1 - L)*10)*(1 - Math.min(.8, dep*.45))*(icp > 20 ? .7 : 1)*(P.gcs <= 5 ? .7 : 1);
-  P.rr = clamp(rr, dep > 1.5 ? 2 : 4, 50);
+  P.rr = clamp(Math.max(rr, AP ? AP.rrF : 0), dep > 1.5 ? 2 : 4, 50);
   P.co2 = clamp(40*demand*14/P.rr/(.55 + .45*L), 15, 130);
   const pA = Math.max(5, 100 - (P.co2 - 40)*1.25 + ((P.o2T || 0) > G.t ? 150 : 0));
   P.pao2 = Math.max(4, pA*(.25 + .75*L) - (1 - L)*10);
-  P.spo2 = clamp(100/(1 + Math.pow(27/P.pao2, 2.7)), 15, 100);
+  P.spo2 = clamp(Math.max(100/(1 + Math.pow(27/P.pao2, 2.7)), AP && AP.spo2F && O.lungs > 30 ? AP.spo2F : 0), 15, 100);
   // --- oxygen economy ---
-  P.do2 = P.co*P.hb*1.34*P.spo2/100*10;
+  P.do2 = P.co*P.hb*1.34*P.spo2/100*10*(AP ? 1 + AP.o2 : 1);
   P.vo2 = 250*bmrF*(1 + fever*.1 + ex*1.6 + P.shiver*.9 + sepsis*.3 + stim*.2)*(asleep ? .9 : 1);
   P.er = P.vo2/Math.max(40, P.do2);
   P.lac = clamp(P.lac + (P.er > .55 ? (P.er - .55)*14 : 0) + sepsis*.25 - (P.lac - 1)*.3*(.3 + .7*Math.min(1, O.liver/100*P.perf.liver)), .4, 25);
   // --- temperature ---
-  const pyro = sepsis*1.8 + (c.sick ? (c.dis === "tb" ? .6 : c.dis === "flu" ? 1.6*c.sev : 1.1*c.sev) : 0) + (inj.some(i => i.inf > .3) ? .9 : 0) + (D.pneumonia ? .8 : 0) + (R && R.dx.mastitis ? 1.2 : 0) + (R && R.dx.pid ? R.dx.pid.sev : 0) + (D.tetanus ? .6 : 0) + (stim > 1 ? (stim - 1)*1.5 : 0);
+  const pyro = sepsis*1.8 + (c.sick ? (c.dis === "tb" ? .6 : c.dis === "flu" ? 1.6*c.sev : 1.1*c.sev) : 0) + (inj.some(i => i.inf > .3) ? .9 : 0) + (D.pneumonia ? .8 : 0) + (R && R.dx.mastitis ? 1.2 : 0) + (R && R.dx.pid ? R.dx.pid.sev : 0) + (D.tetanus ? .6 : 0) + (stim > 1 ? (stim - 1)*1.5 : 0) + (AP ? AP.pyro : 0);
   P.set = 36.9 + pyro + (h >= 14 && h < 20 ? .2 : h < 6 ? -.25 : 0);
   const ins = 1 + fatPct(c)/10 + (outdoor ? .9 : .7)*(c.det ? .6 : 1);
   const g = (wet ? 1.6 : 1)/ins*(drunk ? 1.3 : 1)*(c.mob === "bedbound" && !cared(c) ? 1.2 : 1);
   const Hp = Math.max(.35, bmrF*(1 + P.shiver*1.5 + ex*1.2)*(P.gly <= 2 && P.glu < 3.5 ? .6 : 1)*(c.age > 70 ? .75 : 1));
-  const teq = P.set - Math.max(0, P.set - amb - 12)*g/Hp*.1 + ex*.3;
+  const teq = P.set - Math.max(0, P.set - amb - 12)*g/Hp*.1*(AP ? 1 - AP.thermo : 1) + ex*.3;
   P.temp = clamp(P.temp + (teq - P.temp)*.3 + ((P.warmT || 0) > G.t ? .3 : 0), 18, 43);
   c.core = P.temp;
   // --- glucose, glycogen, insulin, ketones ---
@@ -2039,7 +2042,7 @@ function physEvents(c, x){
   if(P.k > 6.5) vf += (P.k - 6.5)*.04; if(P.k < 2.9) vf += (2.9 - P.k)*.02;
   if(P.temp < 30) vf += (30 - P.temp)*.03; if(x.stim > 1) vf += (x.stim - 1)*.02;
   if(P.isch > .5) vf += (P.isch - .5)*.01; if(P.ph < 7.05) vf += (7.05 - P.ph)*.3;
-  if(c.org.heart < 25) vf += .004; if((c.phos ?? 100) < 35) vf += .006; if(D.refeeding) vf += .004*D.refeeding.sev;
+  if(c.org.heart < 25) vf += .004; if(c.augPh) vf += c.augPh.vf/24; if((c.phos ?? 100) < 35) vf += .006; if(D.refeeding) vf += .004*D.refeeding.sev;
   if(chance(vf)){ if(phArrest(c, P.temp < 30 || P.k > 7 ? "ventricular fibrillation" : chance(.3) ? "ventricular tachycardia" : "ventricular fibrillation")) return; }
   let pa = 0;
   if(P.map < 45) pa += .35 + (45 - P.map)*.02; else if(P.map < 55) pa += .04 + (P.lac > 8 ? .1 : 0);
@@ -2089,7 +2092,9 @@ function primaryProcess(c){
   return null;
 }
 function phArrest(c, rhythm){
-  const P = c.ph; P.arrests++;
+  const P = c.ph;
+  if(c.augPh && c.augPh.icd && /fibrillation|tachycardia/.test(rhythm) && c.org.heart > 15 && chance(.85)){ phEv(c, `Implanted defibrillator terminated ${rhythm}`, "icd", true); c.emo.pain = clamp(c.emo.pain + 30, 0, 100); c.fear = clamp(c.fear + 10, 0, 100); return false; }
+  P.arrests++;
   const h = (G.t/60) % 24, night = h >= 23 || h < 6;
   const helix = G.units.some(u => u.alive && u.div === "HELIX");
   const fac = (c.cp || c.det) ? (helix ? 2 : 1) : (c.prio || 0) > G.t ? 2 : 0;
@@ -2631,7 +2636,7 @@ function say(x, hot=false){ pinned = {until:G.t + 120, x, hot}; logLine("OVERWAT
 /* ---------------- units ---------------- */
 const person = u => u && u.pid ? byCid(u.pid) : null;
 const unitOf = c => c && c.cp ? G.units.find(u => u.id === c.cp) : null;
-const hasAug = (u, k) => !!(u && u.aug && u.aug[k] && u.aug[k].integ > 30);
+const hasAug = (u, k) => !!(u && u.aug && u.aug[k] && u.aug[k].integ > 30 && !u.aug[k].dead);
 const restLen = () => G.shift === "double" ? 0 : G.shift === "8h" ? 8 : 6;
 function inRest(u){
   if(!u.alive || u.rank === "OTA") return false;
@@ -2644,13 +2649,13 @@ const resting = u => inRest(u) && (!u.task || returning(u));
 function unitFit(u){
   const p = person(u); if(!p || !p.org) return 1;
   const sk = .9 + ((u.skills || {}).combat || 40)/400;
-  const aug = (hasAug(u,"reflex") ? 1.15 : 1)*(hasAug(u,"grafts") ? 1.25 : 1);
+  const aug = augForce(u);
   const fit = .55 + .25*p.health/100 + .2*p.org.muscle/100;
   const DF = disabFx(p);
   return fit*sk*aug*(1 - DF.work*.5)*(1 - DF.mob*.4)*(1 - Math.max(0, p.emo.fatigue - 50)/160)*(p.dx && p.dx.psychosis ? .5 : 1)*(p.dx && p.dx.burnout ? .9 : 1);
 }
 const strength = u => STR[u.rank] * (.4 + .6*u.hp/100) * unitFit(u);
-const available = u => u.alive && !inRest(u) && (!u.task || returning(u));
+const available = u => u.alive && !inRest(u) && (!u.task || returning(u)) && !((u.augDown || 0) > G.t);
 const unitPos = u => {
   if(u.task && u.task.k === "move"){ const a = SECT[u.task.from], b = SECT[u.task.to]; const f = clamp((G.t-u.task.start)/(u.task.end-u.task.start),0,1); return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f, moving:true}; }
   return {x:SECT[u.loc].x, y:SECT[u.loc].y, moving:false};
@@ -2658,7 +2663,7 @@ const unitPos = u => {
 const curSector = u => u.task && u.task.k === "move" ? (G.t - u.task.start < (u.task.end - u.task.start)/2 ? u.task.from : u.task.to) : u.loc;
 function moveUnit(u, to, extra={}){
   const from = curSector(u);
-  u.task = {k:"move", from, to, start:G.t, end:G.t + travel(from, to), ...extra};
+  u.task = {k:"move", from, to, start:G.t, end:G.t + travel(from, to)*(1 - clamp((u.afx && u.afx.spd) || 0, -.3, .35)), ...extra};
 }
 function cover(sec){ return G.units.filter(u => u.alive && !u.task && !inRest(u) && u.loc === sec && (u.duty === "patrol" || u.duty === "ration")).length; }
 const pmod = sec => 1 / (1 + .45*cover(sec));
@@ -2666,6 +2671,7 @@ function escorts(){ return G.units.filter(u => u.alive && !u.task && !inRest(u) 
 function hurt(u, d, why, kind="combat"){
   if(!u.alive) return;
   if(u.rank === "OTA") d *= .3;
+  d *= 1 - Math.min(.6, (u.afx && u.afx.arm) || 0);
   u.hp -= d;
   const pp = person(u);
   if(pp && pp.alive){ injure(pp, d*.6, kind === "combat" && chance(.5 - Math.min(.3, (G.resArms || 0)*.1)) ? "pipe" : kind, why); firstAid(pp, 2); pp.fear = clamp(pp.fear + d*.4*(1 - (u.cond || 0)/150), 0, 100); pp.trauma = clamp((pp.trauma || 0) + d*.35*(1 - (u.cond || 0)/150), 0, 100); u.stats = u.stats || {}; u.stats.wounds = (u.stats.wounds || 0) + 1; }
@@ -2961,7 +2967,7 @@ function hourly(){
   }
   if(P.times.includes(hr)) distribute();
   // unit recovery
-  G.units.forEach(u => { if(u.alive && u.task && u.task.k === "recover"){ u.hp = Math.min(100, u.hp + (G.med > 0 ? 3 : 1.5)); if(u.hp >= 85){ u.task = null; logLine(u.des, "Cleared by HELIX. Returning to post."); } } });
+  G.units.forEach(u => { if(u.alive && u.task && u.task.k === "recover"){ u.hp = Math.min(100, u.hp + (G.med > 0 ? 3 : 1.5)); if(u.hp >= 85 && !(u.task.until > G.t)){ u.task = null; logLine(u.des, "Cleared by HELIX. Returning to post."); } } });
   unitHourly();
   bleedHourly();
   reproHourly();
@@ -3239,7 +3245,7 @@ function finishInterrogation(u){
   u.stats = u.stats || {}; u.stats.interros = (u.stats.interros || 0) + 1; u.merit = (u.merit || 0) + 2;
   if(!c || !c.alive || !c.det){ return; }
   c.interro = null;
-  const skill = u.div === "JURY" ? .8 : .5;
+  const skill = (u.div === "JURY" ? .8 : .5) + ((u.afx && u.afx.interro) || 0);
   injure(c, rnd(5,15), "interrogation"); c.resent = clamp(c.resent + 10, 0, 100); c.fear = clamp(c.fear + 12, 0, 100);
   if(c.res && chance(skill)){
     reveal(c);
@@ -3404,7 +3410,8 @@ function unitState(u){
   if(t.k === "recover") return `HELIX treatment · ${Math.round(u.hp)}%`;
   if(t.k === "room") return `Interrogation room 2 · #${t.cid}`;
   if(t.k === "train") return `Training: ${COURSES[t.course].n} · ${fmtDur(t.end - G.t)}`;
-  if(t.k === "surgery") return `Augmentation surgery: ${AUGS[t.aug].n} · ${fmtDur(t.end - G.t)}`;
+  if(t.k === "surgery") return `${t.remove ? "Implant removal" : "Augmentation surgery"}: ${AUGS[t.aug].n} · ${fmtDur(t.end - G.t)}`;
+  if(t.k === "recover" && t.until > G.t) return `Post-operative recovery · ${fmtDur(t.until - G.t)}`;
   return "";
 }
 function drawQueue(){
@@ -4852,16 +4859,409 @@ const PROMO = {
   DvL:{days:10, merit:260, fit:60, psych:65, certs:["lead"], cap:1}
 };
 const MERIT_FLOOR = {RCT:0, i5:10, i4:25, i3:45, i2:70, i1:100, OfC:140, EpU:200, DvL:260, OTA:300};
-const AUGS = {
-  biosignal:{n:"Biosignal implant", min:"RCT", cost:0, surgH:0, risk:0, decay:0, d:"Subdermal telemetry. Overwatch sees vitals and location at all times; death raises an alarm."},
-  mask:{n:"Sealed respirator mask", min:"RCT", cost:0, surgH:0, risk:0, decay:0, d:"Filtered air and HUD. Blocks most airborne infection. Citizens never see the face behind it."},
-  dampener:{n:"Pain dampener", min:"i3", cost:300, surgH:12, risk:.03, decay:.8, maint:1, d:"Spinal implant that halves felt pain. Injuries go unnoticed and heal more slowly. Rejection causes nerve pain."},
-  reflex:{n:"Neural reflex accelerator", min:"i1", cost:600, surgH:18, risk:.05, decay:1, maint:2, d:"+15% force from faster reactions. Costs about an hour of sleep a night and slowly strains the heart. Malfunctions cause seizures."},
-  grafts:{n:"Synthetic muscle grafts", min:"OfC", cost:900, surgH:30, risk:.08, decay:1.2, maint:2, d:"+25% force; muscle cannot waste. Raises energy needs 12%. Rejection inflames the kidneys."},
-  suppressor:{n:"Emotional suppression implant", min:"OfC", cost:700, surgH:18, risk:.04, decay:.9, maint:1, d:"Halves fear, grief, despair and the growth of guilt. Hope and warmth flatten too."},
-  lungs:{n:"Filtration organ", min:"OTA", cost:0, surgH:0, risk:0, decay:0, d:"Transhuman organ lining the lungs. Immune to airborne disease and toxins."},
-  memory:{n:"Memory replacement", min:"OTA", cost:0, surgH:0, risk:0, decay:0, d:"Prior identity erased. No family, no past, no guilt. Loyalty is absolute."}
+/* ---------------- augmentation: Combine biomechanical modification of Civil Protection ---------------- */
+// Procedures: how an implant goes in, how long the unit is out, what can go wrong.
+const PROCT = {
+  none:{n:"Issued equipment", h:0, rec:0, base:0, anest:0, bleed:0, med:0, cx:[]},
+  injection:{n:"Depot injection", h:1, rec:0, base:.004, anest:0, bleed:0, med:.5, cx:["infection","reaction"]},
+  minor:{n:"Subdermal implantation, local anaesthetic", h:3, rec:1, base:.012, anest:0, bleed:.02, med:1, cx:["infection","haematoma","nerve"]},
+  series:{n:"Infusion series", h:8, rec:2, base:.02, anest:0, bleed:0, med:3, cx:["reaction","overload"]},
+  endo:{n:"Endoscopic implantation", h:6, rec:3, base:.025, anest:1, bleed:.05, med:2, cx:["infection","haemorrhage","perforation","anaesthetic"]},
+  ocular:{n:"Ocular microsurgery", h:5, rec:6, base:.03, anest:1, bleed:0, med:2, cx:["infection","blindness","anaesthetic"]},
+  major:{n:"Open surgery, general anaesthesia", h:12, rec:10, base:.05, anest:1, bleed:.12, med:4, cx:["infection","haemorrhage","embolism","anaesthetic","sepsis"]},
+  ortho:{n:"Orthopaedic augmentation", h:14, rec:16, base:.05, anest:1, bleed:.18, med:4, cx:["infection","haemorrhage","embolism","nerve","anaesthetic","nonunion"]},
+  neuro:{n:"Stereotactic neurosurgery", h:16, rec:14, base:.07, anest:1.2, bleed:.06, med:5, cx:["seizure","stroke","csf","meningitis","personality","anaesthetic"]},
+  thoracic:{n:"Cardiothoracic surgery", h:20, rec:24, base:.09, anest:1.5, bleed:.28, med:6, cx:["haemorrhage","arrhythmia","pneumothorax","stroke","infection","anaesthetic","sepsis"]},
+  limb:{n:"Amputation and mechanical limb fitting", h:24, rec:30, base:.08, anest:1.2, bleed:.25, med:6, cx:["haemorrhage","infection","phantom","embolism","anaesthetic","socket"]}
 };
+const CX = {
+  infection:{n:"Surgical site infection", p:1}, haematoma:{n:"Haematoma", p:.6}, nerve:{n:"Nerve damage", p:.35}, reaction:{n:"Infusion reaction", p:.8}, overload:{n:"Fluid overload", p:.4},
+  haemorrhage:{n:"Post-operative haemorrhage", p:.7}, perforation:{n:"Bowel perforation", p:.2}, anaesthetic:{n:"Anaesthetic complication", p:.25}, blindness:{n:"Loss of vision in the operated eye", p:.25},
+  embolism:{n:"Pulmonary embolism", p:.3}, sepsis:{n:"Post-operative sepsis", p:.3}, nonunion:{n:"Lattice failed to integrate with the bone", p:.4}, seizure:{n:"Post-operative seizures", p:.6},
+  stroke:{n:"Peri-operative stroke", p:.28}, csf:{n:"Cerebrospinal fluid leak", p:.5}, meningitis:{n:"Meningitis", p:.25}, personality:{n:"Personality change", p:.35},
+  arrhythmia:{n:"Post-operative arrhythmia", p:.6}, pneumothorax:{n:"Pneumothorax", p:.4}, phantom:{n:"Phantom limb pain", p:.8}, socket:{n:"Osseointegration socket infection", p:.5}
+};
+// Malfunctions: what a failing implant does to the body.
+const FAULTS = {
+  glitch:{n:"Telemetry glitch", fx:{}, d:"Intermittent signal dropouts. Harmless, but logged."},
+  seizure:{n:"Neural discharge", fx:{cog:-.1}, incap:12, d:"Uncontrolled firing through the implant; generalised seizures."},
+  arrhythmia:{n:"Cardiac interference", fx:{vf:.004, hr:15}, d:"Electrical noise disturbs the heart's rhythm."},
+  shock:{n:"Inappropriate discharges", fx:{fear:-.2}, d:"The device fires without cause. Each shock is like a kick in the chest."},
+  drift:{n:"Sensor drift", fx:{acc:-.15, per:-.1}, d:"Calibration has wandered; targets and readings are wrong."},
+  lockup:{n:"Servo lockup", fx:{force:-.2, spd:-.2}, incap:6, d:"Actuators seize mid-movement. Falls and dropped weapons."},
+  overheat:{n:"Thermal runaway", fx:{pyro:1.1}, d:"The implant overheats and cooks the tissue around it."},
+  leak:{n:"Reservoir leak", fx:{}, org:{liver:-1.2, kidneys:-1}, d:"Synthetic fluids seep into the tissues; liver and kidneys take the load."},
+  portinf:{n:"Port infection", fx:{pyro:.6}, d:"Bacteria colonise the skin port and track inward."},
+  flare:{n:"Rejection flare", fx:{pyro:.8, force:-.05}, d:"The immune system attacks the implant. Fever, swelling, pain."},
+  bleed:{n:"Data bleed", fx:{psy:.04, cog:-.08}, d:"Overwatch traffic leaks into perception: voices, shapes, orders no one gave."},
+  runaway:{n:"Aggression runaway", fx:{agg:.6, fear:.2}, d:"The modulator locks open. Rage at the smallest provocation."},
+  crash:{n:"Regulator crash", fx:{sleep:3, force:-.25}, incap:10, d:"The regulator fails and the debt comes due all at once."},
+  painstorm:{n:"Pain storm", fx:{pain:-1}, d:"The gate fails open; every nerve reports at once."},
+  pumpfail:{n:"Pump failure", fx:{o2:-.3, hr:25}, incap:24, d:"The assist pump stalls. Cardiac output collapses."},
+  thrombus:{n:"Thrombus on the device", fx:{stroke:.006}, d:"Clot forms on the implant surface and can break loose to the brain."},
+  spasm:{n:"Actuator spasm", fx:{acc:-.2}, d:"The limb jerks unbidden. Units nearby have been struck."},
+  catatonia:{n:"Conditioning loop", fx:{force:-.6}, incap:24, d:"The lattice traps the mind in a compliance loop; the unit stands motionless."}
+};
+const AUG_CAT = {interface:"Interface and telemetry", neural:"Neural enhancement", psych:"Compliance and affect", sensory:"Sensory", cardio:"Cardiovascular", blood:"Blood and haemostasis", resp:"Respiratory",
+  skeletal:"Skeletal", muscle:"Muscular", dermal:"Dermal armour", limb:"Mechanical limbs", metabolic:"Metabolic", endocrine:"Endocrine", immune:"Immune", tactical:"Tactical integration", transhuman:"Transhuman"};
+const AUGS = {
+  // interface and telemetry
+  biosignal:{n:"Biosignal implant", cat:"interface", proc:"injection", min:"RCT", cost:0, maint:0, decay:0, imm:.02, nl:0, fp:.0006, fail:["glitch"], fx:{}, d:"Subdermal telemetry. Overwatch sees vitals and position at all times; death raises an alarm.", se:"None noticed."},
+  overwatch_link:{n:"Overwatch tactical uplink", cat:"interface", proc:"neuro", min:"OfC", cost:650, maint:1, decay:.6, imm:.15, nl:1.2, fp:.004, fail:["bleed","seizure","drift"], fx:{per:.12, force:.05, sleep:-.4}, org:{brain:-.01}, d:"Cortical interface carrying Overwatch voice and sector data directly into the auditory cortex.", se:"Intrusive chatter at night; insomnia; data bleed when failing."},
+  cortical_recorder:{n:"Cortical event recorder", cat:"interface", proc:"neuro", min:"i2", cost:420, maint:.5, decay:.4, imm:.1, nl:.6, fp:.002, fail:["glitch","seizure"], fx:{loyal:20, cond:20}, d:"Records everything the unit sees and hears for Overwatch review. Knowing they are watched, units stay in line.", se:"Paranoia; units stop talking to each other."},
+  scanner_relay:{n:"City scanner relay", cat:"interface", proc:"minor", min:"i3", cost:240, maint:.5, decay:.5, imm:.1, nl:.4, fp:.003, fail:["drift","glitch"], fx:{per:.15, sleep:-.3}, d:"Receives the city scanner feed through a skull-mounted receiver.", se:"Constant feed fragments sleep."},
+  vocoder:{n:"Laryngeal vocoder", cat:"interface", proc:"endo", min:"i4", cost:180, maint:.3, decay:.3, imm:.12, nl:0, fp:.002, fail:["glitch"], fx:{interro:.06, fear:.05}, rev:true, d:"Replaces the larynx's output with the Civil Protection radio voice. Citizens fear the sound.", se:"The unit cannot speak in a human voice to family."},
+  // neural enhancement
+  reflex:{n:"Neural reflex accelerator", cat:"neural", proc:"neuro", min:"i1", cost:600, maint:2, decay:1, imm:.2, nl:1.5, fp:.004, fail:["seizure","drift"], fx:{force:.15, sleep:-.8, hr:6}, org:{heart:-.08}, d:"Myelin sheath lattice on the motor tracts. Reactions under 90 milliseconds.", se:"An hour less sleep a night; slowly strains the heart; seizures when failing."},
+  dampener:{n:"Pain dampener", cat:"neural", proc:"neuro", min:"i3", cost:300, maint:1, decay:.8, imm:.15, nl:.8, fp:.003, fail:["painstorm","glitch"], fx:{pain:.5, regen:-.2}, rev:true, d:"Spinal implant that halves felt pain.", se:"Injuries go unnoticed and heal more slowly; fails as a pain storm."},
+  pain_gate:{n:"Nociceptive gate", cat:"neural", proc:"neuro", min:"i1", cost:520, maint:1.2, decay:.9, imm:.15, nl:.8, fp:.004, fail:["painstorm","seizure"], req:["dampener"], fx:{pain:.35, fear:.1, regen:-.15}, d:"Second-stage gate on the dorsal horn. Combined with the dampener, felt pain falls to a sixth.", se:"Burns and fractures go unreported until infected; gangrene risk."},
+  neural_coprocessor:{n:"Cognitive co-processor", cat:"neural", proc:"neuro", min:"OfC", cost:900, maint:2, decay:1, imm:.2, nl:1.8, fp:.005, fail:["seizure","overheat","bleed"], fx:{cog:.15, interro:.1, per:.1, force:.04, kcal:.04}, org:{brain:-.015}, d:"Silicon lattice in the prefrontal cortex: faster judgement, perfect recall of the Civil Code.", se:"Migraines, heat behind the eyes, cascading crashes."},
+  vagal_governor:{n:"Vagal nerve governor", cat:"neural", proc:"minor", min:"i2", cost:260, maint:.5, decay:.5, imm:.1, nl:.3, fp:.003, fail:["arrhythmia"], fx:{fear:.2, hr:-10}, d:"Stimulates the vagus nerve to hold the heart steady under fire.", se:"Dangerous slowing of the heart with sedatives or opioids."},
+  sleep_regulator:{n:"Thalamic sleep regulator", cat:"neural", proc:"neuro", min:"OfC", cost:700, maint:1.5, decay:1, imm:.18, nl:1, fp:.006, fail:["crash","bleed"], fx:{sleep:-2, fatigue:.25}, org:{brain:-.02}, d:"Forces efficient deep sleep: four hours do the work of six.", se:"Long-term memory loss; psychosis when combined with stimulants; collapses into narcoleptic crashes."},
+  memory_dampener:{n:"Hippocampal memory dampener", cat:"neural", proc:"neuro", min:"OfC", cost:620, maint:1, decay:.7, imm:.15, nl:.9, fp:.003, fail:["bleed","seizure"], fx:{guilt:.5, emo:.15, cog:-.06}, rev:true, d:"Blunts the consolidation of traumatic memory. Atrocity fades by morning.", se:"Forgets faces, including family; flashbacks if removed."},
+  // compliance and affect
+  suppressor:{n:"Emotional suppression implant", cat:"psych", proc:"neuro", min:"OfC", cost:700, maint:1, decay:.9, imm:.15, nl:.8, fp:.003, fail:["catatonia","runaway"], fx:{fear:.5, emo:.45, guilt:.5}, rev:true, d:"Damps the limbic system: fear, grief, despair and guilt flatten.", se:"Hope and warmth flatten too; emotional flood if removed."},
+  compliance_chip:{n:"Compliance conditioning lattice", cat:"psych", proc:"neuro", min:"i2", cost:480, maint:1, decay:.8, imm:.15, nl:.7, fp:.004, fail:["catatonia","bleed"], fx:{cond:60, loyal:40, emo:.1}, d:"Reinforces conditioning with micro-stimulation whenever an order is obeyed.", se:"Anhedonia and depression; can trap the mind in a compliance loop."},
+  aggression_mod:{n:"Amygdala modulation stent", cat:"psych", proc:"neuro", min:"i3", cost:380, maint:.8, decay:.7, imm:.15, nl:.6, fp:.005, fail:["runaway"], fx:{fear:.35, agg:.35, force:.06}, rev:true, d:"Shifts threat processing from fear to attack.", se:"Excessive force and violence; rage episodes with stimulants."},
+  empathy_block:{n:"Mirror-neuron inhibitor", cat:"psych", proc:"neuro", min:"OfC", cost:540, maint:.8, decay:.6, imm:.12, nl:.6, fp:.002, fail:["bleed"], fx:{guilt:.4, agg:.15, interro:.08}, d:"Silences the circuitry that feels another's pain.", se:"Cruelty without remorse; relationships wither."},
+  // sensory
+  ocular_lens:{n:"Optical enhancement lenses", cat:"sensory", proc:"ocular", min:"i5", cost:140, maint:.3, decay:.4, imm:.05, nl:.2, fp:.002, fail:["drift"], fx:{acc:.08, per:.04}, rev:true, d:"Intraocular lenses with variable focus and glare filtering.", se:"Dry eyes, headaches."},
+  retinal_hud:{n:"Retinal targeting overlay", cat:"sensory", proc:"ocular", min:"i2", cost:420, maint:.8, decay:.7, imm:.08, nl:.5, fp:.004, fail:["drift","glitch"], fx:{acc:.15, per:.05}, d:"Projects target markers onto the retina.", se:"Photophobia, eye strain; ghost images when it drifts."},
+  nightvision:{n:"Low-light retinal graft", cat:"sensory", proc:"ocular", min:"i3", cost:300, maint:.4, decay:.3, imm:.1, nl:.3, fp:.002, fail:["drift"], fx:{night:.2, acc:-.02}, d:"Grafted photoreceptors amplify starlight.", se:"Daylight glare; permanent."},
+  thermal_eye:{n:"Thermal ocular replacement", cat:"sensory", proc:"ocular", min:"OfC", cost:560, maint:1, decay:.8, imm:.12, nl:.6, fp:.004, fail:["drift","overheat"], fx:{night:.25, per:.18}, d:"The natural eye is removed and replaced with a thermal sensor. Heat shows through walls and crowds.", se:"The eye is gone for good; socket pain; headaches."},
+  cochlear:{n:"Cochlear amplifier", cat:"sensory", proc:"minor", min:"i4", cost:160, maint:.3, decay:.4, imm:.06, nl:.2, fp:.003, fail:["drift","glitch"], fx:{per:.1}, rev:true, d:"Amplifies and filters sound; whispers carry across a courtyard.", se:"Tinnitus; crowds and riots become painful."},
+  olfactory:{n:"Chemoreceptive nasal array", cat:"sensory", proc:"endo", min:"i3", cost:220, maint:.4, decay:.5, imm:.08, nl:.2, fp:.003, fail:["drift"], fx:{per:.1, hunger:.1}, rev:true, d:"Detects explosives, contraband and fear sweat.", se:"Everything smells; constant nausea."},
+  vestibular:{n:"Vestibular stabiliser", cat:"sensory", proc:"neuro", min:"i2", cost:280, maint:.5, decay:.5, imm:.1, nl:.3, fp:.003, fail:["drift"], fx:{acc:.05, fall:.5}, d:"Gyroscopic implant in the inner ear.", se:"Vertigo when failing."},
+  // cardiovascular
+  cardiac_regulator:{n:"Cardiac rhythm regulator", cat:"cardio", proc:"thoracic", min:"i1", cost:520, maint:1, decay:.5, imm:.1, nl:0, fp:.003, fail:["shock","arrhythmia"], fx:{icd:1, vf:-.002}, d:"Pacemaker and internal defibrillator. Fires to restart a fibrillating heart.", se:"Inappropriate shocks when failing."},
+  aux_heart:{n:"Ventricular assist pump", cat:"cardio", proc:"thoracic", min:"OfC", cost:1100, maint:2.5, decay:1.1, imm:.25, nl:0, fp:.006, fail:["pumpfail","thrombus","portinf"], fx:{o2:.2, force:.08, coagNeed:1}, org:{kidneys:-.03}, d:"Mechanical pump in parallel with the left ventricle; endurance without limit.", se:"Clots form on the pump unless the blood is thinned; driveline infections."},
+  adrenal_pump:{n:"Adrenal reservoir pump", cat:"cardio", proc:"endo", min:"OfC", cost:480, maint:1, decay:.8, imm:.15, nl:0, fp:.005, fail:["arrhythmia","crash"], fx:{force:.1, fear:.15, hr:10, vf:.0008}, org:{heart:-.05}, d:"Stores synthetic adrenaline and releases it in combat.", se:"Hypertension, arrhythmias, crashes after release."},
+  vasoconstrictor:{n:"Peripheral vasoconstrictor valves", cat:"cardio", proc:"major", min:"i2", cost:340, maint:.6, decay:.6, imm:.12, nl:0, fp:.003, fail:["lockup","thrombus"], fx:{coag:.15, cold:-.2}, d:"Valves in the limb arteries close when a limb is wounded.", se:"Cold, numb limbs; frostbite; dangerous clots."},
+  // blood and haemostasis
+  blood_synth:{n:"Synthetic haemoglobin infusion", cat:"blood", proc:"series", min:"i3", cost:300, maint:1.2, decay:1.4, imm:.12, nl:0, fp:.002, fail:["leak"], fx:{hb:.2, o2:.08}, org:{kidneys:-.04}, rev:true, d:"Combine oxygen carriers in the plasma. Must be topped up.", se:"Raises blood pressure; strains the kidneys."},
+  coag_reservoir:{n:"Coagulation agent reservoir", cat:"blood", proc:"minor", min:"i2", cost:260, maint:.6, decay:.7, imm:.1, nl:0, fp:.003, fail:["thrombus","leak"], fx:{coag:.45, stroke:.0004}, rev:true, d:"Releases clotting factors into a wound within seconds.", se:"Clots can form where there is no wound: legs, lungs, brain."},
+  marrow_stim:{n:"Marrow stimulator", cat:"blood", proc:"injection", min:"i4", cost:150, maint:.4, decay:1, imm:.05, nl:0, fp:.002, fail:["leak"], fx:{hb:.1, regen:.05}, org:{bones:-.02}, rev:true, d:"Erythropoietin depot; red cells regrow fast after blood loss.", se:"Thick blood; bone pain."},
+  // respiratory
+  mask:{n:"Sealed respirator mask", cat:"resp", proc:"none", min:"RCT", cost:0, maint:0, decay:0, imm:0, nl:0, fp:0, fail:[], fx:{tox:.75}, d:"Filtered air and HUD. Blocks most airborne infection.", se:"Chafing; the face is never seen."},
+  trachea_filter:{n:"Tracheal filter stent", cat:"resp", proc:"endo", min:"i4", cost:200, maint:.4, decay:.6, imm:.1, nl:0, fp:.004, fail:["portinf","leak"], fx:{tox:.4}, rev:true, d:"Mesh filter in the trachea traps toxins and spores.", se:"Chronic cough; stent infections."},
+  o2_reserve:{n:"Oxygen reserve bladder", cat:"resp", proc:"thoracic", min:"OfC", cost:600, maint:.8, decay:.6, imm:.12, nl:0, fp:.003, fail:["leak"], fx:{spo2F:90, tox:.2}, d:"Pressurised oxygen reservoir beside the lung.", se:"Collapsed lung after blunt trauma."},
+  resp_pacer:{n:"Diaphragmatic pacer", cat:"resp", proc:"endo", min:"i2", cost:320, maint:.6, decay:.5, imm:.1, nl:.2, fp:.003, fail:["glitch","overheat"], fx:{rrF:10}, d:"Paces the diaphragm. Breathing cannot stop, not even under opioids.", se:"Hiccups; runaway breathing when failing."},
+  lungs:{n:"Filtration organ", cat:"resp", proc:"thoracic", min:"OTA", cost:0, maint:1, decay:.3, imm:.3, nl:0, fp:.002, fail:["leak"], fx:{tox:1, lungF:90}, d:"Transhuman organ lining the lungs. Immune to airborne disease and toxins.", se:"None the soldier can still feel."},
+  // skeletal
+  bone_lattice:{n:"Osseous reinforcement lattice", cat:"skeletal", proc:"ortho", min:"i1", cost:800, maint:1, decay:.4, imm:.15, nl:0, fp:.002, fail:["flare"], fx:{arm:.1, frac:.6, spd:-.03}, org:{bones:.05}, d:"Titanium-ceramic lattice threaded through the long bones.", se:"Heavier body, joint pain, slower."},
+  spinal_brace:{n:"Spinal load brace", cat:"skeletal", proc:"ortho", min:"i3", cost:420, maint:.5, decay:.4, imm:.12, nl:.1, fp:.002, fail:["painstorm"], fx:{arm:.04, force:.04}, d:"Rods along the vertebrae for armour loads.", se:"Chronic back pain, rigidity."},
+  joint_servos:{n:"Servo-assisted joints", cat:"skeletal", proc:"ortho", min:"OfC", cost:950, maint:1.5, decay:1, imm:.15, nl:.3, fp:.006, fail:["lockup","overheat"], fx:{spd:.12, force:.06, kcal:.05}, d:"Actuators in knees and hips.", se:"Power drain; lockups mid-stride."},
+  // muscular
+  grafts:{n:"Synthetic muscle grafts", cat:"muscle", proc:"major", min:"OfC", cost:900, maint:2, decay:1.2, imm:.25, nl:0, fp:.004, fail:["flare","leak"], fx:{force:.25, kcal:.12, musF:85, gonad:.6, andro:.6}, org:{kidneys:-.05}, d:"Synthetic fibres grafted onto the major muscles; they cannot waste.", se:"Energy needs +12%; kidney strain; testosterone shut down."},
+  tendon_cables:{n:"Tendon reinforcement cables", cat:"muscle", proc:"major", min:"i2", cost:420, maint:.6, decay:.6, imm:.12, nl:0, fp:.003, fail:["lockup"], fx:{force:.07, fall:.2}, d:"Braided cables alongside the tendons.", se:"Stiffness; tendon tears at the anchors."},
+  myostatin:{n:"Myostatin inhibitor depot", cat:"muscle", proc:"injection", min:"i3", cost:240, maint:.8, decay:1.2, imm:.05, nl:0, fp:.002, fail:["flare"], fx:{force:.06, kcal:.06, musF:75}, org:{heart:-.04}, rev:true, d:"Unlocks muscle growth.", se:"Thickened heart muscle; tendon ruptures."},
+  // dermal
+  dermal_plating:{n:"Subdermal ballistic plating", cat:"dermal", proc:"major", min:"EpU", cost:1000, maint:1.5, decay:.6, imm:.22, nl:0, fp:.004, fail:["flare","portinf","overheat"], fx:{arm:.25, kcal:.04, heatTrap:1}, d:"Overlapping plates under the skin of the chest and back.", se:"Traps heat: dangerous fevers in summer or illness; skin infections."},
+  dermal_weave:{n:"Kevlar-analogue dermal weave", cat:"dermal", proc:"minor", min:"i3", cost:380, maint:.5, decay:.5, imm:.15, nl:0, fp:.003, fail:["flare"], fx:{arm:.1}, d:"Fibres injected into the dermis of the forearms and neck.", se:"Itching; stiff skin."},
+  // mechanical limbs
+  cyber_arm:{n:"Combine mechanical arm", cat:"limb", proc:"limb", min:"i1", cost:1200, maint:2, decay:.8, imm:.2, nl:.6, fp:.006, fail:["lockup","spasm","portinf"], limb:"arm", fx:{force:.15, kcal:.03}, d:"Osseointegrated arm. Fitted where an arm was lost; on order, a healthy arm is amputated to make room.", se:"Phantom pain, socket infections, spasms that strike bystanders."},
+  cyber_leg:{n:"Combine mechanical leg", cat:"limb", proc:"limb", min:"i1", cost:1100, maint:1.8, decay:.8, imm:.2, nl:.5, fp:.006, fail:["lockup","portinf"], limb:"leg", fx:{spd:.1, force:.05, kcal:.03}, d:"Hydraulic leg on an osseointegrated socket. Restores an amputee; replaces a healthy leg on order.", se:"Buckling, socket infections."},
+  baton_hand:{n:"Integrated stun gauntlet", cat:"limb", proc:"limb", min:"i3", cost:700, maint:1, decay:.7, imm:.15, nl:.3, fp:.005, fail:["spasm","overheat"], limb:"hand", fx:{force:.1, agg:.1}, d:"The hand is replaced by a galvanic striking gauntlet.", se:"Cannot hold a child's hand again."},
+  // metabolic
+  metabolic_regulator:{n:"Metabolic regulator", cat:"metabolic", proc:"endo", min:"i2", cost:360, maint:.7, decay:.7, imm:.12, nl:0, fp:.004, fail:["crash","leak"], fx:{kcal:-.15, hunger:.3, cold:-.1}, d:"Throttles thermogenesis and appetite.", se:"Cold intolerance; hypoglycaemia under stimulants."},
+  nutrient_port:{n:"Gastric nutrient port", cat:"metabolic", proc:"endo", min:"i3", cost:240, maint:.5, decay:.6, imm:.1, nl:0, fp:.005, fail:["portinf"], fx:{hunger:.5, emo:-.05}, rev:true, d:"Direct gastric feeding with Combine paste.", se:"No pleasure in food; port infections."},
+  stim_pump:{n:"Wakefulness stimulant pump", cat:"metabolic", proc:"endo", min:"i1", cost:420, maint:1.2, decay:1, imm:.12, nl:.2, fp:.006, fail:["crash","arrhythmia"], fx:{sleep:-1.8, fatigue:.3, hr:12, vf:.001, psy:.004}, org:{heart:-.05}, rev:true, d:"Releases modafinil-analogue stimulants on a schedule.", se:"Hypertension, psychosis, dependence; violent crash when it fails."},
+  thermo_reg:{n:"Thermoregulatory implant", cat:"metabolic", proc:"endo", min:"i2", cost:330, maint:.6, decay:.6, imm:.1, nl:.1, fp:.003, fail:["overheat"], fx:{thermo:.6, cold:.3}, d:"Heat exchanger in the abdominal aorta holds core temperature.", se:"Masks fevers: infections go unnoticed."},
+  renal_cartridge:{n:"Renal filtration cartridge", cat:"metabolic", proc:"major", min:"OfC", cost:600, maint:2, decay:1.3, imm:.2, nl:0, fp:.004, fail:["leak","portinf"], fx:{tox:.2}, org:{kidneys:.12}, d:"Filters the blood alongside the kidneys.", se:"Needs cartridge exchanges; port infections."},
+  hepatic_filter:{n:"Hepatic detoxification implant", cat:"metabolic", proc:"major", min:"i1", cost:520, maint:1, decay:.8, imm:.15, nl:0, fp:.003, fail:["leak"], fx:{tox:.25, sedres:.5}, org:{liver:.08}, d:"Synthetic hepatocyte bed; clears drugs and poisons.", se:"Sedatives and painkillers barely work."},
+  // endocrine
+  gonadal:{n:"Gonadal suppression implant", cat:"endocrine", proc:"minor", min:"i4", cost:90, maint:.2, decay:.3, imm:.05, nl:0, fp:.001, fail:["glitch"], fx:{gonad:.97, emo:.05, agg:-.05}, org:{bones:-.02}, d:"Standard for Overwatch: reproduction is not a soldier's concern.", se:"No libido; bone thinning; mood flattens."},
+  androgen:{n:"Synthetic androgen depot", cat:"endocrine", proc:"injection", min:"i3", cost:160, maint:.4, decay:1.2, imm:.05, nl:0, fp:.002, fail:["leak"], fx:{force:.08, musF:70, agg:.15, gonad:.85, andro:1}, org:{liver:-.05, heart:-.03}, rev:true, d:"Long-acting synthetic androgens.", se:"Aggression, liver strain, infertility, heart thickening."},
+  cortisol_block:{n:"Cortisol blocker", cat:"endocrine", proc:"injection", min:"i2", cost:180, maint:.4, decay:1, imm:.05, nl:0, fp:.002, fail:["crash"], fx:{fear:.1, regen:.05, imm:-.5}, rev:true, d:"Blunts the stress response.", se:"Weakened immunity; collapse under severe illness."},
+  // immune
+  immunosuppressor:{n:"Immunomodulation implant", cat:"immune", proc:"minor", min:"i1", cost:420, maint:1, decay:.7, imm:0, nl:0, fp:.002, fail:["leak"], fx:{rejsup:.65, imm:-1.5}, rev:true, d:"Tunes the immune system to ignore Combine materials.", se:"Infections spread, wounds fester, sepsis comes faster."},
+  leukocyte:{n:"Engineered leukocyte reservoir", cat:"immune", proc:"minor", min:"i2", cost:380, maint:.8, decay:.8, imm:.1, nl:0, fp:.003, fail:["flare"], fx:{imm:2, rejup:.5}, rev:true, d:"Releases engineered white cells against infection.", se:"Attacks other implants: rejection storms."},
+  regen_gel:{n:"Biogel regenerative reservoir", cat:"immune", proc:"major", min:"OfC", cost:780, maint:1.5, decay:1, imm:.15, nl:0, fp:.003, fail:["leak","flare"], fx:{regen:.5}, d:"Releases biogel into fresh wounds.", se:"Overgrowth: keloids, and in time tumours."},
+  // tactical integration
+  targeting_link:{n:"Weapon-sync neural link", cat:"tactical", proc:"neuro", min:"OfC", cost:640, maint:1.2, decay:.9, imm:.15, nl:1, fp:.005, fail:["drift","spasm","seizure"], req:["overwatch_link"], fx:{acc:.18, force:.04}, d:"Links the pulse rifle's targeting to the motor cortex.", se:"Twitching; trigger spasms."},
+  manhack_iface:{n:"Manhack control interface", cat:"tactical", proc:"minor", min:"i2", cost:360, maint:.8, decay:.8, imm:.08, nl:.5, fp:.004, fail:["drift","bleed"], fx:{force:.08, per:.05}, d:"Pilots up to three manhacks by thought.", se:"Headaches; sees through their eyes in dreams."},
+  squad_mesh:{n:"Squad telemetry mesh", cat:"tactical", proc:"minor", min:"i4", cost:200, maint:.4, decay:.5, imm:.06, nl:.3, fp:.003, fail:["glitch","drift"], fx:{per:.05, force:.03}, d:"Shares squadmates' positions and vitals.", se:"Feels the death of a squadmate as a signal going dark."},
+  // transhuman
+  memory:{n:"Memory replacement", cat:"transhuman", proc:"neuro", min:"OTA", cost:0, maint:0, decay:0, imm:0, nl:1, fp:.001, fail:["bleed"], fx:{mem:1, guilt:1, emo:.8, cond:100, loyal:100}, d:"Prior identity erased. No family, no past, no guilt. Loyalty is absolute.", se:"The person is gone."},
+  stalker_spine:{n:"Spinal compliance column", cat:"transhuman", proc:"neuro", min:"OTA", cost:0, maint:1, decay:.4, imm:.2, nl:1, fp:.002, fail:["seizure"], fx:{cond:100, pain:.7, fear:.7}, d:"Brainstem-to-sacrum interface for Overwatch control.", se:"Nothing that remains can complain."}
+};
+// Combinations the Combine HELIX manual warns against.
+const AUG_COMBOS = [
+  {k:["stim_pump","adrenal_pump","reflex"], n:"Sympathetic storm", fx:{vf:.006, hr:20}, d:"Three sympathetic stimulants together: runaway heart rate and ventricular fibrillation."},
+  {k:["stim_pump","adrenal_pump"], n:"Catecholamine surge", fx:{vf:.0015, hr:8}, d:"Stimulant and adrenaline reservoirs reinforce each other."},
+  {k:["coag_reservoir","aux_heart"], n:"Pump thrombosis", fx:{stroke:.004}, d:"Clotting agents on a mechanical pump: clots form on the impeller and travel to the brain."},
+  {k:["leukocyte","immunosuppressor"], n:"Immune conflict", fx:{imm:-1, rejup:.4}, d:"One implant drives immunity up, the other down; the result is chaos."},
+  {k:["suppressor","compliance_chip","memory_dampener"], n:"Depersonalisation", fx:{psy:.006, cat:.004}, d:"With emotion, will and memory all damped, the self begins to dissolve."},
+  {k:["aggression_mod","stim_pump"], n:"Rage episodes", fx:{agg:.4}, d:"A disinhibited amygdala on stimulants."},
+  {k:["aggression_mod","androgen"], n:"Androgenic rage", fx:{agg:.25}, d:"Aggression modulation compounded by androgens."},
+  {k:["sleep_regulator","stim_pump"], n:"Total sleep deprivation", fx:{psy:.01, cog:-.15}, d:"The regulator compresses sleep and the pump prevents it."},
+  {k:["vagal_governor","pain_gate"], n:"Bradycardic collapse risk", fx:{hr:-10, brady:1}, d:"Vagal stimulation with deep analgesia slows the heart dangerously."},
+  {k:["dermal_plating","joint_servos"], n:"Heat trap", fx:{pyro:.4}, d:"Servo heat cannot escape through the plating."},
+  {k:["grafts","myostatin","androgen"], n:"Cardiac hypertrophy", fx:{}, org:{heart:-.15}, d:"Every growth signal at once: the heart muscle thickens and stiffens."},
+  {k:["metabolic_regulator","stim_pump"], n:"Hypoglycaemic crashes", fx:{hypo:1}, d:"Throttled metabolism burning stimulants."},
+  {k:["thermo_reg","dermal_plating"], n:"Thermal balance", fx:{pyro:-.4}, good:true, d:"The regulator carries the plating's trapped heat away."},
+  {k:["cardiac_regulator","adrenal_pump"], n:"Protected surges", fx:{vf:-.0006}, good:true, d:"The defibrillator catches the arrhythmias the reservoir provokes."},
+  {k:["immunosuppressor","grafts"], n:"Tolerated grafts", fx:{}, good:true, d:"Suppression lets the graft tissue integrate."},
+  {k:["overwatch_link","squad_mesh","targeting_link"], n:"Full tactical integration", fx:{force:.06, per:.05}, good:true, d:"Uplink, mesh and weapon-sync working together."}
+];
+const PROC_W = {none:.5, injection:.3, minor:.5, series:.4, endo:.8, ocular:.8, major:1.5, ortho:1.5, neuro:1.6, thoracic:2, limb:2.2};
+const helixOn = () => G.units.some(x => x.alive && x.div === "HELIX" && x.rank !== "OTA");
+function augState(a){ if(a.rej === undefined){ a.rej = 0; a.cal = 100; a.fault = null; } return a; }
+function augWorking(a){ return a && a.integ > 30 && !a.dead; }
+function augOn(u){ return Object.entries(u.aug || {}).filter(([k,a]) => AUGS[k] && augWorking(augState(a))); }
+function activeCombos(u){ return AUG_COMBOS.filter(C => C.k.every(k => u.aug && u.aug[k] && augWorking(u.aug[k]))); }
+function neuralCap(u, p){ return (u.rank === "OTA" ? 7 : 3) + (p ? p.org.brain/40 : 2); }
+function neuralLoad(u){ return augOn(u).reduce((s,[k]) => s + (AUGS[k].nl || 0), 0); }
+function augFx(u){
+  const f = {};
+  const add = (fx, w) => { for(const [k,v] of Object.entries(fx || {})){ if(["cond","loyal","musF","lungF","spo2F","rrF"].includes(k)) f[k] = Math.max(f[k] || 0, v*(w > .5 ? 1 : w*2)); else f[k] = (f[k] || 0) + v*w; } };
+  for(const [k,a] of Object.entries(u.aug || {})){
+    const A = AUGS[k]; if(!A) continue; augState(a);
+    if(augWorking(a)) add(A.fx, (.5 + .5*a.integ/100)*(.6 + .4*a.cal/100));
+    if(a.fault) add(FAULTS[a.fault.k].fx, a.fault.sev);
+  }
+  for(const C of activeCombos(u)) add(C.fx, 1);
+  return f;
+}
+function augLevel(u){
+  const s = Object.entries(u.aug || {}).reduce((t,[k,a]) => t + (AUGS[k] ? (k === "memory" ? 3 : PROC_W[AUGS[k].proc] || 1) : 1), 0);
+  return s >= 14 ? ["Transhuman", s] : s >= 8 ? ["Heavily augmented", s] : s >= 4 ? ["Augmented", s] : s >= 1.5 ? ["Conditioned human", s] : ["Unaugmented", s];
+}
+function procRisk(u, k, remove){
+  const A = AUGS[k], PT = PROCT[A.proc], p = person(u); if(!p) return PT.base;
+  let r = PT.base*(remove ? .6 : 1);
+  r *= 1 + Math.max(0, p.age - 40)*.025;
+  if(p.health < 60) r *= 1.6; if(bmi(p) < 17.5) r *= 1.4; if(p.org.immune < 50) r *= 1.3;
+  if(PT.anest) r *= 1 + Math.max(0, 70 - p.org.heart)/40*PT.anest + Math.max(0, 70 - p.org.lungs)/60*PT.anest;
+  if(p.dx && (p.dx.sepsis || p.dx.pneumonia)) r *= 2;
+  if(!helixOn()) r *= 1.8;
+  if(PT.cx.includes("infection") && augOn(u).some(([x]) => x === "immunosuppressor")) r *= 1.3;
+  return clamp(r, 0, .9);
+}
+function augCheck(u, k){
+  const A = AUGS[k], p = person(u);
+  if(!A || A.proc === "none") return "Issued equipment.";
+  if(u.aug[k]) return "Already installed.";
+  if(rankIx(u.rank) < rankIx(A.min) || (A.min === "OTA" && u.rank !== "OTA")) return `Requires ${RANK_N[A.min] || A.min}.`;
+  for(const r of A.req || []) if(!u.aug[r] || !augWorking(u.aug[r])) return `Requires a working ${AUGS[r].n.toLowerCase()}.`;
+  if(A.limb === "arm" && u.aug.baton_hand) return "Arm already fitted with a stun gauntlet.";
+  if(A.limb === "hand" && u.aug.cyber_arm) return "The mechanical arm already replaces the hand.";
+  if(A.cat === "sensory" && A.proc === "ocular" && ["ocular_lens","retinal_hud","nightvision","thermal_eye"].filter(x => u.aug[x]).length >= 2) return "Both eyes already modified.";
+  if(p && (p.injury > 50 || p.dx && p.dx.sepsis)) return "Unfit for surgery: active injury or sepsis.";
+  return null;
+}
+function installAug(u, k){
+  const A = AUGS[k], PT = PROCT[A.proc], why = augCheck(u, k);
+  if(why){ toast(why, true); return; }
+  if(!available(u)){ toast(`${u.des} must be free to undergo surgery.`, true); return; }
+  if(G.credits < A.cost){ toast("Not enough credits.", true); return; }
+  if(G.med < PT.med){ toast(`Not enough medical supplies (${PT.med} needed).`, true); return; }
+  G.credits -= A.cost; G.med -= PT.med; u.task = null;
+  moveUnit(u, "S1", {then:{k:"surgery", aug:k, dur:Math.max(1, PT.h*(helixOn() ? 1 : 1.5))*60}});
+  unitRec(u, `Scheduled for ${PT.n.toLowerCase()}: ${A.n}.`); logLine("NEXUS", `${u.des} scheduled for augmentation: ${A.n} (${PT.n.toLowerCase()}).`, "u"); dirty = true;
+}
+function explantAug(u, k){
+  const A = AUGS[k], PT = PROCT[A.proc];
+  if(!u.aug[k] || !(A.rev || u.aug[k].dead)){ toast("This implant cannot be removed.", true); return; }
+  if(!available(u)){ toast(`${u.des} must be free.`, true); return; }
+  if(G.med < PT.med*.6){ toast("Not enough medical supplies.", true); return; }
+  G.med -= PT.med*.6; u.task = null;
+  moveUnit(u, "S1", {then:{k:"surgery", aug:k, remove:true, dur:Math.max(1, PT.h*.6)*60}});
+  unitRec(u, `Scheduled for removal of ${A.n.toLowerCase()}.`); dirty = true;
+}
+function recalAug(u, k){
+  const A = AUGS[k], a = u.aug[k]; if(!a) return;
+  if(!helixOn()){ toast("No HELIX unit to perform the calibration.", true); return; }
+  const m = Math.max(.5, (A.maint || .5)*(a.fault ? 2 : 1)); if(G.med < m){ toast("Not enough medical supplies.", true); return; }
+  if(a.fault && a.fault.sev > .7){ toast("Fault too severe for calibration: revision surgery needed (remove and reinstall).", true); return; }
+  G.med -= m; a.cal = 100; a.integ = clamp(a.integ + 20, 0, 100); if(a.fault){ unitRec(u, `${A.n}: ${FAULTS[a.fault.k].n.toLowerCase()} repaired by HELIX.`); a.fault = null; } u.augDown = 0; dirty = true;
+}
+function applyCx(u, p, cx, A){
+  const C = CX[cx], PT = PROCT[A.proc];
+  const site = A.proc === "neuro" ? "scalp" : A.proc === "thoracic" ? "chest" : A.proc === "ocular" ? "left eye" : "abdomen";
+  if(cx === "infection" || cx === "socket"){ const w = activeInj(p).find(i => i.cause.startsWith("Surgical")); if(w) w.inf = .2; else { const i = addInjury(p, "laceration", "torso", .3, "Surgical incision", "cp", site); i.inf = .2; } }
+  else if(cx === "haematoma") p.emo.pain = clamp(p.emo.pain + 20, 0, 100);
+  else if(cx === "nerve") addDisab(p, "nerve", "torso", `nerve damage during ${A.n.toLowerCase()}`);
+  else if(cx === "haemorrhage"){ const i = addInjury(p, "internal", "torso", .55 + Math.random()*.3, `Bleeding after ${A.n.toLowerCase()}`, "cp", "operative site"); i.bleed *= .6; }
+  else if(cx === "perforation"){ const i = addInjury(p, "puncture", "torso", .6, "Bowel perforated during implantation", "cp", "abdomen"); i.inf = .35; }
+  else if(cx === "anaesthetic"){ p.org.brain = clamp(p.org.brain - rnd(5, 20), 0, 100); if(p.ph) p.ph.dmg.brain += rnd(3, 12); }
+  else if(cx === "blindness") addDisab(p, "blind_eye", "head", `failed ${A.n.toLowerCase()}`);
+  else if(cx === "reaction"){ p.emo.pain = clamp(p.emo.pain + 15, 0, 100); if(p.ph) p.ph.fluid += .1; }
+  else if(cx === "overload"){ if(p.ph) p.ph.fluid += .35; p.org.lungs = clamp(p.org.lungs - 10, 0, 100); }
+  else if(cx === "embolism"){ if(chance(.25)){ kill(p, `Pulmonary embolism after ${A.n.toLowerCase()}`); return; } p.org.lungs = clamp(p.org.lungs - 20, 0, 100); }
+  else if(cx === "sepsis") setDx(p, "sepsis", .35);
+  else if(cx === "nonunion"){ if(u.aug[Object.keys(u.aug).pop()]) {} }
+  else if(cx === "seizure"){ p.org.brain = clamp(p.org.brain - 4, 0, 100); if(p.ph) phEv(p, "Post-operative seizure", "seiz"); }
+  else if(cx === "stroke"){ if(p.ph) phStroke(p, `stroke during ${A.n.toLowerCase()}`); else addDisab(p, "hemiparesis", "torso", "surgical stroke"); }
+  else if(cx === "csf"){ p.emo.pain = clamp(p.emo.pain + 25, 0, 100); }
+  else if(cx === "meningitis"){ setDx(p, "sepsis", .45); p.org.brain = clamp(p.org.brain - 10, 0, 100); }
+  else if(cx === "personality"){ p.traits.temper = clamp(p.traits.temper + .25, 0, 1); p.traits.empathy = clamp(p.traits.empathy - .2, 0, 1); journal(p, "My wife says I am somebody else since the operation. I don't know who she means.", true); }
+  else if(cx === "arrhythmia"){ if(p.ph) p.ph.af = true; p.org.heart = clamp(p.org.heart - 8, 0, 100); }
+  else if(cx === "pneumothorax") addInjury(p, "pneumothorax", "torso", .45, "Lung punctured during surgery", "cp");
+  else if(cx === "phantom") addDisab(p, "phantom", A.limb === "leg" ? "lleg" : "rarm", "after limb replacement");
+  unitRec(u, `Surgical complication: ${C.n}.`); hist(p, `Complication: ${C.n.toLowerCase()} (${A.n.toLowerCase()}).`);
+}
+function finishSurgery(u){
+  const k = u.task.aug, remove = !!u.task.remove, A = AUGS[k], PT = PROCT[A.proc], p = person(u); u.task = null;
+  const risk = procRisk(u, k, remove);
+  if(p && chance(risk*.12*(PT.anest ? 1 : .3))){ unitRec(u, `Died on the operating table (${A.n}).`); kill(p, `Died during augmentation surgery (${A.n.toLowerCase()})`); return; }
+  const cxs = p ? PT.cx.filter(x => chance(risk*CX[x].p*1.1)) : [];
+  if(remove){
+    const a = u.aug[k]; delete u.aug[k];
+    if(p){ if(A.limb){ /* the limb stays lost; the socket is closed */ (p.aids || []).forEach(x => { if(x.cyber && x.ak === k) x.wear = 1; }); }
+      augWithdraw(u, p, k); }
+    unitRec(u, `${A.n} removed.`); logLine("NEXUS", `${u.des}: ${A.n} explanted.`, "u");
+  } else {
+    if(p && A.limb) fitLimb(u, p, k);
+    u.aug[k] = {integ:cxs.includes("nonunion") ? 45 : 100, since:G.t, rej:0, cal:100, fault:null};
+    unitRec(u, `Augmentation installed: ${A.n}.`); logLine("NEXUS", `${u.des}: ${A.n} installed${cxs.length ? ` with complications (${cxs.map(x => CX[x].n.toLowerCase()).join(", ")})` : ""}.`, cxs.length ? "x" : "u");
+    if(p){ hist(p, `Augmentation installed: ${A.n} (${PT.n.toLowerCase()}).`); augJournal(p, k); }
+  }
+  if(p){
+    if(PT.h >= 3 && A.proc !== "series"){ const si = addInjury(p, "laceration", "torso", Math.min(.6, .12 + PT.rec/60), "Surgical incision", "cp", A.proc === "neuro" ? "scalp (craniotomy)" : A.proc === "thoracic" ? "chest (sternotomy)" : A.proc === "ocular" ? "eye" : "operative site"); si.tx.clean = true; si.tx.close = true; si.bleed = 0; }
+    if(PT.bleed) p.bloodVol = clamp((p.bloodVol ?? 100) - PT.bleed*100*(.6 + Math.random()*.6), 30, 100);
+    p.emo.pain = clamp(p.emo.pain + PT.rec*1.5, 0, 100); p.emo.fatigue = clamp(p.emo.fatigue + 20, 0, 100);
+    for(const x of cxs){ applyCx(u, p, x, A); if(!p.alive) return; }
+    recomputeParts(p);
+  }
+  const days = PT.rec*(cxs.length ? 1.5 : 1)*(remove ? .6 : 1);
+  u.hp = Math.min(u.hp, 100 - PT.rec*2); u.task = {k:"recover", until:G.t + days*1440};
+  if(days > 0) unitRec(u, `Recovering under HELIX care for about ${Math.max(1, Math.round(days))} day${Math.round(days) === 1 ? "" : "s"}.`);
+  dirty = true;
+}
+function fitLimb(u, p, k){
+  const A = AUGS[k];
+  if(A.limb === "hand"){ const part = lostLvl(p, "rarm") >= 1 ? "rarm" : lostLvl(p, "larm") >= 1 ? "larm" : "rarm"; if(lostLvl(p, part) < 1) loseLimb(p, part, 1, "elective amputation for a stun gauntlet"); giveAid(p, "hook", part, 1, A.n); (p.aids || []).slice(-1).forEach(x => { x.cyber = true; x.ak = k; }); return; }
+  const parts = A.limb === "arm" ? ["rarm","larm"] : ["lleg","rleg"];
+  let part = parts.find(x => lostLvl(p, x) >= 1);
+  if(!part){ part = parts[0]; loseLimb(p, part, 3, `elective amputation for a ${A.n.toLowerCase()}`); journal(p, "They took a healthy limb to give me a better one. I keep reaching with the hand that is in an incinerator.", true); p.emo.despair = clamp(p.emo.despair + 15, 0, 100); }
+  activeInj(p).filter(i => i.part === part && (i.k === "stump" || i.k === "amputation")).forEach(i => { i.tx.surg = true; i.bleed = 0; });
+  giveAid(p, A.limb === "arm" ? "hook" : "leg", part, 1, A.n); (p.aids || []).slice(-1).forEach(x => { x.cyber = true; x.ak = k; });
+}
+function augJournal(p, k){
+  const J = {suppressor:"I woke up and could not remember why I used to cry at night.", memory_dampener:"There was something I did yesterday. It's gone. I think that's good.", compliance_chip:"When I obey there is a warmth behind my eyes. When I hesitate it goes cold.", aggression_mod:"I'm not afraid any more. I'm angry instead. All the time.", overwatch_link:"The voices on the radio are inside my head now. They never sleep.", thermal_eye:"I see their heat through the walls. Children glow the brightest.", cyber_arm:"The new hand doesn't feel cold or warm. It feels nothing at all.", cyber_leg:"I walked the stairs on a leg that isn't mine.", stim_pump:"I haven't slept in three days and I've never felt clearer.", sleep_regulator:"Four hours of black, then awake. No dreams at all.", grafts:"The muscles burn like I've worked a double shift, every hour of the day.", gonadal:"They said it was standard. I didn't ask what it meant.", empathy_block:"The woman cried while I held her down. It meant nothing. That frightens me less than it should.", dermal_plating:"Under my skin there are plates. I can feel their edges when I sleep."}[k];
+  if(J) journal(p, J, true);
+}
+function augWithdraw(u, p, k){
+  const E = p.emo;
+  if(k === "suppressor"){ E.grief = clamp(E.grief + 40, 0, 100); E.despair = clamp(E.despair + 30, 0, 100); u.moral = clamp((u.moral || 0) + 25, 0, 100); journal(p, "Everything I felt for two years came back in one night.", true); }
+  if(k === "memory_dampener"){ p.trauma = clamp((p.trauma || 0) + 40, 0, 100); u.moral = clamp((u.moral || 0) + 20, 0, 100); journal(p, "The memories came back. All of them. In order.", true); }
+  if(k === "stim_pump"){ E.fatigue = 100; E.despair = clamp(E.despair + 20, 0, 100); }
+  if(k === "immunosuppressor") Object.values(u.aug || {}).forEach(a => { augState(a); a.rej = clamp(a.rej + .25, 0, 1); });
+  if(k === "aggression_mod"){ p.fear = clamp(p.fear + 25, 0, 100); }
+}
+// daily life of the implants: wear, rejection, calibration, faults, side effects, combinations
+function augDaily(u, p){
+  const helix = helixOn(), E = p.emo;
+  const keys = Object.keys(u.aug || {}).filter(k => AUGS[k]);
+  const pre = augFx(u);
+  const immF = clamp(p.org.immune/100, .2, 1.3)*(1 - Math.min(.9, pre.rejsup || 0))*(1 + (pre.rejup || 0))*(p.nut && nv(p, "protein") < 30 ? 1.15 : 1)*(u.rank === "OTA" ? .4 : 1);
+  const nl = neuralLoad(u), cap = neuralCap(u, p), over = Math.max(0, nl - cap);
+  u.augDown = (u.augDown || 0) > G.t ? u.augDown : 0;
+  for(const k of keys){
+    const A = AUGS[k], a = augState(u.aug[k]);
+    if(a.dead) continue;
+    if(A.decay) a.integ -= A.decay*(u.task && u.task.inc ? 1.3 : 1)*(p.dx && p.dx.sepsis ? 1.5 : 1);
+    a.rej = clamp(a.rej + ((A.imm || 0)*1.6*immF - a.rej)*.06 + (Math.random() - .5)*.01, 0, 1);   // drifts toward a level set by the implant and the immune system
+    if(a.rej > .4) a.integ -= (a.rej - .4)*5;
+    a.cal = clamp(a.cal - (A.decay ? .7 : .1), 0, 100);
+    if(helix && A.maint && (a.integ < 75 || a.cal < 60 || a.rej > .35) && G.med >= A.maint){ G.med -= A.maint; a.integ = clamp(a.integ + 30, 0, 100); a.cal = 100; a.rej = clamp(a.rej - .15, 0, 1); }
+    a.integ = clamp(a.integ, 0, 100);
+    if(!a.fault && A.fail.length && chance(A.fp*(1 + (100 - a.integ)/40)*(a.cal < 50 ? 2 : 1)*(1 + over*.6)*(a.rej > .5 ? 2 : 1))){
+      const fk = a.rej > .5 && chance(.5) ? "flare" : pick(A.fail); a.fault = {k:fk, sev:clamp(.3 + Math.random()*.6, 0, 1), t:G.t}; const F = FAULTS[fk];
+      unitRec(u, `${A.n} malfunction: ${F.n.toLowerCase()}.`); hist(p, `${A.n}: ${F.n.toLowerCase()}.`); logLine(u.des, `${A.n} malfunction: ${F.n}.`, "x");
+      if(F.incap){ u.augDown = G.t + F.incap*60*a.fault.sev*2; }
+      if(fk === "seizure"){ p.org.brain = clamp(p.org.brain - 4*a.fault.sev, 0, 100); if(p.ph) phEv(p, `Seizure (${A.n.toLowerCase()})`, "seiz", true); if(chance(.3)) injure(p, rnd(5, 15), "fall", "Fell during an implant seizure", "accident"); }
+      if(fk === "shock"){ E.pain = clamp(E.pain + 35, 0, 100); p.fear = clamp(p.fear + 15, 0, 100); }
+      if(fk === "spasm" && chance(.3)){ const o = G.units.find(x => x !== u && x.alive && x.loc === u.loc && person(x)); if(o){ hurt(o, rnd(6, 14), `Struck by ${u.des}'s malfunctioning ${A.n.toLowerCase()}.`, "work"); } }
+      if(fk === "pumpfail" && chance(.3*a.fault.sev)){ if(p.ph){ if(phArrest(p, "pulseless electrical activity after assist pump failure")) return; } }
+      if(fk === "runaway") journal(p, "I broke a man's arm for looking at me. I'd do it again. Something is wrong with me.", true);
+      if(fk === "bleed") journal(p, "The dispatcher's voice speaks when the radio is off. It knows my name. My old name.", true);
+    }
+    if(a.fault){ const F = FAULTS[a.fault.k];
+      for(const [o,v] of Object.entries(F.org || {})) p.org[o] = clamp(p.org[o] + v*a.fault.sev, 0, 100);
+      if(a.fault.k === "portinf" && chance(.2)){ const w = addInjury(p, "puncture", "torso", .25, `Infected port of the ${A.n.toLowerCase()}`, "cp", "implant port"); w.inf = .25; }
+      if(a.fault.k === "thrombus" && p.ph && chance(.03*a.fault.sev)) phStroke(p, `embolic stroke from a clot on the ${A.n.toLowerCase()}`);
+      if(["glitch","drift","flare","overheat"].includes(a.fault.k) && chance(.15)){ unitRec(u, `${A.n}: ${FAULTS[a.fault.k].n.toLowerCase()} resolved.`); a.fault = null; }
+      else { a.fault.sev = clamp(a.fault.sev + .03, 0, 1); a.integ = clamp(a.integ - 2*a.fault.sev, 0, 100); if(helix && a.fault.sev < .7 && G.med >= A.maint*2 && chance(.5)){ G.med -= A.maint*2; unitRec(u, `${A.n}: ${FAULTS[a.fault.k].n.toLowerCase()} repaired by HELIX.`); a.fault = null; a.cal = 100; } }
+    }
+    if(a.integ <= 0 && !a.dead){ a.dead = true; unitRec(u, `${A.n} has failed completely and must be removed.`); hist(p, `${A.n} failed: dead implant tissue.`); E.pain = clamp(E.pain + 20, 0, 100); }
+    if(a.dead){ p.org.immune = clamp(p.org.immune - 1.5, 0, 100); if(chance(.05)){ const w = addInjury(p, "puncture", "torso", .3, `Necrosis around a failed ${A.n.toLowerCase()}`, "cp", "implant bed"); w.inf = .3; } }
+    if(augWorking(a)) for(const [o,v] of Object.entries(A.org || {})) p.org[o] = clamp(p.org[o] + v, 0, 100);
+  }
+  for(const C of activeCombos(u)) for(const [o,v] of Object.entries(C.org || {})) p.org[o] = clamp(p.org[o] + v, 0, 100);
+  if(over > 0){ p.org.brain = clamp(p.org.brain - over*.3, 0, 100); E.pain = clamp(E.pain + over*6, 0, 100); if(chance(.04*over)){ u.augDown = G.t + 12*60; unitRec(u, "Neural overload: seizure."); if(p.ph) phEv(p, "Seizure from neural overload", "seiz", true); } }
+  const fx = u.afx = augFx(u);
+  // effects on the body
+  if(fx.musF) p.org.muscle = Math.max(p.org.muscle, Math.min(100, fx.musF));
+  if(fx.lungF) p.org.lungs = Math.max(p.org.lungs, fx.lungF);
+  if(fx.imm) p.org.immune = clamp(p.org.immune + fx.imm*.3, 0, 100);
+  if(fx.psy && chance(fx.psy) && !(p.dx && p.dx.psychosis)){ setDx(p, "psychosis", .5); unitRec(u, "Psychotic episode linked to augmentation."); }
+  if(fx.cat && chance(fx.cat)){ u.augDown = G.t + 24*60; unitRec(u, "Found standing motionless for hours: depersonalisation episode."); }
+  if(fx.stroke && p.ph && chance(fx.stroke)) phStroke(p, "stroke linked to augmentation");
+  if(fx.hypo && p.ph && chance(.08)) p.ph.glu = Math.min(p.ph.glu, 2.4);
+  if(fx.frac) p.org.bones = Math.max(p.org.bones, 70);
+  if(fx.hunger) E.hunger = clamp(E.hunger*(1 - fx.hunger), 0, 100);
+  p.augPh = {hr:fx.hr || 0, pyro:Math.max(-.5, (fx.pyro || 0) + (fx.heatTrap && (p.ph && p.ph.temp > 37.5 || (G.wx && G.wx.out > 20)) ? .6 : 0) - (fx.thermo && p.ph && p.ph.set > 37.4 ? (p.ph.set - 37.4)*fx.thermo : 0)), vf:Math.max(0, fx.vf || 0),
+    o2:fx.o2 || 0, hb:fx.hb || 0, thermo:Math.min(.8, fx.thermo || 0), coag:Math.min(.7, fx.coag || 0), icd:(fx.icd || 0) > .4, rrF:fx.rrF || 0, spo2F:fx.spo2F || 0, brady:(fx.brady || 0) > 0, sedres:fx.sedres || 0};
+}
+function augForce(u){ const f = u.afx || {}; const h = (G.t/60) % 24, night = h >= 21 || h < 6; return clamp(1 + (f.force || 0) + (f.acc || 0)*.6 + (f.per || 0)*.3 + (night ? (f.night || 0) : 0), .3, 2.4)*((u.augDown || 0) > G.t ? .4 : 1); }
+let AUGCAT = "all";
+const FX_N = {force:["Combat force","%"], acc:["Accuracy","%"], per:["Perception","%"], spd:["Speed","%"], arm:["Armour","%"], pain:["Pain blocked","%"], fear:["Fear blocked","%"], emo:["Emotional blunting","%"], guilt:["Guilt blocked","%"], agg:["Aggression","%"],
+  sleep:["Sleep need","h"], fatigue:["Fatigue blocked","%"], kcal:["Energy need","%"], tox:["Toxin and infection filter","%"], regen:["Healing","%"], imm:["Immune drive",""], night:["Night combat","%"], cog:["Cognition","%"], interro:["Interrogation","%"],
+  hr:["Resting heart rate","bpm"], o2:["Oxygen delivery","%"], hb:["Haemoglobin","%"], coag:["Clotting","%"], thermo:["Temperature control","%"], gonad:["Reproductive suppression","%"], cond:["Conditioning floor",""], loyal:["Loyalty floor",""],
+  vf:["Arrhythmia risk",""], pyro:["Heat load","°"], psy:["Psychosis risk",""], stroke:["Stroke risk",""], rejsup:["Rejection suppressed","%"], rejup:["Rejection driven","%"], hunger:["Hunger blocked","%"], frac:["Fracture resistance","%"], fall:["Fall resistance","%"]};
+function fxChips(fx, warnOnly){
+  return Object.entries(fx || {}).filter(([k,v]) => FX_N[k] && Math.abs(v) > .001).map(([k,v]) => {
+    const [n, u] = FX_N[k], bad = ["vf","psy","stroke","pyro","agg","rejup","kcal","hr"].includes(k) ? v > 0 : k === "sleep" ? false : v < 0;
+    const val = u === "%" ? `${v > 0 ? "+" : ""}${Math.round(v*100)}%` : u === "h" ? `${v > 0 ? "+" : ""}${n1(v)} h` : u === "bpm" ? `${v > 0 ? "+" : ""}${Math.round(v)}` : ["vf","psy","stroke"].includes(k) ? (v > 0 ? "raised" : "lowered") : k === "pyro" ? (v > 0 ? "raised" : "shed") : Math.round(v);
+    if(warnOnly && !bad) return "";
+    return `<span class="chip${bad ? " hot" : ""}" title="${esc(n)}">${esc(n)} ${val}</span>`;
+  }).join("");
+}
+function augsTab(u, p){
+  const lv = augLevel(u), nl = neuralLoad(u), cap = neuralCap(u, p), fx = u.afx || augFx(u), combos = activeCombos(u), helix = helixOn();
+  const inst = Object.entries(u.aug || {}).filter(([k]) => AUGS[k]);
+  const burden = inst.reduce((s,[k,a]) => s + (augWorking(augState(a)) ? AUGS[k].imm || 0 : 0), 0);
+  const faults = inst.filter(([k,a]) => a.fault || a.dead).length;
+  const surg = u.task && u.task.k === "surgery" ? u.task : u.task && u.task.then && u.task.then.k === "surgery" ? u.task.then : null;
+  const rec = u.task && u.task.k === "recover" && u.task.until > G.t ? u.task : null;
+  const cats = Object.keys(AUG_CAT);
+  const list = Object.entries(AUGS).filter(([k,A]) => A.proc !== "none" && !(u.aug || {})[k] && (AUGCAT === "all" || A.cat === AUGCAT) && (A.min !== "OTA" || u.rank === "OTA"));
+  const wouldCombo = k => AUG_COMBOS.filter(C => C.k.includes(k) && C.k.every(x => x === k || (u.aug && u.aug[x])));
+  return `
+    <div class="vsg">
+      <div class="vs"><span class="lbl">Classification</span><b style="font-size:14px">${lv[0]}</b><small>modification load ${n1(lv[1])}</small></div>
+      <div class="vs${nl > cap ? " bad" : ""}"><span class="lbl">Neural load</span><b>${n1(nl)} / ${n1(cap)}</b><small>${nl > cap ? "overloaded: seizures, brain injury" : "cortical capacity"}</small></div>
+      <div class="vs${burden > 1.2 ? " bad" : ""}"><span class="lbl">Immune burden</span><b>${n1(burden)}</b><small>${fx.rejsup ? "immunosuppressed" : "rejection pressure"}</small></div>
+      <div class="vs"><span class="lbl">Metabolic draw</span><b>${(fx.kcal || 0) >= 0 ? "+" : ""}${Math.round((fx.kcal || 0)*100)}%</b><small>energy need</small></div>
+      <div class="vs${faults ? " bad" : ""}"><span class="lbl">Faults</span><b>${faults}</b><small>${helix ? "HELIX maintenance available" : "no HELIX unit: no maintenance"}</small></div>
+      <div class="vs"><span class="lbl">Conditioning</span><b>${Math.round(u.cond || 0)}</b><small>decays daily</small></div>
+    </div>
+    ${surg ? `<div class="warnbox">${surg.remove ? "Removal" : "Implantation"} of ${esc(AUGS[surg.aug].n)} in progress: ${esc(PROCT[AUGS[surg.aug].proc].n.toLowerCase())}.</div>` : ""}
+    ${rec ? `<div class="warnbox">Post-operative recovery under HELIX care: about ${Math.max(1, Math.ceil((rec.until - G.t)/1440))} day(s) left.</div>` : ""}
+    ${(u.augDown || 0) > G.t ? `<div class="critbox">Incapacitated by an implant malfunction for about ${Math.ceil((u.augDown - G.t)/60)} more hour(s).</div>` : ""}
+    <div><span class="lbl">Net effect of all implants</span><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${fxChips(fx) || `<span class="dim">No measurable effect.</span>`}</div></div>
+    ${combos.length ? `<div><span class="lbl">Interactions between implants</span><div class="cond" style="margin-top:6px">${combos.map(C => `<div><span class="${C.good ? "ok" : "crit"}">${esc(C.n)}</span><span>${esc(C.d)}</span></div>`).join("")}</div></div>` : ""}
+    <div><span class="lbl">Installed (${inst.length})</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><thead><tr><th>Implant</th><th>Integrity</th><th class="num">Rejection</th><th class="num">Calibration</th><th>Status</th><th></th></tr></thead><tbody>${inst.map(([k,a]) => { const A = AUGS[k]; augState(a);
+      const st = a.dead ? ["Failed: dead tissue, must be removed","crit"] : a.fault ? [`${FAULTS[a.fault.k].n} (${Math.round(a.fault.sev*100)}%): ${FAULTS[a.fault.k].d}`,"crit"] : a.rej > .4 ? ["Rejection: inflamed tissue around the implant","warn"] : a.integ < 40 ? ["Degraded","warn"] : ["Nominal","ok"];
+      return `<tr><td><b>${esc(A.n)}</b><div class="dim" style="font-size:11.5px">${esc(AUG_CAT[A.cat])} · since ${fmtT(a.since || 0).split(" ")[0]}</div></td>
+        <td style="width:90px">${A.decay ? `<span class="meter" style="display:block"><s style="width:${a.integ}%;background:${ocol(a.integ)}"></s></span><span class="mono dim" style="font-size:11px">${Math.round(a.integ)}%</span>` : `<span class="dim">stable</span>`}</td>
+        <td class="num ${a.rej > .4 ? "crit" : ""}">${Math.round(a.rej*100)}%</td><td class="num ${a.cal < 50 ? "warn" : ""}">${Math.round(a.cal)}%</td>
+        <td style="font-size:12.5px"><span class="${st[1]}">${esc(st[0])}</span></td>
+        <td style="white-space:nowrap">${u.alive && u.rank !== "OTA" && (a.fault || a.cal < 80) && !a.dead ? `<button class="btn sm" data-recal="${k}">Recalibrate</button>` : ""}${u.alive && u.rank !== "OTA" && (A.rev || a.dead) ? ` <button class="btn sm bad" data-explant="${k}">Remove</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>
+    ${u.rank !== "OTA" ? `<div><span class="lbl">Augmentation catalogue · Nexus surgical theatre</span>
+      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${["all", ...cats].map(c => `<button class="btn sm${AUGCAT === c ? " pri" : ""}" data-augcat="${c}">${c === "all" ? "All" : esc(AUG_CAT[c])}</button>`).join("")}</div>
+      <div class="acts" style="margin-top:8px;max-height:none">${list.map(([k,A]) => { const why = augCheck(u, k), PT = PROCT[A.proc], risk = procRisk(u, k), wc = wouldCombo(k);
+        return `<button class="act" data-aug="${k}" ${!u.alive || why || !available(u) ? "disabled" : ""}><b>${esc(A.n)} <span class="dim" style="font-weight:400">· ${esc(AUG_CAT[A.cat])} · ${A.cost} cr + ${PT.med} supplies</span></b>
+          <span>${esc(A.d)}</span>
+          <span class="dim" style="font-size:12px">${esc(PT.n)} · ${PT.h} h in theatre${helix ? "" : " (no HELIX: slower, riskier)"} · ${PT.rec} day recovery · complication risk ${Math.round(risk*100)}% for this unit${A.nl ? ` · neural load +${A.nl}` : ""}${A.imm ? ` · immunogenic ${Math.round(A.imm*100)}` : ""}${A.rev ? " · removable" : " · permanent"}</span>
+          <span style="display:flex;gap:4px;flex-wrap:wrap">${fxChips(A.fx)}</span>
+          <span class="warn" style="font-size:12px">Side effects: ${esc(A.se)}${A.fail.length ? ` Can fail as: ${A.fail.map(f => FAULTS[f].n.toLowerCase()).join(", ")}.` : ""}</span>
+          ${wc.length ? `<span class="${wc.every(C => C.good) ? "ok" : "crit"}" style="font-size:12px">${wc.map(C => `${C.good ? "Synergy" : "Danger"}: ${esc(C.n)}: ${esc(C.d)}`).join(" ")}</span>` : ""}
+          ${why ? `<span class="crit" style="font-size:12px">${esc(why)}</span>` : ""}</button>`; }).join("") || `<p class="dim">Nothing available in this category.</p>`}</div>
+      <p class="dim" style="font-size:12px;margin-top:6px">Every implant wears, drifts out of calibration and provokes the immune system. HELIX units maintain them with medical supplies; without a HELIX unit, implants degrade, are rejected and fail.</p></div>` : `<p class="dim">Overwatch transhumans are maintained by Overwatch, not the city.</p>`}`;
+}
 const DEMOTE = ["Excessive force","Dereliction of duty","Insubordination","Corruption","Medically unfit","Psychologically unfit","Repeated failure in the field"];
 const rankIx = r => RANKS.indexOf(r);
 const desOf = u => u.rank === "OTA" ? u.des : `C15.${u.div}.${u.rank}-${u.num}`;
@@ -4869,11 +5269,6 @@ function unitRec(u, x, merit=0, demerit=0){
   u.record = u.record || []; u.record.push({t:G.t, x}); if(u.record.length > 40) u.record.shift();
   if(merit){ u.merit = Math.max(0, (u.merit || 0) + merit); u.meritDay = (u.meritDay || 0) + merit; }
   if(demerit) u.demerits = (u.demerits || 0) + demerit;
-}
-function augLevel(u){
-  const w = {biosignal:.5, mask:.5, dampener:1, reflex:1.5, grafts:2, suppressor:1.5, lungs:2, memory:3};
-  const s = Object.keys(u.aug || {}).reduce((a,k) => a + (w[k] || 1), 0);
-  return s >= 8 ? ["Transhuman", s] : s >= 4.5 ? ["Heavily augmented", s] : s >= 2.5 ? ["Augmented", s] : s >= 1 ? ["Conditioned human", s] : ["Unaugmented", s];
 }
 function makeOfficer(u, c){
   const fresh = !c;
@@ -4898,10 +5293,20 @@ function makeOfficer(u, c){
   u.stats = u.stats || {resolved:0, failed:0, lethal:0, wounds:0, interros:0, force:0};
   u.record = u.record || [];
   u.aug = u.aug || {};
-  const give = k => { u.aug[k] = {integ:100, since:u.enlisted}; };
+  const give = k => { if(!AUGS[k] || u.aug[k]) return; u.aug[k] = {integ:clamp(gauss(85, 12), 50, 100), since:u.enlisted, rej:ota ? 0 : clamp(gauss(.1, .08), 0, .35), cal:rnd(60, 100), fault:null}; };
   give("biosignal"); give("mask");
-  if(ota){ ["dampener","reflex","grafts","suppressor","lungs","memory"].forEach(give); c.name = "[Identity erased]"; c.rel = []; c.journal = []; c.traits.courage = .95; c.traits.conformity = .98; c.loyalty = 100; c.resent = 0; c.org.muscle = 100; }
-  else if(fresh){ if(ri >= 3) give("dampener"); if(ri >= 6) give("reflex"); if(ri >= 7){ give("grafts"); give("suppressor"); } }
+  if(ota){ ["dampener","reflex","grafts","suppressor","lungs","memory","gonadal","vocoder","overwatch_link","dermal_plating","retinal_hud","cardiac_regulator","immunosuppressor","stalker_spine","targeting_link","squad_mesh"].forEach(give); c.name = "[Identity erased]"; c.rel = []; c.journal = []; c.traits.courage = .95; c.traits.conformity = .98; c.loyalty = 100; c.resent = 0; c.org.muscle = 100; }
+  else if(fresh){
+    if(ri >= 2 && chance(.5)) give(pick(["cochlear","ocular_lens","squad_mesh","vocoder"]));
+    if(ri >= 3){ give("dampener"); if(chance(.35)) give(pick(["dermal_weave","nightvision","scanner_relay","marrow_stim","trachea_filter"])); }
+    if(ri >= 4 && chance(.4)) give(pick(["compliance_chip","vagal_governor","retinal_hud","coag_reservoir","metabolic_regulator","gonadal"]));
+    if(ri >= 6){ give("reflex"); if(chance(.5)) give(pick(["cardiac_regulator","immunosuppressor","bone_lattice","stim_pump"])); }
+    if(ri >= 7){ give("grafts"); give("suppressor"); give("overwatch_link"); if(chance(.5)) give(pick(["neural_coprocessor","adrenal_pump","thermal_eye","empathy_block"])); }
+    if(u.div === "HELIX" && chance(.6)) give("regen_gel");
+    if(u.div === "JURY" && chance(.6)) give(pick(["empathy_block","cortical_recorder"]));
+    if(u.div === "GRID" && chance(.6)) give("manhack_iface");
+    if(u.div === "VICE" && chance(.6)) give(pick(["aggression_mod","dermal_weave"]));
+  }
   u.restStart = u.duty === "ration" ? 21 : [23, 2, 13, 16][u.id % 4];
   if(fresh && !ota){ for(let fk = 0, fn = chance(.3) ? 0 : rnd(1,3); fk < fn; fk++){ const kinC = pick(living().filter(x => !(c.rel || []).some(r => r.cid === x.cid))); if(!kinC) break; if(Math.abs(kinC.age - c.age) <= 12 && fk === 0 && chance(.5)){ linkRel(c, kinC, "partner"); continue; } const d = Math.abs(kinC.age - c.age); if(d >= 18) linkRel(c, kinC, kinC.age > c.age ? kin(kinC,"father","mother") : kin(kinC,"son","daughter"), kinC.age > c.age ? kin(c,"son","daughter") : kin(c,"father","mother")); else linkRel(c, kinC, kin(kinC,"brother","sister"), kin(c,"brother","sister")); } }
   if(!u.record.length) unitRec(u, fresh ? `Service file opened. ${c.origin}.` : `Enlisted from Block ${c.oldBlock}.`);
@@ -4965,21 +5370,6 @@ function finishTraining(u){
   }
   unitRec(u, `Completed ${C.n}.`, 3); logLine("NEXUS", `${u.des} completed ${C.n}.`, "u"); dirty = true;
 }
-function installAug(u, k){
-  const A = AUGS[k];
-  if(!available(u)){ toast(`${u.des} must be free to undergo surgery.`, true); return; }
-  if(G.credits < A.cost){ toast("Not enough credits.", true); return; }
-  G.credits -= A.cost; u.task = null; moveUnit(u, "S1", {then:{k:"surgery", aug:k, dur:A.surgH*60}});
-  unitRec(u, `Scheduled for augmentation: ${A.n}.`); logLine("NEXUS", `${u.des} scheduled for augmentation surgery: ${A.n}.`, "u"); dirty = true;
-}
-function finishSurgery(u){
-  const k = u.task.aug, A = AUGS[k], p = person(u); u.task = null;
-  if(p && chance(A.risk*.25*(p.health < 60 ? 2 : 1))){ unitRec(u, `Died during augmentation surgery (${A.n}).`); kill(p, `Died during augmentation surgery (${A.n.toLowerCase()})`); return; }
-  u.aug[k] = {integ:100, since:G.t};
-  if(p){ const si = addInjury(p, "laceration", "torso", .3, "Surgical incision", "cp"); si.site = "surgical incision"; si.tx.clean = true; si.tx.close = true; si.bleed = 0; if(chance(A.risk*2)){ si.inf = .15; hist(p, "Post-operative wound infection."); } recomputeParts(p); hist(p, `Augmentation installed: ${A.n}.`); journal(p, k === "suppressor" ? "They say I'll feel calmer. I can't tell yet whether I'm calm or just missing something." : "They opened me up and put the Combine inside. It aches where it joins.", true); }
-  u.hp = Math.min(u.hp, 60); u.task = {k:"recover"};
-  unitRec(u, `Augmentation installed: ${A.n}. Recovering under HELIX care.`); logLine("NEXUS", `${u.des}: ${A.n} installed.`, "u"); dirty = true;
-}
 function audit(u){
   if(G.credits < 100){ toast("Not enough credits.", true); return; }
   G.credits -= 100; const p = person(u), jury = G.units.some(x => x.alive && x.div === "JURY" && x !== u);
@@ -5026,10 +5416,10 @@ function unitsAfter(units, i, P){
     u.stats.resolved = (u.stats.resolved || 0) + 1; u.merit = (u.merit || 0) + 2 + T.sev*1.5; u.meritDay = (u.meritDay || 0) + 2 + T.sev*1.5;
     if(P === "lethal") u.stats.lethal = (u.stats.lethal || 0) + 1;
     if(!p || !p.traits || hasAug(u,"memory")) continue;
-    const blunt = (1 - (u.cond || 0)/200)*(hasAug(u,"suppressor") ? .4 : 1);
+    const blunt = (1 - (u.cond || 0)/200)*(1 - Math.min(.9, ((u.afx && u.afx.guilt) || 0)*.6));
     if((P === "pacify" || P === "lethal") && innocent) u.moral = clamp((u.moral || 0) + (P === "lethal" ? 20 : 6)*(.4 + p.traits.empathy)*blunt, 0, 100);
     else if(P === "lethal") u.moral = clamp((u.moral || 0) + 6*p.traits.empathy*blunt, 0, 100);
-    if((P === "warn" || P === "detain") && tgt && tgt.alive && chance(.03*(p.traits.temper + .3)*(p.emo.fatigue > 70 ? 2 : 1)*(p.dx && p.dx.burnout ? 1.5 : 1)*(1 - (u.skills.restraint || 30)/150))){
+    if((P === "warn" || P === "detain") && tgt && tgt.alive && chance(.03*(p.traits.temper + .3)*(1 + Math.max(-.5, ((u.afx && u.afx.agg) || 0)*3))*(p.emo.fatigue > 70 ? 2 : 1)*(p.dx && p.dx.burnout ? 1.5 : 1)*(1 - (u.skills.restraint || 30)/150))){
       injure(tgt, 18, "stunstick"); if(tgt.block && tgt.block !== "Nexus barracks") blockFx(tgt.block, 2, 3); notifyRel(tgt, "injured");
       u.stats.force = (u.stats.force || 0) + 1; unitRec(u, `Excessive force against #${tgt.cid} during ${T.n.toLowerCase()}.`, -3, 1); logLine(u.des, `${u.des} used excessive force against #${tgt.cid}.`, "x");
       u.moral = clamp((u.moral || 0) + 4*p.traits.empathy, 0, 100);
@@ -5047,33 +5437,21 @@ function unitHourly(){
     if(t === "train") u.restH = (u.restH || 0) + .3;   // the academy keeps a sleep schedule
   }
 }
-function augDaily(u, p){
-  for(const [k,a] of Object.entries(u.aug || {})){
-    const A = AUGS[k]; if(!A || !A.decay) continue;
-    a.integ = clamp(a.integ - A.decay*(p.org.immune < 60 ? 1.5 : 1), 0, 100);
-    if(a.integ < 70 && G.med >= A.maint){ G.med -= A.maint; a.integ = clamp(a.integ + 35, 0, 100); }
-    if(a.integ < 40){
-      p.org.immune = clamp(p.org.immune - 2, 0, 100); p.emo.pain = clamp(p.emo.pain + 6, 0, 100);
-      if(k === "reflex" && chance(.06)){ p.org.brain = clamp(p.org.brain - 6, 0, 100); unitRec(u, "Reflex accelerator malfunction: seizure on duty."); }
-      if(k === "grafts") p.org.kidneys = clamp(p.org.kidneys - 1.5, 0, 100);
-      if(k === "dampener") p.emo.pain = clamp(p.emo.pain + 10, 0, 100);
-      if(!a.rej){ a.rej = true; hist(p, `${A.n}: tissue rejection (no medical supplies for maintenance).`); }
-    } else a.rej = false;
-  }
-  if(hasAug(u,"reflex")) p.org.heart = clamp(p.org.heart - .08, 0, 100);
-  if(hasAug(u,"grafts")) p.org.muscle = Math.max(p.org.muscle, 85);
-  if(hasAug(u,"lungs")) p.org.lungs = Math.max(p.org.lungs, 90);
-}
 function cpPsych(u, p){
   const E = p.emo;
   u.cond = clamp((u.cond ?? 50) - (u.rank === "OTA" ? 0 : .8), 0, 100);
   const c = u.cond/100;
   p.fear = clamp(p.fear*(1 - .35*c), 0, 100);
-  u.moral = clamp((u.moral || 0)*.985 - (hasAug(u,"suppressor") ? .8 : 0), 0, 100);
+  const fx = u.afx || {};
+  if(fx.cond) u.cond = Math.max(u.cond, Math.min(100, fx.cond));
+  u.moral = clamp((u.moral || 0)*.985 - Math.min(1.6, (fx.guilt || 0)*1.6), 0, 100);
   p.loyalty = clamp(Math.max(p.loyalty, u.cond - 40) + ((u.moral || 0) > 50 ? -1.5 : .3) - p.resent/80, -100, 100);
   if(u.moral > 30) E.despair = clamp(E.despair + u.moral*.03*(1 - .5*c), 0, 100);
-  if(hasAug(u,"suppressor")){ p.fear *= .5; E.grief *= .5; E.despair *= .6; E.hope = Math.min(E.hope, 45); }
-  if(hasAug(u,"dampener")) E.pain *= .5;
+  if(fx.fear) p.fear *= clamp(1 - fx.fear, 0, 1.5);
+  if(fx.emo > .05){ E.grief *= clamp(1 - fx.emo, 0, 1); E.despair *= clamp(1 - fx.emo*.8, 0, 1); E.hope = Math.min(E.hope, 80 - fx.emo*80); }
+  if(fx.pain) E.pain *= clamp(1 - fx.pain, 0, 2);
+  if(fx.fatigue) E.fatigue *= clamp(1 - fx.fatigue, 0, 1);
+  if(fx.loyal) p.loyalty = Math.max(p.loyalty, Math.min(100, fx.loyal*.9));
   if(hasAug(u,"memory")){ E.grief = 0; E.despair = Math.min(E.despair, 15); E.hope = 20; p.loyalty = 100; p.resent = 0; u.moral = 0; }
   p.mc = p.mc || {};
   p.mc.burnout = E.fatigue > 75 ? (p.mc.burnout || 0) + 1 : Math.max(0, (p.mc.burnout || 0) - 1);
@@ -5104,15 +5482,15 @@ function officerDaily(A){
     updateBody(p, p.ate, need);
     p.hyd = Math.max(0, p.hyd - 1); p.lastDrank = p.drank;
     updateNutrients(p);
-    if(!p.sick && chance(flu*.3*(hasAug(u,"mask") ? .25 : 1)*(hasAug(u,"lungs") ? 0 : 1))) infect(p, "flu");
+    if(!p.sick && chance(flu*.3*(1 - Math.min(1, (u.afx && u.afx.tox) || 0)))) infect(p, "flu");
     if(p.sick){ p.sickDay++; p.sev = clamp(p.sev - .08, .1, 1); if(p.sickDay >= DIS[p.dis].dur*.7){ p.sick = false; p.sev = 0; p.immune[p.dis] = Math.floor(G.t/1440) + 30; } }
     p.treated = true; helixTreat(p);
-    healParts(p, 9*(hasAug(u,"dampener") ? .8 : 1));
+    healParts(p, 9*(1 + clamp((u.afx && u.afx.regen) || 0, -.5, 1)));
     updateOrgans(p); dailyHealth(p); if(!p.alive) continue;
     augDaily(u, p);
     const restSleep = clamp((u.restH || 0)*.9 + 1, 1, 8.5); u.restH = 0;
     const fat = p.emo.fatigue;
-    p.sleepCap = restSleep - (hasAug(u,"reflex") ? .8 : 0);
+    p.sleepCap = clamp(restSleep + ((u.afx && u.afx.sleep) || 0), 3, 10);
     updatePsyche(p, Acp, 1);
     delete p.sleepCap;
     p.sleep = clamp(p.sleep, 1, 9);
@@ -5214,16 +5592,7 @@ function unitTab(u, p){
         return `<button class="act" data-course="${k}" ${!u.alive || locked || (done && k !== "cond" && k !== "marks") || !available(u) ? "disabled" : ""}><b>${esc(C.n)} <span class="dim" style="font-weight:400">· ${C.h} h · ${C.cost} cr</span></b><span>${esc(C.d)}${done ? " Completed." : ""}${locked ? ` Needs ${C.min}.` : ""}</span></button>`; }).join("")}</div></div>
       <div class="f"><span class="lbl">Division transfer</span><div class="row"><select class="inp" id="udiv" style="width:auto">${Object.keys(DIV_CERT).map(d => `<option value="${d}"${u.div === d ? " selected" : ""}${DIV_CERT[d] && !u.certs.includes(DIV_CERT[d]) ? " disabled" : ""}>${d} · ${DIVS[d]}${DIV_CERT[d] && !u.certs.includes(DIV_CERT[d]) ? ` (needs ${COURSES[DIV_CERT[d]].n})` : ""}</option>`).join("")}</select></div></div>` : ""}`;
   }
-  if(UTAB === "augs"){
-    const lv = augLevel(u);
-    return `
-      <div class="vsg"><div class="vs"><span class="lbl">Classification</span><b style="font-size:14px">${lv[0]}</b><small>augmentation load ${n1(lv[1])}</small></div>
-        <div class="vs"><span class="lbl">Conditioning</span><b>${Math.round(u.cond || 0)}</b><small>decays daily</small></div></div>
-      <div><span class="lbl">Installed</span><div class="tbl-wrap" style="margin-top:6px"><table class="otab"><tbody>${Object.entries(u.aug || {}).map(([k,a]) => `<tr><td style="white-space:nowrap"><b>${esc(AUGS[k].n)}</b></td><td style="width:90px">${AUGS[k].decay ? `<span class="meter" style="display:block"><s style="width:${a.integ}%;background:${ocol(a.integ)}"></s></span>` : ""}</td><td class="num">${AUGS[k].decay ? Math.round(a.integ) : ""}</td><td class="${a.rej ? "crit" : "dim"}" style="font-size:12.5px">${a.rej ? "Tissue rejection: needs medical supplies. " : ""}${esc(AUGS[k].d)}</td></tr>`).join("")}</tbody></table></div></div>
-      ${u.rank !== "OTA" ? `<div><span class="lbl">Available procedures</span><div class="acts" style="margin-top:8px;max-height:none">${Object.entries(AUGS).filter(([k,A]) => !u.aug[k] && A.min !== "OTA" && A.surgH).map(([k,A]) => { const ok = rankIx(u.rank) >= rankIx(A.min);
-        return `<button class="act" data-aug="${k}" ${!u.alive || !ok || !available(u) ? "disabled" : ""}><b>${esc(A.n)} <span class="dim" style="font-weight:400">· ${A.cost} cr · ${A.surgH} h surgery · ${Math.round(A.risk*100)}% complication risk</span></b><span>${esc(A.d)}${ok ? "" : ` Requires ${A.min} or above.`}</span></button>`; }).join("")}</div>
-        <p class="dim" style="font-size:12px;margin-top:6px">Implants wear down and need medical supplies for HELIX maintenance. Without it the body rejects them.</p></div>` : ""}`;
-  }
+  if(UTAB === "augs") return augsTab(u, p);
   // service
   const S = u.stats || {};
   return `
@@ -5281,6 +5650,9 @@ function drawUnitProfile(){
   const dv = $("#udiv", box); if(dv) dv.onchange = () => { u.div = dv.value; const old = u.des; u.des = desOf(u); unitRec(u, `Transferred to ${u.div}.`); logLine("NEXUS", `${old} transferred: now ${u.des}.`, "u"); re(); };
   $$("[data-course]", box).forEach(b => b.onclick = () => { enroll(u, b.dataset.course); re(); });
   $$("[data-aug]", box).forEach(b => b.onclick = () => { installAug(u, b.dataset.aug); re(); });
+  $$("[data-explant]", box).forEach(b => b.onclick = () => { explantAug(u, b.dataset.explant); re(); });
+  $$("[data-recal]", box).forEach(b => b.onclick = () => { recalAug(u, b.dataset.recal); re(); });
+  $$("[data-augcat]", box).forEach(b => b.onclick = () => { AUGCAT = b.dataset.augcat; re(); });
   $$("[data-uact]", box).forEach(b => b.onclick = () => {
     const a = b.dataset.uact;
     if(a === "promote") promote(u, false);
@@ -5605,7 +5977,11 @@ function vManual(full){
       <li>Careers: merit comes from resolved incidents and interrogations and is lost on failures and misconduct. Promotion needs time in rank, merit, fitness, a psychological evaluation, certifications, augmentation at Officer and Elite rank, open posts, and a clean disciplinary record. Field promotions waive requirements at a cost. Demotion costs morale and loyalty.</li>
       <li>Training at the Nexus academy grants skills and certifications; division transfers need the division's certification. Compliance conditioning restores loyalty and suppresses fear and guilt, at the cost of memory gaps and emotional blunting. It decays daily.</li>
       <li>Moral injury grows when units use force on innocent people, carry out executions, interrogate coercively, or see Civil Protection harm their own family. It feeds despair, erodes loyalty, and can lead to refused orders, refusal to execute, and defection with weapons, which strengthens resistance ambushes. Low-loyalty units can turn corrupt and feed the black market. Exhausted or hot-tempered units sometimes use excessive force.</li>
-      <li>Augmentation is rank-gated: pain dampener (grade 3), reflex accelerator (grade 1), muscle grafts and emotional suppression (Officer). Each has surgical risk, side effects and maintenance needs; without medical supplies the body rejects implants. Overwatch soldiers are transhuman: memory replaced, filtration organs, full augmentation.</li>
+      <li>Augmentation is Combine biomechanical surgery. The Nexus catalogue holds over sixty implants in sixteen categories: interface and telemetry, neural enhancement, compliance and affect, sensory, cardiovascular, blood, respiratory, skeletal, muscular, dermal armour, mechanical limbs, metabolic, endocrine, immune, tactical integration and transhuman. Each is gated by rank, costs credits and medical supplies, and is fitted by one of ten procedures, from a depot injection to stereotactic neurosurgery, cardiothoracic surgery or limb amputation and mechanical fitting. Each has its own theatre time, recovery period and complication list.</li>
+      <li>Surgical risk is personal: age, health, heart and lung reserve, nutrition, immunity, active infection and the presence of a HELIX surgeon all change it. Complications include wound infection, haemorrhage, embolism, sepsis, nerve damage, blindness, stroke, seizures, cerebrospinal fluid leaks, meningitis, personality change, arrhythmia, pneumothorax and phantom pain. Some patients die on the table.</li>
+      <li>Implants live in the body. They lose integrity with use, drift out of calibration, and provoke immune rejection in proportion to their foreignness and the strength of the immune system. HELIX units maintain them with medical supplies; without HELIX they degrade, are rejected and fail. Neural implants share the brain's limited capacity, and overload causes seizures and brain injury. An immunomodulation implant stops rejection at the cost of infections; a leukocyte reservoir does the opposite.</li>
+      <li>Implants malfunction as seizures, arrhythmias, inappropriate defibrillator shocks, sensor drift, servo lockups, thermal runaway, toxic leaks, port infections, rejection flares, data bleed (voices and hallucinations), aggression runaway, regulator crashes, pain storms, pump failure, clots and catatonic compliance loops. Some incapacitate the unit. Calibration fixes minor faults; severe ones need removal and revision surgery, and dead implants must be removed.</li>
+      <li>Effects reach everything: combat force, accuracy, perception, speed, armour, interrogation, sleep need, energy need, hormones and fertility, fear, grief, guilt, aggression and excessive force, conditioning and loyalty, heart rate, oxygen delivery, clotting, temperature regulation, breathing and a defibrillator that can stop a fatal rhythm. Dangerous combinations, such as the sympathetic storm, pump thrombosis, depersonalisation, rage episodes and total sleep deprivation, are flagged; a few combinations work well together. Removing some implants brings withdrawal: suppressed grief returns all at once, and dampened memories come back.</li>
       <li>Citizens apply to join, often loyalists or the hungry. Applications show physical, psychological, cognitive and declared loyalty scores and a family background. A background check reveals true loyalty and may expose resistance members trying to infiltrate. Infiltrators who get in raise ambush rates and eventually defect. An internal investigation can expose corrupt units and infiltrators already serving.</li></ul>
     <h3>Injury and violence</h3><ul>
       <li>Injuries are discrete: abrasions, contusions, sprains, dislocations, lacerations, puncture and bite wounds, stab and gunshot wounds, burns by degree, frostbite, open and closed fractures, crush injuries, concussion and brain injury, internal bleeding, collapsed lungs, spinal cord and eye injuries, traumatic amputations and neurotoxin envenomation. Each has a site, a severity from minor to critical, a cause, and a course.</li>
