@@ -3,6 +3,7 @@
 Two browser pages for a Half-Life 2 roleplay server. No build step: open either file in a browser.
 
 - Sandbox mode: choose "Sandbox" on the start screen for unlimited credits and medical supplies, no relief at zero confidence, no population-collapse ending and no 30-day term. Directives gains Sandbox tools to skip ahead a day or a week, call a relocation train and set confidence. Saves keep the mode.
+- Real time instead of pause: the speed bar's first button runs the clock at one game minute per real minute, so the city never stops. Auto-pause (in every mode) drops to real time when a severity 3 or 4 incident is reported, and Space switches between real time and the last speed.
 - `overwatch.html` — **Overwatch Dispatch**, a city-management simulation game.
 - `index.html` — **Union Terminal**, an in-character Civil Protection records database.
 

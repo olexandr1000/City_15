@@ -345,7 +345,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     </div>
     <div class="clock"><b id="clk">D1 06:00</b><small id="clk2">TERM DAY 1 OF 30</small></div>
     <div class="speed" role="group" aria-label="Simulation speed">
-      <button data-sp="0" title="Pause (Space)">❚❚</button><button data-sp="1" title="Normal">1×</button><button data-sp="2" title="Fast">2×</button><button data-sp="3" title="Faster">4×</button><button data-sp="4" title="Fastest">8×</button>
+      <button data-sp="0" title="Real time: one game minute per real minute (Space)">Real</button><button data-sp="1" title="Normal">1×</button><button data-sp="2" title="Fast">2×</button><button data-sp="3" title="Faster">4×</button><button data-sp="4" title="Fastest">8×</button>
     </div>
     <button class="btn sm" id="autopause" title="Pause automatically when a severity 3 or 4 incident is reported">Auto-pause: on</button>
     <button class="alert" id="alertpill" title="Alert level: open Directives"><i></i><span></span></button>
@@ -375,7 +375,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
    ===================================================================== */
 const KEY = "c15_overwatch_sim_v1";
 const TERM = 30;
-const SPEEDS = [0, 3, 6, 12, 24];          // game minutes per 100 ms tick
+const SPEEDS = [1/600, 3, 6, 12, 24];      // game minutes per 100 ms tick; 0 is real time, one game minute per real minute
 const KCAL_PRICE = 0.011;                  // credits per kcal distributed
 
 /* ---------------- helpers ---------------- */
@@ -2717,7 +2717,7 @@ function addInc(type, o={}){
   G.inc.push(i); G.today.incidents++; dirty = true;
   if(T.sev >= 3){
     logLine("OVERWATCH", `${T.n} reported in ${SECT[i.sec].n}.`, "x");
-    if(G.autoPause !== false && G.speed && !$("#app").hidden){ setSpeed(0); DSEL.inc = i.id; DSEL.units.clear(); toast(`Paused: ${T.n} in ${SECT[i.sec].n}.`); }
+    if(G.autoPause !== false && G.speed && !$("#app").hidden){ setSpeed(0); DSEL.inc = i.id; DSEL.units.clear(); toast(`Real time: ${T.n} in ${SECT[i.sec].n}.`); }
   }
   return i;
 }
@@ -8032,7 +8032,7 @@ function vManual(full){
   $("#view").innerHTML = `<div class="manual">
     <div class="vhead"><div><h2>Field manual</h2><p>How the City 15 simulation works.</p></div></div>
     <div class="panel"><div class="panel-b">
-    <h3>Time</h3><p>At 1× one game hour passes every 2 seconds and a day takes 48 seconds; 8× runs a day in 6 seconds. Space pauses. Auto-pause stops the clock whenever a severity 3 or 4 incident is reported and opens it in Command. Evaluations run at midnight.</p>
+    <h3>Time</h3><p>At 1× one game hour passes every 2 seconds and a day takes 48 seconds; 8× runs a day in 6 seconds. Real time runs one game minute per real minute, so the city never stops; Space switches between real time and your last speed. Auto-pause drops the clock to real time whenever a severity 3 or 4 incident is reported and opens it in Command. Evaluations run at midnight.</p>
     <h3>Body model</h3><ul>
       <li>Energy need is the Mifflin–St Jeor basal rate, <code>10×kg + 6.25×cm − 5×age ± sex</code>, times an activity factor: 1.75 for factory and canal labour, down to 1.25 for the elderly and 1.2 in a cell.</li>
       <li>Weight changes by <code>(intake − need) ÷ 3,500 kcal</code> per pound each day. Below BMI 18.5 metabolism slows by up to 15%, which is why starvation is slow and then sudden.</li>
@@ -8194,9 +8194,11 @@ function enter(){
   setSpeed(G.over ? 0 : 1); if(!location.hash) location.hash = "#command";
   route(); vitals();
 }
+let tickAcc = 0;
 setInterval(() => {
   if(!G || $("#app").hidden) return;
-  if(G.speed && !G.over){ const n = SPEEDS[G.speed]; for(let k=0;k<n && !G.over && G.speed;k++) step(); }
+  if(!G.over){ tickAcc += SPEEDS[G.speed] || 0; const n = Math.floor(tickAcc); tickAcc -= n;
+    for(let k = 0; k < n && !G.over; k++){ const sp = G.speed; step(); if(sp && !G.speed){ tickAcc = 0; break; } } }   // auto-pause drops to real time mid-tick
   refresh(false);
 }, 100);
 window.__ow = {fast(days){ for(let k=0;k<days*1440 && !G.over;k++) step(); refresh(true); return snapshot(false); }, get G(){ return G; }};
