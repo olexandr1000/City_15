@@ -2594,13 +2594,7 @@ function newGame(diff){
   buildRelations(cits, true);
   G.citizens = shuffle(cits);
   seedPregnancies();
-  const U = (div,rank,num,post,duty) => ({id:G.seq++, des:`C15.${div}.${rank}-${num}`, div, rank, post, loc:post, duty, task:null, hp:100, alive:true});
-  G.units = [
-    U("UNION","DvL","0007","S1","standby"), U("UNION","OfC","0117","S3","patrol"), U("HELIX","OfC","0301","S1","standby"),
-    U("JURY","i1","0042","S1","standby"), U("UNION","i3","4471","S3","patrol"), U("UNION","i4","2210","S3","patrol"),
-    U("HELIX","i2","0915","S3","patrol"), U("GRID","i3","6602","S4","patrol"), U("VICE","i2","1808","S2","ration"),
-    U("UNION","i5","3390","S2","ration"), U("UNION","RCT","5521","S2","ration"), U("UNION","i4","7734","S5","patrol")
-  ];
+  G.units = genRoster(diff);
   G.shift = "6h"; G.apps = []; G.resArms = 0;
   G.units.forEach(u => makeOfficer(u));
   formSquads();
@@ -2608,6 +2602,25 @@ function newGame(diff){
   logLine("OVERWATCH", "Term of service begins. Dispatch authority transferred to this terminal.", "ow");
   pinned = {until:G.t+180, x:"Attention: Overwatch Dispatch City 15 is now active. Sociostability is your responsibility."};
   save();
+}
+// A fresh Civil Protection detachment each term: size, divisions, ranks, numbers and postings vary,
+// but there is always a division leader, a medic, an interrogator and enough escorts for the ration terminal.
+function genRoster(diff){
+  const used = new Set(), num = lo => { let n; do{ n = String(rnd(lo ? 1 : 100, lo ? 999 : 9999)).padStart(4, "0"); }while(used.has(n)); used.add(n); return n; };
+  const U = (div, rank, post, duty) => ({id:G.seq++, des:"", num:num(rank === "DvL" || rank === "OfC" || rank === "EpU"), div, rank, post, loc:post, duty, task:null, hp:100, alive:true});
+  const line = () => wpick({RCT:1, i5:3, i4:3, i3:2.5, i2:1.5, i1:.8});
+  const n = diff === "harsh" ? rnd(9, 12) : rnd(10, 13);
+  const R = [U(wpick({UNION:6, VICE:1.5, GRID:1}), "DvL", "S1", "standby")];
+  const offs = rnd(1, 2); for(let k = 0; k < offs; k++) R.push(U(k === 0 && chance(.4) ? "HELIX" : wpick({UNION:4, VICE:1.5, GRID:1}), "OfC", pick(["S1","S3","S3","S2"]), "patrol"));
+  if(!R.some(u => u.div === "HELIX")) R.push(U("HELIX", wpick({i3:1, i2:2, i1:1.5}), "S1", "standby"));
+  R.push(U("JURY", wpick({i2:1, i1:2, OfC:.5}), "S1", "standby"));
+  if(chance(.25)) R.push(U("UNION", "EpU", "S1", "standby"));
+  const esc = 3 + (chance(.3) ? 1 : 0); for(let k = 0; k < esc; k++) R.push(U(chance(.3) ? "VICE" : "UNION", line(), "S2", "ration"));
+  if(chance(.7)) R.push(U("GRID", line(), "S4", "patrol"));
+  if(chance(.35)) R.push(U("HELIX", line(), "S3", "patrol"));
+  while(R.length < n) R.push(U(wpick({UNION:6, VICE:1, GRID:.4}), line(), wpick({S3:5, S5:1.3, S4:1, S2:.6}), "patrol"));
+  R.forEach(u => { u.des = `C15.${u.div}.${u.rank}-${u.num}`; if(u.post === "S2" && u.duty === "patrol") u.duty = "ration"; });
+  return R;
 }
 function resetToday(){ G.today = {deaths:0, causes:{}, unitsLost:0, resist:0, incidents:0, resolved:0, kcal:0, rationCost:0, served:0, missed:0, arrivals:0, lethal:0, detained:0}; G.prodToday = 0; }
 
