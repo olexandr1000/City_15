@@ -6023,10 +6023,37 @@ function bodyBackSvg(c, exam){
     if(starve > .2) for(let r2 = 0; r2 < 5; r2++) s += [-1, 1].map(sd => `<path d="M${F1(X + sd*.12*u)} ${F1(yc + .15*u + r2*.15*u)} q${F1(sd*.3*u)} ${F1(-.04*u)} ${F1(sd*(Cw*.85 - r2*.02*u))} ${F1(.12*u)}" style="fill:none;stroke:${dk};stroke-width:.8;opacity:${F1(starve*.4)}"/>`).join("");
     // the lower back: two dimples over the sacroiliac joints
     s += [-1, 1].map(sd => `<ellipse cx="${F1(X + sd*.13*u)}" cy="${F1(yh - .12*u)}" rx="${F1(.03*u)}" ry="${F1(.025*u)}" style="fill:${dk};opacity:.3" filter="url(#${id}b)"/>`).join("");
-    // buttocks: drawn as anatomy - the cleft, the lower folds deepening and dropping with age, fuller with gluteal fat and trained legs
-    const gl = clamp(.4 + M.gyF*.3 + (X2.mu.leg - 1)*.5 - starve*.3, .1, 1), sag = clamp((va - 35)/45, 0, 1);
-    s += `<path d="M${X} ${F1(yh - .02*u)} L${X} ${F1(yk + .15*u + sag*.04*u)}" style="stroke:${dk};stroke-width:1.1;opacity:.55"/>`
-      + [-1, 1].map(sd => `<path d="M${F1(X + sd*.05*u)} ${F1(yk + .24*u + sag*.06*u)} Q${F1(X + sd*Hp*.45)} ${F1(yk + .32*u + sag*.06*u)} ${F1(X + sd*Hp*.88)} ${F1(yk + .16*u)}" style="fill:none;stroke:${dk};stroke-width:${F1(.8 + sag)};opacity:${F1(.3 + sag*.25)}" filter="url(#${id}b)"/><ellipse cx="${F1(X + sd*Hp*.45)}" cy="${F1(yh + .22*u)}" rx="${F1(Hp*.38)}" ry="${F1(.26*u*gl)}" style="fill:${hi};opacity:${F1(.12 + gl*.12)}" filter="url(#${id}v)"/>`).join("");
+    // buttocks, drawn as anatomy: each side's volume comes from gluteofemoral fat and the gluteal muscle of that leg; age, heavy fat,
+    // weak muscle and recent weight loss let them drop; starvation flattens them, hollows the sides and leaves loose folds of skin
+    { const fk = (c.fat ?? 0)*X2.gyn, gf = clamp(fk/(f ? 6 : 3.5), 0, 3), w90 = c.wh && c.wh.length > 30 ? c.wh[0] : c.w, lost = clamp((w90 - c.w)/w90*6, 0, .6);
+      const gsh = seeded(parseInt(c.cid, 10)*911 + 17)(), fatPc = (c.fat ?? 0)/c.w, mus0 = clamp(((O.muscle ?? 70) - 60)/50, -.6, .6);
+      const cell = clamp(((f ? .25 : .3) - .0) < fatPc ? (fatPc - (f ? .25 : .3))/.12 : 0, 0, 1)*(f ? 1 : .5)*(.6 + clamp((va - 25)/40, 0, .6));
+      let gs = "";
+      for(const sd of [-1, 1]){ const leg = sd < 0 ? "lleg" : "rleg", mF = X2.mu.leg*X2.lim[leg], hp = PS.hip[sd > 0 ? "-1" : "1"] || 0;
+        const vol = clamp(.3 + .38*Math.pow(gf, .8) + .32*mF + mus0*.15 - starve*.35, .12, 1.7);
+        const sag = clamp(clamp((va - 30)/50, 0, 1)*.6 + Math.max(0, gf - 1.2)*.18 + Math.max(0, .9 - mF)*.4 + lost, 0, 1.2);
+        const wid = Hp*(.86 + vol*.08), topY = yh - .22*u + hp, fold = yk + .16*u + sag*.11*u + vol*.03*u + hp, lowFull = gsh < .3 ? .05 : gsh > .75 ? -.04 : 0;
+        const P2 = [[X + sd*.02*u, yh - .08*u + hp], [X + sd*wid*.5, topY], [X + sd*wid*.95, yh + .12*u + hp], [X + sd*wid*(.93 + lowFull), fold - .14*u], [X + sd*wid*.7, fold - .01*u], [X + sd*.26*u, fold + .02*u*sag], [X + sd*.03*u, yk + .1*u + hp]];
+        const D2 = `M${ptS(P2[0])}${cmrSeg(P2, true)}Z`, cid2 = `${id}gl${sd + 1}`;
+        // a rounded mass: lit on its upper curve, falling into shadow toward the fold and the cleft
+        gs += `<radialGradient id="${cid2}r" cx="${F1(.5 - sd*.04)}" cy=".28" r=".86" fx="${F1(.5 + sd*.1)}" fy=".26"><stop offset="0" stop-color="${hi}" stop-opacity="${F1(.25 + vol*.2)}"/><stop offset=".45" stop-color="${skin}" stop-opacity="0"/><stop offset=".85" stop-color="${dk}" stop-opacity="${F1(.07 + vol*.07 + sag*.08)}"/><stop offset="1" stop-color="${dk}" stop-opacity="${F1(.18 + vol*.12 + sag*.12)}"/></radialGradient>`
+          + `<path d="${D2}" style="fill:url(#${cid2}r)"/><clipPath id="${cid2}"><path d="${D2}"/></clipPath><g clip-path="url(#${cid2})">`
+          // the lit upper curve, fuller with more volume and set lower as it drops
+          + `<ellipse cx="${F1(X + sd*wid*.46)}" cy="${F1(yh + .16*u + sag*.06*u + hp)}" rx="${F1(wid*.42)}" ry="${F1(.2*u + vol*.07*u)}" style="fill:${hi};opacity:${F1(.12 + vol*.12)}" filter="url(#${id}v)"/>`
+          // the shaded lower curve rolling into the fold, and the inner shadow along the cleft
+          + `<path d="M${F1(X + sd*.05*u)} ${F1(fold - .04*u)} Q${F1(X + sd*wid*.45)} ${F1(fold + .03*u)} ${F1(X + sd*wid*.9)} ${F1(fold - .16*u)}" style="fill:none;stroke:${dk};stroke-width:${F1(2 + vol*3 + sag*3)};opacity:${F1(.18 + vol*.1 + sag*.1)}" filter="url(#${id}v)"/>`
+          + `<path d="M${F1(X + sd*.03*u)} ${F1(yh)} L${F1(X + sd*.05*u)} ${F1(fold)}" style="stroke:${dk};stroke-width:${F1(1.5 + vol*2.5)};opacity:${F1(.15 + vol*.12)}" filter="url(#${id}v)"/>`
+          // the hollow on the outer side: deep on a lean, muscular or starved body
+          + `<ellipse cx="${F1(X + sd*wid*.93)}" cy="${F1(yh + .22*u + hp)}" rx="${F1(wid*.14)}" ry="${F1(.18*u)}" style="fill:${dk};opacity:${F1(clamp(.08 + starve*.3 + Math.max(0, mF - 1)*.2 - gf*.05, 0, .4))}" filter="url(#${id}v)"/>`;
+        // cellulite: dimpled fat over the lower and outer buttock, commoner in women and with age
+        if(cell > .05){ const rc = seeded(parseInt(c.cid, 10)*31 + sd + 2); for(let k = 0; k < Math.round(cell*60); k++){ const x = X + sd*wid*(.35 + rc()*.6), y = yh + .1*u + rc()*(fold - yh - .1*u); gs += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(.4 + rc()*.45)}" ry="${F1(.3 + rc()*.3)}" style="fill:${dk};opacity:${F1(.03 + cell*.05)}"/><ellipse cx="${F1(x - .3)}" cy="${F1(y - .3)}" rx="${F1(.35)}" ry="${F1(.25)}" style="fill:${hi};opacity:${F1(.04 + cell*.05)}"/>`; } }
+        if(M.stretch > .1) gs += [0, 1, 2].map(k => `<path d="M${F1(X + sd*wid*(.6 + k*.1))} ${F1(yh - .05*u + k*.05*u)} q${F1(sd*.08*u)} ${F1(.02*u)} ${F1(sd*.14*u)} ${F1(.08*u)}" style="fill:none;stroke:${mixC(skin, "#e8e0e0", .4)};stroke-width:.6;opacity:${F1(M.stretch*.5)}"/>`).join("");
+        gs += `</g>`;
+        // the fold itself, its cast shadow on the thigh, and loose skin below a starved, emptied buttock
+        gs += `<path d="M${F1(X + sd*.04*u)} ${F1(fold)} Q${F1(X + sd*wid*.42)} ${F1(fold + .05*u + sag*.03*u)} ${F1(X + sd*wid*(.78 + sag*.1))} ${F1(fold - .06*u)}" style="fill:none;stroke:${dk};stroke-width:${F1(.7 + sag*.9 + vol*.4)};opacity:${F1(.35 + sag*.25)}"/>`
+          + `<ellipse cx="${F1(X + sd*wid*.4)}" cy="${F1(fold + .06*u)}" rx="${F1(wid*.38)}" ry="${F1(.04*u + vol*.02*u)}" style="fill:${dk};opacity:${F1(.1 + vol*.1)}" filter="url(#${id}b)"/>`;
+        if(starve > .45) gs += [0, 1].map(k => `<path d="M${F1(X + sd*.1*u)} ${F1(fold + .07*u + k*.07*u)} q${F1(sd*wid*.3)} ${F1(.04*u)} ${F1(sd*wid*.55)} ${F1(-.03*u)}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:${F1(starve*.35)}"/>`).join(""); }
+      s += gs + `<path d="M${X} ${F1(yh - .06*u)} L${X} ${F1(yk + .12*u)}" style="stroke:${dk};stroke-width:1.1;opacity:.55"/>`; }
     if(minor) s += `<path d="M${F1(X - W*1.0)} ${F1(yw + .4*u)} Q${X} ${F1(yw + .5*u)} ${F1(X + W)} ${F1(yw + .4*u)} L${F1(X + Hp*1.02)} ${F1(yh)} L${F1(X + Hp*.98)} ${F1(yk + .3*u)} Q${X} ${F1(yk + .4*u)} ${F1(X - Hp*.98)} ${F1(yk + .3*u)} L${F1(X - Hp*1.02)} ${F1(yh)}Z" style="fill:#c9c4b8;stroke:#8e8a80;stroke-width:.6"/>`;
     // skin: back moles (the back carries many), acne in the young, a birthmark over the sacrum, lice bites, sacral oedema in bed
     let mk = ""; const r = seeded(SG.seed + 61), nb = Math.round(SG.nevi.length*.7);
