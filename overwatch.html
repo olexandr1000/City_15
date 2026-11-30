@@ -1854,10 +1854,12 @@ function phFlag(c, key, on, text, major){
 }
 function physHourly(c, quiet){
   const P = c.ph || initPhys(c), O = c.org, D = c.dx || {}, E = c.emo, R = c.rp, h = (G.t/60) % 24;
-  const asleep = !quiet && (h >= 23 || h < Math.max(4, (c.sleep || 7) - 1));
-  const work = !asleep && !c.det && !c.cp && upright(c) && h >= 8 && h < 18 && JOBS[c.job] && JOBS[c.job].act >= 1.4 ? JOBS[c.job].act - 1.2 : 0;
-  const ex = Math.max(work, c.cp && !asleep ? .3 : 0) * (c.mob === "bedbound" ? 0 : 1);
-  const outdoor = work > 0 && ["canal","ration","sanit"].includes(c.job), wet = outdoor && c.job === "canal";
+  const ag = !quiet && c.ag ? c.ag.act : null;
+  const asleep = !quiet && (ag ? ag === "sleep" : (h >= 23 || h < Math.max(4, (c.sleep || 7) - 1)));
+  const work = ag ? (ag === "work" && JOBS[c.job] && JOBS[c.job].act >= 1.4 ? JOBS[c.job].act - 1.2 : ["scavenge","escape","op","deployed"].includes(ag) ? .6 : ag === "patrol" ? .4 : ag === "protest" ? .3 : 0)
+    : !asleep && !c.det && !c.cp && upright(c) && h >= 8 && h < 18 && JOBS[c.job] && JOBS[c.job].act >= 1.4 ? JOBS[c.job].act - 1.2 : 0;
+  const ex = Math.max(work, c.cp && !asleep && !ag ? .3 : 0) * (c.mob === "bedbound" ? 0 : 1);
+  const outdoor = ag ? (ag !== "work" && !!(LACT[ag] || {}).out) || (ag === "work" && ["canal","ration","sanit"].includes(c.job)) : work > 0 && ["canal","ration","sanit"].includes(c.job), wet = outdoor && (c.job === "canal" && ag !== "trade" || ag === "scavenge" && c.ag.sec === "S5");
   const drunk = ((c.dep || {}).moonshine || 0) > .3 && (h >= 20 || h < 2);
   const amb = (P.warmT || 0) > G.t ? 26 : outdoor && G.wx ? G.wx.out : indoorTemp(c);
   const inIS = typeof IS !== "undefined" && IS && IS.cid === c.cid && !IS.ended;
@@ -2955,14 +2957,16 @@ function tasks(){
 function hourly(){
   const hr = (G.t/60) % 24;
   const P = G.policy;
+  lifeHour(hr);
   // production
   if(hr >= 8 && hr < 18){
     const riotS4 = G.inc.some(i => i.type === "riot" && i.sec === "S4");
     let out = 0;
     free().forEach(c => { const J = JOBS[c.job]; if(!J.out || c.injury >= 60 || (c.sick && c.sev > .55)) return;
+      if(c.ag && c.ag.act !== "work" && !(c.ag.act === "queue" && P.times.includes(hr))) return;
       const r = clamp(c.i3 / tdee(c), 0, 1);
       out += J.out/10 * (c.health/100) * (.5 + .5*r) * (P.add ? .85 : 1) * (1 - c.resent/300) * (1 - Math.max(0, c.emo.fatigue - 45)/220) * (1 - Math.max(0, c.emo.despair - 40)/300) * (.7 + .3*c.org.muscle/100) * (c.nut ? prodHealth(c) : 1); });
-    out *= 1.07 * AL[G.alert].prod * (riotS4 ? .5 : 1) * (G.paFx.inspect > G.t ? .96 : 1);
+    out *= 1.15 * AL[G.alert].prod * (riotS4 ? .5 : 1) * (G.paFx.inspect > G.t ? .96 : 1);
     G.prodToday += out; G.credits += out*5;
   }
   if(P.times.includes(hr)) distribute();
@@ -2987,42 +2991,311 @@ function riotTick(i){
   if(chance(.2)){ const j = free().filter(c => c.resent > 45 && !i.cids.includes(c.cid)); if(j.length){ i.cids.push(pick(j).cid); } }
   if(G.t - i.t > 360) G.conf -= .4;
 }
+/* ---------------- the living city: every person decides what to do, hour by hour ---------------- */
+// Each citizen and officer weighs needs, feelings, personality, body, family, money, goals and the risk of being
+// seen, then acts. Work, the ration queue, the black market, theft, curfew breaking, protest, informing,
+// resistance cells, escape attempts, and how officers treat the people they stop all come from these choices.
+const LACT = {
+  sleep:{n:"Sleeping", col:"#3d4f63"}, bed:{n:"Bedridden", col:"#7a5a7a"}, home:{n:"At home", col:"#55708a"}, work:{n:"Working", col:"#4fa3d1"},
+  queue:{n:"In the ration queue", col:"#c9a227", out:true}, social:{n:"Visiting", col:"#4caf7d"}, care:{n:"Caring for family", col:"#7fc8a9"}, cmu:{n:"At the CMU", col:"#4fc3f7"},
+  drink:{n:"Drinking", col:"#a0785a"}, hide:{n:"Hiding", col:"#8a6d9e"}, wander:{n:"Out walking", col:"#9aa7b0", out:true},
+  trade:{n:"Trading on the black market", col:"#e0a030", out:true, ill:"market"}, scavenge:{n:"Scavenging", col:"#b07a3c", out:true}, steal:{n:"Stealing", col:"#e05050", out:true, ill:"theft"},
+  inform:{n:"Informing at the Nexus", col:"#dddddd", out:true}, protest:{n:"Protesting", col:"#ff6b6b", out:true, ill:"assembly"}, meet:{n:"At a resistance meeting", col:"#b06bd6", ill:"assembly"},
+  op:{n:"On a resistance operation", col:"#c77dff", out:true}, escape:{n:"Escaping the city", col:"#d16bd6", out:true, ill:"escape"},
+  patrol:{n:"On patrol", col:"#4fa3d1", out:true}, duty:{n:"On duty at the Nexus", col:"#4fa3d1"}, deployed:{n:"Deployed to an incident", col:"#e05050", out:true}, squad:{n:"With the squad", col:"#4caf7d"},
+  family:{n:"Visiting family", col:"#7fc8a9", out:true}, train:{n:"Training", col:"#c9a227"}, deal:{n:"Dealing on the side", col:"#e0a030", out:true}, med:{n:"In HELIX care", col:"#4fc3f7"}, interro:{n:"Interrogating", col:"#b06bd6"}
+};
+const GOALS = {survive:"Find enough to eat", family:"Keep the family alive", comply:"Keep my head down", advance:"Earn Loyalist status", resist:"Fight the Combine", escape:"Get out of City 15", grieve:"Withdraw and grieve", heal:"Get treatment", serve:"Serve Overwatch", survive_cp:"Survive the shift", provide:"Provide for my family", desert:"Get out of the uniform"};
+const curfewH = h => h >= 22 || h < 6;
+function initAgent(c){
+  c.ag = {act:c.cp ? "duty" : "home", sec:c.cp ? "S1" : "S3", since:G.t, lock:0, why:[], tl:[], tlY:[], log:[], tok:rnd(0, 4) + (c.status === "LOYALIST" ? 3 : 0), soc:rnd(20, 50), slept:0, sleptY:7, wh:0, whY:6, absent:0, absDays:0, sus:[], aff:{}, goal:null, mkt:0, sold:0};
+  for(const r of c.rel || []) c.ag.aff[r.cid] = r.t === "partner" ? 70 : r.t === "friend" ? 40 : 50;
+  c.ag.goal = chooseGoal(c);
+  return c.ag;
+}
+function agLog(c, x){ const A = c.ag; A.log.push({t:G.t, x}); if(A.log.length > 30) A.log.shift(); }
+function foodInsecurity(c){ return clamp(1 - (c.i3 || 1800)/tdee(c), 0, 1); }
+function dependents(c){ return (c.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && !x.det && !x.cp && x.block === c.block && (x.age > 70 || x.sick || !upright(x) || foodInsecurity(x) > .25)); }
+function chooseGoal(c){
+  const E = c.emo, T = c.traits, fi = foodInsecurity(c), dep = dependents(c).length, kids = G.infants ? G.infants.filter(n => n.alive && (n.mom === c.cid || n.dad === c.cid)).length : 0;
+  if(c.cp){ const u = unitOf(c); const s = {serve:(u ? (u.cond || 0) : 40)*.6 + c.loyalty*.3, survive_cp:E.fatigue*.5 + c.fear*.3, provide:(c.rel || []).length*12 + E.grief*.2, desert:(u ? (u.moral || 0) : 0)*.6 - c.loyalty*.3 + (c.res ? 40 : 0)}; return Object.entries(s).sort((a,b) => b[1] - a[1])[0][0]; }
+  const s = {survive:fi*110, family:dep*25 + kids*40, comply:T.conformity*40 + c.fear*.35, advance:c.status === "LOYALIST" ? 0 : c.loyalty*.55 + T.conformity*15, resist:c.res ? 55 + c.resent*.3 : c.resent*.35 - c.fear*.25,
+    escape:((c.resent > 65 || c.revealed) ? 48 : 0)*T.courage + E.despair*.25 + (c.status === "ANTI-CITIZEN" ? 10 : 0) - (c.rel || []).filter(r => r.t !== "friend").length*5, grieve:E.grief*.75, heal:E.pain*.55 + (c.sick ? c.sev*50 : 0)};
+  return Object.entries(s).sort((a,b) => b[1] - a[1])[0][0];
+}
+function sectorRisk(sec){ const al = {STABLE:1, MARGINAL:1.15, UNREST:1.35, JW:1.7, AJ:2.1}[G.alert] || 1; return clamp((.03 + cover(sec)*.08)*al*(G.paFx.inspect > G.t ? 1.3 : 1), 0, .9); }
+// utilities: every option gets a score built from named reasons, so the player can see why
+function citizenOptions(c, h){
+  const E = c.emo, T = c.traits, A = c.ag, fi = foodInsecurity(c), night = curfewH(h), goal = A.goal, P = G.policy;
+  const opts = {}, add = (k, terms, sec) => { const v = terms.reduce((s,t) => s + t[1], 0); opts[k] = {v, terms, sec}; };
+  const shift = JOBS[c.job] && JOBS[c.job].out !== undefined && c.job !== "none" && c.job !== "exempt" && h >= (c.job === "ration" ? 7 : 8) && h < (c.job === "ration" ? 19 : c.job === "cmu" ? 20 : 18);
+  const rationHour = P.times.includes(h);
+  const risk = s => sectorRisk(s)*(1.3 - T.courage*.8);
+  add("sleep", [["night", night ? 55 : -25], ["fatigue", E.fatigue*.55], ["still owed sleep", Math.max(0, (c.sleep || 7) - A.slept)*4], ["pain keeps them up", -E.pain*.15], ["fear keeps them up", -c.fear*.1], ["insomnia", c.dx && c.dx.insomnia ? -20 : 0], ["work shift", shift ? -40 : 0]]);
+  add("home", [["rest", 18 + E.fatigue*.15], ["fear", c.fear*.2], ["withdrawn", E.despair*.15 + E.grief*.1], ["curfew", night ? 10 : 0]]);
+  if(shift) add("work", [["shift", 55], ["obedience", T.conformity*30], ["loyalty", Math.max(0, c.loyalty)*.15], ["fear of the foreman", c.fear*.2], ["pain", -E.pain*.35], ["exhaustion", -Math.max(0, E.fatigue - 60)*.6], ["despair", -E.despair*.2], ["illness", c.sick ? -c.sev*60 : 0], ["goal", goal === "advance" || goal === "comply" ? 12 : goal === "resist" ? -8 : 0]], JOBS[c.job].sec);
+  if(rationHour) add("queue", [["ration time", 92], ["hunger", E.hunger*.3], ["fear of the terminal", -c.fear*.08], ["hiding", c.revealed ? -50 : 0]], "S2");
+  if(!night){
+    add("social", [["loneliness", A.soc*.5], ["warmth", T.empathy*12], ["grief seeks company", E.grief*.15], ["fear", -c.fear*.12], ["base", 6]], "S3");
+    const dep = dependents(c), kids = G.infants ? G.infants.filter(n => n.alive && (n.mom === c.cid || n.dad === c.cid) && G.t - n.born < 120*1440).length : 0;
+    if(dep.length || kids || c.caringFor) add("care", [["dependants", dep.length*18 + kids*30 + (c.caringFor ? 25 : 0)], ["empathy", T.empathy*25], ["goal", goal === "family" ? 20 : 0]], "S3");
+    if(E.pain > 45 || (c.sick && c.sev > .35) || activeInj(c).some(i => i.inf > .2 || i.bleed > .3) || (c.ph && unstable(c))) add("cmu", [["pain", E.pain*.5], ["illness", c.sick ? c.sev*55 : 0], ["wounds", activeInj(c).length*6], ["fear of the Nexus", -c.fear*.2], ["anti-citizen", c.status === "ANTI-CITIZEN" ? -25 : 0], ["goal", goal === "heal" ? 25 : 0]], "S1");
+    if((c.rel || []).length === 0 && E.despair > 60) add("wander", [["restless", E.despair*.2]], "S3");
+    if(c.loyalty > 30 && A.sus.length) add("inform", [["loyalty", c.loyalty*.5], ["fear", c.fear*.2], ["something seen", A.sus.length*12], ["empathy", -T.empathy*25], ["goal", goal === "advance" ? 20 : 0]], "S1");
+    if(c.loyalty > 20 && !A.sus.length && Object.values(c.grudge || {}).some(v => v > 40) && T.empathy < .35) add("inform", [["grudge", Math.max(...Object.values(c.grudge))*.4], ["spite", (1 - T.empathy)*20], ["loyalty", c.loyalty*.2]], "S1");
+    if(c.resent > 62 && E.hope > 20 && G.avgRes > 38 && h >= 10 && h < 17 && !((G.protestCool || 0) > G.t)) add("protest", [["anger", (c.resent - 60)*.8], ["hope", E.hope*.15], ["courage", T.courage*25], ["fear", -c.fear*.4], ["obedience", -T.conformity*30], ["hunger", fi*30], ["others are out", G.inc.some(i => i.type === "assembly") ? 15 : 0], ["risk", -risk("S3")*60]], "S3");
+  }
+  if(c.job === "canal" && shift && fi > .15) add("scavenge", [["hunger", fi*70], ["courage", T.courage*15], ["shift cover", 10]], "S5");
+  if(night && (fi > .2 || goal === "survive")) add("scavenge", [["hunger", fi*80], ["courage", T.courage*20], ["family hungry", dependents(c).length*8], ["curfew risk", -risk("S6")*90], ["Xen", -15]], chance(.5) ? "S6" : "S5");
+  if(h >= 17 || h < 2){
+    const buy = fi > .12 || dependents(c).some(x => foodInsecurity(x) > .25), sell = fi < .02 && A.tok < 3 && (c.ate || 0) > 900;
+    if((buy && A.tok >= 1) || sell) add("trade", [[buy ? "hunger" : "needs tokens", buy ? fi*90 + 10 : 25], ["defiance", (1 - T.conformity)*20], ["market active", G.bm*.25], ["risk", -risk("S3")*(night ? 120 : 70)], ["loyalty", -Math.max(0, c.loyalty)*.2], ["goal", goal === "survive" || goal === "family" ? 15 : 0]], "S3");
+  }
+  if(fi > .2 && (rationHour || (h >= 9 && h < 20))) add("steal", [["hunger", fi*75], ["callousness", (1 - T.empathy)*20], ["anger", c.resent*.15], ["obedience", -T.conformity*45], ["risk", -risk("S2")*100], ["shame", -15]], "S2");
+  if((c.dep || {}).moonshine > .3 && h >= 19) add("drink", [["craving", c.dep.moonshine*70], ["despair", E.despair*.3], ["grief", E.grief*.2]], "S3");
+  if((c.revealed || (A.seenRaid && G.t - A.seenRaid < 1440)) && !rationHour) add("hide", [["wanted", c.revealed ? 60 : 0], ["fear", c.fear*.5]], "S3");
+  if(c.res){
+    if(night || h >= 20) add("meet", [["cell", 30], ["anger", c.resent*.35], ["courage", T.courage*20], ["risk", -risk("S3")*70], ["goal", goal === "resist" ? 20 : 0], ["fatigue", -E.fatigue*.2]], "S3");
+    if((G.resPlan || 0) >= 20 && (night || h >= 20)) add("op", [["plan ready", 35 + (G.resPlan - 30)*.5], ["courage", T.courage*30], ["anger", c.resent*.3], ["risk", -risk("S3")*90], ["fear", -c.fear*.3]], "S3");
+  }
+  if(night && goal === "escape" && upright(c)) add("escape", [["nothing left here", 40 + E.despair*.3], ["courage", T.courage*40], ["wanted", c.revealed ? 40 : 0], ["family left behind", -(c.rel || []).filter(r => byCid(r.cid) && byCid(r.cid).alive && !byCid(r.cid).gone).length*15], ["risk", -risk("S5")*80]], "S5");
+  if(night && (c.dx && c.dx.insomnia || E.despair > 80)) add("wander", [["can't sleep", 20 + E.despair*.15], ["curfew risk", -risk("S3")*60]], "S3");
+  return opts;
+}
+function decide(opts){
+  const e = Object.entries(opts).map(([k,o]) => [k, o, o.v + gauss(0, 6)]).sort((a,b) => b[2] - a[2]);
+  return e.length ? e[0] : ["home", {v:0, terms:[], sec:"S3"}];
+}
+function setAct(c, act, o){
+  const A = c.ag, prev = A.act;
+  A.act = act; A.sec = (o && o.sec) || (c.cp ? A.sec : ["sleep","home","bed","hide","care","drink","social"].includes(act) ? "S3" : A.sec) || "S3"; if(prev !== act){ A.since = G.t; A.why = o ? o.terms.filter(t => Math.abs(t[1]) >= 3).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4) : []; }
+}
+// detection: being seen doing something forbidden, or out after curfew
+function exposed(c, act, sec, h){
+  const L = LACT[act]; if(!L) return;
+  let kind = L.ill || (L.out && curfewH(h) && act !== "queue" ? "curfew" : null); if(!kind) return;
+  if(act === "protest") return;
+  if(act === "meet"){ if(free().filter(x => x.res && x.ag && x.ag.act === "meet" && x.block === c.block).length < 3 || G.inc.some(i => i.type === "assembly" && i.block === c.block)) kind = "curfew"; }
+  const base = {curfew:.7, market:.35, theft:1.3, assembly:1.4, escape:.75}[kind] || 1;
+  const p = sectorRisk(sec)*base*(1.25 - c.traits.courage*.5);
+  if(!chance(p)) return;
+  G.today.caught = (G.today.caught || 0) + 1;
+  const u = G.units.find(x => x.alive && !x.task && !inRest(x) && x.loc === sec && (x.duty === "patrol" || x.duty === "ration") && person(x));
+  if(u && (G.policy.discretion || "minor") !== "report" && (kind !== "assembly" && kind !== "escape" || G.policy.discretion === "full")){ cpDiscretion(u, c, kind); return; }
+  if(c.inc) return;
+  const note = {curfew:`#${c.cid} ${c.name} spotted outside after curfew (${LACT[act].n.toLowerCase()}).`, market:`#${c.cid} seen exchanging goods for ration tokens.`, theft:`#${c.cid} took a second ration pack from the dispenser.`, assembly:`#${c.cid} among citizens gathered without sanction.`, escape:`Biometric scanner flagged #${c.cid} near the canal grate.`}[kind];
+  addInc(kind, {cid:c.cid, sec, block:c.block, note});
+  agLog(c, `Seen by ${u ? u.des : "a scanner"} while ${LACT[act].n.toLowerCase()}.`);
+}
+// an officer decides what to do with a citizen caught in the act
+function cpDiscretion(u, c, kind){
+  const p = person(u), T = p.traits, fx = u.afx || {}, cond = u.cond || 0, sev = {curfew:1, market:1.3, theft:1.5, assembly:2, escape:2.5}[kind] || 1;
+  const kin = (p.rel || []).some(r => r.cid === c.cid);
+  const w = {
+    warn:Math.max(1, 40 + T.empathy*30 - sev*6),
+    detain:4 + cond*.18 + Math.max(0, p.loyalty)*.06 + (sev - 1)*25 + (c.status === "ANTI-CITIZEN" ? 25 : 0) + (c.revealed ? 60 : 0),
+    beat:Math.max(0, (T.temper*35 + (fx.agg || 0)*80 + (p.emo.fatigue > 70 ? 10 : 0) + (c.status === "ANTI-CITIZEN" ? 15 : 0))*(1 - T.empathy*.6)*(1 - (fx.guilt || 0)*-.3)),
+    bribe:u.corrupt ? 35 + c.ag.tok*6 : p.loyalty < 15 && c.ag.tok >= 2 ? 12 : 0,
+    release:Math.max(0, T.empathy*30 + (u.moral || 0)*.4 - cond*.25 + (kin ? 90 : 0) - sev*6)
+  };
+  const ch = wpick(w), code = {curfew:"C15-01", market:"C15-09", theft:"C15-06", assembly:"C15-04", escape:"C15-15"}[kind];
+  G.today.disc = G.today.disc || {}; G.today.disc[ch] = (G.today.disc[ch] || 0) + 1;
+  const what = {curfew:"breaking curfew", market:"trading on the black market", theft:"stealing rations", assembly:"gathering without sanction", escape:"heading for the Outlands"}[kind];
+  if(ch === "warn"){ violation(c, code, "Warning"); c.fear = clamp(c.fear + 6, 0, 100); c.resent = clamp(c.resent + 2, 0, 100); u.merit = (u.merit || 0) + .3; agLog(c, `Stopped by ${u.des} for ${what}: warned.`); }
+  else if(ch === "detain"){ violation(c, code, "Detained"); detain(c, code); u.merit = (u.merit || 0) + 1.5; agLog(c, `Stopped by ${u.des} for ${what}: taken to the holding cells.`); logLine(u.des, `Detained #${c.cid} for ${what}.`); }
+  else if(ch === "beat"){ injure(c, rnd(10, 28), "stunstick", `Beaten by ${u.des} for ${what}`, "cp"); c.fear = clamp(c.fear + 15, 0, 100); c.resent = clamp(c.resent + 12, 0, 100); notifyRel(c, "injured");
+    free().forEach(x => { if(x !== c && x.ag && x.ag.sec === c.ag.sec && LACT[x.ag.act] && LACT[x.ag.act].out){ x.fear = clamp(x.fear + 3, 0, 100); x.resent = clamp(x.resent + 1.5, 0, 100); x.ag.seenBeat = {t:G.t, u:u.des, cid:c.cid}; } });
+    u.moral = clamp((u.moral || 0) + 3*T.empathy, 0, 100); if(chance(.5)) detain(c, code); agLog(c, `Beaten by ${u.des} for ${what}.`); logLine(u.des, `${u.des} beat #${c.cid} with a stunstick (${what}).`, "x"); }
+  else if(ch === "bribe"){ const t = Math.min(c.ag.tok, rnd(1, 3)); c.ag.tok -= t; p.ag && (p.ag.tok += t); if(!u.corrupt && chance(.5)) u.corrupt = true; u.bribes = (u.bribes || 0) + 1; c.resent = clamp(c.resent + 4, 0, 100); agLog(c, `Paid ${u.des} ${t} token${t === 1 ? "" : "s"} to look away.`); }
+  else { c.loyalty = clamp(c.loyalty + 3, -100, 100); agLog(c, `${u.des} caught them ${what} and let them go.`); if(kin) agLog(p, `Let my own relative #${c.cid} go.`); }
+  if(p.ag) agLog(p, `Stopped #${c.cid} for ${what}: ${({warn:"warned", detain:"detained", beat:"beat them", bribe:"took a bribe", release:"let them go"})[ch]}.`);
+}
+// what each activity does in the hour it is done
+function doAct(c, h){
+  const A = c.ag, E = c.emo, act = A.act;
+  A.tl[h] = act;
+  if(act === "sleep" || act === "bed") A.slept++;
+  if(act === "work"){ A.wh++; if(c.res && (G.resPlan || 0) >= 40 && c.job === "factory" && chance(.04)){ G.resPlan -= 40; G.prodToday = Math.max(0, G.prodToday - 25); G.today.resist++; addInc("sabotage", {sec:"S4", hidden:[c.cid], note:"A conveyor drive was disabled. 25 units of output lost."}); agLog(c, "Jammed a conveyor drive at Factory 3."); } }
+  if(act === "social" || act === "care" || act === "drink"){
+    A.soc = Math.max(0, A.soc - 25);
+    const pool = free().filter(x => x !== c && x.ag && x.block === c.block && ["social","home","care","drink"].includes(x.ag.act));
+    const o = pool.sort((a,b) => (A.aff[b.cid] || 0) - (A.aff[a.cid] || 0))[0];
+    if(o) interact(c, o, act);
+    else A.soc = Math.max(0, A.soc - 5);
+  } else A.soc = clamp(A.soc + (act === "sleep" ? 0 : act === "work" ? 1 : 3), 0, 100);
+  if(act === "care"){ E.despair = clamp(E.despair - 1, 0, 100); E.fatigue = clamp(E.fatigue + 2, 0, 100); dependents(c).forEach(x => { x.emo.despair = clamp(x.emo.despair - 2, 0, 100); x.emo.hope = clamp(x.emo.hope + 1, 0, 100); }); }
+  if(act === "cmu"){ c.prio = Math.max(c.prio || 0, G.t + 1440); if(c.ph && unstable(c) && G.med > 1) resus(c, 1); if(!A.cmuT || G.t - A.cmuT > 1440){ A.cmuT = G.t; agLog(c, "Went to the CMU for treatment."); } }
+  if(act === "trade") trade(c);
+  if(act === "steal"){ const k = rnd(350, 800), v = chance(.35) ? pick(free().filter(x => x !== c && x.block === c.block && (x.ate || 0) > 600)) : null;
+    if(v){ v.ate = Math.max(0, v.ate - k); if(chance(.35)){ v.grudge = v.grudge || {}; v.grudge[c.cid] = (v.grudge[c.cid] || 0) + 35; v.ag && agLog(v, `Caught #${c.cid} stealing my ration.`); } }
+    c.ate = (c.ate || 0) + k; c.ateR = (c.ateR || 0) + k; G.today.thefts = (G.today.thefts || 0) + 1; agLog(c, v ? `Stole food from #${v.cid}.` : "Took a second ration pack from the dispenser."); A.lock = 0; }
+  if(act === "scavenge"){ G.today.scav = (G.today.scav || 0) + 1;
+    if(chance(.3)){ const k = rnd(150, 500); c.ate = (c.ate || 0) + k; agLog(c, `Scavenged ${k} kcal of food in the ${SECT[A.sec].s.toLowerCase()}.`); } else if(chance(.2)) A.tok++;
+    if(chance(A.sec === "S6" ? .03 : .015)){ const m = A.sec === "S6" ? "antlion" : wpick({headcrab:3, barnacle:1, poisoncrab:.5}); injure(c, rnd(12, 40), m, null, "xen"); agLog(c, `Attacked by Xen fauna while scavenging.`); A.lock = 0; } }
+  if(act === "inform") inform(c);
+  if(act === "protest"){ const here = free().filter(x => x.ag && x.ag.act === "protest" && x.ag.sec === A.sec); if(here.length >= 5 && !G.inc.some(i => i.type === "assembly" && i.sec === A.sec)){ G.protestCool = G.t + rnd(30, 70)*60; addInc("assembly", {sec:A.sec, cids:here.map(x => x.cid), block:c.block, note:`${here.length} citizens gathered without sanction: ${pick(["shouting about the rations","demanding news of the detained","refusing to disperse"])}.`}); here.forEach(x => agLog(x, "Joined a protest in the plaza.")); } }
+  if(act === "meet"){ const cell = free().filter(x => x.res && x.ag && x.ag.act === "meet" && x.block === c.block); if(cell.length >= 2){ G.resPlan = clamp((G.resPlan || 0) + 1.5*cell.length/cell.length, 0, 120); E.hope = clamp(E.hope + 1, 0, 100);
+      free().forEach(x => { if(x.ag && !x.res && x.block === c.block && x.loyalty > 10 && chance(x.ag.act === "sleep" ? .015 : .07) && !x.ag.sus.includes(c.cid)){ x.ag.sus.push(c.cid); agLog(x, `Noticed #${c.cid} slipping out at night with others.`); } }); } }
+  if(act === "op") resistanceOp(c);
+  if(act === "escape"){ A.escH = (A.escH || 0) + 1; if(A.escH >= 3 && c.alive && !c.det && !c.gone){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `Biosignal lost: #${c.cid} ${c.name} escaped beyond the canal grate.`, "x"); } }
+  else A.escH = 0;
+  if(c.alive && !c.gone && !c.det) exposed(c, act, A.sec, h);
+}
+function interact(a, b, act){
+  const A = a.ag, B = b.ag, E = a.emo, F = b.emo;
+  const aff = A.aff[b.cid] ?? 10;
+  A.aff[b.cid] = clamp(aff + 2 + a.traits.empathy*2, -100, 100); B.aff[a.cid] = clamp((B.aff[a.cid] ?? 10) + 1.5, -100, 100);
+  B.soc = Math.max(0, B.soc - 15);
+  const k = .06; for(const f of ["despair","hope","grief"]){ const m = (E[f] + F[f])/2; E[f] += (m - E[f])*k; F[f] += (m - F[f])*k; }
+  E.despair = clamp(E.despair - 1.5, 0, 100); F.despair = clamp(F.despair - 1, 0, 100);
+  const rumour = A.seenBeat && G.t - A.seenBeat.t < 2880 ? A.seenBeat : null;
+  if(rumour && !B.seenBeat){ B.seenBeat = {...rumour, heard:true}; b.resent = clamp(b.resent + 1, 0, 100); b.fear = clamp(b.fear + 1.5, 0, 100); }
+  if(a.res && !b.res && !b.cp && b.resent > 45 && aff > 35 && b.traits.conformity < .6 && chance(.012*(1 - b.fear/150))){ b.res = true; agLog(b, `${a.name.split(" ")[0]} asked me to help the resistance. I said yes.`); journal(b, "I said yes. God help me, I said yes.", true); G.today.recruited = (G.today.recruited || 0) + 1; }
+  if(a.res && !b.res && b.loyalty > 25 && chance(.05) && !B.sus.includes(a.cid)){ B.sus.push(a.cid); agLog(b, `${a.name.split(" ")[0]} said something about the Combine. I'll remember it.`); }
+  if(act === "drink" && b.ag.act === "drink" && chance(.02*(a.traits.temper + b.traits.temper))) fight(a, b, "words over moonshine");
+  if(aff < -20 && chance(.03*(a.traits.temper + .3))) fight(a, b, "an old quarrel");
+  if(foodInsecurity(b) > .3 && foodInsecurity(a) < .05 && a.traits.empathy > .6 && (a.ate || 0) > 1000 && chance(.3)){ const k = rnd(150, 350); a.ate -= k; b.ate = (b.ate || 0) + k; agLog(a, `Gave ${b.name.split(" ")[0]} part of my ration.`); agLog(b, `${a.name.split(" ")[0]} shared food with me.`); B.aff[a.cid] = clamp((B.aff[a.cid] || 0) + 8, -100, 100); }
+}
+function trade(c){
+  const A = c.ag, fi = foodInsecurity(c), price = Math.max(1, Math.round(1 + (G.hunger || 0)*3 + (G.bm < 20 ? 2 : 0)));
+  G.today.trades = (G.today.trades || 0) + 1; G.bm = clamp(G.bm + .04*(1 - G.bm/100), 0, 100);
+  if(fi < .02 && A.tok < 3 && (c.ate || 0) > 900){ const k = rnd(250, 500); c.ate -= k; A.tok += Math.max(1, Math.round(k/500*price)); A.sold += k; agLog(c, `Sold ${k} kcal of ration for tokens.`); A.lock = 0; return; }
+  const supply = G.bm/100;
+  if(A.tok >= price && chance(.06 + supply*.75)){ const n = Math.min(2, Math.floor(A.tok/price)), k = n*rnd(250, 450); A.tok -= n*price; const fam = dependents(c).find(x => foodInsecurity(x) > foodInsecurity(c));
+    (fam || c).ate = ((fam || c).ate || 0) + k; agLog(c, `Bought ${k} kcal on the black market for ${n*price} tokens${fam ? ` for ${fam.name.split(" ")[0]}` : ""}.`); A.lock = 0; }
+}
+function inform(c){
+  const A = c.ag;
+  if(A.sus.length){ const sid = A.sus.shift(), s = byCid(sid); if(s && s.alive && !s.gone){
+      if(s.res){ reveal(s); c.informer = (c.informer || 0) + 1; A.tok += 2; c.loyalty = clamp(c.loyalty + 4, -100, 100); (s.rel || []).forEach(r => { const x = byCid(r.cid); if(x && x.alive && chance(.4)){ x.grudge = x.grudge || {}; x.grudge[c.cid] = (x.grudge[c.cid] || 0) + 30; } });
+        logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}. Status revised to ANTI-CITIZEN.`); agLog(c, `Reported #${s.cid} to Civil Protection.`); }
+      else { s.fear = clamp(s.fear + 10, 0, 100); agLog(c, `Reported #${s.cid}; nothing came of it.`); } } }
+  else { const g = Object.entries(c.grudge || {}).sort((a,b) => b[1] - a[1])[0], s = g && byCid(g[0]);
+    if(s && s.alive && !s.gone && !s.det && !s.inc){ addInc("arrest", {cid:s.cid, sec:"S3", block:s.block, diff:2, threat:.3, note:`Anonymous denunciation: #${s.cid} ${s.name} accused of anti-civil activity by a neighbour.`}); delete c.grudge[s.cid]; agLog(c, `Denounced #${s.cid} out of spite.`); G.today.denounce = (G.today.denounce || 0) + 1; } }
+  A.lock = 0;
+}
+function resistanceOp(c){
+  const R = free().filter(x => x.res), fam = free().filter(x => !x.inc && isCPFam(x));
+  const opts = {graffiti:G.resPlan >= 20 ? 3 : 0, cpthreat:G.resPlan >= 45 && fam.length ? 1.2 : 0, leaflets:G.resPlan >= 30 ? 1.5 : 0};
+  const k = wpick(opts); if(!k) return;
+  if(k === "graffiti"){ G.resPlan -= 15; addInc("graffiti", {sec:"S3", block:c.block, hidden:[c.cid], note:`Fresh lambda symbol painted in the Block ${c.block} stairwell.`}); agLog(c, "Painted a lambda in the stairwell."); }
+  else if(k === "cpthreat"){ G.resPlan -= 35; const v = pick(fam), off = cpRelatives(v)[0], ou = unitOf(off); addInc("cpthreat", {cid:v.cid, sec:"S3", block:v.block, hidden:[c.cid], note:`"COLLABORATOR" painted on the door of #${v.cid} ${v.name}, family of ${ou ? ou.des : "a Civil Protection unit"}.`}); agLog(c, `Marked the door of #${v.cid} as a collaborator.`); }
+  else { G.resPlan -= 20; free().forEach(x => { if(x.block === c.block && !x.res){ x.resent = clamp(x.resent + 2, 0, 100); x.emo.hope = clamp(x.emo.hope + 2, 0, 100); } }); agLog(c, "Slipped leaflets under doors in the block."); G.today.leaflets = (G.today.leaflets || 0) + 1; }
+  G.today.resist++; c.ag.lock = 0;
+}
+// officers: on duty they choose how to patrol; off duty they choose how to live
+function officerHour(u, p, h){
+  const A = p.ag || initAgent(p), E = p.emo, T = p.traits, fx = u.afx || {};
+  const t = u.task;
+  if(t){ setAct(p, t.k === "recover" || t.k === "surgery" ? "med" : t.k === "train" ? "train" : t.k === "room" || t.k === "interrogate" ? "interro" : "deployed", null); A.sec = curSector(u); A.tl[h] = A.act; if(A.act === "med" && (h >= 23 || h < 6)) A.slept++; return; }
+  if(inRest(u)){
+    const opts = {}, add = (k, terms) => { opts[k] = {v:terms.reduce((s,x) => s + x[1], 0), terms, sec:"S1"}; };
+    add("sleep", [["night", curfewH(h) ? 50 : 0], ["fatigue", E.fatigue*.6], ["owed sleep", Math.max(0, (p.sleepCap || 7) - A.slept)*5]]);
+    add("squad", [["comradeship", A.soc*.4], ["warmth", T.empathy*10], ["base", 8]]);
+    const fam = (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && !x.det && !x.cp);
+    if(fam.length && !hasAug(u, "memory") && !curfewH(h)) add("family", [["family", 20 + fam.length*5], ["grief", E.grief*.2], ["family hungry", fam.some(x => foodInsecurity(x) > .2) ? 20 : 0], ["empathy", T.empathy*15]]);
+    if((p.dep || {}).moonshine > .2 || E.despair > 65) add("drink", [["despair", E.despair*.3], ["moral injury", (u.moral || 0)*.3], ["craving", ((p.dep || {}).moonshine || 0)*50]]);
+    if(u.corrupt) add("deal", [["greed", 30], ["market", G.bm*.2]]);
+    add("train", [["discipline", T.conformity*20 + (u.cond || 0)*.1], ["fatigue", -E.fatigue*.3]]);
+    const [k, o] = decide(opts); setAct(p, k, o); A.sec = k === "family" || k === "deal" ? "S3" : "S1";
+    if(k === "sleep") A.slept++;
+    if(k === "squad"){ A.soc = Math.max(0, A.soc - 25); const sq = squadOf(u); if(sq) sqMembers(sq).filter(x => x !== u && inRest(x)).slice(0, 1).forEach(o2 => { const ti = tie(u, o2); ti.a = clamp(ti.a + 1.5, -100, 100); }); E.despair = clamp(E.despair - 1, 0, 100); }
+    else A.soc = clamp(A.soc + 2, 0, 100);
+    if(k === "family"){ const x = pick(fam); x.emo.hope = clamp(x.emo.hope + 3, 0, 100); E.despair = clamp(E.despair - 2, 0, 100); if(foodInsecurity(x) > .2 && chance(.4)){ x.ate = (x.ate || 0) + 400; agLog(p, `Brought CP rations to #${x.cid}.`); u.divert = (u.divert || 0) + 1; } free().forEach(n => { if(n.block === x.block && n !== x && chance(.2)) n.resent = clamp(n.resent + 1, 0, 100); }); }
+    if(k === "deal"){ G.bm = clamp(G.bm + .5, 0, 100); A.tok += 1; }
+    if(k === "train"){ u.skills = u.skills || {}; const sk = pick(Object.keys(u.skills).length ? Object.keys(u.skills) : ["combat"]); u.skills[sk] = clamp((u.skills[sk] || 40) + .15, 0, 100); }
+    A.tl[h] = A.act; return;
+  }
+  // on duty
+  if(u.duty === "patrol" || u.duty === "ration"){
+    const vig = (u.cond || 0)*.4 + Math.max(0, p.loyalty)*.2 + (100 - E.fatigue)*.3 + (fx.per || 0)*100;
+    const pred = (T.temper*40 + (fx.agg || 0)*70 + (1 - T.empathy)*20)*(u.corrupt ? 1.3 : 1);
+    const lax = E.fatigue*.55 + E.despair*.3 + (100 - (u.cond || 0))*.2;
+    const style = [["vigilant", vig], ["predatory", pred], ["lax", lax]].sort((a,b) => b[1] - a[1] + gauss(0, 8))[0][0];
+    A.style = style; setAct(p, "patrol", {sec:u.loc, terms:[["style: " + style, 0]]}); A.why = [[`${style} patrol`, Math.round(style === "vigilant" ? vig : style === "predatory" ? pred : lax)]];
+    const out = free().filter(x => x.ag && x.ag.sec === u.loc && (LACT[x.ag.act] || {}).out);
+    const stops = style === "vigilant" ? (chance(.6) ? 1 : 0) : style === "predatory" ? (chance(.7) ? 1 + (chance(.3) ? 1 : 0) : 0) : (chance(.15) ? 1 : 0);
+    for(let n = 0; n < stops && out.length; n++){
+      const c = pick(out); G.today.stops = (G.today.stops || 0) + 1;
+      const L = LACT[c.ag.act]; const kind = L.ill || (curfewH(h) && c.ag.act !== "queue" ? "curfew" : null);
+      if(kind && chance(style === "lax" ? .3 : .75)){ cpDiscretion(u, c, kind); continue; }
+      c.fear = clamp(c.fear + 3, 0, 100);
+      if(style === "predatory" && chance(.25 + (fx.agg || 0)*.3)){
+        if(c.ag.tok > 0 && chance(.5)){ c.ag.tok--; A.tok++; agLog(c, `${u.des} took a token at the checkpoint.`); }
+        else { injure(c, rnd(6, 16), "stunstick", `Struck by ${u.des} at a checkpoint`, "cp"); u.stats.force = (u.stats.force || 0) + 1; agLog(c, `${u.des} struck me for nothing.`); }
+        c.resent = clamp(c.resent + 8, 0, 100); G.today.harass = (G.today.harass || 0) + 1;
+        if(chance(.15)) unitRec(u, `Complaint: harassment of #${c.cid} at a checkpoint.`, 0, 1);
+      } else agLog(c, `ID checked by ${u.des}.`);
+    }
+    if(style === "lax" && E.fatigue > 75 && chance(.02)) unitRec(u, "Found asleep on duty by the division leader.", -2, 1);
+  } else { setAct(p, "duty", {sec:u.loc, terms:[]}); }
+  A.tl[h] = A.act;
+}
+function lifeHour(h){
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.parts || !c.emo || !c.traits) continue;
+    if(!c.ag) initAgent(c);
+    if(c.cp){ const u = unitOf(c); if(u && u.alive) officerHour(u, c, h); continue; }
+    if(c.det){ c.ag.act = "home"; c.ag.sec = "S1"; c.ag.tl[h] = "det"; continue; }
+    const A = c.ag;
+    const bedbound = c.mob === "bedbound" || (c.ph && c.ph.gcs < 12) || (c.sick && c.sev > .75);
+    if(bedbound){ setAct(c, curfewH(h) ? "sleep" : "bed", null); A.sec = "S3"; doAct(c, h); continue; }
+    if(A.lock > G.t && LACT[A.act]){ doAct(c, h); continue; }
+    let opts = citizenOptions(c, h);
+    if(!upright(c)) opts = Object.fromEntries(Object.entries(opts).filter(([k]) => ["sleep","home","care"].includes(k)));
+    const [k, o] = decide(opts);
+    if(k !== A.act && ["trade","steal","inform","protest","op","escape","scavenge","cmu"].includes(k)) agLog(c, `Decided: ${LACT[k].n.toLowerCase()} (${o.terms.filter(t => t[1] > 5).sort((a,b) => b[1] - a[1]).slice(0, 2).map(t => t[0]).join(", ")}).`);
+    setAct(c, k, o);
+    if(k === "escape") A.lock = G.t + 180; else if(k === "meet") A.lock = G.t + 120; else if(k === "trade" || k === "scavenge") A.lock = G.t + 60;
+    doAct(c, h);
+  }
+}
+function lifeDaily(){
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.ag) continue;
+    const A = c.ag;
+    A.tlY = A.tl; A.tl = []; A.sleptY = A.slept; A.slept = 0; A.whY = A.wh;
+    if(!c.cp){
+      c.sleepCap = clamp(A.sleptY + .4, 2, 9.5);
+      A.tok += Math.floor(A.wh/3) + (c.status === "LOYALIST" ? 1 : 0); A.tok = Math.min(A.tok, 30);
+      const shiftJob = c.job !== "none" && c.job !== "exempt" && upright(c) && !c.det && !(c.sick && c.sev > .5);
+      if(shiftJob && A.wh < 4){ A.absDays++; if(A.absDays >= 2){ violation(c, "C15-12", "Absent from labour"); c.loyalty = clamp(c.loyalty - 3, -100, 100); c.fear = clamp(c.fear + 5, 0, 100); agLog(c, "Reported by the CWU foreman for missing shifts."); }
+        if(A.absDays >= 4 && c.status === "CITIZEN"){ c.status = "PROBATIONARY"; logLine("CWU", `#${c.cid} downgraded to PROBATIONARY for persistent absence from labour.`); A.absDays = 0; } }
+      else A.absDays = Math.max(0, A.absDays - 1);
+      if(A.soc > 75){ c.emo.despair = clamp(c.emo.despair + 1.5, 0, 100); }
+      if(A.seenBeat && G.t - A.seenBeat.t > 4*1440) A.seenBeat = null;
+      A.sus = A.sus.filter(id => { const s = byCid(id); return s && s.alive && !s.gone && !s.revealed; }).slice(0, 5);
+    }
+    A.wh = 0; A.sold = 0;
+    A.goal = chooseGoal(c);
+  }
+  G.resPlan = clamp((G.resPlan || 0) - 1, 0, 120);
+}
+window.__lifeStats = () => { const F = free().filter(c => c.ag), n = {}; F.forEach(c => n[c.ag.act] = (n[c.ag.act] || 0) + 1); return {acts:n, plan:Math.round(G.resPlan || 0), tok:Math.round(F.reduce((s,c) => s + c.ag.tok, 0)/Math.max(1, F.length))}; };
 function generate(hr){
   const F = free(), L = F.length; if(!L) return;
   const night = hr >= 22 || hr < 6, day = hr >= 8 && hr < 20;
   const R = F.filter(c => c.res), bmMul = 1 + G.bm/100;
   const cand = (fn) => { const a = F.filter(c => !c.inc && fn(c)); return a.length ? pick(a) : null; };
   const scale = L/72;
-  if(night && chance(.05*(1+G.hunger*2)*pmod("S3")*scale*(G.alert==="STABLE"?1:.8))){ const c = cand(c => c.resent > 15 || chance(.3)); if(c) addInc("curfew",{cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} seen outside Block ${c.block} after curfew.`}); }
-  if(day && chance((.01 + G.hunger*.12)*pmod("S2")*scale)){ const c = cand(c => c.i3/tdee(c) < .85); if(c) addInc("theft",{cid:c.cid, sec:"S2", block:c.block, note:`#${c.cid} took a second ration pack from the dispenser line.`}); }
-  if(chance(G.bm/100*.06*pmod("S3"))){ const c = cand(c => c.resent > 25); addInc("market",{cid:c?c.cid:null, sec:chance(.5)?"S3":"S2", note:"Scanner footage shows goods changing hands outside the ration terminal."}); }
-  if(R.length && chance(R.length*.005*(night?2:1)*pmod("S3"))){ const c = pick(R); addInc("graffiti",{sec:"S3", block:c.block, hidden:[c.cid], note:`Fresh lambda symbol painted in the Block ${c.block} stairwell.`}); }
-  if(day && chance(Math.max(0, G.avgRes-35)/100*.09*pmod("S3")*(G.alert==="UNREST"||G.alert==="JW"||G.alert==="AJ"?.6:1))){
-    const ppl = shuffle(F.filter(c => c.resent > 40 && !c.inc)).slice(0, rnd(3,8));
-    if(ppl.length >= 3) addInc("assembly",{sec:chance(.6)?"S3":"S2", cids:ppl.map(c=>c.cid), block:ppl[0].block, note:`${ppl.length} citizens gathered without sanction. Disperse before it escalates.`});
-  }
+
   F.forEach(c => { if(!c.inc && c.health < 22 && chance(.03)) addInc("collapse",{cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} collapsed in Block ${c.block}. Condition: ${conditionLine(c)}.`}); });
-  if(hr >= 8 && hr < 18 && R.length && chance(R.length*.0015*bmMul*pmod("S4"))){
-    const f = R.filter(c => c.job === "factory"); const c = f.length ? pick(f) : null;
-    G.prodToday = Math.max(0, G.prodToday - 25); G.today.resist++;
-    addInc("sabotage",{sec:"S4", hidden:c?[c.cid]:[], note:"A conveyor drive was disabled. 25 units of output lost."});
-  }
+
   const infil = G.units.filter(u => u.alive && !u.gone && person(u) && person(u).res).length, arms = G.resArms || 0;
-  if(R.length >= 3) G.units.forEach(u => { if(u.alive && !u.task && !inRest(u) && u.duty === "patrol" && chance(R.length*.0008*bmMul*(u.loc==="S1"?.2:1)*(1 + infil*.5 + arms*.3))){
+  if(R.length >= 3) G.units.forEach(u => { if(u.alive && !u.task && !inRest(u) && u.duty === "patrol" && chance(R.length*.0008*bmMul*(u.loc==="S1"?.2:1)*(1 + infil*.5 + arms*.3)*(.6 + Math.min(G.resPlan || 0, 60)/100))){
     const att = shuffle([...R]).slice(0, rnd(1,3)); G.today.resist++;
     hurt(u, rnd(20,50), "Ambushed on patrol.");
     addInc("ambush",{sec:u.loc, hidden:att.map(c=>c.cid), note:`${u.des} ambushed on patrol. Attackers armed with pipes and a scavenged pistol.`});
     say(`Attention ground units: anti-citizen reported in this community. Code: LOCK, CAUTERIZE, STABILIZE.`, true);
   }});
-  if(night){ const esc = G.paFx.relocate > G.t ? .5 : 1; F.forEach(c => { if(!c.inc && (c.resent > 72 || c.revealed) && chance(.003*esc)) addInc("escape",{cid:c.cid, sec:"S5", block:c.block, note:`Biometric scanner flagged #${c.cid} near the canal grate.`}); }); }
-  if(R.length){ const fam = F.filter(c => !c.inc && isCPFam(c)); if(fam.length && chance(R.length*.001*Math.min(3, fam.length)*(G.policy.cpFam ? 1.5 : 1))){ const c = pick(fam), off = cpRelatives(c)[0], ou = unitOf(off);
+  if(R.length){ const fam = F.filter(c => !c.inc && isCPFam(c)); if(fam.length && chance(R.length*.0005*Math.min(3, fam.length)*(G.policy.cpFam ? 1.5 : 1))){ const c = pick(fam), off = cpRelatives(c)[0], ou = unitOf(off);
     addInc("cpthreat", {cid:c.cid, sec:"S3", block:c.block, hidden:[pick(R).cid], note:`"COLLABORATOR" painted on the door of #${c.cid} ${c.name}, family of ${ou ? ou.des : "a Civil Protection unit"}. Neighbours say the resistance means it.`}); } }
   if(chance(.006)){ const xv = wpick({headcrab:5, poison:2, antlion:2}); const inc = addInc("xenian", {sec:xv === "antlion" ? "S6" : "S5", note:({headcrab:"Canal workers report headcrabs near pump house 2.", poison:"A poison headcrab has been seen in the sewer outflow. Its bite paralyses.", antlion:"Antlions have breached the perimeter fence near the Outlands checkpoint."})[xv]}); inc.xv = xv; if(xv === "antlion"){ inc.diff = 4; inc.threat = 2.5; } }
 }
 function distribute(){
   const P = G.policy, n = P.times.length;
   const F = free();
-  const workers = F.filter(c => c.job === "ration" && c.injury < 50 && upright(c) && !(c.sick && c.sev > .6)).length;
+  const workers = F.filter(c => c.job === "ration" && c.injury < 50 && upright(c) && !(c.sick && c.sev > .6) && (!c.ag || c.ag.act === "work" || c.ag.act === "queue")).length;
   const esc = escorts(), need = Math.ceil(F.length/30);
   const cap = workers*15 + esc*6;
   const broke = G.credits <= 0;
@@ -3032,6 +3305,7 @@ function distribute(){
   for(const c of order){
     const tierM = P.cpFam && isCPFam(c) ? Math.max(P.tier[c.status] ?? 1, P.tier.LOYALIST ?? 1.25) : (P.tier[c.status] ?? 1);
     const k = P.kcal * tierM / n * (broke ? .5 : 1) * (P.maternal && c.rp && (c.rp.preg || c.rp.lact) ? 1.25 : 1);
+    if(c.ag && upright(c) && !["queue","work","cmu"].includes(c.ag.act)){ c.missed++; G.today.missed++; G.today.skipped = (G.today.skipped || 0) + 1; continue; }
     if(served >= cap || k <= 0){ c.missed++; G.today.missed++; continue; }
     if(!upright(c) && !cared(c)){ c.missed++; G.today.missed++; G.today.stranded = (G.today.stranded || 0) + 1; c.strand = (c.strand || 0) + 1; continue; }
     c.ate += k; c.ateR = (c.ateR || 0) + k; c.drank += .5; kcal += k; served++;
@@ -3080,8 +3354,6 @@ function daily(){
   updateWeather();
   // detainees eat prison rations
   L.filter(c => c.det).forEach(c => { c.ate += c.noFood ? 0 : 700; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : 700); c.drank += c.noWater ? 0 : Math.max(1.5, waterNeed(c)*.75); c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
-  // black market food
-  F.forEach(c => { if(G.bm > 0 && (upright(c) || cared(c))){ const k = G.bm/100 * 350 * Math.random() * (c.status === "LOYALIST" ? .3 : 1); c.ate += k; c.ateO = (c.ateO || 0) + k; } });
   // tap water
   const tap = {open:1, restricted:.55, shut:0}[P.water];
   L.forEach(c => { if(!c.det) c.drank += waterNeed(c) * tap * (c.mob === "bedbound" && !cared(c) ? .3 : 1); });
@@ -3155,11 +3427,11 @@ function daily(){
   officerDaily(A); unitSocialDaily(); recruitDaily();
   accidentsDaily([...free(), ...living().filter(c => c.det), ...G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA").map(person).filter(Boolean)]);
   fightsDaily();
-  mobilityDaily();
+  mobilityDaily(); lifeDaily();
   fieldDaily(); infantDaily();
   if(G.units.some(u => u.alive && u.div === "HELIX")) living().filter(c => c.det).forEach(c => firstAid(c, 2));
   living().forEach(c => { if(!c.det) dailyThought(c); });
-  free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.04*tipBoost*(.5 + c.traits.conformity))){
+  free().forEach(c => { if(c.loyalty > 50 && !c.res && chance(.02*tipBoost*(.5 + c.traits.conformity))){
     const t = free().filter(x => x.res && !x.revealed && (x.block === c.block || chance(.3)));
     if(t.length){ const s = pick(t); reveal(s); c.informer = (c.informer || 0) + 1; (s.rel || []).forEach(r => { const x = byCid(r.cid); if(x && x.alive && chance(.4)){ x.grudge = x.grudge || {}; x.grudge[c.cid] = (x.grudge[c.cid] || 0) + 30; } }); logLine("INFORMANT", `#${c.cid} reports anti-civil activity by #${s.cid} ${s.name}, Block ${s.block}.`, "u"); c.loyalty += 3; }
   }});
@@ -3364,6 +3636,65 @@ function vCommand(full){
   if(full || !hovering($("#ops"))) drawOps();
 }
 function hashOff(id, k){ const s = Math.sin(id*12.9898 + k*78.233)*43758.5453; return (s - Math.floor(s)); }
+function lifeStrip(tl){
+  return `<div style="display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:4px">${Array.from({length:24}, (_, h) => { const a = tl[h], L = a === "det" ? {n:"In the holding cells", col:"#666"} : LACT[a];
+    return `<div title="${String(h).padStart(2, "0")}:00 · ${L ? esc(L.n) : "no record"}" style="height:18px;background:${L ? L.col : "var(--panel2)"};opacity:${L ? .9 : .35}"></div>`; }).join("")}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);font:10px var(--mono);color:var(--dim);margin-top:2px"><span>00</span><span>06</span><span>12</span><span>18</span></div>`;
+}
+function lifeTab(c){
+  const A = c.ag; if(!A) return `<p class="dim">No activity record yet. The file fills in as the hours pass.</p>`;
+  const u = c.cp ? unitOf(c) : null, L = LACT[A.act] || {n:A.act, col:"var(--dim)"};
+  const used = [...new Set([...A.tl, ...A.tlY].filter(Boolean))];
+  const close = Object.entries(A.aff || {}).map(([cid, v]) => [byCid(cid), v]).filter(([x]) => x && x.alive && !x.gone).sort((a,b) => b[1] - a[1]).slice(0, 6);
+  const sus = (A.sus || []).map(byCid).filter(Boolean);
+  return `
+    <div class="cond">
+      <div><span>Now</span><span><b style="color:${L.col}">${esc(c.det ? "In the holding cells" : L.n)}</b> · ${esc(SECT[A.sec] ? SECT[A.sec].n : "")} · since ${fmtT(A.since)}</span></div>
+      <div><span>Why</span><span style="display:flex;gap:4px;flex-wrap:wrap">${(A.why || []).map(([t, v]) => `<span class="chip${v < 0 ? " hot" : ""}">${esc(t)}${v ? ` ${v > 0 ? "+" : ""}${Math.round(v)}` : ""}</span>`).join("") || `<span class="dim">routine</span>`}</span></div>
+      <div><span>Current goal</span><span>${esc(GOALS[A.goal] || "—")}</span></div>
+      ${u ? `<div><span>Patrol conduct</span><span>${esc(A.style ? A.style[0].toUpperCase() + A.style.slice(1) : "—")}${u.bribes ? ` · ${u.bribes} bribe(s) taken` : ""}${u.corrupt ? ` · <span class="crit">corrupt</span>` : ""}</span></div>` : `
+      <div><span>Ration tokens</span><span class="mono">${A.tok}</span></div>
+      <div><span>Work</span><span class="mono ${A.absDays >= 2 ? "crit" : ""}">${A.whY} h yesterday · ${A.wh} h today${A.absDays ? ` · ${A.absDays} day(s) of missed shifts` : ""}</span></div>`}
+      <div><span>Sleep</span><span class="mono">${A.sleptY} h last night · ${A.slept} h so far today</span></div>
+      <div><span>Loneliness</span><span class="mono ${A.soc > 70 ? "warn" : ""}">${Math.round(A.soc)} / 100</span></div>
+      ${!u && sus.length ? `<div><span>Has noticed</span><span class="warn">${sus.map(x => `#${esc(x.cid)} ${esc(x.name)}`).join(", ")}</span></div>` : ""}
+      ${A.seenBeat ? `<div><span>Fresh in mind</span><span>${A.seenBeat.heard ? "Heard" : "Saw"} ${esc(A.seenBeat.u)} beat #${esc(A.seenBeat.cid)}</span></div>` : ""}
+    </div>
+    <div><span class="lbl">Today, hour by hour</span>${lifeStrip(A.tl)}</div>
+    <div><span class="lbl">Yesterday</span>${lifeStrip(A.tlY)}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;font-size:11.5px">${used.map(a => { const x = a === "det" ? {n:"Holding cells", col:"#666"} : LACT[a]; return x ? `<span><i style="display:inline-block;width:9px;height:9px;background:${x.col};margin-right:4px"></i>${esc(x.n)}</span>` : ""; }).join("")}</div>
+    ${close.length ? `<div><span class="lbl">Closest people</span><div class="cond" style="margin-top:6px">${close.map(([x, v]) => `<div><span>#${esc(x.cid)} ${esc(x.cp ? (unitOf(x) || {}).des || x.name : x.name)}</span><span class="mono ${v < 0 ? "crit" : v > 50 ? "ok" : ""}">${v > 0 ? "+" : ""}${Math.round(v)} · ${esc(x.ag ? (LACT[x.ag.act] || {}).n || "" : "")}</span></div>`).join("")}</div></div>` : ""}
+    <div><span class="lbl">Decisions and encounters</span><div class="cond" style="margin-top:6px">${A.log.length ? A.log.slice(-16).reverse().map(e => `<div><span class="mono">${fmtT(e.t)}</span><span>${esc(e.x)}</span></div>`).join("") : `<div><span class="dim">Nothing notable yet.</span><span></span></div>`}</div></div>`;
+}
+function streetHtml(){
+  const F = free().filter(c => c.ag), n = {}; F.forEach(c => n[c.ag.act] = (n[c.ag.act] || 0) + 1);
+  const U = G.units.filter(u => u.alive && person(u) && person(u).ag), un = {}; U.forEach(u => { const a = person(u).ag.act; un[a] = (un[a] || 0) + 1; });
+  const out = {}; F.forEach(c => { if((LACT[c.ag.act] || {}).out) out[c.ag.sec] = (out[c.ag.sec] || 0) + 1; });
+  const T = G.today, D = T.disc || {}, tot = F.length || 1;
+  const order = Object.entries(n).sort((a,b) => b[1] - a[1]);
+  return `<div class="panel"><div class="panel-h"><span class="lbl">Street life</span><span class="row" style="gap:6px"><label class="lbl" for="discsel">Patrol discretion</label><select class="inp" id="discsel" style="width:auto;padding:2px 6px">${[["full","Units deal with everything they see"],["minor","Units deal with minor offences"],["report","Units report everything to dispatch"]].map(([k,l]) => `<option value="${k}"${(G.policy.discretion || "minor") === k ? " selected" : ""}>${l}</option>`).join("")}</select></span></div><div class="panel-b">
+    <div style="display:flex;height:14px;border-radius:3px;overflow:hidden">${order.map(([a, k]) => `<i title="${esc((LACT[a] || {}).n || a)}: ${k}" style="width:${k/tot*100}%;background:${(LACT[a] || {}).col || "#555"}"></i>`).join("")}</div>
+    <div class="cond" style="margin-top:8px">
+      <div><span>Citizens now</span><span style="font-size:12.5px">${order.map(([a, k]) => `${esc((LACT[a] || {}).n || a)} ${k}`).join(" · ")}</span></div>
+      <div><span>Officers now</span><span style="font-size:12.5px">${Object.entries(un).sort((a,b) => b[1] - a[1]).map(([a, k]) => `${esc((LACT[a] || {}).n || a)} ${k}`).join(" · ") || "—"}</span></div>
+      <div><span>Out in the open</span><span class="mono">${Object.entries(out).map(([s, k]) => `${SECT[s].s} ${k}`).join(" · ") || "nobody"}</span></div>
+      <div><span>Today on the street</span><span class="mono">${T.trades || 0} trades · ${T.thefts || 0} thefts · ${T.scav || 0} scavenging · ${T.skipped || 0} skipped rations · ${T.caught || 0} caught</span></div>
+      <div><span>Patrols today</span><span class="mono">${T.stops || 0} stops · ${T.harass || 0} harassment · warned ${D.warn || 0} · detained ${D.detain || 0} · beaten ${D.beat || 0} · bribed ${D.bribe || 0} · let go ${D.release || 0}</span></div>
+      <div><span>Underground</span><span class="mono">resistance plan ${Math.round(G.resPlan || 0)}% · ${T.recruited || 0} recruited · ${T.leaflets || 0} leaflet drops · ${T.denounce || 0} denunciations · black market ${Math.round(G.bm)}%</span></div>
+    </div></div></div>`;
+}
+document.addEventListener("change", e => { if(e.target && e.target.id === "discsel"){ G.policy.discretion = e.target.value; logLine("DISPATCH", `Patrol discretion: ${e.target.selectedOptions[0].textContent}.`); } });
+const SECBOX = Object.fromEntries(Object.entries(SECT).map(([k, S]) => { const pts = S.poly.split(" ").map(p => p.split(",").map(Number)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return [k, {x0:Math.min(...xs), y0:Math.min(...ys), w:Math.max(...xs) - Math.min(...xs), h:Math.max(...ys) - Math.min(...ys)}]; }));
+function peopleDots(){
+  let s = "";
+  for(const c of G.citizens){
+    if(!c.alive || c.gone || !c.ag || c.cp || c.det) continue;
+    const b = SECBOX[c.ag.sec] || SECBOX.S3, L = LACT[c.ag.act] || {col:"#888"}, id = +c.cid;
+    const x = b.x0 + 12 + hashOff(id, 3)*(b.w - 24), y = b.y0 + 34 + hashOff(id, 4 + (L.out ? 1 : 0))*(b.h - 44);
+    s += `<circle class="pdot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${L.out ? 2.6 : 2}" style="fill:${L.col};opacity:${L.out ? .95 : .4}"><title>#${esc(c.cid)} ${esc(c.name)}: ${esc(L.n)}</title></circle>`;
+  }
+  return s;
+}
 function drawMap(){
   const m = $("#map"); if(!m) return;
   let s = "";
@@ -3374,6 +3705,7 @@ function drawMap(){
     s += `<text class="sname" x="${x0+8}" y="${y0+15}">${k} ${S.s}</text>`;
     if(cv) s += `<text class="ucnt" x="${x0+8}" y="${y0+27}">PATROL COVER ${cv}</text>`;
   }
+  s += peopleDots();
   G.units.forEach(u => { if(u.alive && u.task && u.task.k === "move"){ const a = SECT[u.task.from], b = SECT[u.task.to]; s += `<line class="route" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`; } });
   G.inc.forEach(i => {
     const S = SECT[i.sec], T = IT[i.type];
@@ -3538,6 +3870,7 @@ function vCity(){
         </div></div>`; })()}
       ${traumaHtml(L)}
       ${reproCityHtml(L)}
+      ${streetHtml()}
       ${physCityHtml(L)}
       <div class="panel"><div class="panel-h"><span class="lbl">Population mood</span><span class="mono dim">avg sleep ${n1(avg(F, c => c.sleep))} h</span></div><div class="panel-b"><div class="bars">${moodBars(F)}</div></div></div>
       <div class="panel"><div class="panel-h"><span class="lbl">Labour</span></div><div class="panel-b"><div class="cond">${Object.entries(JOBS).map(([k,J]) => `<div><span>${esc(J.n)}</span><span class="mono">${F.filter(c=>c.job===k).length}</span></div>`).join("")}</div></div></div>
@@ -4135,6 +4468,7 @@ function mobPanel(){
 function dossierTab(c){
   const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
   if(CTAB === "repro") return reproTab(c);
+  if(CTAB === "life") return lifeTab(c);
   if(CTAB === "overview"){
     const last = c.journal && c.journal[c.journal.length - 1];
     const feel = [["Hunger",E.hunger],["Thirst",E.thirst],["Pain",E.pain],["Fatigue",E.fatigue],["Fear",c.fear],["Anger",c.resent],["Grief",E.grief],["Despair",E.despair]].sort((x,y) => y[1] - x[1]).slice(0,4);
@@ -4322,7 +4656,7 @@ function drawDossier(){
   if(!c){ box.innerHTML = `<div class="panel-h"><span class="lbl">Dossier</span></div><div class="empty">Select a citizen to open their file.</div>`; return; }
   const tgt = c.inc && G.inc.find(i => i.id === c.inc);
   const alive = c.alive && !c.gone, m = mood(c);
-  const tabs = [["overview","Overview"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"],["record","Record"]];
+  const tabs = [["overview","Overview"],["life","Life"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"],["record","Record"]];
   setHTML(box, `
     <div class="panel-h"><span class="lbl">Citizen file</span><span class="pill st-${esc(c.status)}">${esc(c.status)}</span></div>
     <div class="panel-b">
@@ -5579,7 +5913,7 @@ function maskSvg(u){
 const hbarH = v => `<span class="hb"><s style="width:${clamp(v,0,100)}%;background:${hcol(v)}"></s></span> <span class="mono dim">${Math.round(v)}</span>`;
 function personTab(c, tab){ const saved = CTAB; CTAB = tab; const h = dossierTab(c); CTAB = saved; return h; }
 function unitTab(u, p){
-  if(UTAB === "body" || UTAB === "repro" || UTAB === "mind" || UTAB === "social") return p && p.nut ? personTab(p, UTAB) : `<p class="dim">No medical telemetry.</p>`;
+  if(UTAB === "body" || UTAB === "repro" || UTAB === "mind" || UTAB === "social" || UTAB === "life") return p && p.nut ? personTab(p, UTAB) : `<p class="dim">No medical telemetry.</p>`;
   if(UTAB === "squad") return squadTab(u, p);
   if(UTAB === "career"){
     const pc = promoCheck(u);
@@ -5629,7 +5963,7 @@ function drawUnitProfile(){
   const u = G.units.find(x => x.id === USEL);
   if(!u){ box.innerHTML = `<div class="panel-h"><span class="lbl">Service file</span></div><div class="empty">Select a unit to open their service file: the person under the mask, their body and mind, career and augmentation.</div>`; return; }
   const p = person(u), m = p && p.emo ? mood(p) : ["—","dim"];
-  const tabs = [["service","Service"],["squad","Squad & ties"],["career","Career"],["augs","Augmentation"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"]];
+  const tabs = [["service","Service"],["life","Daily life"],["squad","Squad & ties"],["career","Career"],["augs","Augmentation"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"]];
   setHTML(box, `
     <div class="panel-h"><span class="lbl">Service file</span><span class="pill">${esc(RANK_N[u.rank] || u.rank)}</span></div>
     <div class="panel-b">
@@ -5991,6 +6325,12 @@ function vManual(full){
       <li>Open wounds can become infected (more with dirt, poor immunity, scurvy, diabetes and no cleaning), progressing to cellulitis, abscess, sepsis and, in limbs, gangrene that needs amputation. Dirty punctures and bites can cause tetanus. Open fractures can infect the bone.</li>
       <li>Healing speed depends on nutrition, age, diabetes, infection and care. Unset fractures in labourers shift and heal crooked; deep burns contract; brain injuries can leave cognitive impairment or epilepsy; repeated concussions cause post-concussion syndrome. Disabilities are permanent: they cut work capacity and mobility, add chronic pain and despair, and make people unfit for Civil Protection.</li>
       <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
+    <h3>The living city</h3><ul>
+      <li>Every citizen decides what to do each hour. Each option is scored from named reasons: hunger, fatigue, pain, fear, anger, despair, grief, loneliness, personality (courage, obedience, temper, empathy), loyalty, family needs, ration tokens, the day's goal, and how likely they are to be seen. The Life tab shows what they are doing, why, the day hour by hour, their closest people and their decisions.</li>
+      <li>Options include sleeping, working a shift, queueing for rations, resting, visiting, caring for family, going to the CMU, drinking, hiding, walking at night, black-market trading, scavenging in the canals or the Outlands, stealing, informing, protesting, resistance meetings and operations, and escaping. Each day they also choose a goal: survive, keep the family alive, keep their head down, earn Loyalist status, fight the Combine, escape, grieve or get treatment.</li>
+      <li>Consequences are real. Only those at work produce. Only those in the queue are fed: people who hide, sleep through a ration or are at the CMU miss it. Missed shifts are reported by the CWU foreman and end in a downgrade. Rations are traded for tokens, and the black market prices food by hunger and supply. People share food with those they care for, steal from neighbours and hold grudges, and catch disease and cold where they go. Scavenging finds food and Xen. Gossip carries news of beatings. Resistance members recruit trusted, angry friends, meet at night to plan, and spend that planning on graffiti, leaflets, threats against collaborators, sabotage and ambushes. Neighbours notice who slips out at night and inform; spiteful ones denounce innocent people.</li>
+      <li>Anyone doing something forbidden, or out after curfew, can be seen. The risk depends on patrol cover in the sector, the alert level, inspections and the person's nerve. Officers make their own choices too. Off duty they sleep, spend time with the squad, visit family (and smuggle them CP rations), drink, deal on the side or train. On duty they patrol vigilantly, lazily or like predators, stopping people, checking papers, extorting tokens and beating citizens at checkpoints. When they catch someone, they warn, detain, beat, take a bribe or let them go, depending on temperament, empathy, conditioning, moral injury, implants, corruption and whether the offender is family. The patrol discretion policy decides what they may handle themselves and what they must report to you.</li>
+    </ul>
     <h3>Physiology: circulation, breathing and metabolism</h3><ul>
       <li>Every person runs a physiological model each hour. Blood volume, dehydration, IV fluid, capillary leak and pregnancy set how much blood fills the heart. Heart muscle health, acidosis, temperature, potassium, sepsis and recent heart attacks set how hard it pumps. Heart rate comes from fear, pain, exertion, fever, anaemia, cold, starvation, stimulants and sleep. Vascular resistance comes from age, blood pressure disease, cold, sympathetic tone, sepsis, alcohol and spinal injury. Together they give cardiac output and blood pressure, and the baroreflex speeds the heart and tightens the vessels to defend pressure. The reflex weakens with age, diabetes, sedatives, hypothermia and high spinal injury.</li>
       <li>Breathing follows metabolic demand, acidosis, low oxygen, pain and fear, and is suppressed by opioids, sedatives, alcohol, raised brain pressure and coma. CO₂ and alveolar oxygen follow ventilation, and saturation follows the oxygen–haemoglobin curve. Lung disease, pneumonia, a collapsed lung, rib fractures and fluid on the lungs all lower it. Oxygen delivery is cardiac output × haemoglobin × saturation. When the tissues need more than about half of what arrives, lactate builds and the blood turns acid.</li>
