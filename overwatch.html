@@ -1315,6 +1315,7 @@ const RDX = {
   meno:{n:"Menopause", sx:"periods ended; hot flushes, poor sleep, bone loss", sex:"F"},
   cxca:{n:"Cervical cancer", sx:"irregular bleeding and pelvic pain; spreads if untreated", sex:"F"},
   mastitis:{n:"Mastitis", sx:"hot, painful breast with fever; milk supply falls", sex:"F"},
+  uti:{n:"Cystitis (urinary tract infection)", sx:"burning on passing urine, frequency, lower abdominal ache", sex:"F"},
   ppd:{n:"Postpartum depression", sx:"low mood, guilt, cannot sleep or bond with the baby", sex:"F"},
   fieldHypo:{n:"Suppression-field hypogonadism", sx:"testosterone and sperm production shut down", sex:"M"},
   hypogon:{n:"Hypogonadism", sx:"low testosterone: fatigue, low libido, muscle and bone loss", sex:"M"},
@@ -1439,6 +1440,8 @@ function contraFactor(c, m){
 }
 function conceiveCheck(c){
   const R = c.rp; if(!R.uterus || R.preg || c.age < 18) return;
+  const cc = R.concept && G.t - R.concept.t < 7*1440 ? R.concept : null; R.concept = null;
+  if(cc){ const f2 = byCid(cc.m); startPregnancy(c, f2, cc.want); sxMark(c, f2, cc.eid, "Led to pregnancy"); return; }
   const m = partnerOf(c); if(!m || m.sex !== "M" || m.age < 18) return;
   const tog = together(c, m); if(!tog) return;
   const freq = intimacy(c, m)*tog, window = 1 - Math.exp(-freq*.85);
@@ -1448,8 +1451,7 @@ function conceiveCheck(c){
   const p = window*fec*spermFactor(m)*(1 - R.tubal)*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.lut < 11 ? .45 : 1)*contra*(R.dx.pid ? .5 : 1);
   R.lastP = p;
   if(want > .1 && (G.aware || 0) > .4) R.try = (R.try || 0) + 1;
-  if(chance(p)) startPregnancy(c, m, want);
-  else if(R.try >= 10 && !R.dx.infertile){ rset(c, "infertile", .5); c.rp.dx.infertile.known = true; c.emo.despair = clamp(c.emo.despair + 12, 0, 100); m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
+  if(R.try >= 10 && !R.dx.infertile){ rset(c, "infertile", .5); c.rp.dx.infertile.known = true; c.emo.despair = clamp(c.emo.despair + 12, 0, 100); m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
     journal(c, "Another month and nothing. The others in the block are showing. What is wrong with us?", true); if(m.rp) rset(m, "infertile", .5, true); }
 }
 function startPregnancy(c, m, want){
@@ -1717,16 +1719,18 @@ function stiDaily(c){
     if(R.preg && R.preg.known && G.policy.anc) d.known = true;
     if(isF(c) && k !== "syph" && !R.dx.pid && chance(k === "chl" ? .002 : .004)){ rset(c, "pid", .2); }
     if(!isF(c) && k !== "syph" && !R.dx.orchitis && chance(.0015)){ rset(c, "orchitis", .4); R.dx.orchitis.known = true; }
-    if(pr && tog && pr.rp && !pr.rp.dx[k]){ const per = intimacy(c, pr)*tog/7*(k === "chl" ? .1 : k === "gon" ? .22 : (d.stage <= 2 ? .25 : .02)); if(chance(per)) pr.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
     if(d.known && !c.det && G.med >= .5 && chance(.4)){ G.med -= .5; delete R.dx[k]; rhx(c, `Treated: ${RDX[k].n}.`);
       if(pr && pr.rp && pr.rp.dx[k] && !pr.rp.dx[k].known){ pr.rp.dx[k].known = true; rhx(pr, `Partner notification: ${RDX[k].n}.`); } }
   }
+  if(R.dx.uti){ const U = R.dx.uti; U.days = (U.days || 0) + 1; E.pain = clamp(E.pain + 10*U.sev, 0, 100); if(!U.known){ U.known = true; rhx(c, "Cystitis: burning and frequent urination."); }
+    if(!c.det && G.med >= .3 && chance(.45)){ G.med -= .3; rset(c, "uti", 0, true); rhx(c, "Treated: cystitis."); }
+    else { U.sev = clamp(U.sev + (chance(.25) ? -.15 : .06), 0, 1); if(U.sev <= .02) rset(c, "uti", 0, true); else if(U.sev > .7){ c.org.kidneys = clamp(c.org.kidneys - 3, 0, 100); E.pain = clamp(E.pain + 15, 0, 100); if(chance(.05) && !c.dx.sepsis) setDx(c, "sepsis", .25); } } }
   if(R.dx.pid){ const P = R.dx.pid; P.sev = clamp(P.sev + (P.tx === day ? -.12 : .03), 0, 1); R.tubal = clamp(R.tubal + .004*P.sev, 0, 1); E.pain = clamp(E.pain + 25*P.sev, 0, 100);
     if(P.sev > .3){ P.known = true; if(!c.det && G.med >= 1 && chance(.6)){ G.med -= 1; P.tx = day; } }
     if(P.sev <= .02) rset(c, "pid", 0); if(P.sev > .85 && !c.dx.sepsis) setDx(c, "sepsis", .3); }
   if(R.dx.orchitis){ const O = R.dx.orchitis; O.sev = clamp(O.sev + (G.med >= .5 && !c.det && chance(.5) ? -.25 : .04), 0, 1); E.pain = clamp(E.pain + 20*O.sev, 0, 100);
     if(O.sev > .8){ R.org.gon = clamp(R.org.gon - 2, 0, 100); if(chance(.1)) R.obstruct = true; } if(O.sev <= .02) rset(c, "orchitis", 0); }
-  if(!c.det && c.age < 55 && chance(.00005*(1 + (G.bm || 0)/50)*(R.lib/50)*(pr ? .5 : 1.5))){ const k = wpick({chl:5, gon:2, syph:1}); if(!R.dx[k]) R.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
+  if(!c.det && c.age < 55 && chance(.00002*(1 + (G.bm || 0)/50)*(R.lib/50)*(pr ? .5 : 1.5))){ const k = wpick({chl:5, gon:2, syph:1}); if(!R.dx[k]) R.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
 }
 function reproDaily(c){
   if(!c.rp) initRepro(c);
@@ -3579,6 +3583,7 @@ function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
   const F = free(), L = living();
   updateWeather();
+  sexDaily();
   // detainees eat prison rations
   L.filter(c => c.det).forEach(c => { const pk = c.conv ? (c.conv.tube && c.conv.fed === false ? 0 : c.stk ? 1700 : 1900) : 700; c.ate += c.noFood ? 0 : pk; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : pk); if(c.conv){ c.drank += waterNeed(c); return; } c.drank += c.noWater ? 0 : Math.max(1.5, waterNeed(c)*.75); c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
   // tap water
@@ -5626,6 +5631,7 @@ function reproTab(c){
     ${preg}
     ${cycleSvg(c) ? `<div><span class="lbl">This cycle</span><div style="margin-top:6px">${cycleSvg(c)}</div></div>` : ""}
     <div><span class="lbl">${f ? "Hormone panel" : "Hormones and semen analysis"}</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${hormoneRows(c)}</tbody></table></div></div>
+    ${sxSection(c)}
     <div><span class="lbl">Reproductive conditions</span><div class="cond" style="margin-top:6px">${dxs.length ? dxs.map(([k,d]) => `<div><span class="${RDX[k].sti || ["pid","cxca","prca","orchitis","mastitis"].includes(k) ? "crit" : "warn"}">${esc(RDX[k].n)}${d.known ? "" : ` <span class="dim">(undiagnosed)</span>`}</span><span>${esc(RDX[k].sx)}${d.sev ? ` · severity ${Math.round(d.sev*100)}%` : ""}</span></div>`).join("") : `<div><span class="ok">None</span><span></span></div>`}</div></div>
     ${kids.length ? `<div><span class="lbl">Children born in the city</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Infant</th><th>Age</th><th>Birth</th><th>Weight</th><th>Feeding</th><th>Condition</th></tr></thead><tbody>${infantRows(kids)}</tbody></table></div></div>` : ""}
     <div><span class="lbl">Reproductive history</span><div class="cond" style="margin-top:6px">${R.hx.length ? R.hx.slice(-12).reverse().map(h => `<div><span class="mono">${fmtT(h.t)}</span><span>${esc(h.x)}</span></div>`).join("") : `<div><span class="dim">Nothing recorded.</span><span></span></div>`}</div></div>`;
@@ -7548,7 +7554,7 @@ function testResult(c, cs, k){
       return `<div class="cond">${line("ECG", esc(ecg.join("; ")), P && (P.af || P.k > 6 || P.isch > .3))}</div>` + tbl(labRows(c, ["Troponin"])); }
     case "bp": { const v = vitalSigns(c), peS = tsev(cs, "preeclampsia"), hi = c.chronic && c.chronic.htn || peS; const ds = peS ? 20 + peS*25 : hi ? 18 : 0, dd = peS ? 12 + peS*14 : hi ? 10 : 0; const rd = [0, 1, 2].map(n => `${Math.round(v.sys + ds + (r() - .5)*10)}/${Math.round(v.dia + dd + (r() - .5)*6)}`); return `<div class="cond">${line("Three readings", rd.join(", ") + " mmHg", hi)}</div>`; }
     case "urine": { const prot = has(cs, "preeclampsia"), ket = labs(c).find(l => l.n.startsWith("Ketones")), inf = has(cs, "chl") || has(cs, "gon") || has(cs, "orchitis");
-      return `<div class="cond">${line("Protein", prot ? "+++" : "negative", prot)}${line("Ketones", ket && ket.flag ? "++" : "negative", ket && ket.flag)}${line("Leucocytes", inf ? "++ (sterile pyuria)" : "negative", inf)}${line("Blood", has(cs, "prca") || has(cs, "bph") ? "+" : "negative", has(cs, "prca"))}${line("Specific gravity", (c.hyd || 0) >= .5 ? "1.032 (concentrated)" : "1.015", (c.hyd || 0) >= .5)}</div>`; }
+      return `<div class="cond">${line("Protein", prot ? "+++" : "negative", prot)}${line("Ketones", ket && ket.flag ? "++" : "negative", ket && ket.flag)}${line("Nitrites", has(cs, "uti") ? "positive" : "negative", has(cs, "uti"))}${line("Leucocytes", has(cs, "uti") ? "+++" : inf ? "++ (sterile pyuria)" : "negative", inf || has(cs, "uti"))}${line("Blood", has(cs, "prca") || has(cs, "bph") ? "+" : "negative", has(cs, "prca"))}${line("Specific gravity", (c.hyd || 0) >= .5 ? "1.032 (concentrated)" : "1.015", (c.hyd || 0) >= .5)}</div>`; }
     case "cxr": { const fx = injOf(c, i => i.k === "fracture" && /rib/.test(i.site)), out = [];
       if(has(cs, "pneumonia")) out.push("Dense consolidation with air bronchograms at one base"); if(has(cs, "tb")) out.push("Cavitating lesion in the right upper lobe");
       if(has(cs, "ptx")) out.push(`Visible lung edge with no lung markings beyond it${tsev(cs, "ptx") > .6 ? "; mediastinum shifted" : ""}`); if(fx.length) out.push(`Rib fracture${fx.length > 1 ? "s" : ""}`);
@@ -7644,7 +7650,9 @@ function reproHistory(c, cs){
     const ipss = Math.round(clamp((D.bph ? D.bph.sev*28 : 0) + (D.prca ? D.prca.sev*12 : 0) + (c.age > 55 ? 3 : 0) + r()*3, 0, 35));
     L.push(line("Urinary and sexual", esc(`Urinary symptom score (IPSS) ${ipss}/35 (${ipss > 19 ? "severe" : ipss > 7 ? "moderate" : "mild"}); ${D.ed ? "erections unreliable" : "erections normal"}; libido ${R.lib > 60 ? "normal" : R.lib > 30 ? "reduced" : "very low"}.`), ipss > 19));
   }
-  L.push(line("Sexual", esc(pr ? `One regular partner (#${pr.cid})${pr.rp && pr.rp.dx && (pr.rp.dx.chl || pr.rp.dx.gon || pr.rp.dx.syph) ? "; the partner has had symptoms too" : ""}` : "No current partner") + (R.method ? `; contraception: ${R.method}` : "; no contraception")));
+  const sxL = R.sx || [], sx30 = sxL.filter(e => G.t - e.t < 30*1440), sxCon = sx30.filter(e => e.prot === "condom").length;
+  L.push(line("Sexual", esc(`${sx30.length} encounter${sx30.length === 1 ? "" : "s"} in the last 30 days with ${new Set(sx30.map(e => e.w)).size} partner${new Set(sx30.map(e => e.w)).size === 1 ? "" : "s"}${sx30.length ? `, condoms ${sxCon ? `${sxCon} of ${sx30.length} times` : "never"}` : ""}; ${(R.sxP || []).length} partners on record; desire ${Math.round(desire(c)*100)}%.`)));
+  L.push(line("Partner", esc(pr ? `One regular partner (#${pr.cid})${pr.rp && pr.rp.dx && (pr.rp.dx.chl || pr.rp.dx.gon || pr.rp.dx.syph) ? "; the partner has had symptoms too" : ""}` : "No current partner") + (R.method ? `; contraception: ${R.method}` : "; no contraception")));
   L.push(line("Background", esc(`${(c.emo || {}).despair > 60 ? "Low mood; " : ""}${c.det ? "In custody; " : ""}Hormonal drive ${Math.round((R.H ?? 1)*100)}% (stress, hunger and the suppression field all lower it)`)));
   return `<div class="cond">${L.join("")}</div>`;
 }
@@ -7756,6 +7764,150 @@ document.addEventListener("click", e => {
     else c.rexam.tests = []; }
   drawDossier();
 });
+
+/* ---------------- INTIMACY: discrete encounters between consenting adults ---------------- */
+const sxOk = c => !!(c && c.alive && !c.gone && c.rp && c.parts && c.age >= 18 && !c.det && !c.conv && !c.stk);
+// attraction: most people are drawn to the other sex, some to the same sex, some to both
+function sxOri(c){ const R = c.rp; if(!R.ori){ const r = seeded(parseInt(c.cid, 10)*613 + 29)(); R.ori = r < .9 ? "het" : r < .94 ? "homo" : "bi"; } return R.ori; }
+const sxCompat = (a, b) => { const oa = sxOri(a), ob = sxOri(b), same = a.sex === b.sex; return (same ? oa !== "het" && ob !== "het" : oa !== "homo" && ob !== "homo"); };
+const sxQ = (a, b) => { a.rp.sxq = a.rp.sxq || {}; return a.rp.sxq[b.cid] ?? 60; };
+const sxQAdd = (a, b, d) => { for(const [x, y] of [[a, b], [b, a]]){ x.rp.sxq = x.rp.sxq || {}; x.rp.sxq[y.cid] = clamp((x.rp.sxq[y.cid] ?? 60) + d, 0, 100); } };
+// desire right now: libido from hormones and mood, shaped by the cycle, pregnancy, recovery after a birth and pain expected
+function desire(c){
+  const R = c.rp, E = c.emo; let d = R.lib/100;
+  if(isF(c)){
+    if(R.preg){ const ga = gaW(R.preg); d *= ga < 14 ? (R.preg.hg ? .3 : .7) : ga < 28 ? 1.1 : .55; }
+    else if(R.pp && G.t - R.pp.t < 42*1440) d *= .1;
+    else if(R.cycling){ const cd = R.cd || 1, fol = R.fol || 14; d *= cd <= (R.bleed || 0) ? .7 : Math.abs(cd - fol) <= 2 ? 1.3 : cd > fol + 8 ? .85 : 1; }
+    if(R.dx.endo) d *= 1 - R.dx.endo.sev*.35; if((R.E2 ?? 60) < 30 && !R.preg) d *= .8; if(R.dx.pid || R.dx.uti) d *= .4;
+  } else { if(R.dx.ed) d *= 1 - R.dx.ed.sev*.3; if(R.dx.orchitis) d *= .2; }
+  if(c.dx && c.dx.depression) d *= 1 - c.dx.depression.sev*.4;
+  d *= 1 - (c.fear || 0)/250; if((c.dep || {}).moonshine > .3) d *= 1.15;
+  return clamp(d, 0, 1.6);
+}
+const SX_WHY = {
+  close:"Affection and closeness", comfort:"Comfort after a hard day", child:"Trying for a child", reconcile:"Making up after an argument", stress:"Relief from stress and fear",
+  routine:"Habit; their usual evening", rare:"A rare night together", grief:"Seeking comfort in grief", hope:"Celebrating a good day", lonely:"Loneliness", attraction:"Mutual attraction",
+  unhappy:"Unhappy in their own relationship", escape:"Escaping the city for an hour", fear:"Afraid of being separated"
+};
+function sxReason(c, o, kind){
+  const E = c.emo, w = {};
+  if(kind === "partner"){ w.close = 3; w.routine = 2; if(E.despair > 50 || (c.fear || 0) > 60) w.comfort = 3; if(stressOf(c) > .5) w.stress = 2;
+    if(c.rp.want > .1 || (o.rp && o.rp.want > .1)) w.child = 4; if((c.grudge || {})[o.cid] > 5) w.reconcile = 4; if(together(c, o) < 1) w.rare = 3; if(E.grief > 50) w.grief = 2; if(E.hope > 65) w.hope = 2; if(o.cp || c.cp) w.fear = 1; }
+  else if(kind === "affair"){ w.unhappy = 4; w.attraction = 3; w.escape = 2; w.lonely = 1; }
+  else { w.lonely = 3; w.attraction = 3; w.escape = 2; w.stress = 1; if(E.grief > 50) w.grief = 1; }
+  return SX_WHY[wpick(w)];
+}
+// per-act transmission: chlamydia ~10%; gonorrhoea ~50% to a woman, ~20% to a man; syphilis ~30% while sores or rash are present
+function sxSti(a, b, prot, oa, ob){
+  for(const [x, y, ox, oy] of [[a, b, oa, ob], [b, a, ob, oa]]){
+    for(const k of ["chl", "gon", "syph"]){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue;
+      let p = k === "chl" ? .1 : k === "gon" ? (isF(y) ? .5 : .2) : ((d.days ?? 0) < 130 ? .3 : .02);
+      if(prot === "condom") p *= .1;
+      if(chance(p)){ y.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0}; ox.push(`Passed on ${RDX[k].n.toLowerCase()} (neither knew)`); oy.push(`Caught ${RDX[k].n.toLowerCase()}`); }
+    }
+  }
+}
+function sxEncounter(a, b, kind){
+  const f = isF(a) && !isF(b) ? a : isF(b) && !isF(a) ? b : null, m = f ? (f === a ? b : a) : null;
+  const home = a.block === b.block && kind === "partner", eid = G.seq++;
+  const hr = kind === "partner" ? (chance(.75) ? rnd(20, 23) : rnd(5, 7)) : rnd(18, 25) % 24;
+  const where = home ? "at home" : kind === "partner" ? `the partner's apartment, Block ${b.block}` : pick(["a quiet corner of the block", "a disused stairwell", "an empty flat upstairs", "the canal tunnels", "behind the Factory 3 loading dock"]);
+  const oa = [], ob = [];
+  // protection
+  let prot = "none";
+  if(f && m){ const want = kind === "partner" ? coupleWant(f, m) : -1; if(want > .1) prot = "none (trying for a child)"; else if(kind === "partner"){ contraFactor(f, m); prot = f.rp.method || "none"; } else prot = (G.bm || 0) > 25 && chance(.5) ? "condom" : "none"; }
+  else prot = (G.bm || 0) > 25 && kind !== "partner" && chance(.4) ? "condom" : "none";
+  const pk = prot.startsWith("none") ? "none" : prot;
+  // how it goes
+  const E1 = a.emo, E2 = b.emo, fat = (E1.fatigue + E2.fatigue)/200;
+  let dur = clamp(gauss(15, 6)*(1 + ((desire(a) + desire(b))/2 - .5)*.4)*(1 - fat*.4)*(kind === "partner" ? 1 : .8), 3, 55);
+  let sat = .55 + Math.min(desire(a), desire(b))*.3 - Math.abs(desire(a) - desire(b))*.2;
+  if(m && m.rp.dx.ed && chance(m.rp.dx.ed.sev*.6)){ dur = Math.min(dur, rnd(2, 6)); sat -= .3; (m === a ? oa : ob).push("Could not keep an erection"); m.emo.despair = clamp(m.emo.despair + 4, 0, 100); }
+  if(f){ const R = f.rp, of = f === a ? oa : ob; let pain = 0;
+    if(R.dx.endo && chance(.5*R.dx.endo.sev)){ pain += 25*R.dx.endo.sev; of.push("Deep pelvic pain (endometriosis)"); }
+    if((R.E2 ?? 60) < 30 && !R.preg && chance(.4)){ pain += 10; of.push("Pain from dryness (low oestrogen)"); }
+    if(R.dx.pid){ pain += 20; of.push("Pelvic pain (infection)"); }
+    if(activeInj(f).some(i => i.k === "puerperal")){ pain += 20; of.push("Pain at the healing birth tear"); }
+    if(R.dx.cxca && R.dx.cxca.sev > .25 && chance(.6)){ of.push("Bleeding afterwards"); if(chance(.25)) R.dx.cxca.known = true; f.emo.fear = clamp((f.emo.fear || 0) + 8, 0, 100); }
+    if(R.preg && R.preg.prev && chance(.3)){ of.push("Bright-red bleeding afterwards (low-lying placenta)"); f.emo.fear = clamp((f.emo.fear || 0) + 15, 0, 100); }
+    if(pain){ f.emo.pain = clamp(f.emo.pain + pain, 0, 100); sat -= pain/80; }
+    // cystitis after intercourse, likelier with poor hygiene and rationed water
+    if(!R.dx.uti && chance(.015*((f.hyg ?? 60) < 40 ? 2 : 1)*(G.policy.water === "open" ? 1 : 1.5))){ rset(f, "uti", .3, true); of.push("Developed cystitis two days later"); }
+    // conception: only in the fertile window, with per-day odds that peak just before ovulation
+    if(m && R.uterus && !R.preg && R.cycling && !R.anov && f.age < 52){ const dd = (R.cd || 0) - (R.fol || 14);
+      if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd];
+        const fec = f.age < 30 ? .32 : f.age < 35 ? .26 : f.age < 38 ? .18 : f.age < 40 ? .12 : f.age < 43 ? .06 : .02;
+        const pf = {condom:.1, withdrawal:.3, calendar:.6, none:1}[pk] ?? 1;
+        const pAct = fec*dw*4.4*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1);
+        if(chance(pAct) && !R.concept) R.concept = {m:m.cid, t:G.t, eid, want:kind === "partner" ? coupleWant(f, m) : -.6}; } }
+  }
+  sxSti(a, b, pk, oa, ob);
+  // feelings and the relationship
+  sat = clamp(sat + (chance(.5) ? .05 : -.05), 0, 1);
+  for(const [c, o, out] of [[a, b, oa], [b, a, ob]]){
+    const E = c.emo; E.despair = clamp(E.despair - 6*sat, 0, 100); E.hope = clamp(E.hope + 3*sat, 0, 100); c.fear = clamp((c.fear || 0) - 3*sat, 0, 100); E.fatigue = clamp(E.fatigue + 2, 0, 100);
+    if((c.grudge || {})[o.cid]) c.grudge[o.cid] = Math.max(0, c.grudge[o.cid] - 12*sat);
+    out.unshift(sat > .7 ? "Satisfying for both" : sat > .45 ? "Unremarkable" : "Unsatisfying; tension afterwards");
+  }
+  sxQAdd(a, b, (sat - .5)*8);
+  // affairs can be found out
+  if(kind === "affair"){ for(const c of [a, b]){ const pr = partnerOf(c); if(!pr || pr === a || pr === b) continue;
+    if(chance(pr.block === c.block ? .1 : .04)){ pr.grudge = pr.grudge || {}; pr.grudge[c.cid] = (pr.grudge[c.cid] || 0) + 40; pr.emo.despair = clamp(pr.emo.despair + 15, 0, 100); pr.emo.grief = clamp(pr.emo.grief + 10, 0, 100); pr.resent = clamp((pr.resent || 0) + 4, 0, 100);
+      sxQAdd(c, pr, -30); (c === a ? oa : ob).push(`Found out by ${pr.name}`); rhx(pr, `Found out that ${c.name} was seeing someone else.`); journal(pr, "I knew. I think I knew for weeks. Hearing it out loud was still like falling down the stairs.", true);
+      if(sxQ(c, pr) < 15){ c.rel = (c.rel || []).filter(r => r.cid !== pr.cid); pr.rel = (pr.rel || []).filter(r => r.cid !== c.cid); rhx(c, `${pr.name} ended the relationship.`); rhx(pr, `Ended the relationship with ${c.name}.`); } } } }
+  // out after curfew on the way back
+  const host = kind === "partner" && !home ? b : null;
+  if(!home && hr >= 22){ for(const c of [a, b]){ if(c === host) continue;
+    if(chance(.06*({STABLE:1, MARGINAL:1.3, UNREST:1.6, JW:2.2, AJ:3}[G.alert] || 1))){ c.fear = clamp((c.fear || 0) + 12, 0, 100); violation(c, "C15-01", "Out after curfew"); (c === a ? oa : ob).push("Stopped by a patrol after curfew on the way home");
+      if(chance(.15) && !c.inc) addInc("curfew", {sec:(c.ag && c.ag.sec) || "S3", cid:c.cid}); } } }
+  const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sx.unshift({id:eid, t:G.t - (G.t % 1440) + hr*60, w:o.cid, n:o.name, kind, dur:Math.round(dur), why:sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
+    if(R.sx.length > 60) R.sx.pop(); R.sxN = (R.sxN || 0) + 1; R.sxP = R.sxP || []; if(!R.sxP.includes(o.cid)) R.sxP.push(o.cid);
+    if(kind !== "partner"){ R.sxC = R.sxC || {}; R.sxC[o.cid] = (R.sxC[o.cid] || 0) + 1; } };
+  rec(a, b, oa); rec(b, a, ob);
+  G.today.sx = (G.today.sx || 0) + 1;
+  // casual partners who keep meeting can become a couple
+  if(kind === "casual" && (a.rp.sxC || {})[b.cid] >= 3 && !partnerOf(a) && !partnerOf(b) && sxQ(a, b) > 62 && chance(.3)){
+    (a.rel = a.rel || []).push({cid:b.cid, t:"partner"}); (b.rel = b.rel || []).push({cid:a.cid, t:"partner"}); rhx(a, `Now in a relationship with ${b.name}.`); rhx(b, `Now in a relationship with ${a.name}.`);
+    a.emo.hope = clamp(a.emo.hope + 10, 0, 100); b.emo.hope = clamp(b.emo.hope + 10, 0, 100); }
+}
+// mark the encounter that led to a pregnancy, in both records
+function sxMark(c, m, eid, text){ for(const x of [c, m]) if(x && x.rp && x.rp.sx){ const e = x.rp.sx.find(e => e.id === eid); if(e && !e.out.includes(text)) e.out.push(text); } }
+function sexDaily(){
+  const L = G.citizens.filter(sxOk), done = new Set(), cur = {STABLE:1, MARGINAL:.95, UNREST:.85, JW:.7, AJ:.5}[G.alert] || 1;
+  for(const c of L){
+    if(done.has(c.cid)) continue;
+    const pr = partnerOf(c);
+    if(pr && sxOk(pr) && !done.has(pr.cid)){
+      const tog = together(c, pr), q = sxQ(c, pr);
+      const lam = intimacy(c, pr)*tog/7*clamp(Math.min(desire(c), desire(pr))/Math.max(.05, Math.min(c.rp.lib, pr.rp.lib)/100), .2, 1.6)*cur*clamp(q/60, .3, 1.4);
+      if(chance(lam)){ sxEncounter(c, pr, "partner"); done.add(c.cid); done.add(pr.cid); continue; }
+      // a dissatisfied partner may look elsewhere
+      if(chance((.0006 + .002*clamp((62 - q)/30, 0, 2))*desire(c))){ const o = pick(L.filter(x => x !== c && x !== pr && !done.has(x.cid) && sxCompat(c, x) && Math.abs(x.age - c.age) < 18));
+        if(o && chance(desire(o)*.6)){ sxEncounter(c, o, "affair"); done.add(c.cid); done.add(o.cid); } }
+      // relationships that have gone cold can end
+      if(q < 10 && chance(.01)){ c.rel = (c.rel || []).filter(r => r.cid !== pr.cid); pr.rel = (pr.rel || []).filter(r => r.cid !== c.cid); for(const x of [c, pr]){ x.emo.grief = clamp(x.emo.grief + 15, 0, 100); } rhx(c, `Separated from ${pr.name}.`); rhx(pr, `Separated from ${c.name}.`); }
+    } else if(!pr && c.age < 60){
+      // single people occasionally find someone
+      if(chance(.012*Math.pow(desire(c)/.5, 2))){ const o = pick(L.filter(x => x !== c && !done.has(x.cid) && sxCompat(c, x) && Math.abs(x.age - c.age) < 15 && (!partnerOf(x) || chance(.15))));
+        if(o && chance(desire(o)*.6)){ sxEncounter(c, o, partnerOf(o) ? "affair" : "casual"); done.add(c.cid); done.add(o.cid); } }
+    }
+  }
+}
+function sxSection(c){
+  const R = c.rp; if(!R || c.age < 18) return "";
+  const L = R.sx || [], m30 = L.filter(e => G.t - e.t < 30*1440).length, pr = partnerOf(c);
+  const ori = {het:c.sex === "F" ? "men" : "women", homo:c.sex === "F" ? "women" : "men", bi:"men and women"}[sxOri(c)];
+  const rows = L.slice(0, 25).map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td><button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button><div class="dim" style="font-size:11.5px">${e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("");
+  return `<div><span class="lbl">Sexual activity</span><div class="cond" style="margin-top:6px">
+      <div><span>Desire</span><span class="mono ${desire(c) < .2 ? "warn" : ""}">${Math.round(desire(c)*100)}% now · libido ${Math.round(R.lib)}${isF(c) ? "" : ` · testosterone ${R.T} ng/dL`}</span></div>
+      <div><span>Attracted to</span><span>${ori}</span></div>
+      <div><span>Activity</span><span class="mono">${m30} in the last 30 days · ${R.sxN || 0} recorded · ${(R.sxP || []).length} partner${(R.sxP || []).length === 1 ? "" : "s"}</span></div>
+      ${pr ? `<div><span>Relationship</span><span>${esc(pr.name)} · ${Math.round(sxQ(c, pr))}% satisfied</span></div>` : ""}
+    </div>${rows ? `<div class="tbl-wrap" style="margin-top:6px"><table class="otab"><thead><tr><th>When</th><th>With</th><th class="num">Length</th><th>Reason</th><th>Protection</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="dim" style="font-size:12.5px;margin-top:6px">No recorded encounters.</p>`}</div>`;
+}
+CASE_DX.push({k:"uti", n:"Urinary tract infection (cystitis)", sys:"Gynaecology", p:c => rdx(c, "uti"), ex:(c, s) => [["Abdomen", "Tender above the pubic bone"], ...(s > .7 ? [["General", "Fever, rigors and loin pain (spread to the kidney)"]] : [])], t:["urine", "cult"], conf:"Urine dipstick nitrites and leucocytes; urine culture", key:"Often follows intercourse. Fever with loin pain means pyelonephritis."});
+CDX.uti = CASE_DX[CASE_DX.length - 1];
 
 /* ---------------- CELLS ---------------- */
 function vCells(full){
