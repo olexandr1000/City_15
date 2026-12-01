@@ -8180,96 +8180,117 @@ function gynState(c){
   const k = p && !p.ect ? 1 + clamp((ga - 6)/34, 0, 1)*2.6 : ppd < 42 ? 1 + 1.2*Math.pow(1 - ppd/42, 1.6) : (meno ? .72 : 1)*(1 + (D.fibroids ? D.fibroids.sev*.35 : 0) + (D.adeno ? D.adeno.sev*.3 : 0) + Math.min(R.p || 0, 4)*.04);
   return {R, V, D, p, inj, ga, ppd, men, meno, ster, k, x:(R.cd || 0) - (R.fol || 14), drop:D.prolapse ? D.prolapse.sev : 0, pf:R.pf ?? 1, lab:p && p.lab ? p.lab : null};
 }
-// 1. the front cutaway
+// 1. the front cutaway, drawn to scale from her own measurements (a scale bar in centimetres): a womb about 7.5 cm long
+// (longer after births, smaller after the menopause, larger with fibroids or adenomyosis; in pregnancy as high as the fundus),
+// a 3 cm cervix, her own vaginal length, ovaries of 3 to 5 cm, tubes of about 11 cm; each layer of the wall drawn.
 function gynFront(c){
-  const S = gynState(c), {R, V, D, p, ga, k, men, meno, ster} = S, rr = seeded(parseInt(c.cid, 10)*911 + 7), cx = 200;
-  const big = p && !p.ect && ga > 10, Wb = 110*clamp(k, .7, big ? 1.95 : 1.5), Hb = 120*clamp(k, .7, big ? 1.62 : 1.4), fy = big ? 12 : 44 + (1.4 - clamp(k, .7, 1.4))*30, drop = S.drop*60;
-  const isY = fy + Hb, osY = isY + 40, ovY = fy + Hb*.5, ovX = Wb*.5 + 62;
-  let s = `<svg class="gyv" viewBox="0 0 400 340" role="img" aria-label="Internal reproductive organs, front cutaway"><rect width="400" height="340" style="fill:var(--panel2)"/>`;
-  s += `<defs><linearGradient id="gm${c.cid}" x1="0" x2="1"><stop offset="0" stop-color="${GYC.myoD}"/><stop offset=".5" stop-color="${GYC.myo}"/><stop offset="1" stop-color="${GYC.myoD}"/></linearGradient><radialGradient id="ga${c.cid}"><stop offset="0" stop-color="#e8eef2"/><stop offset="1" stop-color="#b8c8d0"/></radialGradient></defs>`;
-  // the pelvic floor: a sling of muscle, thinner when weak
-  const pfw = 3 + S.pf*8; s += `<path d="M60 ${300} Q200 ${318 + (1 - S.pf)*14} 340 300" style="fill:none;stroke:${GYC.musc};stroke-width:${F1(pfw)};opacity:.7;stroke-linecap:round"><title>Pelvic floor: ${Math.round(S.pf*100)}%</title></path>`;
+  const S = gynState(c), {R, V, D, p, ga, men, meno, ster} = S, rr = seeded(parseInt(c.cid, 10)*911 + 7), cx = 210, W = 420, H = 390;
+  const preg = p && !p.ect && ga > 6, par = Math.min(R.p || 0, 4);
+  const UL = meno ? 5.6 : 7 + par*.35 + (D.fibroids ? D.fibroids.sev*2 : 0) + (D.adeno ? D.adeno.sev*1.4 : 0) + (S.ppd < 42 ? 9*Math.pow(1 - S.ppd/42, 1.6) : 0);
+  const CL = clamp(3 - ((R.cx || {}).lletz || 0)*.5 - (S.lab && S.lab.cx !== undefined ? Math.min(2.6, S.lab.cx*.3) : 0), .4, 3.2);
+  const BL = preg ? Math.max(UL - CL, ga*.95 + 1) : UL - CL, BW = preg ? BL*.78 : (meno ? 3.4 : 4.6 + par*.25)*(1 + (D.fibroids ? D.fibroids.sev*.3 : 0) + (D.adeno ? D.adeno.sev*.25 : 0));
+  const VL = V.len || 8, tot = BL + CL - 1 + VL + .6, px = Math.min(18, (H - 60)/(tot + 2.4)), drop = S.drop*3.5*px;
+  const fy = Math.max(2.4*px, (H - 30 - (tot + 2.4)*px)/2 + 2.4*px), isY = fy + BL*px, osY = isY + CL*px, intro = osY - px + VL*px, wall = (preg ? .9 : 1.5)*px;
+  const ovW = (meno ? 2 : D.pcos ? 4.6 : 3.2)*px, ovH = (meno ? 1.1 : D.pcos ? 2.6 : 1.8)*px, ovX = BW*px*.5 + 3.4*px, ovY = fy + Math.min(BL, 5)*px*.55;
+  let s = `<svg class="gyv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Internal reproductive organs, front cutaway, to scale"><rect width="${W}" height="${H}" style="fill:var(--panel2)"/>`;
+  s += `<defs><linearGradient id="gm${c.cid}" x1="0" x2="1"><stop offset="0" stop-color="${GYC.myoD}"/><stop offset=".5" stop-color="${GYC.myo}"/><stop offset="1" stop-color="${GYC.myoD}"/></linearGradient><radialGradient id="ga${c.cid}"><stop offset="0" stop-color="#eef3f6"/><stop offset="1" stop-color="#bccbd3"/></radialGradient><radialGradient id="go${c.cid}" cx=".4" cy=".35"><stop offset="0" stop-color="#f6e6dc"/><stop offset="1" stop-color="#cfae9e"/></radialGradient></defs>`;
+  // the pelvic floor: levator ani at about a third of the way up the vagina
+  const pfY = intro - Math.min(3, VL*.35)*px;
+  s += `<path d="M${cx - 175} ${F1(pfY - 14)} Q${cx} ${F1(pfY + 18 + (1 - S.pf)*16)} ${cx + 175} ${F1(pfY - 14)}" style="fill:none;stroke:${GYC.musc};stroke-width:${F1(3 + S.pf*8)};opacity:.65;stroke-linecap:round"><title>Pelvic floor (levator ani): ${Math.round(S.pf*100)}%</title></path>`;
   s += `<g transform="translate(0 ${F1(drop)})">`;
-  for(const sd of [-1, 1]) s += `<path d="M${F1(cx + sd*Wb*.4)} ${F1(fy + Hb*.18)} Q${F1(cx + sd*(ovX + 10))} ${F1(fy - 6)} ${F1(cx + sd*(ovX + 30))} ${F1(ovY - 18)} L${F1(cx + sd*(ovX + 8))} ${F1(ovY + 30)} Q${F1(cx + sd*Wb*.6)} ${F1(isY - 6)} ${F1(cx + sd*20)} ${F1(isY + 6)}Z" style="fill:#e8b4aa;opacity:.1"><title>Broad ligament</title></path>
-    <path d="M${F1(cx + sd*22)} ${F1(isY + 10)} C${F1(cx + sd*Wb*.5)} ${F1(isY - 10)} ${F1(cx + sd*Wb*.58)} ${F1(fy + Hb*.4)} ${F1(cx + sd*Wb*.45)} ${F1(fy + Hb*.14)} M${F1(cx + sd*Wb*.52)} ${F1(fy + Hb*.62)} l${F1(-sd*14)} -4 M${F1(cx + sd*Wb*.55)} ${F1(fy + Hb*.4)} l${F1(-sd*16)} -2" style="fill:none;stroke:#b8333a;stroke-width:1.5;opacity:.8"><title>Uterine artery</title></path>
-    <path d="M${F1(cx + sd*25)} ${F1(isY + 12)} C${F1(cx + sd*Wb*.54)} ${F1(isY - 4)} ${F1(cx + sd*Wb*.62)} ${F1(fy + Hb*.45)} ${F1(cx + sd*Wb*.49)} ${F1(fy + Hb*.18)}" style="fill:none;stroke:#4a5a9a;stroke-width:1.1;opacity:.6"/>`;
-  // tubes and ovaries, each side; patient's right on the viewer's left
-  for(const sd of [-1, 1]){ const sk = sd < 0 ? "R" : "L", tb = tubeOf(c, sk), hy = R.hydro && R.hydro[sk], cornX = cx + sd*Wb*.42, cornY = fy + Hb*.18, ox = cx + sd*ovX, removedOv = R.ovs && !R.ovs.includes(sk);
-    const tw = 4.5*(1 + tb*.6), tc = D.pid ? "#c0453a" : tb > .3 ? "#b87a70" : GYC.tube, tp = `M${F1(cornX)} ${F1(cornY)} C${F1(cx + sd*(Wb*.5 + 20))} ${F1(fy - 18)} ${F1(ox + sd*10)} ${F1(fy - 14)} ${F1(ox + sd*24)} ${F1(ovY - 22)}`;
-    s += `<path d="${tp}" class="${tb < .5 ? "gl-wave" : ""}" style="fill:none;stroke:${tc};stroke-width:${F1(tw)};stroke-linecap:round"/>`;
-    if(hy) s += `<ellipse cx="${F1(ox + sd*14)}" cy="${F1(fy - 4)}" rx="22" ry="10" style="fill:#b8d4e0;stroke:#6a8a9a;stroke-width:1"><title>Hydrosalpinx</title></ellipse>`;
-    if(tb >= .5 && !hy) s += `<path d="M${F1(ox - sd*4)} ${F1(fy - 16)} l${sd*6} 6 m0 -6 l${-sd*6} 6" style="stroke:#7a3a30;stroke-width:1.4"><title>Scarred tube</title></path>`;
-    for(let f = 0; f < 5; f++) s += `<path d="M${F1(ox + sd*24)} ${F1(ovY - 22)} q${F1(sd*(4 + f*2))} ${F1(-4 + f*3)} ${F1(sd*(8 + f*2))} ${F1(2 + f*3)}" style="fill:none;stroke:${tc};stroke-width:1.8;stroke-linecap:round"/>`;
-    s += `<path d="M${F1(cx + sd*Wb*.38)} ${F1(ovY - 4)} L${F1(ox - sd*20)} ${F1(ovY)}" style="stroke:#c9a59c;stroke-width:2"/>`;
-    // an embryo on its way down the tube; an ectopic lodged in it
-    for(const e of (R.emb || []).filter(e => e.side === sk && e.day < 5)){ const tt = clamp(1 - e.day/5, 0, 1); s += `<circle cx="${F1(cornX + (ox + sd*24 - cornX)*tt)}" cy="${F1(cornY + (fy - 14 - cornY)*Math.sin(tt*Math.PI)*.6 + (ovY - 22 - cornY)*tt*.4)}" r="3.2" style="fill:#fff3c8;stroke:#c8a048"><title>Embryo, day ${e.day}</title></circle>`; }
-    if(p && p.ect && (p.side || "L") === sk) s += `<ellipse cx="${F1(cx + sd*(Wb*.5 + 30))}" cy="${F1(fy - 6)}" rx="13" ry="9" style="fill:#c87a78;stroke:#8a3a3a"><title>Ectopic pregnancy in the tube</title></ellipse><circle cx="${F1(cx + sd*(Wb*.5 + 30))}" cy="${F1(fy - 6)}" r="3" class="gl-beat" style="fill:#f8e0c0"/>`;
+  const Bx = BW*px/2, corn = [fy + Math.min(BL, 5)*px*.2];
+  // ligaments and vessels: broad ligament, round ligaments, ovarian vessels, uterine arteries and veins
+  for(const sd of [-1, 1]){ const ox = cx + sd*ovX;
+    s += `<path d="M${F1(cx + sd*Bx*.85)} ${F1(corn[0])} Q${F1(cx + sd*(ovX + 10))} ${F1(fy - 6)} ${F1(ox + sd*1.4*px)} ${F1(ovY - 1.3*px)} L${F1(ox + sd*.3*px)} ${F1(ovY + 2.4*px)} Q${F1(cx + sd*Bx*1.2)} ${F1(isY)} ${F1(cx + sd*1.2*px)} ${F1(isY + 6)}Z" style="fill:#e8b4aa;opacity:.08"><title>Broad ligament</title></path>`;
+    s += `<path d="M${F1(cx + sd*Bx*.8)} ${F1(corn[0] + 6)} Q${F1(cx + sd*(Bx + 1.6*px))} ${F1(ovY + 1.8*px)} ${F1(cx + sd*(Bx + 3*px))} ${F1(isY + .4*px)}" style="fill:none;stroke:#c99a8c;stroke-width:1.8;opacity:.22"><title>Round ligament</title></path>`;
+    s += `<path d="M${F1(ox + sd*ovW*.45)} ${F1(ovY - ovH*.3)} Q${F1(ox + sd*2.4*px)} ${F1(ovY - 2.6*px)} ${F1(cx + sd*(ovX + 4.2*px))} ${F1(fy - 4)}" style="fill:none;stroke:#b8333a;stroke-width:1.4;opacity:.75"><title>Ovarian artery (suspensory ligament)</title></path><path d="M${F1(ox + sd*ovW*.45)} ${F1(ovY - ovH*.15)} Q${F1(ox + sd*2.6*px)} ${F1(ovY - 2.2*px)} ${F1(cx + sd*(ovX + 4.5*px))} ${F1(fy + 4)}" style="fill:none;stroke:#4a5a9a;stroke-width:1.4;opacity:.6"/>`;
+    s += `<path d="M${F1(cx + sd*1.4*px)} ${F1(isY + .6*px)} C${F1(cx + sd*(Bx + .6*px))} ${F1(isY - 4)} ${F1(cx + sd*(Bx + .9*px))} ${F1(fy + BL*px*.45)} ${F1(cx + sd*Bx*.92)} ${F1(corn[0])}` + [.25, .45, .65].map(t => ` M${F1(cx + sd*(Bx + .5*px))} ${F1(isY - BL*px*t)} l${F1(-sd*.9*px)} -3`).join("") + `" style="fill:none;stroke:#b8333a;stroke-width:1.6;opacity:.85"><title>Uterine artery</title></path>`;
+    s += `<path d="M${F1(cx + sd*1.6*px)} ${F1(isY + .8*px)} C${F1(cx + sd*(Bx + .9*px))} ${F1(isY)} ${F1(cx + sd*(Bx + 1.2*px))} ${F1(fy + BL*px*.5)} ${F1(cx + sd*Bx*.98)} ${F1(corn[0] + 4)}" style="fill:none;stroke:#4a5a9a;stroke-width:1.2;opacity:.55"/>`; }
+  // tubes (narrow isthmus, wide ampulla, fimbriae), ovaries with follicles at their true size
+  for(const sd of [-1, 1]){ const sk = sd < 0 ? "R" : "L", tb = tubeOf(c, sk), hy = R.hydro && R.hydro[sk], ox = cx + sd*ovX, removedOv = R.ovs && !R.ovs.includes(sk);
+    const tc = D.pid ? "#c0453a" : tb > .3 ? "#b87a70" : GYC.tube, c0 = [cx + sd*Bx*.86, corn[0]], c1 = [cx + sd*(Bx + 2.2*px), fy - 1.2*px], c2 = [ox + sd*1.6*px, fy - .9*px], e = [ox + sd*1.5*px, ovY - 1.2*px];
+    s += `<path d="M${F1(c0[0])} ${F1(c0[1])} Q${F1(c1[0])} ${F1(c1[1] + 1.4*px)} ${F1((c1[0] + c2[0])/2)} ${F1(c1[1] + .4*px)}" style="fill:none;stroke:${tc};stroke-width:${F1(.32*px*(1 + tb*.4))};stroke-linecap:round"><title>Tube, isthmus</title></path>`;
+    s += `<path d="M${F1((c1[0] + c2[0])/2)} ${F1(c1[1] + .4*px)} Q${F1(c2[0] + sd*.9*px)} ${F1(c2[1])} ${F1(e[0])} ${F1(e[1])}" class="${tb < .5 ? "gl-wave" : ""}" style="fill:none;stroke:${tc};stroke-width:${F1(.62*px*(1 + tb*.4))};stroke-linecap:round"><title>Tube, ampulla${tb > .1 ? ` (${tb >= .85 ? "blocked" : "scarred"})` : ""}</title></path>`;
+    for(let f = 0; f < 7; f++) s += `<path d="M${F1(e[0])} ${F1(e[1])} q${F1(sd*(.2 + f*.12)*px)} ${F1((-.25 + f*.12)*px)} ${F1(sd*(.4 + f*.1)*px)} ${F1((.1 + f*.16)*px)}" style="fill:none;stroke:${tc};stroke-width:1.5;stroke-linecap:round"/>`;
+    if(hy) s += `<ellipse cx="${F1(c2[0])}" cy="${F1(c2[1] + .3*px)}" rx="${F1(1.7*px)}" ry="${F1(.8*px)}" style="fill:#b8d4e0;stroke:#6a8a9a"><title>Hydrosalpinx: a blocked tube full of fluid</title></ellipse>`;
+    if(tb >= .5 && !hy) s += `<path d="M${F1(c2[0] - 4)} ${F1(c2[1] - 2)} l8 6 m0 -6 l-8 6" style="stroke:#7a3a30;stroke-width:1.4"><title>Scarred tube</title></path>`;
+    s += `<path d="M${F1(cx + sd*Bx*.82)} ${F1(ovY - .4*px)} L${F1(ox - sd*ovW*.48)} ${F1(ovY)}" style="stroke:#c9a59c;stroke-width:${F1(.35*px)};stroke-linecap:round"><title>Ovarian ligament</title></path>`;
+    for(const em of (R.emb || []).filter(em => em.side === sk && em.day < 5)){ const tt = clamp(em.day/5, 0, 1); s += `<circle cx="${F1(e[0] + (c0[0] - e[0])*tt)}" cy="${F1(e[1] + (c0[1] - e[1])*tt - Math.sin(tt*Math.PI)*1.2*px)}" r="${F1(Math.max(2.4, .2*px))}" style="fill:#fff3c8;stroke:#c8a048"><title>Embryo, day ${em.day}, travelling down the tube</title></circle>`; }
+    if(p && p.ect && (p.side || "L") === sk) s += `<ellipse cx="${F1(c2[0])}" cy="${F1(c2[1] + .2*px)}" rx="${F1(1.2*px)}" ry="${F1(.8*px)}" style="fill:#c87a78;stroke:#8a3a3a"><title>Ectopic pregnancy in the tube</title></ellipse><circle cx="${F1(c2[0])}" cy="${F1(c2[1] + .2*px)}" r="3" class="gl-beat" style="fill:#f8e0c0"/>`;
     if(removedOv || ster){ s += `<path d="M${F1(ox - 10)} ${F1(ovY - 10)} l20 20 M${F1(ox + 10)} ${F1(ovY - 10)} l-20 20" style="stroke:var(--crit);stroke-width:2"><title>Ovary removed</title></path>`; continue; }
-    const of = (meno ? .6 : D.pcos ? 1.45 : 1)*clamp(.85 + rr()*.3, .8, 1.15), ow = 26*of, oh = 16*of;
-    s += `<ellipse cx="${F1(ox)}" cy="${F1(ovY)}" rx="${F1(ow)}" ry="${F1(oh)}" style="fill:${GYC.ov};stroke:#b89888;stroke-width:1"/>`;
-    if(!meno && !p){ const n = Math.round(clamp((R.afc ?? 8)/2, 0, 14)); for(let j = 0; j < n; j++){ const a = j/n*Math.PI*2 + rr(), rad = D.pcos ? .8 : .45 + rr()*.35; s += `<circle cx="${F1(ox + Math.cos(a)*ow*rad)}" cy="${F1(ovY + Math.sin(a)*oh*rad)}" r="${F1(1.6 + rr()*1.4)}" style="fill:${GYC.fol};stroke:#c8a888;stroke-width:.5"/>`; } }
-    if(R.side === sk && R.cycling && !p){ if(R.dom) s += `<circle cx="${F1(ox + sd*ow*.25)}" cy="${F1(ovY)}" r="${F1(clamp(R.dom*.42, 2, 14))}" style="fill:${GYC.fol};stroke:#b8987a;stroke-width:1"><title>Dominant follicle ${R.dom} mm</title></circle>`;
-      if(R.clut) s += `<circle cx="${F1(ox + sd*ow*.25)}" cy="${F1(ovY)}" r="${F1(clamp(R.clut*.38, 2, 10))}" style="fill:${GYC.cl};stroke:#b8922a;stroke-width:.8"><title>Corpus luteum ${R.clut} mm</title></circle>`;
-      if(R.egg && !R.egg.done && G.t - R.egg.t < 1440) s += `<circle cx="${F1(ox + sd*28)}" cy="${F1(ovY - 20)}" r="2.6" style="fill:#fff;stroke:#c8a048"><title>The released egg</title></circle>`; }
-    if(R.cyst && R.cyst.side === sk){ const cr = clamp(R.cyst.mm/3.4, 7, 28), cc = R.cyst.k === "dermoid" ? "#e8dcb0" : R.cyst.k.includes("haem") ? "#7a2a2a" : "#cfe2ea";
-      s += `<circle cx="${F1(ox + sd*ow*.55)}" cy="${F1(ovY - 3)}" r="${F1(cr)}" style="fill:${cc};stroke:#7a8a92;stroke-width:1;opacity:.95"><title>Ovarian cyst: ${R.cyst.k}, ${R.cyst.mm} mm</title></circle>${R.cyst.k === "dermoid" ? `<path d="M${F1(ox + sd*ow*.55 - 5)} ${F1(ovY - 6)} q5 -5 10 0" style="fill:none;stroke:#5a4030;stroke-width:1"/>` : ""}`; }
-    if(D.endo && D.endo.sev > .55 && sk === "L") s += `<circle cx="${F1(ox - sd*ow*.2)}" cy="${F1(ovY + 4)}" r="${F1(4 + D.endo.sev*6)}" style="fill:#4a2228;stroke:#2a1014"><title>Endometrioma (chocolate cyst)</title></circle>`;
+    s += `<ellipse cx="${F1(ox)}" cy="${F1(ovY)}" rx="${F1(ovW/2)}" ry="${F1(ovH/2)}" style="fill:url(#go${c.cid});stroke:#a8887a;stroke-width:1"><title>${sk === "L" ? "Left" : "Right"} ovary</title></ellipse>`;
+    if(!meno && !p){ const n = Math.round(clamp((R.afc ?? 8)/2, 0, 14)); for(let j = 0; j < n; j++){ const a = j/n*Math.PI*2 + rr(), rad = D.pcos ? .78 : .35 + rr()*.4, mm = 2 + rr()*7; s += `<circle cx="${F1(ox + Math.cos(a)*ovW*.5*rad)}" cy="${F1(ovY + Math.sin(a)*ovH*.5*rad)}" r="${F1(mm/20*px)}" style="fill:${GYC.fol};stroke:#c8a888;stroke-width:.4"/>`; } }
+    if(R.side === sk && R.cycling && !p){ const fx = ox + sd*ovW*.18;
+      if(R.dom) s += `<circle cx="${F1(fx)}" cy="${F1(ovY)}" r="${F1(R.dom/20*px)}" style="fill:${GYC.fol};stroke:#b8987a;stroke-width:1"><title>Dominant follicle ${R.dom} mm</title></circle>`;
+      if(R.clut) s += `<circle cx="${F1(fx)}" cy="${F1(ovY)}" r="${F1(R.clut/20*px)}" style="fill:${GYC.cl};stroke:#b8922a;stroke-width:.8"><title>Corpus luteum ${R.clut} mm</title></circle>`;
+      if(R.egg && !R.egg.done && G.t - R.egg.t < 1440) s += `<circle cx="${F1(e[0])}" cy="${F1(e[1] + 6)}" r="2.6" style="fill:#fff;stroke:#c8a048"><title>The released egg, caught by the fimbriae</title></circle>`; }
+    if(R.cyst && R.cyst.side === sk){ const cr = R.cyst.mm/20*px, cc = R.cyst.k === "dermoid" ? "#e8dcb0" : R.cyst.k.includes("haem") ? "#7a2a2a" : "#cfe2ea";
+      s += `<circle cx="${F1(ox + sd*ovW*.35)}" cy="${F1(ovY - 2)}" r="${F1(cr)}" style="fill:${cc};stroke:#7a8a92;stroke-width:1;opacity:.95"><title>Ovarian cyst: ${R.cyst.k}, ${R.cyst.mm} mm</title></circle>${R.cyst.k === "dermoid" ? `<path d="M${F1(ox + sd*ovW*.35 - 5)} ${F1(ovY - 5)} q5 -5 10 0" style="fill:none;stroke:#5a4030;stroke-width:1"/>` : ""}`; }
+    if(D.endo && D.endo.sev > .55 && sk === "L") s += `<circle cx="${F1(ox - sd*ovW*.15)}" cy="${F1(ovY + 4)}" r="${F1((2 + D.endo.sev*3)/2*px)}" style="fill:#4a2228;stroke:#2a1014"><title>Endometrioma (chocolate cyst)</title></circle>`; }
+  // the womb: serosa, myometrium (with fibres), endometrium (basal and functional layers), the cavity
+  const body = `M${F1(cx - 1.25*px)} ${F1(isY)} C${F1(cx - Bx*1.32)} ${F1(isY - BL*px*.36)} ${F1(cx - Bx*1.34)} ${F1(fy)} ${cx} ${F1(fy)} C${F1(cx + Bx*1.34)} ${F1(fy)} ${F1(cx + Bx*1.32)} ${F1(isY - BL*px*.36)} ${F1(cx + 1.25*px)} ${F1(isY)} Z`;
+  s += `<g class="${men || (S.lab && S.lab.st) ? "gl-breathe" : ""}" style="transform-origin:${cx}px ${F1(isY)}px"><path d="${body}" style="fill:url(#gm${c.cid});stroke:#7a3430;stroke-width:1.6"><title>Womb: ${r1(UL)} cm long</title></path>`;
+  for(let j = 1; j <= 4; j++){ const q = j/5; s += `<path d="M${F1(cx - 1.25*px - j*2)} ${F1(isY - j*3)} C${F1(cx - Bx*(1.05 - q*.5))} ${F1(isY - BL*px*.3)} ${F1(cx - Bx*(1.05 - q*.5))} ${F1(fy + wall*q)} ${cx} ${F1(fy + wall*q)} C${F1(cx + Bx*(1.05 - q*.5))} ${F1(fy + wall*q)} ${F1(cx + Bx*(1.05 - q*.5))} ${F1(isY - BL*px*.3)} ${F1(cx + 1.25*px + j*2)} ${F1(isY - j*3)}" style="fill:none;stroke:#6a2a26;stroke-width:.6;opacity:.22"/>`; }
+  if(D.adeno) for(let j = 0; j < Math.round(10 + D.adeno.sev*40); j++) s += `<circle cx="${F1(cx + (rr() - .5)*Bx*1.6)}" cy="${F1(fy + wall*.6 + rr()*BL*px*.7)}" r="${F1(.8 + rr()*1.5)}" style="fill:#5a1e1e;opacity:.7"><title>Adenomyosis: islands of lining in the muscle</title></circle>`;
+  if(!preg){
+    const ct = fy + wall, cw = Bx - wall*.95, lt = clamp((R.lin ?? 5)/20*px, .8, 1.2*px), ecol = men ? GYC.endoM : S.x > 0 && R.cycling && !R.anov ? GYC.endoS : GYC.endoP;
+    const cav = `M${F1(cx - cw)} ${F1(ct)} Q${cx} ${F1(ct + 4)} ${F1(cx + cw)} ${F1(ct)} L${cx} ${F1(isY - 3)} Z`;
+    s += `<path d="${cav}" style="fill:#8a3a3a;stroke:#8a3a3a;stroke-width:${F1(lt*2 + 3)};stroke-linejoin:round"><title>Basal layer</title></path><path d="${cav}" style="fill:${ecol};stroke:${ecol};stroke-width:${F1(lt*2)};stroke-linejoin:round"><title>Endometrium ${R.lin ?? "?"} mm: ${men ? "shedding" : S.x > 0 && R.cycling && !R.anov ? "secretory, thick and soft" : meno ? "thin and atrophic" : "proliferative, building"}</title></path><path d="${cav}" style="fill:${men ? GYC.blood : GYC.lumen};stroke:${men ? "#5a0f0f" : "#c98a88"};stroke-width:.8"/>`;
+    if(!men && (R.lin ?? 0) > 4) for(let j = 0; j < Math.round((R.lin ?? 5)*2.2); j++){ const t2 = rr(), sd = rr() < .5 ? -1 : 1, gx = cx + sd*(cw + lt*.4)*(1 - t2), gy = ct + t2*(isY - 3 - ct); s += S.x > 0 && R.cycling ? `<path d="M${F1(gx)} ${F1(gy)} q${F1(-sd*3)} 1.5 ${F1(-sd*1)} 3 q${F1(sd*2)} 1 ${F1(-sd*1)} 2.5" style="fill:none;stroke:#8a3838;stroke-width:.7;opacity:.65"><title>Coiled glands (secretory)</title></path>` : `<line x1="${F1(gx)}" y1="${F1(gy)}" x2="${F1(gx - sd*lt*.8)}" y2="${F1(gy + 1)}" style="stroke:#b05858;stroke-width:.7;opacity:.55"/>`; }
+    if(men) for(let j = 0; j < 8; j++) s += `<path d="M${F1(cx + (rr() - .5)*cw*1.2)} ${F1(ct + rr()*(isY - ct)*.6)} l${F1(rr()*4 - 2)} 4" style="stroke:#c04a4a;stroke-width:2"/>`;
+    if(V.polyp) s += `<path d="M${F1(cx + 4)} ${F1(ct + 4)} q6 ${F1(V.polyp.mm/10*px*.6)} 0 ${F1(V.polyp.mm/10*px)} q-6 -${F1(V.polyp.mm/10*px*.3)} 0 -${F1(V.polyp.mm/10*px)}" style="fill:#d45a5a;stroke:#8a2a2a"><title>Endometrial polyp ${Math.round(V.polyp.mm)} mm</title></path>`;
+    for(const em of (R.emb || []).filter(em => em.day >= 5)) s += `<circle cx="${cx}" cy="${F1(ct + (isY - ct)*.35)}" r="3.5" style="fill:#fff3c8;stroke:#c8a048"><title>Embryo, day ${em.day}: about to implant</title></circle>`;
+    const live = (R.spm || []).filter(z => Math.exp(-((G.t - z.t)/1440)/Math.max(.2, z.tau)) > .05).length; for(let j = 0; j < live*10; j++) s += `<circle cx="${F1(cx + (rr() - .5)*cw*.9)}" cy="${F1(ct + rr()*(isY - ct)*.9)}" r=".9" style="fill:#fff"><title>Sperm</title></circle>`;
   }
-  // the womb: wall, lining, cavity
-  const body = `M${F1(cx - 17)} ${F1(isY)} C${F1(cx - Wb*.56)} ${F1(isY - Hb*.3)} ${F1(cx - Wb*.56)} ${F1(fy)} ${cx} ${F1(fy)} C${F1(cx + Wb*.56)} ${F1(fy)} ${F1(cx + Wb*.56)} ${F1(isY - Hb*.3)} ${F1(cx + 17)} ${F1(isY)} Z`;
-  s += `<g class="${men || (S.lab && S.lab.st) ? "gl-breathe" : ""}" style="transform-origin:${cx}px ${F1(isY)}px"><path d="${body}" style="fill:url(#gm${c.cid});stroke:#8a3e3a;stroke-width:1.4"/>`;
-  for(let j = 1; j <= 3; j++) s += `<path d="M${F1(cx - 17 - j*3)} ${F1(isY - j*4)} C${F1(cx - Wb*(.42 - j*.05))} ${F1(isY - Hb*.3)} ${F1(cx - Wb*(.42 - j*.05))} ${F1(fy + j*7)} ${cx} ${F1(fy + j*7)} C${F1(cx + Wb*(.42 - j*.05))} ${F1(fy + j*7)} ${F1(cx + Wb*(.42 - j*.05))} ${F1(isY - Hb*.3)} ${F1(cx + 17 + j*3)} ${F1(isY - j*4)}" style="fill:none;stroke:#7a2e2a;stroke-width:.7;opacity:.28"/>`;
-  if(D.adeno) for(let j = 0; j < Math.round(8 + D.adeno.sev*30); j++) s += `<circle cx="${F1(cx + (rr() - .5)*Wb*.8)}" cy="${F1(fy + 8 + rr()*Hb*.7)}" r="${F1(.8 + rr()*1.4)}" style="fill:#6a2a2a;opacity:.7"/>`;
-  if(!(p && !p.ect && ga > 6)){
-    const lt = clamp((R.lin ?? 5)*.75, 1.2, 12), ecol = men ? GYC.endoM : S.x > 0 && R.cycling && !R.anov ? GYC.endoS : GYC.endoP, cav = `M${F1(cx - Wb*.28)} ${F1(fy + Hb*.2)} L${F1(cx + Wb*.28)} ${F1(fy + Hb*.2)} L${cx} ${F1(isY - 4)} Z`;
-    s += `<path d="${cav}" style="fill:${ecol};stroke:${ecol};stroke-width:${F1(lt*2)};stroke-linejoin:round"><title>Endometrium ${R.lin ?? "?"} mm</title></path><path d="${cav}" style="fill:${men ? GYC.blood : GYC.lumen};stroke:${men ? "#5a0f0f" : "#c98a88"};stroke-width:.8"/>`;
-    if(!men && (R.lin ?? 0) > 4) for(let j = 0; j < Math.round((R.lin ?? 5)*2); j++){ const t2 = rr(), sd = rr() < .5 ? -1 : 1, gx = cx + sd*Wb*.28*(1 - t2), gy = fy + Hb*.2 + t2*(isY - 4 - fy - Hb*.2); s += S.x > 0 && R.cycling ? `<path d="M${F1(gx)} ${F1(gy)} q${F1(-sd*3)} 1.5 ${F1(-sd*1)} 3 q${F1(sd*2)} 1 ${F1(-sd*1)} 2.5" style="fill:none;stroke:#9a4040;stroke-width:.7;opacity:.6"/>` : `<line x1="${F1(gx)}" y1="${F1(gy)}" x2="${F1(gx - sd*4)}" y2="${F1(gy + 1)}" style="stroke:#b05858;stroke-width:.7;opacity:.55"/>`; }
-    if(men) for(let j = 0; j < 6; j++) s += `<path d="M${F1(cx + (rr() - .5)*Wb*.4)} ${F1(fy + Hb*.25 + rr()*Hb*.4)} l${F1(rr()*4 - 2)} 3" style="stroke:#c04a4a;stroke-width:2"/>`;
-    if(R.vg && R.vg.polyp) s += `<path d="M${F1(cx + 4)} ${F1(fy + Hb*.24)} q6 ${F1(R.vg.polyp.mm*.6)} 0 ${F1(R.vg.polyp.mm*.9)} q-6 -${F1(R.vg.polyp.mm*.3)} 0 -${F1(R.vg.polyp.mm*.9)}" style="fill:#d45a5a;stroke:#8a2a2a"><title>Endometrial polyp</title></path>`;
-    for(const e of (R.emb || []).filter(e => e.day >= 5)) s += `<circle cx="${cx}" cy="${F1(fy + Hb*.4)}" r="3.5" style="fill:#fff3c8;stroke:#c8a048"><title>Embryo, day ${e.day}: about to implant</title></circle>`;
-    const live = (R.spm || []).filter(z => Math.exp(-((G.t - z.t)/1440)/Math.max(.2, z.tau)) > .05).length; for(let j = 0; j < live*8; j++) s += `<circle cx="${F1(cx + (rr() - .5)*Wb*.35)}" cy="${F1(fy + Hb*.3 + rr()*Hb*.6)}" r=".9" style="fill:#fff"/>`;
-  }
-  // fibroids by position
   if(D.fibroids){ const sv = D.fibroids.sev, n = 1 + Math.floor(sv*3.5), fr = seeded(parseInt(c.cid, 10)*17 + 9);
-    for(let j = 0; j < n; j++){ const t = fr(), sd = fr() < .5 ? -1 : 1, typ = fr(), r = 5 + sv*9 + fr()*4, y = fy + Hb*(.2 + t*.55), xw = cx + sd*(Wb*.5*(typ < .5 ? .62 : typ < .8 ? 1.02 : .3));
-      s += `<circle cx="${F1(xw)}" cy="${F1(y)}" r="${F1(r)}" style="fill:#e4cec2;stroke:#a88878;stroke-width:.9"><title>Fibroid: ${typ < .5 ? "in the wall (intramural)" : typ < .8 ? "on the surface (subserosal)" : "bulging into the cavity (submucosal)"}</title></circle><path d="M${F1(xw - r*.5)} ${F1(y)} q${F1(r*.5)} ${F1(-r*.5)} ${F1(r)} 0" style="fill:none;stroke:#b89888;stroke-width:.6"/>`; } }
-  // a pregnancy: the sac, the baby or babies, the placenta, the fluid
-  if(p && !p.ect){
-    if(ga <= 10){ const r = 4 + ga*2.2; s += `<ellipse cx="${cx}" cy="${F1(fy + Hb*.42)}" rx="${F1(r)}" ry="${F1(r*.85)}" style="fill:url(#ga${c.cid});stroke:#9ab"/>${ga > 5.5 && p.fetal ? `<circle cx="${cx}" cy="${F1(fy + Hb*.42)}" r="${F1(1.5 + (ga - 5)*.6)}" class="gl-beat" style="fill:#e8b0a0"/>` : ""}`; }
-    else { const af = clamp((p.afi ?? 12)/20, .3, 1.3); s += `<ellipse cx="${cx}" cy="${F1(fy + Hb*.5)}" rx="${F1(Wb*.42)}" ry="${F1(Hb*.4*af + Hb*.05)}" style="fill:#dfeaf0;opacity:.9"/>`;
-      const pl = p.prev ? [cx, isY - 8] : [cx + (rr() < .5 ? -1 : 1)*Wb*.25, fy + 12]; s += `<path d="M${F1(pl[0] - 38)} ${F1(pl[1])} q38 ${p.prev ? 18 : -16} 76 0 q-38 ${p.prev ? -8 : 22} -76 0" style="fill:#a84848;stroke:#6a2424"><title>Placenta${p.prev ? ": low, over the cervix (praevia)" : ""}${p.abrupt ? ", separating (abruption)" : ""}</title></path>`;
-      const F = p.fet || [{pos:"cephalic"}], sy = fy + Hb*.5, sh = Hb*.4*af + Hb*.05, tw2 = F.length > 1, L0 = sh*1.95*clamp(.35 + (ga - 10)/30*.65, .35, 1)*(tw2 ? .74 : 1);
-      F.forEach((f, j) => { const fx = cx + (tw2 ? (j ? 1 : -1)*Wb*.2 : 0), dn = f.pos !== "breech" ? 1 : -1, hr = L0*.2, hy = sy + dn*(L0*.5 - hr), by = sy - dn*L0*.12, bw = L0*.34;
+    for(let j = 0; j < n; j++){ const t = fr(), sd = fr() < .5 ? -1 : 1, typ = fr(), r = (.6 + sv*1.4 + fr()*.6)*px/2, y = fy + BL*px*(.2 + t*.6), xw = cx + sd*Bx*(typ < .5 ? .62 : typ < .8 ? 1.04 : .28);
+      s += `<circle cx="${F1(xw)}" cy="${F1(y)}" r="${F1(r)}" style="fill:#e4cec2;stroke:#a88878;stroke-width:.9"><title>Fibroid, ${Math.round(r*2/px*10)} mm: ${typ < .5 ? "in the wall (intramural)" : typ < .8 ? "on the surface (subserosal)" : "bulging into the cavity (submucosal)"}</title></circle><path d="M${F1(xw - r*.6)} ${F1(y)} q${F1(r*.6)} ${F1(-r*.6)} ${F1(r*1.2)} 0 M${F1(xw - r*.4)} ${F1(y + r*.3)} q${F1(r*.4)} ${F1(-r*.4)} ${F1(r*.8)} 0" style="fill:none;stroke:#b89888;stroke-width:.6"/>`; } }
+  if(preg){
+    const sy = fy + BL*px*.52, sw = Bx - wall, sh = BL*px*.46, af = clamp((p.afi ?? 12)/18, .4, 1.3);
+    if(ga <= 10){ const r = (ga - 3)*.45*px; s += `<ellipse cx="${cx}" cy="${F1(sy)}" rx="${F1(r)}" ry="${F1(r*.85)}" style="fill:url(#ga${c.cid});stroke:#9ab"/>${ga > 5.5 && p.fetal ? `<circle cx="${cx}" cy="${F1(sy + r*.3)}" r="${F1(Math.max(1.5, (ga - 5)*.25*px/2))}" class="gl-beat" style="fill:#e8b0a0"><title>Embryo with a heartbeat</title></circle>` : ""}`; }
+    else { s += `<ellipse cx="${cx}" cy="${F1(sy)}" rx="${F1(sw)}" ry="${F1(sh*Math.min(1, .75 + af*.25))}" style="fill:#dfeaf0;opacity:.92"><title>Amniotic fluid ${p.afi ?? "?"} cm</title></ellipse>`;
+      const pl = p.prev ? [cx, isY - 8] : [cx + (rr() < .5 ? -1 : 1)*sw*.4, fy + wall + 4];
+      s += `<path d="M${F1(pl[0] - 2.6*px)} ${F1(pl[1])} q${F1(2.6*px)} ${p.prev ? 16 : -14} ${F1(5.2*px)} 0 q${F1(-2.6*px)} ${p.prev ? -6 : 18} ${F1(-5.2*px)} 0" style="fill:#a84848;stroke:#6a2424"><title>Placenta${p.prev ? ": low, over the cervix (praevia)" : ""}${p.abrupt ? ", separating (abruption)" : ""}</title></path>`;
+      const F = p.fet || [{pos:"cephalic"}], tw2 = F.length > 1, Lcm = clamp(ga < 20 ? (ga - 8)*1.4 : 16 + (ga - 20)*.9, 3, 36)*(tw2 ? .95 : 1), L0 = Math.min(Lcm*px*.62, sh*1.9);
+      F.forEach((f, j) => { const fx = cx + (tw2 ? (j ? 1 : -1)*sw*.45 : 0), dn = f.pos !== "breech" ? 1 : -1, hr = L0*.21, hy = sy + dn*(L0*.5 - hr), by = sy - dn*L0*.1, bw = L0*.34;
         const bodyP = `M${F1(fx - bw*.2)} ${F1(hy - dn*hr*.7)} C${F1(fx - bw*1.5)} ${F1(by)} ${F1(fx - bw*.9)} ${F1(sy - dn*L0*.5)} ${F1(fx + bw*.2)} ${F1(sy - dn*L0*.48)} C${F1(fx + bw*1.1)} ${F1(sy - dn*L0*.3)} ${F1(fx + bw*.9)} ${F1(by + dn*L0*.1)} ${F1(fx + bw*.4)} ${F1(hy - dn*hr*.8)}Z`;
         s += `<g style="opacity:${p.fetal ? 1 : .55}"><path d="M${F1(fx + bw*.5)} ${F1(by)} q${F1(bw*.8)} ${F1(-dn*L0*.1)} ${F1(pl[0] - fx - bw*.5)} ${F1(pl[1] - by)}" style="fill:none;stroke:#c8b8c8;stroke-width:2.4;stroke-dasharray:3 1.5"><title>Umbilical cord</title></path>
           <path d="${bodyP}" style="fill:#e7b8a6;stroke:#a86e5c;stroke-width:1"/><path d="M${F1(fx - bw*.4)} ${F1(sy - dn*L0*.36)} q${F1(bw*.9)} ${F1(dn*L0*.05)} ${F1(bw*.7)} ${F1(dn*L0*.22)}" style="fill:none;stroke:#a86e5c;stroke-width:2.2;stroke-linecap:round"><title>Legs folded</title></path>
           <path d="M${F1(fx + bw*.1)} ${F1(by - dn*L0*.04)} q${F1(-bw*.6)} ${F1(dn*L0*.08)} ${F1(-bw*.3)} ${F1(dn*L0*.2)}" style="fill:none;stroke:#a86e5c;stroke-width:1.8;stroke-linecap:round"/>
-          <circle cx="${F1(fx)}" cy="${F1(hy)}" r="${F1(hr)}" style="fill:#ecc2b0;stroke:#a86e5c;stroke-width:1"/><circle cx="${F1(fx + hr*.35)}" cy="${F1(hy - dn*hr*.1)}" r="${F1(hr*.12)}" style="fill:#8a5a4a;opacity:.5"/>
-          ${p.fetal ? `<circle cx="${F1(fx - bw*.15)}" cy="${F1(by)}" r="${F1(Math.max(1.8, hr*.16))}" class="gl-beat" style="fill:#c83a3a"><title>Fetal heart ${p.fhr || 140} bpm</title></circle>` : ""}<text x="${F1(fx)}" y="${F1(sy + dn*(L0*.5 + 10))}" text-anchor="middle" class="sxax">${(f.sex === "M" ? "boy" : "girl")} · ${f.pos === "cephalic" ? "head down" : f.pos}</text></g>`; }); }
+          <circle cx="${F1(fx)}" cy="${F1(hy)}" r="${F1(hr)}" style="fill:#ecc2b0;stroke:#a86e5c;stroke-width:1"><title>Head, about ${Math.round(hr*2/px*10)} mm across</title></circle>
+          ${p.fetal ? `<circle cx="${F1(fx - bw*.15)}" cy="${F1(by)}" r="${F1(Math.max(1.8, hr*.16))}" class="gl-beat" style="fill:#c83a3a"><title>Fetal heart ${p.fhr || 140} bpm</title></circle>` : ""}<text x="${F1(fx)}" y="${F1(sy - dn*(L0*.5 + 6))}" text-anchor="middle" class="sxax">${tw2 ? `${"AB"[j]}: ${f.sex === "M" ? "boy" : "girl"}` : `${f.sex === "M" ? "boy" : "girl"} · ${f.pos === "cephalic" ? "head down" : f.pos}`}</text></g>`; }); }
   }
   s += `</g>`;
-  // the cervix: canal, os, mucus, ectropion, lesions, dilation in labour
-  const dil = S.lab && S.lab.cx !== undefined ? S.lab.cx : 0, osW = 4 + dil*2.6;
-  s += `<path d="M${F1(cx - 17)} ${F1(isY)} L${F1(cx - 15 - dil)} ${F1(osY)} Q${cx} ${F1(osY + 8)} ${F1(cx + 15 + dil)} ${F1(osY)} L${F1(cx + 17)} ${F1(isY)} Z" style="fill:${p ? "#c8a0b8" : GYC.cx};stroke:#8a4a48;stroke-width:1.2"/>`;
+  // the cervix: canal with its folds (plicae palmatae), the portio in the vault, the os
+  const dil = S.lab && S.lab.cx !== undefined ? S.lab.cx : 0, cw2 = 1.3*px + dil*.15*px, portY = osY;
+  s += `<path d="M${F1(cx - 1.25*px)} ${F1(isY)} L${F1(cx - cw2)} ${F1(portY - .5*px)} Q${F1(cx - cw2 - 2)} ${F1(portY + 2)} ${F1(cx - .3*px - dil*.5*px/2)} ${F1(portY + 3)} L${F1(cx + .3*px + dil*.5*px/2)} ${F1(portY + 3)} Q${F1(cx + cw2 + 2)} ${F1(portY + 2)} ${F1(cx + cw2)} ${F1(portY - .5*px)} L${F1(cx + 1.25*px)} ${F1(isY)} Z" style="fill:${p ? "#c8a0b8" : GYC.cx};stroke:#7a4442;stroke-width:1.3"><title>Cervix, ${r1(CL)} cm${dil ? `, ${dil} cm dilated` : ""}</title></path>`;
   const mcol = men ? GYC.blood : p ? "#f2e6d0" : (R.mq || 0) > .6 ? "#e4f0f6" : (D.gon || D.chl) ? "#e8d27a" : "#f4efe2";
-  s += `<path d="M${cx} ${F1(isY - 2)} L${cx} ${F1(osY + 2)}" style="stroke:${mcol};stroke-width:${F1(p ? 6 : (R.mq || 0) > .6 ? 4 : 2.4)};stroke-linecap:round"><title>Cervical canal: ${p ? "sealed by the mucus plug" : men ? "blood" : MUC(R.mq || 0)}</title></path>`;
-  if(V.ecto > .4) s += `<ellipse cx="${cx}" cy="${F1(osY + 1)}" rx="${F1(6 + V.ecto*6)}" ry="3" style="fill:#d4444a;opacity:.7"><title>Ectropion</title></ellipse>`;
-  if(R.cx && R.cx.cin) s += `<ellipse cx="${F1(cx + 6)}" cy="${F1(osY - 3)}" rx="${3 + R.cx.cin*2}" ry="3" style="fill:#fff;opacity:.75"><title>CIN ${R.cx.cin}</title></ellipse>`;
-  if(D.cxca) s += `<path d="M${F1(cx - 10)} ${F1(osY - 2)} q5 ${F1(-6 - D.cxca.sev*10)} 10 0 q5 ${F1(-8 - D.cxca.sev*12)} 12 2" style="fill:#c0605a;stroke:#6a2020"><title>Cervical cancer</title></path>`;
+  s += `<path d="M${cx} ${F1(isY - 2)} L${cx} ${F1(portY + 3)}" style="stroke:${mcol};stroke-width:${F1(p ? 6 : (R.mq || 0) > .6 ? 4 : 2.4 + dil)};stroke-linecap:round"><title>Cervical canal: ${p ? "sealed by the mucus plug" : men ? "blood" : MUC(R.mq || 0)}</title></path>`;
+  for(let y = isY + 4; y < portY - 2; y += 4) s += `<path d="M${cx - 4} ${F1(y + 2)} L${cx} ${F1(y)} L${cx + 4} ${F1(y + 2)}" style="fill:none;stroke:#b87070;stroke-width:.6;opacity:.7"/>`;
+  if(V.ecto > .4) s += `<ellipse cx="${cx}" cy="${F1(portY + 2)}" rx="${F1(.3*px + V.ecto*.6*px)}" ry="2.6" style="fill:#d4444a;opacity:.75"><title>Ectropion</title></ellipse>`;
+  if(R.cx && R.cx.cin) s += `<ellipse cx="${F1(cx + 5)}" cy="${F1(portY - 2)}" rx="${3 + R.cx.cin*2}" ry="2.6" style="fill:#fff;opacity:.75"><title>CIN ${R.cx.cin}</title></ellipse>`;
+  if(D.cxca) s += `<path d="M${F1(cx - 10)} ${F1(portY - 1)} q5 ${F1(-6 - D.cxca.sev*10)} 10 0 q5 ${F1(-8 - D.cxca.sev*12)} 12 2" style="fill:#c0605a;stroke:#6a2020"><title>Cervical cancer</title></path>`;
   s += `</g>`;
-  // the vagina: wall thickness and folds from oestrogen, what it holds, injuries, the opening
-  const vt = 3 + (V.epi ?? .7)*6, vcol = (V.epi ?? .7) < .38 ? GYC.vagA : V.infl > .4 ? "#e07a72" : GYC.vag, top = osY - 8 + drop, bot = 326;
-  s += `<path d="M${F1(cx - 26)} ${F1(top)} Q${F1(cx - 30)} ${F1((top + bot)/2)} ${F1(cx - 21)} ${bot} L${F1(cx + 21)} ${bot} Q${F1(cx + 30)} ${F1((top + bot)/2)} ${F1(cx + 26)} ${F1(top)}" style="fill:${GYC.lumen};stroke:${vcol};stroke-width:${F1(vt*1.6)}"/>`;
-  if((V.epi ?? .7) >= .38) for(let y = top + 10; y < bot - 6; y += 7) for(const sd of [-1, 1]) s += `<path d="M${F1(cx + sd*(22 + (y - top)/(bot - top)*-3))} ${F1(y)} q${sd*-4} 2 0 4" style="fill:none;stroke:#b8706a;stroke-width:.8"/>`;
+  // the vagina: its own length, walls thick and folded with oestrogen, fornices around the cervix, what it holds
+  const vt = (.18 + (V.epi ?? .7)*.22)*px, vcol = (V.epi ?? .7) < .38 ? GYC.vagA : V.infl > .4 ? "#e07a72" : GYC.vag, top = portY - 1.1*px + drop, vw0 = 1.5*px, vw1 = 1.1*px;
+  s += `<path d="M${F1(cx - vw0)} ${F1(top)} Q${F1(cx - vw0 - 4)} ${F1((top + intro)/2)} ${F1(cx - vw1)} ${F1(intro)} L${F1(cx + vw1)} ${F1(intro)} Q${F1(cx + vw0 + 4)} ${F1((top + intro)/2)} ${F1(cx + vw0)} ${F1(top)}" style="fill:${GYC.lumen};stroke:${vcol};stroke-width:${F1(vt*2)}"><title>Vagina, ${r1(VL)} cm</title></path>`;
+  if((V.epi ?? .7) >= .38) for(let y = top + 8; y < intro - 4; y += 6) for(const sd of [-1, 1]){ const wv = vw0 + (vw1 - vw0)*(y - top)/(intro - top); s += `<path d="M${F1(cx + sd*(wv - 1))} ${F1(y)} q${F1(-sd*4)} 1.5 ${F1(-sd*1)} 3.5" style="fill:none;stroke:#b06a64;stroke-width:.8"/>`; }
   const dk = DISC[V.dis && V.dis.k] || "#f4efe2";
-  if(S.men || (V.dis && V.dis.ml > 3)) s += `<path d="M${cx} ${F1(osY + 6 + drop)} Q${F1(cx + 3)} ${F1((osY + bot)/2)} ${cx} ${bot}" class="${S.men ? "gl-drip" : ""}" style="fill:none;stroke:${dk};stroke-width:${S.men ? 4 : 3};stroke-dasharray:${S.men ? "10 8" : "none"};opacity:.9"><title>${esc(V.dis ? V.dis.k : "")}</title></path>`;
-  if(D.thrush) for(let j = 0; j < 7; j++) s += `<circle cx="${F1(cx + (rr() < .5 ? -1 : 1)*(18 + rr()*4))}" cy="${F1(top + 20 + rr()*(bot - top - 30))}" r="${F1(1.6 + rr()*1.6)}" style="fill:#fff"><title>Thrush plaques</title></circle>`;
-  for(const i of S.inj.filter(i => /vagin|perineum|anus/.test(i.site || "") && i.heal < 1)) s += `<path d="M${F1(cx + (rr() - .5)*30)} ${bot - 4} l${F1(rr()*8 - 4)} -10" style="stroke:${i.heal > .6 ? "#c88a80" : "#b01818"};stroke-width:2.2"><title>${esc(injName(i))}${i.cause ? `: ${esc(i.cause)}` : ""}</title></path>`;
-  // orientation
-  s += `<text x="12" y="334" class="sxax">her right</text><text x="388" y="334" text-anchor="end" class="sxax">her left</text>`;
-  const lab = (x, y, t, anchor) => `<text x="${F1(x)}" y="${F1(y)}" text-anchor="${anchor || "start"}" class="sxax" style="opacity:.85">${t}</text>`;
-  if(!(p && !p.ect && ga > 6) && R.lin) s += lab(cx + Wb*.5 + 6, isY - 6, `lining ${R.lin} mm`);
-  s += lab(cx - ovX, ovY + 30, "ovary", "middle") + lab(cx + ovX, ovY + 30, "ovary", "middle") + lab(cx + 30, osY + 4 + drop, "cervix") + lab(cx + 34, 300, "vagina");
+  if(S.men || (V.dis && V.dis.ml > 3)) s += `<path d="M${cx} ${F1(portY + 6 + drop)} Q${F1(cx + 3)} ${F1((portY + intro)/2)} ${cx} ${F1(intro)}" class="${S.men ? "gl-drip" : ""}" style="fill:none;stroke:${dk};stroke-width:${S.men ? 4 : 3};stroke-dasharray:${S.men ? "10 8" : "none"};opacity:.9"><title>${esc(V.dis ? V.dis.k : "")}</title></path>`;
+  if(D.thrush) for(let j = 0; j < 9; j++) s += `<circle cx="${F1(cx + (rr() < .5 ? -1 : 1)*(vw1 - 3 + rr()*4))}" cy="${F1(top + 10 + rr()*(intro - top - 20))}" r="${F1(1.6 + rr()*1.6)}" style="fill:#fff"><title>Thrush plaques</title></circle>`;
+  for(const i of S.inj.filter(i => /vagin|perineum|anus/.test(i.site || "") && i.heal < 1)) s += `<path d="M${F1(cx + (rr() - .5)*vw1*1.6)} ${F1(intro - 4)} l${F1(rr()*8 - 4)} -10" style="stroke:${i.heal > .6 ? "#c88a80" : "#b01818"};stroke-width:2.2"><title>${esc(injName(i))}${i.cause ? `: ${esc(i.cause)}` : ""}</title></path>`;
+  // labels and a scale bar
+  const lab = (x, y, t, an) => `<text x="${F1(x)}" y="${F1(y)}" text-anchor="${an || "start"}" class="sxax" style="paint-order:stroke;stroke:var(--panel2);stroke-width:3px">${t}</text>`;
+  // labels in two columns at the edges, each with a leader to what it names
+  const LBL = [], lead = (x, y, side, ly, t) => { LBL.push({x, y, side, ly, t}); return ""; };
+  s += lead(cx - ovX, ovY + ovH/2, -1, ovY + ovH/2 + 26, "ovary") + lead(cx + ovX, ovY + ovH/2, 1, ovY + ovH/2 + 26, "ovary") + lead(cx - Bx*.9, fy + BL*px*.3, -1, fy + BL*px*.3 + 40, preg ? `fundus ${Math.round(BL + CL)} cm` : `womb ${r1(UL)} cm`)
+    + lead(cx - Bx - 1.6*px, fy - .4*px, -1, Math.max(24, fy - 4), "tube") + lead(cx + cw2, portY - .8*px + drop, 1, portY + drop + 6, `cervix ${r1(CL)} cm`) + lead(cx + vw0, (top + intro)/2, 1, (top + intro)/2 + 18, `vagina ${r1(VL)} cm`) + lead(cx - 60, pfY + 4, -1, pfY + 26, "pelvic floor");
+  if(!preg && R.lin) lead(cx + 3, isY - BL*px*.3, 1, isY - BL*px*.3 - 10, `lining ${R.lin} mm`);
+  for(const side of [-1, 1]){ const L2 = LBL.filter(q => q.side === side).sort((p, q) => p.ly - q.ly); let last = 22;
+    for(const q of L2){ q.ly = Math.max(q.ly, last + 15); last = q.ly; const lx = side < 0 ? 12 : W - 12, kx = lx + (side < 0 ? 70 : -70);
+      s += `<line x1="${F1(q.x)}" y1="${F1(q.y)}" x2="${F1(kx)}" y2="${F1(q.ly)}" style="stroke:var(--dim);stroke-width:.6;opacity:.6"/><line x1="${F1(kx)}" y1="${F1(q.ly)}" x2="${F1(kx + (side < 0 ? -6 : 6))}" y2="${F1(q.ly)}" style="stroke:var(--dim);stroke-width:.6;opacity:.6"/>${lab(lx, q.ly + 3, q.t, side < 0 ? "start" : "end")}`; } }
+  const sb = 5*px; s += `<g transform="translate(14 ${H - 16})"><line x1="0" x2="${F1(sb)}" y1="0" y2="0" style="stroke:var(--fg);stroke-width:1.4"/>${[0, 1, 2, 3, 4, 5].map(k => `<line x1="${F1(k*px)}" x2="${F1(k*px)}" y1="${k % 5 ? -3 : -6}" y2="0" style="stroke:var(--fg)"/>`).join("")}<text x="${F1(sb + 6)}" y="3" class="sxax">5 cm</text></g>`;
+  s += `<text x="12" y="14" class="sxax">her right</text><text x="${W - 12}" y="14" text-anchor="end" class="sxax">her left</text>`;
   return s + `</svg>`;
 }
 // 2. the side (sagittal) section: bladder in front, rectum behind, the womb's tilt, the pelvic floor, prolapse
@@ -8323,27 +8344,115 @@ function gynCervix(c){
   s += `<path d="M14 20 Q120 -4 226 20 L226 36 Q120 14 14 36Z" style="fill:#8a9298;stroke:#5a6268"><title>Speculum blade</title></path><path d="M14 220 Q120 244 226 220 L226 204 Q120 226 14 204Z" style="fill:#8a9298;stroke:#5a6268"/>`;
   return s + `</svg>`;
 }
-// 4. the vulva, as a clinical diagram
+// each woman's own vulva, as varied as in life: inner labia from hidden to long, even or uneven, smooth or ruffled, flared at the
+// top or the bottom, their colour and the darker pigment at their edges; the hood's size and folds; the mons and outer labia from
+// her body fat; the length of the perineum; Fordyce spots and skin tags. Her state changes it: atrophy, pregnancy, births,
+// a weak pelvic floor, infection, injury. (The labia minora alone range from under 1 to over 5 cm: Lloyd et al. 2005.)
+function vulvaGenes(c){
+  const Lk = lookOf(c); if(Lk.vv) return Lk.vv;
+  const Gn = genGenes(c), r = seeded(parseInt(c.cid, 10)*5821 + 11), g = (m, sd) => m + sd*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r());
+  Lk.vv = {lm:Gn.hs, asym:clamp(g(0, .18), -.45, .45), ruf:Math.pow(r(), 1.4), flare:r() < .34 ? "top" : r() < .5 ? "bottom" : "even", wid:clamp(g(1, .2), .6, 1.5),
+    hood:clamp(Gn.hd ?? 1, .4, 1.6), dbl:r() < .35, glans:clamp(g(1, .25), .5, 1.6), pig:r()*.7, per:clamp(g(3.4, .5), 2.2, 4.8), ford:r() < .3, tags:r() < .15 ? 1 + Math.floor(r()*2) : 0,
+    majF:clamp(g(1, .15), .7, 1.35), hym:r(), var:r() < .2, haem:r() < .35};
+  return Lk.vv;
+}
+function vvDesc(c){
+  const v = vulvaGenes(c), R = c.rp || {}, at = (vgOf(c) || {}).epi < .38;
+  const size = v.lm > .8 ? "long, hanging well beyond the labia majora" : v.lm > .62 ? "prominent, protruding beyond the labia majora" : v.lm > .45 ? "protruding a little beyond the labia majora" : v.lm > .2 ? "just reaching the edge of the labia majora" : "small and concealed within the labia majora";
+  const bits = [size, Math.abs(v.asym) > .2 ? `the ${v.asym > 0 ? "left" : "right"} noticeably longer` : "", v.ruf > .55 ? "ruffled, wavy edges" : v.ruf > .25 ? "gently wavy edges" : "smooth edges", v.flare !== "even" ? `widest toward the ${v.flare === "top" ? "clitoris" : "opening"}` : "", v.pig > .4 ? "darker pigment at the edges" : "", v.ford ? "scattered pale-yellow Fordyce spots (normal sebaceous glands)" : "", at ? "thinned and pale from low oestrogen" : ""].filter(Boolean);
+  return bits.join("; ").replace(/^\w/, ch => ch.toUpperCase()) + " (all normal variants).";
+}
 function gynVulva(c){
-  const S = gynState(c), {R, V, D} = S, gd = genGenes(c), rr = seeded(parseInt(c.cid, 10)*331 + 3), cx = 120, at = (V.epi ?? .7) < .38, labs = R.labs || [];
-  const skin = SKIN[lookOf(c).skin] || "#d8b49a", inner = at ? "#e8c4c0" : V.infl > .4 || D.thrush ? "#e06a6a" : "#d98c8c", lab = clamp(gd.lab ?? 1, .6, 1.5), intro = 9 + Math.min(R.p || 0, 4)*1.6;
-  let s = `<svg class="gyv gyv-sm" viewBox="0 0 240 260" role="img" aria-label="Clinical diagram of the vulva"><rect width="240" height="260" style="fill:var(--panel2)"/>`;
-  s += `<path d="M${cx} 22 C54 30 46 120 76 170 C92 200 108 214 ${cx} 218 C132 214 148 200 164 170 C194 120 186 30 ${cx} 22Z" style="fill:${skin};stroke:#8a6a58;stroke-width:1.2"><title>Labia majora</title></path>`;
-  s += `<path d="M${cx} 52 C${F1(cx - 18*lab)} 70 ${F1(cx - 24*lab)} 140 ${cx} 186 C${F1(cx + 24*lab)} 140 ${F1(cx + 18*lab)} 70 ${cx} 52Z" style="fill:${inner};stroke:#9a5a58;stroke-width:1.1"><title>Labia minora</title></path>`;
-  s += `<path d="M${cx - 6} 62 Q${cx} 48 ${cx + 6} 62 Q${cx} 70 ${cx - 6} 62Z" style="fill:#c87a7a"><title>Clitoral hood</title></path><circle cx="${cx}" cy="96" r="2.2" style="fill:#7a3a3a"><title>Urethral opening</title></circle>`;
-  s += `<ellipse cx="${cx}" cy="${142}" rx="${F1(intro*.7)}" ry="${F1(intro*1.5)}" style="fill:#6a2a2a"><title>Vaginal opening</title></ellipse>`;
-  if(S.men) s += `<path d="M${cx} ${142 + intro} q2 14 0 24" class="gl-drip" style="stroke:${GYC.blood};stroke-width:3;stroke-dasharray:6 6"/>`;
-  else if(V.dis && V.dis.ml > 3.5) s += `<ellipse cx="${cx}" cy="${142 + intro*1.3}" rx="5" ry="3" style="fill:${DISC[V.dis.k] || "#f4efe2"};opacity:.9"><title>Discharge: ${esc(V.dis.k)}</title></ellipse>`;
-  if(S.drop > .3) s += `<ellipse cx="${cx}" cy="142" rx="${F1(8 + S.drop*16)}" ry="${F1(8 + S.drop*14)}" style="fill:#e8a0a0;stroke:#9a5050"><title>Prolapse bulging at the opening</title></ellipse>`;
-  s += `<path d="M${cx} 190 L${cx} 222" style="stroke:#9a7060;stroke-width:1"/><circle cx="${cx}" cy="236" r="7" style="fill:#8a5a4a;stroke:#5a3a2a"><title>Anus</title></circle>`;
-  // an old tear or episiotomy scar; fresh injuries
-  const tear = labs.reduce((m2, b) => Math.max(m2, b.tear || 0), 0); if(tear >= 2) s += `<path d="M${cx} 192 l${tear >= 3 ? 0 : 6} ${tear >= 3 ? 34 : 20}" style="stroke:#f0e0d8;stroke-width:2.4"><title>Scar of a ${["", "", "second", "third", "fourth"][tear]}-degree tear</title></path>`;
-  for(const i of S.inj.filter(i => /vagin|perineum|anus|labia/.test(i.site || "") && i.heal < 1)) s += i.k === "contusion" ? `<ellipse cx="${F1(cx + (rr() - .5)*50)}" cy="${F1(120 + rr()*60)}" rx="9" ry="6" style="fill:#6a3a6a;opacity:.5"><title>Bruising</title></ellipse>` : `<path d="M${F1(cx - 8 + rr()*16)} ${F1(150 + rr()*30)} l${F1(rr()*10 - 5)} 12" style="stroke:#b01818;stroke-width:2.4"><title>${esc(injName(i))}</title></path>`;
-  if(V.bart) s += `<circle cx="${cx + (V.bart.side === "L" ? 26 : -26)}" cy="168" r="${F1(clamp(V.bart.mm/2.2, 5, 14))}" style="fill:${V.bart.abs ? "#e06a5a" : "#e8c0b0"};stroke:#9a4a3a"><title>Bartholin's ${V.bart.abs ? "abscess" : "cyst"}</title></circle>`;
-  if(D.hsv && D.hsv.ob > G.t) for(let j = 0; j < 6; j++) s += `<circle cx="${F1(cx - 30 + rr()*60)}" cy="${F1(110 + rr()*60)}" r="2.2" style="fill:#f8e0d0;stroke:#c04a40"><title>Herpes blisters</title></circle>`;
-  if(D.hpv && D.hpv.warts) for(let j = 0; j < 7; j++) s += `<circle cx="${F1(cx - 34 + rr()*68)}" cy="${F1(150 + rr()*60)}" r="${F1(2 + rr()*2.5)}" style="fill:#e8c8b8;stroke:#a88878"><title>Genital warts</title></circle>`;
-  if(D.syph && (D.syph.days ?? 0) < 45 && (D.syph.site || "genital") === "genital") s += `<ellipse cx="${cx - 20}" cy="132" rx="5" ry="4" style="fill:#9a3a32;stroke:#c86a5a"><title>Chancre</title></ellipse>`;
-  return s + `<text x="10" y="252" class="sxax">${at ? "pale, thin: atrophy" : D.thrush ? "red, sore: thrush" : ""}</text></svg>`;
+  const S = gynState(c), {R, V, D, p} = S, v = vulvaGenes(c), rr = seeded(parseInt(c.cid, 10)*331 + 3), cx = 160, W = 320, H = 420;
+  const Lk = lookOf(c), skin = SKIN[Lk.skin] || "#d8b49a", at = (V.epi ?? .7) < .38, ga = S.ga, preg = p && !p.ect, pp = S.ppd < 60, par = Math.min(R.p || 0, 4);
+  const fatP = c.fat && c.w ? c.fat/c.w : .25, bmiV = bmi(c), fatF = clamp(.75 + (fatP - .18)*1.6, .6, 1.4)*(bmiV < 17 ? .8 : 1)*(at ? .85 : 1);
+  const pig = clamp(.12 + v.pig*.35 + par*.06 + (preg && ga > 14 ? .18 : 0) - (at ? .08 : 0), 0, .8), skinD = mixC(skin, "#2a1410", pig*.55), skinDD = mixC(skin, "#1e0e0a", .25 + pig*.5);
+  const minC0 = Lk.skin >= 4 ? "#a8605e" : Lk.skin >= 2 ? "#c47878" : "#d88c8c", minC = at ? mixC(minC0, "#ead8d4", .45) : preg && ga > 16 ? mixC(minC0, "#7a6a9a", .3) : V.infl > .4 || D.thrush ? mixC(minC0, "#e03a3a", .3) : minC0, minE = mixC(minC, "#3a1a18", .25 + v.pig*.5);
+  const vest = at ? "#ecd6d2" : preg ? "#d8a8c0" : D.chl || D.gon ? "#e88080" : "#eeb4b0";
+  const id = "v" + c.cid;
+  let s = `<svg class="gyv gyv-sm" viewBox="0 0 ${W} ${H}" role="img" aria-label="Clinical diagram of the vulva with the pubic bone"><defs>
+    <radialGradient id="${id}m" cx=".5" cy=".2" r=".75"><stop offset="0" stop-color="${mixC(skin, "#ffffff", .1)}"/><stop offset=".55" stop-color="${skin}"/><stop offset="1" stop-color="${mixC(skin, "#1a0e0a", .28)}"/></radialGradient>
+    <radialGradient id="${id}d" cx=".5" cy=".62" r=".42"><stop offset="0" stop-color="${skinDD}" stop-opacity=".55"/><stop offset="1" stop-color="${skinDD}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}l" x1="0" x2="1"><stop offset="0" stop-color="${skinD}"/><stop offset=".6" stop-color="${mixC(skinD, "#ffffff", .06)}"/><stop offset="1" stop-color="${skinDD}"/></linearGradient>
+    <linearGradient id="${id}r" x1="1" x2="0"><stop offset="0" stop-color="${skinD}"/><stop offset=".6" stop-color="${mixC(skinD, "#ffffff", .06)}"/><stop offset="1" stop-color="${skinDD}"/></linearGradient></defs>`;
+  // one continuous skin surface: lower belly, mons, groins, inner thighs; the perineal region in shadow
+  s += `<rect width="${W}" height="${H}" style="fill:url(#${id}m)"/><rect width="${W}" height="${H}" style="fill:url(#${id}d)"/>`;
+  s += `<path d="M44 96 Q84 150 100 222 Q106 260 100 300 M${W - 44} 96 Q${W - 84} 150 ${W - 100} 222 Q${W - 106} 260 ${W - 100} 300" style="fill:none;stroke:${skinDD};stroke-width:2.2;opacity:.45"><title>Groin creases: the edge of the inner thighs</title></path>`;
+  const mw = 82*fatF*(v.majF*.4 + .6), mh = 70*fatF, my = 82;
+  s += `<ellipse cx="${cx}" cy="${my - 6}" rx="${F1(mw + 10)}" ry="${F1(mh*.75)}" style="fill:${mixC(skin, "#ffffff", .12)};opacity:${F1(.18 + fatF*.18)}"><title>Mons pubis: the fat pad over the pubic bone</title></ellipse><path d="M${F1(cx - mw)} ${my + 34} Q${cx} ${my + 56} ${F1(cx + mw)} ${my + 34}" style="fill:none;stroke:${skinDD};stroke-width:3;opacity:.14"/>`;
+  // the labia majora: full with fat, flatter and wrinkled with age and the menopause
+  const majW = 34*fatF*v.majF, majTop = my + 24, majBot = 300 + (v.per - 3.4)*6, cleft = 5 + v.lm*2;
+  for(const sd of [-1, 1]) s += `<path d="M${cx + sd*cleft} ${majTop - 6} C${F1(cx + sd*(cleft + majW*1.2))} ${majTop + 20} ${F1(cx + sd*(cleft + majW*1.3))} ${majBot - 80} ${cx + sd*3} ${majBot + 4} C${cx + sd*(cleft + 6)} ${majBot - 50} ${cx + sd*(cleft + 2)} ${majTop + 40} ${cx + sd*cleft} ${majTop - 6}Z" style="fill:url(#${id}${sd < 0 ? "l" : "r"});stroke:${skinDD};stroke-width:.8;stroke-opacity:.5"><title>Labia majora${fatF < .8 ? ": flatter with less fat" : ""}</title></path>`;
+  if(at || c.age > 60) for(let j = 0; j < 6; j++) for(const sd of [-1, 1]) s += `<path d="M${F1(cx + sd*(cleft + 6 + j*3))} ${F1(majTop + 40 + j*22)} q${sd*8} 4 ${sd*14} 0" style="fill:none;stroke:${skinDD};stroke-width:.6;opacity:.5"/>`;
+  if(preg && ga > 20 && v.var) s += `<path d="M${cx - cleft - 18} ${majTop + 50} q-6 20 2 40 q-8 16 0 36" style="fill:none;stroke:#5a6aa8;stroke-width:2.2;opacity:.7"><title>Vulvar varicose veins (pregnancy)</title></path>`;
+  // the vestibule, between the inner labia
+  const vTop = majTop + 36, vBot = majBot - 26, intro0 = (8 + par*1.6 + (pp ? 6 : 0))*(1 + (1 - S.pf)*.6);
+  s += `<path d="M${cx} ${vTop} C${cx - 16} ${vTop + 40} ${cx - 18} ${vBot - 40} ${cx} ${vBot} C${cx + 18} ${vBot - 40} ${cx + 16} ${vTop + 40} ${cx} ${vTop}Z" style="fill:${vest}"><title>Vestibule</title></path>`;
+  // the labia minora: each woman's own size, symmetry, edge and shape
+  const lmW = (6 + v.lm*30)*v.wid*(at ? .65 : 1)*(preg && ga > 20 ? 1.1 : 1), ruf = v.ruf;
+  for(const sd of [-1, 1]){ const L = lmW*(1 + sd*v.asym*.6), top0 = vTop - 8, bot0 = vBot - 16 + Math.max(0, v.lm - .7)*50, pk = v.flare === "top" ? .36 : v.flare === "bottom" ? .64 : .5;
+    // a petal: widest where her shape puts it, a smooth or rippled free edge, hanging lower when long
+    const pts = []; const n = 18;
+    for(let j = 0; j <= n; j++){ const t = j/n, u = t < pk ? t/(2*pk) : .5 + (t - pk)/(2*(1 - pk)), env = Math.pow(Math.max(0, Math.sin(Math.PI*u)), .8), wob = ruf*(2.5 + L*.08)*Math.sin(t*Math.PI*(4 + ruf*7) + sd*1.3 + v.asym*5)*env;
+      pts.push([cx + sd*(6 + L*env + wob), top0 + (bot0 - top0)*t + (v.lm > .75 ? Math.pow(t, 3)*v.lm*10 : 0)]); }
+    let edge = `M${cx + sd*2} ${top0}`; for(let j = 1; j < pts.length; j++){ const [x0, y0] = pts[j - 1], [x1, y1] = pts[j]; edge += ` Q${F1(x0)} ${F1(y0)} ${F1((x0 + x1)/2)} ${F1((y0 + y1)/2)}`; }
+    edge += ` L${cx + sd*3} ${F1(bot0)} C${cx + sd*7} ${F1(bot0 - 40)} ${cx + sd*7} ${top0 + 30} ${cx + sd*2} ${top0}Z`;
+    s += `<path d="${edge}" transform="translate(${sd*1.5} 2)" style="fill:#000;opacity:.14"/>`;
+    s += `<path d="${edge}" style="fill:${minC};stroke:${minE};stroke-width:${F1(1.2 + v.pig*1.6)};stroke-linejoin:round"><title>${sd < 0 ? "Right" : "Left"} labium minus: ${Math.round((L/30)*30)/10} cm out from the vestibule</title></path>`;
+    if(v.ford) for(let j = 0; j < 8; j++) s += `<circle cx="${F1(cx + sd*(10 + rr()*L*.5))}" cy="${F1(top0 + 20 + rr()*(bot0 - top0 - 30))}" r=".9" style="fill:#f0e0a0"><title>Fordyce spots</title></circle>`; }
+  // the hood and the clitoris
+  const hw = 9*v.hood, hy = majTop + 18, hl = 26*v.hood;
+  s += `<path d="M${F1(cx - hw)} ${hy + hl} Q${F1(cx - hw*1.3)} ${hy} ${cx} ${hy - 6} Q${F1(cx + hw*1.3)} ${hy} ${F1(cx + hw)} ${hy + hl} Q${cx} ${hy + hl*.7} ${F1(cx - hw)} ${hy + hl}Z" style="fill:${mixC(minC, skinD, .3)};stroke:${minE};stroke-width:1"><title>Clitoral hood</title></path>`;
+  if(v.dbl) s += `<path d="M${F1(cx - hw*1.4)} ${hy + hl*.7} Q${cx} ${hy - 2} ${F1(cx + hw*1.4)} ${hy + hl*.7}" style="fill:none;stroke:${minE};stroke-width:.9"><title>A second fold of the hood</title></path>`;
+  if(v.hood < 1.1) s += `<circle cx="${cx}" cy="${F1(hy + hl - 2)}" r="${F1(2.6*v.glans)}" style="fill:#e8a0a0;stroke:${minE};stroke-width:.6"><title>Glans of the clitoris</title></circle>`;
+  // urethra, the opening, the hymen
+  const uy = vTop + 30; s += `<path d="M${cx - 2.5} ${uy} q2.5 3 5 0" style="fill:none;stroke:#8a3a3a;stroke-width:1.6"><title>Urethral opening</title></path>`;
+  const oy = vBot - 26, gape = S.pf < .7 || par >= 2;
+  s += `<ellipse cx="${cx}" cy="${oy}" rx="${F1(intro0*.55)}" ry="${F1(intro0*1.15)}" style="fill:${gape ? "#5a1e1e" : "#7a3030"}"><title>Vaginal opening${gape ? " (gaping slightly: births, a weaker pelvic floor)" : ""}</title></ellipse>`;
+  if(par || (R.sxN || 0) > 3 || v.hym > .6) for(let j = 0; j < 5; j++){ const a = Math.PI*(.15 + j*.17) + (rr() - .5)*.2, sdx = Math.cos(a)*intro0*.55*(j % 2 ? 1 : -1); s += `<circle cx="${F1(cx + sdx)}" cy="${F1(oy + Math.sin(a)*intro0*1.05)}" r="1.6" style="fill:${mixC(vest, "#c87070", .4)}"><title>Hymenal remnants (carunculae)</title></circle>`; }
+  else s += `<ellipse cx="${cx}" cy="${oy}" rx="${F1(intro0*.55)}" ry="${F1(intro0*1.15)}" style="fill:none;stroke:${mixC(vest, "#c87070", .5)};stroke-width:2.2"><title>Annular hymen</title></ellipse>`;
+  if(S.men) s += `<path d="M${cx} ${F1(oy + intro0)} q2 16 0 30" class="gl-drip" style="stroke:${GYC.blood};stroke-width:3;stroke-dasharray:6 6"/>`;
+  else if(pp) s += `<path d="M${cx} ${F1(oy + intro0)} q2 12 0 20" style="stroke:${S.ppd < 4 ? "#8e1d1d" : S.ppd < 10 ? "#b0706a" : "#e0d8c0"};stroke-width:3"><title>Lochia</title></path>`;
+  else if(V.dis && V.dis.ml > 3.5) s += `<ellipse cx="${cx}" cy="${F1(oy + intro0*1.3)}" rx="5" ry="3" style="fill:${DISC[V.dis.k] || "#f4efe2"};opacity:.9"><title>Discharge: ${esc(V.dis.k)}</title></ellipse>`;
+  if(S.drop > .3) s += `<ellipse cx="${cx}" cy="${oy}" rx="${F1(8 + S.drop*18)}" ry="${F1(8 + S.drop*16)}" style="fill:#e8a0a0;stroke:#9a5050"><title>Prolapse bulging at the opening</title></ellipse>`;
+  // the perineum and the anus
+  const ay = majBot + 18 + (v.per - 3.4)*8; s += `<path d="M${cx} ${majBot - 4} L${cx} ${F1(ay - 10)}" style="stroke:${skinDD};stroke-width:1;opacity:.7"><title>Perineum, ${r1(v.per)} cm</title></path>`;
+  s += `<circle cx="${cx}" cy="${F1(ay)}" r="9" style="fill:${skinDD}"/>` + Array.from({length:10}, (_, j) => { const a = j/10*Math.PI*2; return `<line x1="${F1(cx + Math.cos(a)*3)}" y1="${F1(ay + Math.sin(a)*3)}" x2="${F1(cx + Math.cos(a)*9)}" y2="${F1(ay + Math.sin(a)*9)}" style="stroke:#3a1a14;stroke-width:.7"/>`; }).join("") + `<circle cx="${cx}" cy="${F1(ay)}" r="2.2" style="fill:#2a0e0a"><title>Anus</title></circle>`;
+  if(((preg && ga > 28) || pp) && v.haem) for(const sd of [-1, 1]) s += `<circle cx="${cx + sd*7}" cy="${F1(ay + 6)}" r="3.4" style="fill:#7a4a8a;opacity:.85"><title>Haemorrhoids</title></circle>`;
+  const tear = (R.labs || []).reduce((m2, b) => Math.max(m2, b.tear || 0), 0); if(tear >= 2) s += `<path d="M${cx} ${majBot - 2} l${tear >= 3 ? 0 : 7} ${tear >= 3 ? F1(ay - majBot - 6) : 20}" style="stroke:#f0e0d8;stroke-width:2.4"><title>Scar of a ${["", "", "second", "third", "fourth"][tear]}-degree tear</title></path>`;
+  for(let j = 0; j < v.tags; j++) s += `<circle cx="${F1(cx + (j ? 26 : -24))}" cy="${F1(majTop + 70 + j*30)}" r="2.6" style="fill:${skinD};stroke:${skinDD}"><title>Skin tag</title></circle>`;
+  // conditions
+  for(const i of S.inj.filter(i => /vagin|perineum|anus|labia|genital/.test(i.site || "") && i.heal < 1)) s += i.k === "contusion" ? `<ellipse cx="${F1(cx + (rr() - .5)*60)}" cy="${F1(majTop + 60 + rr()*90)}" rx="11" ry="7" style="fill:#5a2a6a;opacity:.5"><title>Bruising</title></ellipse>` : `<path d="M${F1(cx - 8 + rr()*16)} ${F1(oy + rr()*20)} l${F1(rr()*10 - 5)} 12" style="stroke:#b01818;stroke-width:2.4"><title>${esc(injName(i))}</title></path>`;
+  if(V.bart) s += `<circle cx="${cx + (V.bart.side === "L" ? 22 : -22)}" cy="${F1(oy + 8)}" r="${F1(clamp(V.bart.mm/2, 5, 14))}" style="fill:${V.bart.abs ? "#e06a5a" : "#e8c0b0"};stroke:#9a4a3a"><title>Bartholin's ${V.bart.abs ? "abscess" : "cyst"}</title></circle>`;
+  if(D.hsv && D.hsv.ob > G.t) for(let j = 0; j < 7; j++) s += `<circle cx="${F1(cx - 30 + rr()*60)}" cy="${F1(majTop + 60 + rr()*100)}" r="2.2" style="fill:#f8e0d0;stroke:#c04a40"><title>Herpes blisters</title></circle>`;
+  if(D.hpv && D.hpv.warts) for(let j = 0; j < 9; j++) s += `<circle cx="${F1(cx - 36 + rr()*72)}" cy="${F1(majTop + 90 + rr()*110)}" r="${F1(2 + rr()*2.5)}" style="fill:#e8c8b8;stroke:#a88878"><title>Genital warts</title></circle>`;
+  if(D.syph && (D.syph.days ?? 0) < 45 && (D.syph.site || "genital") === "genital") s += `<ellipse cx="${cx - 18}" cy="${F1(majTop + 70)}" rx="5" ry="4" style="fill:#9a3a32;stroke:#c86a5a"><title>Chancre</title></ellipse>`;
+  // the pubic hair, strand by strand, matching the examination: density, pattern, curl, coarseness, colour, grey, spread
+  const conv = c.conv && (c.conv.done.includes("dermal") || c.conv.done.includes("intake"));
+  if(!conv && c.age >= 12){ const HG = hairGenes(c), HD = hairDrive(c, {starve:clamp((18 - bmiV)/4, 0, 1)}), HC = hairCol(c, 8), csD = R.csT ? (G.t - R.csT)/1440 : 1e9;
+    const dens = clamp(HD.pubic*HG.dens, 0, 1.4), escTop = my - mh*.75 - HD.escL*70, spread = HG.spread, short = csD < 60 ? clamp(csD/60, .08, 1) : 1;
+    const topB = my - mh*.62, triW = mw + 26 + (spread - 1)*36;
+    const inHair = (x, y) => { const dx = Math.abs(x - cx);
+      if(y < topB){ if(HD.escL < .1) return y > topB - 6 && dx < triW*.9 ? .5 : 0; const w = (y - escTop)/(topB - escTop)*triW*.55; return y > escTop && dx < Math.max(5, w) ? .8 : 0; }
+      const fall = (y - topB)/(majTop + 40 - topB), half = triW*(1 - clamp(fall, 0, 1)*.55);
+      if(y < majTop + 40) return dx < half ? 1 : dx < half + 22*spread ? .35*spread : 0;
+      if(y < majBot){ const inner = cleft + 4 + v.lm*3, outer = cleft + majW*1.2; return dx > inner && dx < outer ? .7*(1 - (y - majTop)/(majBot - majTop)*.5) : dx >= outer && dx < outer + 26*spread && y < majTop + 110 ? .25*spread : 0; }
+      return y < majBot + 34 && dx > 7 && dx < 34 ? .25 : 0; };
+    s += strandField(HG.seed + 77, Math.round(3400*clamp(dens + .15, .2, 1.3)), r => [cx + (r() - .5)*(W - 20), escTop - 8 + r()*(majBot + 44 - escTop)], (x, y) => inHair(x, y)*clamp(dens, 0, 1.15),
+      {len:(7 + HG.len*5)*short*(HG.curl > .6 ? .75 : 1), w:clamp(.6*HG.coarse, .4, 1), curl:HG.curl, jit:1, ang:(x, y) => y < majTop ? Math.PI/2 + (x < cx ? .55 : -.55) : Math.PI/2 + (x < cx ? -.35 : .35), cols:[HC.base, mixC(HC.base, "#000000", .3), mixC(HC.base, "#ffffff", .08)], grey:HC.grey, greyC:"#d8d2ca", op:.9}); }
+  // the pelvic bone behind: symphysis, the pubic arch, the ischial tuberosities (a faint overlay)
+  s += `<g style="opacity:.1"><path d="M${cx - 9} ${my - 16} Q${cx - 60} ${my - 34} ${cx - 106} ${my - 10} L${cx - 102} ${my + 6} Q${cx - 58} ${my - 12} ${cx - 9} ${my + 4}Z M${cx + 9} ${my - 16} Q${cx + 60} ${my - 34} ${cx + 106} ${my - 10} L${cx + 102} ${my + 6} Q${cx + 58} ${my - 12} ${cx + 9} ${my + 4}Z" style="fill:#f4ecd4"/><path d="M${cx - 9} ${my + 4} L${cx - 9} ${my + 30} Q${cx - 52} ${my + 112} ${cx - 96} ${majBot - 12} L${cx - 84} ${majBot - 16} Q${cx - 44} ${my + 108} ${cx - 3} ${my + 28}Z M${cx + 9} ${my + 4} L${cx + 9} ${my + 30} Q${cx + 52} ${my + 112} ${cx + 96} ${majBot - 12} L${cx + 84} ${majBot - 16} Q${cx + 44} ${my + 108} ${cx + 3} ${my + 28}Z" style="fill:#f4ecd4"/></g>
+    <g style="opacity:.32"><ellipse cx="${cx}" cy="${my + 4}" rx="7" ry="20" style="fill:none;stroke:#e8e0c8;stroke-width:1.6;stroke-dasharray:4 3"><title>Pubic symphysis</title></ellipse>
+    <path d="M${cx - 8} ${my - 14} Q${cx - 60} ${my - 30} ${cx - 104} ${my - 8} M${cx + 8} ${my - 14} Q${cx + 60} ${my - 30} ${cx + 104} ${my - 8}" style="fill:none;stroke:#e8e0c8;stroke-width:2;stroke-dasharray:5 3"><title>Superior pubic rami</title></path>
+    <path d="M${cx - 6} ${my + 24} Q${cx - 50} ${my + 110} ${cx - 92} ${majBot - 10} M${cx + 6} ${my + 24} Q${cx + 50} ${my + 110} ${cx + 92} ${majBot - 10}" style="fill:none;stroke:#e8e0c8;stroke-width:2;stroke-dasharray:5 3"><title>Pubic arch (inferior rami)</title></path>
+    <ellipse cx="${cx - 96}" cy="${majBot + 4}" rx="14" ry="18" style="fill:none;stroke:#e8e0c8;stroke-width:1.6;stroke-dasharray:4 3"><title>Ischial tuberosity</title></ellipse><ellipse cx="${cx + 96}" cy="${majBot + 4}" rx="14" ry="18" style="fill:none;stroke:#e8e0c8;stroke-width:1.6;stroke-dasharray:4 3"/>
+    <ellipse cx="${cx - 66}" cy="${my + 44}" rx="18" ry="26" transform="rotate(-20 ${cx - 66} ${my + 44})" style="fill:none;stroke:#e8e0c8;stroke-width:1.2;stroke-dasharray:3 3"><title>Obturator foramen</title></ellipse><ellipse cx="${cx + 66}" cy="${my + 44}" rx="18" ry="26" transform="rotate(20 ${cx + 66} ${my + 44})" style="fill:none;stroke:#e8e0c8;stroke-width:1.2;stroke-dasharray:3 3"/></g>`;
+  // labels with leaders
+  const ll = (x, y, side, ty, t) => { const tx = side > 0 ? W - 92 : 92; return `<line x1="${F1(x)}" y1="${F1(y)}" x2="${tx}" y2="${F1(ty)}" style="stroke:#fff;stroke-width:.6;opacity:.55"/><text x="${tx + (side > 0 ? 3 : -3)}" y="${F1(ty + 3)}" text-anchor="${side > 0 ? "start" : "end"}" class="sxax" style="fill:#f0f0f0;paint-order:stroke;stroke:#000;stroke-width:2.2px;stroke-opacity:.55">${t}</text>`; };
+  s += ll(cx - 30, my - 28, -1, 26, "mons pubis") + ll(cx, my + 4, 1, 26, "pubic bone") + ll(cx + 3, hy + 6, 1, hy - 4, "clitoral hood") + ll(cx + 3, uy, 1, uy - 12, "urethra")
+    + ll(cx + lmW*.55 + 6, vTop + 64, 1, vTop + 66, "labia minora") + ll(cx - cleft - majW*.8, majTop + 70, -1, majTop + 70, "labia majora") + ll(cx + intro0*.4, oy, 1, oy + 12, "vaginal opening")
+    + ll(cx, majBot + 8, -1, majBot + 14, "perineum") + ll(cx + 8, ay, 1, ay + 4, "anus") + ll(cx - 92, majBot - 14, -1, majBot + 40, "ischium");
+  return s + `<text x="10" y="${H - 8}" class="sxax">${at ? "pale, thin: atrophy" : D.thrush ? "red, sore: thrush" : preg ? "darkened, swollen: pregnancy" : ""}</text></svg>`;
 }
 // 5. the wet mount: what the microscope sees
 function gynFlora(c){
@@ -10892,7 +11001,7 @@ function reproInspection(c){
     const pig = clamp(.15 + Math.min(R.p || 0, 3)*.08 + clamp(M.pw/30, 0, 1)*.3 - atro*.15, 0, .7);
     add("Mons pubis", `${full > 1.05 ? "Full" : full > .8 ? "Average fullness" : "Flat"}${M.starve > .3 ? ", fat pad diminished" : ""}.`);
     add("Labia majora", `${atro > .4 ? "Thin and flattened" : "Full and closely apposed"}; ${pig > .4 ? "darker pigmentation" : "skin-toned"}${pig > .35 && (R.p || 0) > 0 ? " (deepened by pregnancy)" : ""}${p && gaW(p) > 26 && Gn.cleft > 1.08 ? "; dilated varicose veins on one side" : ""}.`, false);
-    add("Labia minora", Gn.hs > .45 ? "Protrude a little beyond the labia majora (a common normal variant)." : "Concealed within the labia majora.");
+    add("Labia minora", vvDesc(c));
     add("Vestibule", `${atro > .4 ? "Pale, dry and thin with loss of folds (atrophy)" : p && !p.ect ? "Moist, with a bluish tint (Chadwick sign)" : "Pink and moist"}${D.chl || D.gon ? "; inflamed" : ""}.`, atro > .4 || D.chl || D.gon);
     // fluids at the opening
     const fl = [], cd = R.cd || 0, flow = R.cycling && !p && !done("sterile") && R.uterus !== false && cd <= (R.bleed || 0);
