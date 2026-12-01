@@ -468,7 +468,11 @@ const IT = {
   escape:  {n:"Escape attempt toward the Outlands",code:"C15-15",sev:2,diff:2,threat:.5,exp:4,work:30},
   xenian:  {n:"Xenian sighting: headcrabs",code:"C15-11",sev:3,diff:3,threat:2,exp:6,work:40,noWarn:true,noDetain:true},
   arrest:  {n:"Arrest order",code:"ORD",sev:2,diff:2,threat:.5,exp:0,work:30},
-  raid:    {n:"Block raid",code:"ORD",sev:2,diff:3,threat:1,exp:0,work:90}
+  raid:    {n:"Block raid",code:"ORD",sev:2,diff:3,threat:1,exp:0,work:90},
+  sweep:   {n:"Canal sweep",code:"ORD",sev:2,diff:3.5,threat:1.6,exp:0,work:120,noDetain:true},
+  campraid:{n:"Raid on a resistance camp",code:"ORD",sev:3,diff:5,threat:2.6,exp:0,work:150,noDetain:true},
+  rescue:  {n:"Armed attack on the holding cells",code:"11-99",sev:4,diff:4,threat:2.6,exp:2,work:40,noWarn:true,noDetain:true},
+  depot:   {n:"Ration depot raided",code:"51b",sev:3,diff:2.5,threat:1.2,exp:3,work:40}
 };
 const POSTURES = {
   warn:{n:"Warn",d:"Verbal warning. Little fear."},
@@ -1011,9 +1015,9 @@ function injuryDaily(c){
 }
 function bleedHourly(){
   for(const c of G.citizens){
-    if(!c.alive || c.gone || !c.inj || !c.inj.length) continue;
+    if(!c.alive || (c.gone && !(c.canal && !c.canal.outlands)) || !c.inj || !c.inj.length) continue;
     let b = 0, worst = null;
-    const byst = !c.det && !c.cp && free().some(x => x !== c && x.block === c.block && (x.skills || []).some(sk => sk === "first aid" || sk === "field dressing"));
+    const byst = c.gone ? campMedic(c) : !c.det && !c.cp && free().some(x => x !== c && x.block === c.block && (x.skills || []).some(sk => sk === "first aid" || sk === "field dressing"));
     for(const i of c.inj){
       if(i.heal >= 1 || !i.bleed) continue;
       if(i.tx.surg || (i.tx.close && i.k !== "internal")){ i.bleed = 0; continue; }
@@ -1170,7 +1174,7 @@ function fight(a, b, motive){
   journal(a, `I hit ${b.name.split(" ")[0]}. I don't know what came over me. It was about ${motive}, but it wasn't really.`, true);
   G.today.fights = (G.today.fights || 0) + 1;
   const serious = (b.inj || []).slice(before).some(i => i.sev > .4) || weapon !== "fists";
-  if((serious || chance(.25)) && !a.inc){ const inc = addInc("assault", {cid:a.cid, sec:"S3", block:a.block, note:`#${a.cid} ${a.name} attacked #${b.cid} ${b.name}${weapon === "fists" ? "" : ` with a ${weapon}`} over ${motive}.`}); inc.victim = b.cid; }
+  if((serious || chance(.25)) && !a.inc && !a.gone && !b.gone){ const inc = addInc("assault", {cid:a.cid, sec:"S3", block:a.block, note:`#${a.cid} ${a.name} attacked #${b.cid} ${b.name}${weapon === "fists" ? "" : ` with a ${weapon}`} over ${motive}.`}); inc.victim = b.cid; }
 }
 function fightsDaily(){
   const F = free(); if(F.length < 2) return;
@@ -1286,7 +1290,7 @@ const DX = {
 };
 const nv = (c, k) => c.nut ? c.nut[k] : (c.micro ?? 60);
 const D0 = c => c.dx || {};
-const indoorTemp = c => c && c.det ? 16 : c && c.cp ? 19 : (G && G.wx ? G.wx.indoor : 18);
+const indoorTemp = c => c && c.det ? 16 : c && c.cp ? 19 : c && c.gone && c.canal ? campTemp(c) : (G && G.wx ? G.wx.indoor : 18);
 function updateWeather(keepOut){
   const d = Math.floor(G.t/1440);
   const out = keepOut && G.wx ? G.wx.out : Math.round((6 + 11*Math.cos(1.943 + d*2*Math.PI/365) + gauss(0, 2.5))*10)/10;
@@ -1770,9 +1774,10 @@ function startLabour(c, why){
   const obst = chance(clamp(.025*(c.h < 150 ? 2.5 : c.h < 155 ? 1.5 : 1)*(R.pelvis ? 3 : 1)*(p.fw > 4000 ? 2.5 : 1)*(p.n > 1 ? 1.8 : 1)*(prim ? 1.4 : .8)*(c.age < 19 ? 1.5 : 1), 0, .6));
   p.lab = {t:G.t, dur:Math.round((prim ? rnd(10, 20) : rnd(5, 12))*60*(ga < 34 ? .7 : 1)), obst, breech:chance(ga < 32 ? .2 : ga < 37 ? .08 : .035), why:why || "", cmu:!!(c.cp || c.det), stuck:0};
   rhx(c, `Labour began at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}.`);
-  if(!p.lab.cmu && G.policy.births === "cmu" && !c.inc && G.inc) addInc("labour", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name} is in labour at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}. Transport to the CMU maternity ward requested.`});
+  if(!p.lab.cmu && G.policy.births === "cmu" && !c.inc && G.inc && !c.gone) addInc("labour", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name} is in labour at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}. Transport to the CMU maternity ward requested.`});
 }
 function obstetricCall(c, what){
+  if(c.gone) return;
   if(c.cp || c.det || !c.alive || !G.inc) return;
   if(c.inc){ const i = G.inc.find(x => x.id === c.inc); if(i && i.type === "obstetric") return; if(i && (i.type === "labour" || i.type === "collapse")) closeInc(i); }
   addInc("obstetric", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name}: ${what}. Without the CMU she, or the baby, may die.`});
@@ -2648,8 +2653,8 @@ const unstable = c => { const P = c.ph; return P && (P.map < 65 || P.spo2 < 90 |
 function physAll(){
   const helix = G.units.some(u => u.alive && u.div === "HELIX");
   for(const c of G.citizens){
-    if(!c.alive || c.gone || !c.org || !c.parts) continue;
-    physHourly(c);
+    if(!c.alive || (c.gone && !(c.canal && !c.canal.outlands)) || !c.org || !c.parts) continue;
+    physHourly(c, !!c.gone);
     if(!c.alive) continue;
     if(unstable(c) && ((c.prio || 0) > G.t || ((c.cp || c.det) && helix && chance(c.cp ? .9 : .5)))) resus(c, 2);
   }
@@ -2662,7 +2667,7 @@ function updateNutrients(c){
   const bleeding = c.injury > 30 || (c.sick && (c.dis === "tb" || c.dis === "dys")) || !!c.dx.scurvy;
   const outdoor = !c.det && (c.job === "canal" || c.job === "ration" || c.job === "sanit");
   for(const [k,N] of Object.entries(NUTR)){
-    const f = k === "protein" ? (R/1000*F.prot + O/1000*25)/(.8*c.w) : R/1800*F.mic[k] + (supp && R > 0 ? 1 : 0) + O/1000*.3 + (k === "vitd" && outdoor ? .25 : 0);
+    const f = k === "protein" ? (R/1000*F.prot + O/1000*25)/(.8*c.w) : R/1800*F.mic[k] + (supp && R > 0 ? 1 : 0) + O/1000*(c.gone && c.canal ? .75 : .3) + (k === "vitd" && outdoor ? .25 : 0);
     let rate = N.rate;
     if(k === "iron") rate *= (menstruating ? 1.7 : 1)*(bleeding ? 1.5 : 1)*(c.rp && c.rp.preg ? 1.8 : 1);
     if(c.rp && (c.rp.preg || c.rp.lact) && (k === "protein" || k === "vitd")) rate *= 1.35;
@@ -2680,10 +2685,10 @@ function refeedCheck(c, prevI3, need){
     if(c.phos < 45){ hist(c, `Refeeding syndrome: intake jumped from about ${n0(prevI3)} to ${n0(c.ate)} kcal after prolonged starvation.`); journal(c, "First full meal in weeks. Now my heart flutters and my ankles are swelling.", true); }
   } else c.phos = clamp((c.phos ?? 100) + (c.treated ? 25 : 10), 0, 100);
 }
-function healthEvent(c, text, collapse=true){ hist(c, text); if(collapse && !c.det && c.alive && !c.inc) addInc("collapse", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid}: ${text}`}); }
+function healthEvent(c, text, collapse=true){ hist(c, text); if(collapse && !c.det && c.alive && !c.inc && !c.gone) addInc("collapse", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid}: ${text}`}); }
 function dailyHealth(c){
   const P = G.policy, b = bmi(c), ind = indoorTemp(c), E = c.emo;
-  c.hyg = clamp((c.hyg ?? 60) + (c.det ? -6 : ({open:8, restricted:1, shut:-8})[P.water]) - (c.sick && c.dis === "dys" ? 10 : 0) - (E.despair > 70 ? 4 : 0) - 2, 5, 95);
+  c.hyg = clamp((c.hyg ?? 60) + (c.det ? -6 : c.gone && c.canal ? (c.sw ? -3 : -4) + (campOf(c) && campOf(c).fuel > 15 ? 2 : 0) : ({open:8, restricted:1, shut:-8})[P.water]) - (c.sick && c.dis === "dys" ? 10 : 0) - (E.despair > 70 ? 4 : 0) - 2, 5, 95);
   const cold = Math.max(0, 16 - ind)*(1 - Math.min(.6, fatPct(c)/40))*(c.age > 70 ? 1.4 : 1)*(b < 16 ? 1.5 : 1)*(c.hyd > 1 ? 1.2 : 1);
   if(!c.ph) c.core = clamp(37 - cold*.18 - (nv(c,"b1") < 10 ? .3 : 0), 28, 37.2);
   setDx(c, "hypothermia", c.core < 35.5 ? clamp((35.5 - c.core)/4, .1, 1) : 0);
@@ -2767,7 +2772,7 @@ function psychDx(c, E, T){
   const trigger = c.sleepLow >= 2 || ((c.trauma || 0) > 70 && c.sleep < 4) || (c.dx.pellagra && c.dx.pellagra.sev > .7) || (c.dx.wernicke && c.dx.wernicke.sev > .6);
   if(trigger && !c.dx.psychosis && chance(.35)){
     setDx(c, "psychosis", .6); c.dx.psychosis.days = rnd(3,7);
-    if(!c.det && !c.inc && !c.cp) addInc("mental", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is shouting at people who are not there in Block ${c.block}. Neighbours are frightened.`});
+    if(!c.det && !c.inc && !c.cp && !c.gone) addInc("mental", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} is shouting at people who are not there in Block ${c.block}. Neighbours are frightened.`});
   } else if(c.dx.psychosis){ c.dx.psychosis.days -= (c.prio || 0) > G.t ? 2 : 1; if(c.dx.psychosis.days <= 0) setDx(c, "psychosis", 0); }
   const D = c.dx;
   if(D.depression){ E.hope = clamp(E.hope - 2*D.depression.sev, 0, 100); E.fatigue = clamp(E.fatigue + 10*D.depression.sev, 0, 100); }
@@ -3266,6 +3271,7 @@ function detain(c, why){
 }
 function kill(c, cause, home=false){
   if(!c.alive) return;
+  if(c.gone && c.canal && G.res){ campDeath(c, cause); return; }
   if(c.rp && (c.rp.preg || (c.rp.pp && G.t - c.rp.pp.t < 42*1440)) && G.repro){ G.repro.mat = (G.repro.mat || 0) + 1; logLine("CMU", `Maternal death: #${c.cid} ${c.name} (${cause.toLowerCase()})${c.rp.preg ? `, ${Math.floor(gaW(c.rp.preg))} weeks pregnant` : ""}.`, "x"); }
   if(c.rp && c.rp.preg) endPreg(c, "maternal death");
   if(c.ph){ c.chain = phChain(c); c.ph.tr.push({t:G.t, hr:0, map:0, spo2:0, temp:Math.round(c.ph.temp*10)/10, glu:0, rr:0}); }
@@ -3304,7 +3310,7 @@ function resolveInc(i){
     i.workEnd = null; i.fails = (i.fails||0) + 1;
     alive.forEach(u => { u.merit = Math.max(0, (u.merit || 0) - 2); u.stats = u.stats || {}; u.stats.failed = (u.stats.failed || 0) + 1; });
     logLine("DISPATCH", `${T.n}: units could not resolve the situation. Reinforce and redeploy.`, "x");
-    if(i.type === "arrest" || i.type === "escape"){ const c = byCid(i.cid); if(c && c.res && chance(.35)){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("DISPATCH", `#${c.cid} evaded units and fled the city.`, "x"); closeInc(i); } }
+    if(i.type === "arrest" || i.type === "escape"){ const c = byCid(i.cid); if(c && c.res && chance(.35)){ toCanals(c, null, "escaped", "fled from Civil Protection"); notifyRel(c, "escaped"); G.conf -= 1.5; logLine("DISPATCH", `#${c.cid} evaded units and fled the city.`, "x"); closeInc(i); } }
     dirty = true; return;
   }
   G.today.resolved++;
@@ -3335,6 +3341,7 @@ function resolveInc(i){
       else if(P === "pacify"){ ppl.forEach(c => { if(chance(.45)) injure(c, rnd(15,45), "stunstick"); c.fear = clamp(c.fear+8,0,100); c.resent = clamp(c.resent+4,0,100); }); ppl.slice(0,2).forEach(c => { reveal(c); applyPosture(c,"detain",code,i); }); }
       else if(P === "lethal"){ ppl.slice(0, rnd(1,3)).forEach(c => applyPosture(c,"lethal",code,i)); ppl.forEach(c => { if(c.alive) c.fear = clamp(c.fear+12,0,100); }); }
       msg = `${T.n} dispersed (${ppl.length} participants).`; break; }
+    case "sweep": case "campraid": case "rescue": case "depot": msg = resResolve(i, alive, P) || msg; break;
     case "labour": case "obstetric":
       if(tgt && tgt.alive && tgt.rp){ const p = tgt.rp.preg; tgt.prio = G.t + 3*1440;
         if(p){ if(!p.lab) startLabour(tgt, "brought in by Civil Protection"); p.lab.cmu = true; if(p.lab.stuck || i.type === "obstetric") p.lab.cs = p.lab.obst || p.lab.cs; if(p.eclT && G.med >= 1){ G.med -= 1; p.comp.pe = Math.min(p.comp.pe, .7); p.eclT = null; } }
@@ -3401,12 +3408,13 @@ function expireInc(i){
         if(crit) kill(c, worstCondition(c));
         else { c.fear = clamp(c.fear + 8, 0, 100); c.resent = clamp(c.resent + 8, 0, 100); c.health = clamp(c.health - 5, 0, 100); hist(c, "Collapsed; no unit came. Came round on the floor hours later."); journal(c, "I woke up on the floor with my face in the cold. Nobody had come. I don't know how long I lay there.", true); } } } break;
     case "body": seedDisease(i.block); blockFx(i.block, 0, 2); break;
+    case "rescue": case "depot": resExpire(i); break;
     case "ambush": break;
     case "mental": if(i.block) blockFx(i.block, 3, 1); break;
     case "cpthreat": if(c && c.alive){ injure(c, rnd(15,35), "crowd"); journal(c, "They came at night because of the mask my family member wears. Nobody on the stairwell opened their door.", true);
       cpRelatives(c).forEach(o => { const ou = unitOf(o); o.fear = clamp(o.fear + 10, 0, 100); o.loyalty = clamp(o.loyalty + 6, -100, 100); o.emo.grief = clamp(o.emo.grief + 10, 0, 100); journal(o, `They beat ${c.name.split(" ")[0]} because of my mask. Next time I won't be asking questions.`, true);
         if(ou && chance(.12)){ ou.prevDuty = ou.prevDuty || ou.duty; ou.duty = "rest"; unitRec(ou, "Absent without leave: went to protect their family.", -3, 1); logLine(ou.des, `${ou.des} left post without leave to protect their family.`, "x"); } }); } break;
-    case "escape": if(c && c.alive && !c.det){ c.gone = true; c.cause = "Escaped to the Outlands"; notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
+    case "escape": if(c && c.alive && !c.det){ toCanals(c, null, "escaped", "through the canals"); notifyRel(c, "escaped"); G.conf -= 1.5; logLine("OVERWATCH", `#${c.cid} ${c.name} escaped through the canals.`, "x"); } break;
     case "xenian": { const v = free().filter(x => x.job === "canal" || (i.xv === "antlion" && x.job === "sanit")); const vic = v.length ? pick(v) : free().length ? pick(free()) : null;
       if(vic){
         if(i.xv === "poison") injure(vic, 40, "poisoncrab", "Bitten by a poison headcrab in the sewer outflow", "xen");
@@ -3671,7 +3679,7 @@ function interact(a, b, act){
   E.despair = clamp(E.despair - 1.5, 0, 100); F.despair = clamp(F.despair - 1, 0, 100);
   const rumour = A.seenBeat && G.t - A.seenBeat.t < 2880 ? A.seenBeat : null;
   if(rumour && !B.seenBeat){ B.seenBeat = {...rumour, heard:true}; b.resent = clamp(b.resent + 1, 0, 100); b.fear = clamp(b.fear + 1.5, 0, 100); }
-  if(a.res && !b.res && !b.cp && b.resent > 45 && aff > 35 && b.traits.conformity < .6 && chance(.012*(1 - b.fear/150))){ b.res = true; agLog(b, `${a.name.split(" ")[0]} asked me to help the resistance. I said yes.`); journal(b, "I said yes. God help me, I said yes.", true); G.today.recruited = (G.today.recruited || 0) + 1; }
+  if(a.res && !b.res && !b.cp && b.resent > 45 && aff > 35 && b.traits.conformity < .6 && chance(.012*(1 - b.fear/150))){ b.sym = clamp((b.sym || 0) + .25, 0, 1); agLog(b, `${a.name.split(" ")[0]} talked about the people in the canals. I keep thinking about it.`); journal(b, "There are people living free out past the wall. Hungry, but free.", true); G.today.recruited = (G.today.recruited || 0) + 1; }
   if(a.res && !b.res && b.loyalty > 25 && chance(.05) && !B.sus.includes(a.cid)){ B.sus.push(a.cid); agLog(b, `${a.name.split(" ")[0]} said something about the Combine. I'll remember it.`); }
   if(act === "drink" && b.ag.act === "drink" && chance(.02*(a.traits.temper + b.traits.temper))) fight(a, b, "words over moonshine");
   if(aff < -20 && chance(.03*(a.traits.temper + .3))) fight(a, b, "an old quarrel");
@@ -4060,6 +4068,34 @@ function computeStability(){
 }
 
 /* ---------------- the daily metabolic + social pass ---------------- */
+// one person's day of eating, drinking, illness, healing and organs (city citizens and people in the canals alike)
+function dayPhys(c, day, supp){
+    const need = tdee(c);
+    if(c.dx && c.dx.depression){ const f = 1 - .2*c.dx.depression.sev; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
+    if(c.rp && c.rp.nau){ const f = 1 - c.rp.nau; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
+    if(c.habit === "shares rations with neighbours" && c.ate > 900){ c.ate *= .92; c.ateR = (c.ateR || 0)*.92; }
+    const prevI3 = c.i3;
+    c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
+    if(c.nut) refeedCheck(c, prevI3, need);
+    updateBody(c, c.ate, need);
+    const wn = waterNeed(c), ratio = c.drank/wn;
+    if(ratio < .35) c.hyd += 1; else if(ratio < .6) c.hyd += .5; else if(ratio < .85) c.hyd += .2; else c.hyd = Math.max(0, c.hyd - 1);
+    c.lastDrank = c.drank;
+    if(c.nut) updateNutrients(c); else c.micro = clamp(c.micro + (supp ? 4 : c.ate < 1400 ? -2.5 : c.ate < 2000 ? -1.2 : -.4), 0, 100);
+    if(c.sick){
+      c.sickDay++;
+      c.sev = clamp(c.sev + (c.treated ? -.08 : (bmi(c) < 17 || c.micro < 30 ? .05 : -.02)), .1, 1);
+      if(c.dis === "dys") c.hyd += c.treated ? .1 : .3;
+      if(c.sickDay >= DIS[c.dis].dur*(c.treated ? .7 : 1)){ c.sick = false; c.immune[c.dis] = day + 30; c.sev = 0; }
+    }
+    healParts(c, (c.treated ? 10 : 3) * (.4 + .6*Math.min(1, c.i3/need)) * (nv(c,"vitc") < 25 ? .4 : c.micro < 30 ? .6 : 1) * (nv(c,"protein") < 30 ? .6 : 1));
+    updateOrgans(c);
+    if(c.nut) dailyHealth(c);
+    if(!c.alive) return;
+    c.health = calcHealth(c);
+    c.wh.push(Math.round(c.w*10)/10); if(c.wh.length > 90) c.wh.shift();
+    c.ate = 0; c.drank = 0; c.ateR = 0; c.ateO = 0;
+}
 function mortalityOf(c){
   const b = bmi(c); let p = 0, cause = null, best = 0;
   const add = (q, why) => { if(q > 0){ if(q > best){ best = q; cause = why; } p = 1 - (1-p)*(1-q); } };
@@ -4117,35 +4153,12 @@ function daily(){
     }
   });
   // per-citizen physiology
-  L.forEach(c => {
-    const need = tdee(c);
-    if(c.dx && c.dx.depression){ const f = 1 - .2*c.dx.depression.sev; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
-    if(c.rp && c.rp.nau){ const f = 1 - c.rp.nau; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
-    if(c.habit === "shares rations with neighbours" && c.ate > 900){ c.ate *= .92; c.ateR = (c.ateR || 0)*.92; }
-    const prevI3 = c.i3;
-    c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
-    if(c.nut) refeedCheck(c, prevI3, need);
-    updateBody(c, c.ate, need);
-    const wn = waterNeed(c), ratio = c.drank/wn;
-    if(ratio < .35) c.hyd += 1; else if(ratio < .6) c.hyd += .5; else if(ratio < .85) c.hyd += .2; else c.hyd = Math.max(0, c.hyd - 1);
-    c.lastDrank = c.drank;
-    if(c.nut) updateNutrients(c); else c.micro = clamp(c.micro + (P.supp ? 4 : c.ate < 1400 ? -2.5 : c.ate < 2000 ? -1.2 : -.4), 0, 100);
-    if(c.sick){
-      c.sickDay++;
-      c.sev = clamp(c.sev + (c.treated ? -.08 : (bmi(c) < 17 || c.micro < 30 ? .05 : -.02)), .1, 1);
-      if(c.dis === "dys") c.hyd += c.treated ? .1 : .3;
-      if(c.sickDay >= DIS[c.dis].dur*(c.treated ? .7 : 1)){ c.sick = false; c.immune[c.dis] = day + 30; c.sev = 0; }
-    }
-    healParts(c, (c.treated ? 10 : 3) * (.4 + .6*Math.min(1, c.i3/need)) * (nv(c,"vitc") < 25 ? .4 : c.micro < 30 ? .6 : 1) * (nv(c,"protein") < 30 ? .6 : 1));
-    updateOrgans(c);
-    if(c.nut) dailyHealth(c);
-    if(!c.alive) return;
-    c.health = calcHealth(c);
-    c.wh.push(Math.round(c.w*10)/10); if(c.wh.length > 90) c.wh.shift();
-    c.ate = 0; c.drank = 0; c.ateR = 0; c.ateO = 0;
-  });
+  L.forEach(c => dayPhys(c, day, P.supp));
   // mortality
   L.forEach(c => { const r = mortalityOf(c); if(chance(r.p)) kill(c, r.cause, !c.det); });
+  // outside the city: the canals, the slums, the railroad, the resistance
+  if(!G.res){ resInit(); resContactsInit(); } else if(!G.res.cinit){ resContactsInit(); G.res.cinit = true; }
+  resDaily(day);
   // social dynamics
   const A = AL[G.alert];
   const tipBoost = G.paFx.inaction > G.t ? 2 : 1;
@@ -4156,8 +4169,7 @@ function daily(){
     if((JOBS[c.job].out || c.job === "sanit") && c.emo.fatigue > 65 && chance(.015)){ injure(c, rnd(10,25), "work"); journal(c, "Accident on shift. I was too tired to pull my hand back in time.", true); }
     c.loyalty = clamp(c.loyalty + (r >= 1 ? 1.5 : r < .8 ? -(.8 - r)*10 : 0) - c.resent/60 + (c.status === "LOYALIST" ? .5 : 0), -100, 100);
     c.missed = 0;
-    if(!c.res && c.resent > 50 && chance((c.resent - 50)/250 * (1 - c.fear/140) * (P.add ? .5 : 1) * (1 + G.bm/200) * (.4 + T.courage*1.2) * (1.4 - T.conformity*.8) * (c.emo.despair > 75 ? .5 : 1))) c.res = true;
-    else if(c.res && !c.revealed && c.resent < 22 && chance(.1)) c.res = false;
+    if(c.res && !c.contact && !c.revealed && c.resent < 22 && chance(.1)) c.res = false;
   });
   // informants
   officerDaily(A); unitSocialDaily(); recruitDaily();
@@ -4226,7 +4238,7 @@ function daily(){
 // drop what only matters to the living (physiology trends, daily-life state) and trim long logs
 function compactDead(){
   for(const c of G.citizens){
-    if((c.alive && !c.gone) || c.cmp) continue;
+    if((c.alive && (!c.gone || (c.canal && !c.canal.outlands))) || c.cmp) continue;   // people living in the canals are still in the world
     c.endT = c.endT ?? c.died ?? G.t; if(G.t - c.endT < 3*1440) continue;
     delete c.ph; delete c.ag;
     for(const k of ["journal", "mh", "viol", "inj"]) if(Array.isArray(c[k])) c[k] = c[k].slice(-8);
@@ -4357,7 +4369,7 @@ function vitals(){
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
 }
 
-const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["res","Resistance"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(inCell).length], reports:[G.reports.length]};
@@ -4948,7 +4960,7 @@ function faceGenes(c){
 const RMOTION = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // ---- the face's live state: mood, fatigue, illness, desire and drugs, quantised so slow drift does not restart animations ----
 function faceState(c){
-  const alive = c.alive && !c.gone, E = c.emo || {}, P = c.ph, fx = c.drugFx && c.drugFx.until > G.t ? c.drugFx : null, k = fx ? fx.k || [] : [];
+  const alive = c.alive && (!c.gone || !!c.canal), E = c.emo || {}, P = c.ph, fx = c.drugFx && c.drugFx.until > G.t ? c.drugFx : null, k = fx ? fx.k || [] : [];
   const q = v => Math.round(clamp(v, 0, 1)*3)/3;
   const fear = q(((c.fear || 0) - 40)/60), tired = q(((E.fatigue || 0) - 40)/60 + ((c.sleep || 7) < 5 ? .3 : 0)), sad = q(((E.despair || 0) - 50)/50), pain = q(((E.pain || 0) - 40)/60), anger = q(((c.resent || 0) - 50)/50);
   const op = k.includes("morphium"), sed = k.includes("lullium") || op, stim = k.includes("redline"), psy = k.includes("dreamshade"), glow = k.includes("glow"), drunk = k.includes("moonshine"), ard = k.includes("ardor"), weed = k.includes("canalweed");
@@ -4992,7 +5004,7 @@ function faceBody(c){
   return {fatP, wast, fatF, loose, kw, puff, tis, starve:Math.max(starveB, wast*.85), heavy:clamp(Math.max((b - 27)/6, fatF), 0, 1), dry:clamp((c.hyd || 0)/2, 0, 1)};
 }
 function faceMarks(c, FG, FS, g){
-  const {cx, cy, rx, ry, chin, jw, dark, shade, skin, oldF, age, f} = g, id = "fm" + c.cid, alive = c.alive && !c.gone;
+  const {cx, cy, rx, ry, chin, jw, dark, shade, skin, oldF, age, f} = g, id = "fm" + c.cid, alive = c.alive && (!c.gone || !!c.canal);
   const eyX = 8.5 + rx*.05 + FG.eyeSp*1.3, eyY = cy - 2 + FG.forehead*.6, my = cy + 15;
   let s = "";
   // bags under the eyes: age, fatigue and the person's own tendency
@@ -5022,7 +5034,7 @@ function faceCloseHtml(c){
   return `<div class="bodyv"><div class="bodyfig-w">${svg}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl">${faceFindings(c)}</div></div>`;
 }
 function faceFindings(c){
-  const FG = faceGenes(c), FS = faceState(c), Lk = lookOf(c), P = c.ph, alive = c.alive && !c.gone, f = c.sex === "F", list = (h, a) => a.length ? `<h4>${h}</h4><ul class="bodyfl">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const FG = faceGenes(c), FS = faceState(c), Lk = lookOf(c), P = c.ph, alive = c.alive && (!c.gone || !!c.canal), f = c.sex === "F", list = (h, a) => a.length ? `<h4>${h}</h4><ul class="bodyfl">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   const eyeN = {brown:"brown", darkbrown:"dark brown", hazel:"hazel", green:"green", blue:"blue", grey:"grey"};
   const feat = [
     `${FG.shape[0].toUpperCase() + FG.shape.slice(1)} face${FG.cb > .7 ? ", high cheekbones" : ""}${FG.chinP > .6 ? ", pointed chin" : FG.chinP < .15 ? ", broad chin" : ""}${FG.cleft ? ", cleft chin" : ""}`,
@@ -5047,7 +5059,7 @@ function faceFindings(c){
 }
 function portraitSvg(c, o = {}){
   const Lk = lookOf(c), f = c.sex === "F", id = "p" + c.cid + (o.k || "");
-  const alive = c.alive && !c.gone, E = c.emo || {}, O = c.org || {}, P = c.ph, C = c.conv, b = bmi(c), age = Math.round(visAge(c));
+  const alive = c.alive && (!c.gone || !!c.canal), E = c.emo || {}, O = c.org || {}, P = c.ph, C = c.conv, b = bmi(c), age = Math.round(visAge(c));
   const u = c.cp ? unitOf(c) : null, aug = k => !!(u && u.aug && u.aug[k] && !u.aug[k].dead);
   const done = k => !!(C && C.done.includes(k));
   // skin, adjusted by what the body is doing
@@ -5867,7 +5879,7 @@ function bodyFindings(c){
 }
 function bodyFigureSvg(c, exam){
   const M = bodyModel(c), PS = bodyPose(c, M), {X, u, GY, top, ys, yc, yw, yh, yk, yn, ya, S:S0, Cw, W, Hp, f, C} = M, S = S0*PS.sq;
-  const alive = c.alive && !c.gone, skin = bodySkin(c), sk2 = mixC(skin, "#000000", .22), dk = mixC(skin, "#000000", .4), hi = mixC(skin, "#ffffff", .14);
+  const alive = c.alive && (!c.gone || !!c.canal), skin = bodySkin(c), sk2 = mixC(skin, "#000000", .22), dk = mixC(skin, "#000000", .4), hi = mixC(skin, "#ffffff", .14);
   const cl = bodyClothes(c), clothed = !exam && cl.k !== "none", col = cl.col, col2 = mixC(col, "#000000", .35);
   const U = c.cp ? unitOf(c) : null, aug = k => !!(U && U.aug && U.aug[k] && !U.aug[k].dead);
   const done = k => !!(C && C.done.includes(k));
@@ -6354,7 +6366,7 @@ function bodyFigureSvg(c, exam){
 // ---- the body from behind: spine, shoulder blades, back injuries, pressure sores, hardware, hair ----
 function bodyBackSvg(c, exam){
   const M = bodyModel(c), PS = bodyPose(c, M), {X, u, GY, top, ys, yc, yw, yh, yk, yn, ya, S:S0, Cw, W, Hp, f} = M, S = S0*PS.sq;
-  const alive = c.alive && !c.gone, skin = bodySkin(c), sk2 = mixC(skin, "#000000", .2), dk = mixC(skin, "#000000", .4), hi = mixC(skin, "#ffffff", .12);
+  const alive = c.alive && (!c.gone || !!c.canal), skin = bodySkin(c), sk2 = mixC(skin, "#000000", .2), dk = mixC(skin, "#000000", .4), hi = mixC(skin, "#ffffff", .12);
   const cl = bodyClothes(c), clothed = !exam && cl.k !== "none", col = cl.col, col2 = mixC(col, "#000000", .35);
   const C = c.conv, done = k => !!(C && C.done.includes(k)), U = c.cp ? unitOf(c) : null, aug = k => !!(U && U.aug && U.aug[k] && !U.aug[k].dead);
   const id = "bb" + c.cid, Lk = lookOf(c), X2 = bodyX(c), SG = skinGenes(c), FL = M.FL, va = visAge(c), minor = c.age < 18;
@@ -6885,7 +6897,7 @@ function hfState(c){
     sides:{rarm:side("rarm"), larm:side("larm"), rleg:side("rleg"), lleg:side("lleg")}, fingersLost:pt => (c.disab || []).some(d => d.k === "amp_fingers" && d.part === pt), toesLost:pt => (c.disab || []).some(d => d.k === "amp_toes" && d.part === pt)};
 }
 function handsFeetSvg(c){
-  const H = hfState(c), Lk = lookOf(c), alive = c.alive && !c.gone, id = "hf" + c.cid, PS = c.parts ? bodyPose(c, bodyModel(c)) : {trem:0};
+  const H = hfState(c), Lk = lookOf(c), alive = c.alive && (!c.gone || !!c.canal), id = "hf" + c.cid, PS = c.parts ? bodyPose(c, bodyModel(c)) : {trem:0};
   let skin = bodySkin(c); skin = mixC(skin, "#7a4422", H.sun*.35*(1 - Lk.skin/9));
   if(H.cyan) skin = mixC(skin, "#7a80b0", H.cyan*.25);
   const dk = mixC(skin, "#000000", .35), hi = mixC(skin, "#ffffff", .15), r0 = seeded(H.HN.seed);
@@ -7775,7 +7787,7 @@ function mobPanel(){
         <td>${needs.map(n => `<button class="btn sm" data-aid="${c.cid}|${n.k}|${n.part || ""}" title="${esc(n.why)}">${AIDS[n.k].n}${n.part ? ` (${side(n.part)[0].toUpperCase()})` : ""} · ${AIDS[n.k].cr} cr</button>`).join(" ") || `<span class="dim">—</span>`}</td></tr>`; }).join("")}</tbody></table>` : `<p class="dim" style="padding:14px">Nobody needs a mobility aid.</p>`}</div></div>`;
 }
 function dossierTab(c){
-  const alive = c.alive && !c.gone, E = c.emo, b = bmi(c), need = tdee(c);
+  const alive = c.alive && (!c.gone || !!c.canal), E = c.emo, b = bmi(c), need = tdee(c);
   if(CTAB === "repro") return reproTab(c);
   if(CTAB === "life") return lifeTab(c);
   if(CTAB === "conv") return convTab(c);
@@ -8126,6 +8138,7 @@ const loadOf = kind => Object.keys(SUBST).reduce((s,k) => s + isActive(k)*((SUBS
 function knowledge(c){
   if(c.know && c.know.t > G.t - 5*1440) return c.know;
   const F = free(), K = {t:G.t, members:[], cache:null, dealer:null};
+  if(c.rk){ K.members = [...(c.rk.contact ? [c.rk.contact] : []), ...c.rk.people].slice(0, 4); if(c.rk.camp) K.cache = "camp:" + c.rk.camp; K.stations = c.rk.stations; c.know = K; return K; }
   if(c.res){
     K.members = shuffle(F.filter(x => x.res && x !== c)).sort((a,b) => (b.block === c.block) - (a.block === c.block)).slice(0, rnd(1,3)).map(x => x.cid);
     if(chance(.6)) K.cache = c.block;
@@ -8223,9 +8236,11 @@ function respond(topic){
     if(topic === "contacts"){
       const given = new Set((G.leads||[]).filter(l => l.src === c.cid && l.kind === "member").map(l => l.cid));
       const tcid = K.members.find(x => !given.has(x)) || K.members[0], t = byCid(tcid);
-      if(t && t.alive && !t.gone){ rl("sub", fill(pick(SUBJ.truth.contacts), c, {tname:t.name, tblock:t.block})); addLead("member", c, true, how, {cid:t.cid}); }
+      if(t && t.alive && t.gone && t.canal && G.res){ const kk = campOf(t); rl("sub", `${t.name}. Out at ${kk ? kk.n : "the canals"}. ${t.canal.role === "leader" ? "She runs it. Everyone listens to her." : t.canal.role === "fighter" ? "He has a gun." : "Just someone trying to live."}`); intelAdd("people", t.cid, .55, "Interrogation"); if(kk) intelAdd("camps", kk.id, .25, "Interrogation"); }
+      else if(t && t.alive && !t.gone){ rl("sub", fill(pick(SUBJ.truth.contacts), c, {tname:t.name, tblock:t.block})); addLead("member", c, true, how, {cid:t.cid}); if(t.contact && G.res) intelAdd("contact", t.cid, .5, "Interrogation"); }
       else rl("sub", "The ones I knew are gone. You took them already.");
-    } else if(topic === "cache"){ rl("sub", fill(pick(SUBJ.truth.cache), c, {tblock:K.cache})); addLead("cache", c, true, how, {block:K.cache}); }
+    } else if(topic === "cache" && String(K.cache).startsWith("camp:") && G.res){ const kk = G.res.camps.find(x => "camp:" + x.id === K.cache); rl("sub", kk ? `${kk.n}. ${kk.kind === "canal" ? "Down the ladder under the waterworks" : "Past the wall, in the dead blocks"}. That's where we sleep. That's where the food is.` : "Out past the wall."); if(kk) intelAdd("camps", kk.id, .55, "Interrogation"); if(K.stations && K.stations.length) intelAdd("stations", pick(K.stations), .45, "Interrogation"); }
+    else if(topic === "cache"){ rl("sub", fill(pick(SUBJ.truth.cache), c, {tblock:K.cache})); addLead("cache", c, true, how, {block:K.cache}); }
     else if(topic === "market"){ const t = byCid(K.dealer); if(t && t.alive){ rl("sub", fill(pick(SUBJ.truth.market), c, {tname:t.name, tblock:t.block})); addLead("dealer", c, true, how, {cid:t.cid}); } else rl("sub", "The one I knew is gone."); }
     else if(topic === "activity" || topic === "self"){ rl("sub", fill(pick(SUBJ.truth[topic]), c)); addLead("self", c, true, how, {cid:c.cid}); reveal(c); violation(c, "AC", "Confessed under interrogation"); }
     else rl("sub", fill(pick(c.res ? SUBJ.truth.whereabouts : SUBJ.dontknow.whereabouts), c));
@@ -9058,7 +9073,7 @@ function dischargeUnit(u, arrest=false){
 }
 function defect(u, p){
   u.alive = false; u.gone = true; u.task = null; u.defected = true; unitRec(u, "Defected to the resistance.");
-  if(p){ p.cp = null; p.gone = true; p.res = true; p.cause = "Defected to the resistance"; hist(p, "Disabled biosignal implant and defected with weapons."); notifyRel(p, "escaped"); }
+  if(p){ p.cp = null; p.res = false; toCanals(p, null, "defector", "defected"); p.canal.role = "fighter"; p.cause = "Defected to the resistance"; hist(p, "Disabled biosignal implant and defected with weapons."); notifyRel(p, "escaped"); if(G.res){ const k = campOf(p); if(k) k.arms += 2; rlog(`${p.name}, a Civil Protection officer, defected with weapons and joined ${k ? k.n : "the canals"}.`, "x", {pub:true, cid:p.cid}); } }
   G.resArms = (G.resArms || 0) + 1; G.conf -= 5; squadLoss(u, true);
   say(`Biosignal for unit ${u.des} has been disabled. Suspected defection with weapons.`, true);
 }
@@ -9470,7 +9485,7 @@ function familyDaily(u, p){
   const fam = (p.rel || []).filter(r => r.t !== "friend").map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && !x.cp && x.emo);
   for(const x of fam){
     if(x.sick || x.health < 40 || x.det){ p.fear = clamp(p.fear + 2, 0, 100); p.emo.despair = clamp(p.emo.despair + 2, 0, 100); }
-    if((x.revealed || x.resent > 70) && !hasAug(u,"memory")){ p.resent = clamp(p.resent + 1, 0, 100); if(!p.res && p.loyalty < 15 && chance(.004)){ p.res = true; hist(p, "Began passing information to the resistance through a relative."); } }
+    if((x.revealed || x.resent > 70) && !hasAug(u,"memory")){ p.resent = clamp(p.resent + 1, 0, 100); if(!p.res && p.loyalty < 15 && chance(.004) && G.res && G.res.contacts.length < 2){ p.res = true; p.contact = true; G.res.contacts.push(p.cid); hist(p, "Began passing information to the resistance through a relative."); rlog(`${p.name}, a Civil Protection officer, began passing information to the resistance.`, ""); } }
   }
   const hungry = fam.filter(x => x.emo.hunger > 55 && !x.det);
   if(hungry.length && p.traits.empathy > .45 && chance(.35*p.traits.empathy)){
@@ -10082,10 +10097,10 @@ function useDrug(c, k, why){
   // overdose: depressants together multiply the danger; a lapse means the old dose hits an unready body
   const depr = (c.drugFx.k || []).filter(x => ["morphium", "lullium", "moonshine"].includes(x)).length;
   const pOD = S.odR*dose*dose*(depr >= 2 ? 3.5 : 1)*(lapse ? 4 : 1)*(c.org.heart < 50 && ["redline", "ardor", "glow"].includes(k) ? 3 : 1)*(c.chronic && c.chronic.cad && k === "ardor" ? 4 : 1);
-  if(pOD && chance(pOD)){ u.od++; G.today.od = (G.today.od || 0) + 1;
+  if(pOD && chance(pOD)){ u.od++; if(!c.gone) G.today.od = (G.today.od || 0) + 1;
     if(chance(.3 + (depr >= 2 ? .2 : 0))){ out.push("Fatal overdose"); drugLog(c, {t:tUse, k, n:S.n, why, out}); hist(c, `${S.od}.`); kill(c, S.od); return; }
     out.push(`Overdosed (${S.od.toLowerCase()}); found collapsed`); E.pain = clamp(E.pain + 20, 0, 100); c.org.brain = clamp(c.org.brain - 4, 0, 100);
-    if(!c.inc) addInc("collapse", {cid:c.cid, sec:(c.ag && c.ag.sec) || "S3", note:`Suspected ${S.n.toLowerCase()} overdose`}); hist(c, `Overdose: ${S.n}.`); }
+    if(!c.inc && !c.gone) addInc("collapse", {cid:c.cid, sec:(c.ag && c.ag.sec) || "S3", note:`Suspected ${S.n.toLowerCase()} overdose`}); hist(c, `Overdose: ${S.n}.`); }
   if(S.psych && chance(S.psych*(1 + u.uses*.05))){ out.push("A bad trip: terror and paranoia for hours"); c.fear = clamp((c.fear || 0) + 25, 0, 100); if(chance(.25) && c.dx) setDx(c, "psychosis", .4); }
   if(k === "redline" && u.dep > .6 && chance(.03) && c.dx){ out.push("Stimulant psychosis"); setDx(c, "psychosis", .5); }
   if(k === "ardor" && !isF(c) && chance(.01)){ out.push("A painful erection that would not subside (priapism); needed the CMU"); E.pain = clamp(E.pain + 40, 0, 100); }
@@ -10095,7 +10110,9 @@ function useDrug(c, k, why){
 function drugsDaily(){
   const L = G.citizens.filter(drugOk), bmF0 = .35 + clamp((G.bm || 0)/40, 0, 1.6);   // home brew and diverted medicine exist even when the market is suppressed
   const users = {}; for(const c of L) if(c.drug) for(const k in c.drug) if(G.t - (c.drug[k].last ?? -1e9) < 7*1440) (users[c.block] = users[c.block] || {}, users[c.block][k] = (users[c.block][k] || 0) + 1);
-  for(const c of L){
+  for(const c of L) drugPerson(c, bmF0, users);
+}
+function drugPerson(c, bmF0, users){
     const M = drugMotives(c), conf = c.traits.conformity ?? .5;
     for(const [k, S] of Object.entries(STREET)){
       const u = c.drug && c.drug[k], bmF = k === "moonshine" ? Math.max(.8, bmF0) : bmF0;
@@ -10113,7 +10130,7 @@ function drugsDaily(){
       if(u.dep > .3 && since >= 1 && since < 14){ const w = u.dep*S.wd, E = c.emo; E.pain = clamp(E.pain + w*14, 0, 100); c.fear = clamp((c.fear || 0) + w*8, 0, 100); E.despair = clamp(E.despair + w*6, 0, 100); E.fatigue = clamp(E.fatigue + w*8, 0, 100); c.sleep = clamp((c.sleep || 7) - w*1.5, 1, 9);
         if(k === "moonshine" && u.dep > .7 && since < 3 && chance(.04)){ injure(c, 15, "fall", "Withdrawal seizure", "accident"); hist(c, "Withdrawal seizure (alcohol)."); } }
       if(u.dep < .02 && since > 60) delete c.drug[k]; }
-  }
+  
 }
 function drugSection(c){
   const D = Object.entries(c.drug || {}), log = (c.druglog || []).slice(0, 15); if(!D.length && !log.length) return "";
@@ -10121,6 +10138,630 @@ function drugSection(c){
   return `<div style="margin-top:14px"><span class="lbl">Substance use</span><div class="cond" style="margin-top:6px">${D.map(([k, u]) => { const S = STREET[k], L = lvl(u.dep), since = u.last !== null ? Math.floor((G.t - u.last)/1440) : null;
       return `<div><span class="${L[1]}">${esc(S.n)}<br><span class="dim" style="font-size:11.5px">${esc(S.cls.toLowerCase())}</span></span><span class="mono">${L[0]} · dependence ${Math.round(u.dep*100)}% · tolerance ${Math.round(u.tol*40)}% · ${u.uses} use${u.uses === 1 ? "" : "s"}${since !== null ? ` · last ${since === 0 ? "today" : `${since} d ago`}` : ""}${u.od ? ` · <span class="crit">${u.od} overdose${u.od > 1 ? "s" : ""}</span>` : ""}${u.dep > .3 && since >= 1 && since < 14 ? ` · <span class="warn">in withdrawal</span>` : ""}</span></div>`; }).join("")}</div>
     ${log.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="otab"><thead><tr><th>When</th><th>Substance</th><th>Reason</th><th>Result</th></tr></thead><tbody>${log.map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td>${esc(e.n)}</td><td>${esc(e.why)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/overdose|Overdose|psychosis|bad trip|priapism/.test(o) ? "crit" : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>`;
+}
+
+/* =====================================================================
+   THE CANALS: the resistance and the people who live outside the city
+   ===================================================================== */
+// Inside City 15 the resistance keeps one or two embedded contacts; the rest of it, and every refugee, lives out in the canals and
+// the condemned slums past the wall. They are full people (bodies, minds, relationships) marked as outside the city: c.gone keeps the
+// city's systems (rations, work, patrols, census) away from them and c.canal holds their camp and role. Life there is hungry, cold,
+// dirty and violent: scavenging in Xen-infested tunnels, survival sex work, drugs, fights, robbery, disease and the occasional Combine sweep.
+const CAMPS0 = [
+  {id:"pump", n:"Pump Station 6", sec:"S5", kind:"canal", d:"A half-flooded pumping hall under the waterworks, reached down a maintenance ladder. Dry platforms over black water.", shelter:.55, xen:.35, cap:16},
+  {id:"bridge", n:"Kanal Bridge", sec:"S5", kind:"canal", d:"Tarpaulin shacks on the silt banks under the rail bridge. Leeches in the shallows, headcrabs in the culverts.", shelter:.3, xen:.5, cap:14},
+  {id:"slum", n:"The Condemned Blocks", sec:"S6", kind:"slum", d:"Gutted apartment blocks past the perimeter wall, condemned by the Combine. Rooms without windows, stairwells without stairs.", shelter:.62, xen:.22, cap:20},
+  {id:"yard", n:"Old Rail Yard", sec:"S6", kind:"slum", d:"Boxcars and a signal house at the end of a dead spur. Antlions sometimes surface in the gravel beds.", shelter:.42, xen:.4, cap:12}
+];
+const CROLE = {
+  leader:{n:"Camp leader", d:"Decides who eats first and who goes out; settles disputes, by force if needed."},
+  medic:{n:"Medic", d:"Treats wounds and fevers with scavenged and stolen supplies."},
+  scav:{n:"Scavenger", d:"Goes through the tunnels and ruins for food, fuel and anything to trade."},
+  fighter:{n:"Fighter", d:"Armed with what the camp has. Guards the camp, raids, ambushes."},
+  courier:{n:"Courier", d:"Carries messages and goods between the camps and the city contact."},
+  forger:{n:"Forger", d:"Fakes CIDs and travel papers for people being moved."},
+  radio:{n:"Radio operator", d:"Keeps a scavenged set alive and listens to the Outlands and Overwatch bands."},
+  saboteur:{n:"Saboteur", d:"Plans the damage: pipes, power, the factory, the suppression field."},
+  dealer:{n:"Dealer", d:"Brews moonshine, grows canal weed, sells diverted morphium. Feared and needed."},
+  enforcer:{n:"Enforcer", d:"Runs the trade in bodies and protection. Takes a cut and beats those who hold back."},
+  keeper:{n:"Station keeper", d:"Hides refugees at a railroad station and moves them on at night."},
+  refugee:{n:"Refugee", d:"Survives. Scavenges, trades, waits for the railroad or for nothing."}
+};
+const CORIGIN = ["Fled City 15 through the canals", "Jumped from a relocation train outside City 15", "Deserted from City 11 on foot", "Lived in the countryside through the Seven Hour War", "Freed from a Nova Prospekt transport", "Born before the occupation in a village now gone", "Escaped a raid on another camp"];
+const canalPeople = () => G.citizens.filter(c => c.canal && c.alive && c.gone && !c.canal.caught && !c.canal.outlands);
+const campOf = c => G.res && c && c.canal ? G.res.camps.find(k => k.id === c.canal.camp) : null;
+const campPeople = k => G.citizens.filter(c => c.canal && c.alive && c.gone && !c.canal.caught && c.canal.camp === k.id && !c.canal.transit);
+const cOk = c => !!(c && c.alive && c.canal && c.parts && c.age >= 18);
+function rlog(x, cls = "", o = {}){ if(!G.res) return; G.res.log.unshift({t:G.t, x, cls, ...o}); if(G.res.log.length > 300) G.res.log.length = 300; }
+// put a person in the canals: a new canal-born adult, an escaped citizen, a refugee off the railroad, a deserter
+function toCanals(c, camp, from, why){
+  if(!G.res) resInit();
+  camp = camp || G.res.camps.slice().sort((a, b) => campPeople(a).length/a.cap - campPeople(b).length/b.cap)[0];
+  const was = c.canal;
+  c.gone = true; c.det = false; c.cp = c.cp || null; c.inc = null; c.job = "none"; c.block = camp.n; c.apt = camp.kind === "canal" ? "the canals" : "the slums";
+  c.cause = "Living outside the city, in the canals"; c.status = "ANTI-CITIZEN";
+  c.canal = {camp:camp.id, role:(was && was.role && !was.caught) ? was.role : "refugee", since:G.t, from:from || "escaped", why:why || ""};
+  if(!G.citizens.includes(c)) G.citizens.push(c);
+  hist(c, `${from === "born" ? "Living in" : "Reached"} ${camp.n} (${camp.kind === "canal" ? "the canals" : "the slums"}).`);
+  return c;
+}
+function makeCanal(camp, o = {}){
+  const c = genCit({status:"ANTI-CITIZEN", bmi:o.bmi ?? 19.4, origin:o.origin || pick(CORIGIN), age:o.age});
+  c.resent = rnd(45, 85); c.fear = rnd(30, 65); c.emo.despair = rnd(30, 70); c.emo.hope = rnd(10, 45); c.hyg = rnd(15, 40); c.micro = clamp(gauss(45, 10), 20, 80);
+  toCanals(c, camp, "born"); c.canal.since = G.t - rnd(20, 900)*1440; c.i3 = tdee(c)*.8;
+  return c;
+}
+function resInit(){
+  G.res = {camps:CAMPS0.map(k => ({...k, food:rnd(8000, 16000), med:rnd(1, 5), arms:rnd(1, 6), fuel:rnd(20, 60), morale:rnd(35, 60), cohesion:clamp(gauss(.55, .15), .2, .9), heat:rnd(0, 15), found:false, leader:null, enforcer:null, sick:0, sw:0, deaths:0, births:0})),
+    stations:[], transit:[], log:[], contacts:[], intel:{camps:{}, people:{}, stations:{}, contact:{}}, vort:{enslaved:4, freed:0}, uprising:0, rising:null,
+    stats:{arrived:0, caught:0, lost:0, died:0, born:0, swN:0, od:0, killed:0, raids:0, ops:0}, vice:{}, informants:[], doubles:[], checkpoint:false, ops:[]};
+  for(const k of G.res.camps){
+    const n = rnd(Math.round(k.cap*.55), Math.round(k.cap*.8));
+    const ppl = []; for(let j = 0; j < n; j++) ppl.push(makeCanal(k));
+    // roles: one leader, a medic in some camps, scavengers, fighters, a dealer and an enforcer where the camp is hard
+    const byC = ppl.slice().sort((a, b) => b.traits.courage - a.traits.courage);
+    byC[0].canal.role = "leader"; k.leader = byC[0].cid; byC[0].age = Math.max(byC[0].age, 26);
+    const rest = byC.slice(1);
+    rest.forEach((c, j) => c.canal.role = j < Math.round(n*.18) ? "fighter" : chance(.45) ? "scav" : "refugee");
+    const free_ = () => rest.filter(c => ["refugee","scav"].includes(c.canal.role));
+    if(chance(.75)){ const m = pick(free_()); if(m) m.canal.role = "medic"; }
+    if(k.kind === "canal" || chance(.5)){ const d = pick(free_()); if(d){ d.canal.role = "dealer"; d.traits.empathy = Math.min(d.traits.empathy, .4); } }
+    if(k.cohesion < .55){ const e = rest.filter(c => c.sex === "M" && c.canal.role !== "leader").sort((a, b) => (b.traits.temper - b.traits.empathy) - (a.traits.temper - a.traits.empathy))[0]; if(e){ e.canal.role = "enforcer"; k.enforcer = e.cid; e.traits.empathy = Math.min(e.traits.empathy, .25); } }
+  }
+  // network-wide specialists
+  const all = canalPeople(), spec = r => { const c = pick(all.filter(x => ["refugee","scav"].includes(x.canal.role))); if(c) c.canal.role = r; };
+  ["courier","courier","forger","radio","saboteur"].forEach(spec);
+  // some already sell sex, some already use; pre-existing relationships inside camps
+  for(const c of all){ if(c.age < 45 && chance(isF(c) ? .22 : .07)){ c.sw = {since:G.t - rnd(10, 400)*1440, n:rnd(5, 80), canal:true}; }
+    if(chance(.3)){ const k = pick(["moonshine","canalweed","morphium","redline"]); (c.drug = c.drug || {})[k] = {dep:clamp(gauss(.35, .2), .05, .9), tol:.3, uses:rnd(5, 60), last:G.t - rnd(1, 4)*1440, od:0}; } }
+  for(const k of G.res.camps){ const P = campPeople(k); for(let j = 0; j < Math.floor(P.length/3); j++){ const a = pick(P), b = pick(P.filter(x => x !== a && x.sex !== a.sex && Math.abs(x.age - a.age) < 14)); if(a && b && !partnerOf(a) && !partnerOf(b)) linkRel(a, b, "partner"); } }
+  resRailInit();
+  rlog("The canal camps and condemned blocks hold about " + canalPeople().length + " people living outside the city.", "");
+}
+// the temperature where a canal person sleeps: outdoors, softened by the shelter and what fuel the camp can burn
+function campTemp(c){ const k = campOf(c), out = G.wx ? G.wx.out : 5; if(!k) return out; return out + k.shelter*10 + (k.fuel > 10 ? 4 : 0); }
+// a medic close by: for bleeding, wounds and fevers
+const campMedic = c => { const k = campOf(c); return k ? campPeople(k).some(x => x !== c && x.canal.role === "medic" && x.health > 35) : false; };
+
+// ---- a day in the canals ----
+function resDaily(day){
+  if(!G.res) resInit();
+  const R = G.res, out = G.wx ? G.wx.out : 5, winter = clamp((8 - out)/20, 0, 1);
+  // contacts, sympathisers, extraction and the railroad (they decide who comes out tonight)
+  contactDaily(); railDaily();
+  for(const k of R.camps){
+    const P = campPeople(k); if(!P.length){ k.morale = Math.max(0, k.morale - 2); continue; }
+    const adults = P.filter(cOk), up = adults.filter(c => upright(c) && c.health > 25);
+    k.sick = P.filter(c => c.sick).length; k.sw = P.filter(c => c.sw).length;
+    // 1. scavenging: food, fuel and scrap from the tunnels and ruins, at the price of Xen and Combine patrols
+    let food = 0;
+    for(const c of up.filter(x => x.canal.role !== "leader" && x.canal.role !== "enforcer" && x.canal.role !== "keeper")){
+      const base = {scav:5000, refugee:2900, courier:2300, fighter:2200, medic:1300, dealer:1000, forger:1200, radio:1200, saboteur:1700}[c.canal.role] || 1800;
+      if(c.canal.role === "refugee" && chance(.25)) continue;
+      const luck = gauss(1, .4);
+      food += Math.max(0, base*luck*(1 - winter*.45)*(1 - k.xen*.25)*(c.health > 60 ? 1 : .6)); k.fuel = clamp(k.fuel + rnd(0, 3), 0, 100);
+      if(chance(.013*k.xen*(1 + winter*.3))) xenAttack(c, k);
+      if(chance(.004*(1 + (R.checkpoint ? 1.5 : 0)))) patrolCatch(c, k, "caught scavenging near the wall");
+      if(!c.alive) continue;
+    }
+    // medicine turns up now and then; the medic uses it
+    if(chance(.08)) k.med += 1;
+    k.food += food;
+    // 2. fuel burns; cold bites when it runs out
+    k.fuel = clamp(k.fuel - (2 + winter*5), 0, 100);
+    // 3. the camp shares out what it has: the leader's people eat first when the camp is not cohesive
+    const need = P.reduce((s, c) => s + tdee(c), 0), share = clamp(k.food*.9/Math.max(1, need), 0, 1.1);
+    for(const c of P){ const pri = ["leader","fighter","enforcer"].includes(c.canal.role) ? 1 + (1 - k.cohesion)*.6 : c.age < 18 ? 1.1 : 1 - (1 - k.cohesion)*.25*(c.sw ? .5 : 1);
+      const kc = Math.min(tdee(c)*1.05, tdee(c)*share*pri, Math.max(900, (c.i3 || 0)*1.45)); c.ate += kc; c.ateR = (c.ateR || 0) + kc*.6; c.ateO = (c.ateO || 0) + kc*.4; k.food -= kc;
+      c.drank += waterNeed(c);  // the canal gives water, but it is dirty: see disease below
+    }
+    k.food = Math.max(0, k.food*.95);   // spoilage, rats and theft
+    // 4. disease: crowding, filth, unboiled water, malnutrition
+    const crowd = P.length/k.cap, dirty = (k.fuel < 10 ? 1.6 : 1)*(k.kind === "canal" ? 1.4 : 1);
+    if(chance(.05*crowd*dirty)){ const t = pick(P.filter(c => !c.sick && !(c.immune && c.immune.dys > day))); if(t) infect(t, "dys"); }
+    if(winter > .3 && chance(.03*crowd*winter)){ const t = pick(P.filter(c => !c.sick)); if(t) infect(t, chance(.15 + crowd*.1) ? "tb" : "flu"); }
+    for(const s of P.filter(c => c.sick)) for(const o of P) if(o !== s && !o.sick && !(o.immune && o.immune[s.dis] > day) && chance(.025*crowd*(s.dis === "dys" ? dirty : 1))) infect(o, s.dis);
+    // the medic treats what they can
+    const med = P.find(c => c.canal.role === "medic" && c.alive && c.health > 35);
+    if(med){ for(const s of P.filter(c => c.sick && !c.treated).slice(0, 2)) if(k.med >= 1 || chance(.3)){ s.treated = true; if(k.med >= 1) k.med -= .5; }
+      for(const w of P.filter(c => (c.inj || []).some(i => i.heal < .6)).slice(0, 3)) firstAid(w, 1); }
+    // freed Vortigaunts heal
+    if(R.vort.freed > 0 && k.id === (R.vort.camp || "slum")) for(const w of P.filter(c => c.health < 60).slice(0, R.vort.freed)){ firstAid(w, 2); if(w.sick && chance(.3)) w.treated = true; }
+  }
+  // 5. the trade in sex, the drugs, the violence: across all camps
+  canalSexWork(); canalDrugs(); canalViolence(day);
+  // 6. bodies and minds
+  for(const c of canalPeople()){
+    if(c.canal.transit) continue;
+    canalBirth(c);
+    dayPhys(c, day, false);
+    if(!c.alive) continue;
+    const r = mortalityOf(c); if(chance(r.p)){ campDeath(c, r.cause); continue; }
+    canalPsyche(c);
+  }
+  // 7. camps move: crowded or hungry camps lose people to others; morale and cohesion drift
+  for(const k of R.camps){
+    const P = campPeople(k); if(!P.length) continue;
+    const fed = P.reduce((s, c) => s + Math.min(1, c.i3/tdee(c)), 0)/P.length;
+    const tgt = 18 + fed*45 + (R.stats.ops > (k._ops || 0) ? 8 : 0) - k.sick*2 - (k.fuel < 5 ? 6 : 0) - k.heat*.1 + (R.vort.freed && R.vort.camp === k.id ? 6 : 0);
+    k.morale = clamp(k.morale + (tgt - k.morale)*.08, 0, 100); k._ops = R.stats.ops;
+    k.cohesion = clamp(k.cohesion + (k.morale - 50)/2500 - (k.enforcer ? .002 : 0) + (k.leader && byCid(k.leader) && byCid(k.leader).alive ? .001 : -.01), .05, .95);
+    if(!k.leader || !byCid(k.leader) || !byCid(k.leader).alive){ const nl = P.filter(cOk).sort((a, b) => (b.traits.courage + b.health/100) - (a.traits.courage + a.health/100))[0]; if(nl){ k.leader = nl.cid; nl.canal.role = "leader"; rlog(`${nl.name} took over at ${k.n}.`); } }
+    if(P.length > k.cap*1.15){ const mv = pick(P.filter(c => c.canal.role === "refugee")); const dest = R.camps.filter(x => x !== k).sort((a, b) => campPeople(a).length/a.cap - campPeople(b).length/b.cap)[0]; if(mv && dest){ mv.canal.camp = dest.id; mv.block = dest.n; } }
+  }
+  G.resPlan = clamp((G.resPlan || 0) + resStrength()*.06, 0, 120);
+  resOpsDaily(day); intelDaily(day); uprisingDaily(day);
+}
+// network strength: armed fighters, supplies, morale, specialists
+function resStrength(){
+  const R = G.res; if(!R) return 0; const P = canalPeople();
+  const fighters = P.filter(c => c.canal.role === "fighter" && c.health > 40).length, arms = R.camps.reduce((s, k) => s + k.arms, 0), mor = R.camps.reduce((s, k) => s + k.morale, 0)/R.camps.length;
+  return Math.round(fighters*2 + arms*1.5 + P.filter(c => ["saboteur","radio","forger","courier"].includes(c.canal.role)).length*3 + mor*.3 + R.vort.freed*4 + R.contacts.filter(x => byCid(x) && byCid(x).alive && !byCid(x).det).length*6);
+}
+function xenAttack(c, k){
+  const kind = k.sec === "S6" && chance(.35) ? "antlion" : k.kind === "canal" && chance(.4) ? "leech" : "headcrab";
+  if(kind === "headcrab" && chance(.12)){ campDeath(c, "Taken by a headcrab (became a zombie)"); rlog(`${c.name} was taken by a headcrab in the tunnels near ${k.n}.`, "x", {cid:c.cid}); return; }
+  if(kind === "leech"){ if(chance(.06)){ campDeath(c, "Dragged under by leeches in the canal"); rlog(`${c.name} went into the water near ${k.n} and did not come up.`, "x", {cid:c.cid}); return; } injure(c, rnd(15, 35), "headcrab", "Leech bites wading the canal", "xen"); }
+  else injure(c, rnd(25, 55), kind === "antlion" ? "antlion" : "headcrab", kind === "antlion" ? "Attacked by antlions in the rail yard" : "Headcrab attack in the tunnels", "xen");
+  c.fear = clamp(c.fear + 15, 0, 100); journal(c, kind === "antlion" ? "The ground opened and they came up clicking. I ran until my lungs burned." : "It came out of a culvert at my face. I still feel it on my neck.", true);
+}
+// a Combine patrol at the wall catches someone outside: shot or taken into the city's cells
+function patrolCatch(c, k, why){
+  if(chance(.35)){ campDeath(c, "Shot by a Civil Protection patrol at the wall"); rlog(`${c.name} was shot by a patrol, ${why}.`, "x", {cid:c.cid}); return; }
+  intoCustody(c, why);
+}
+function intoCustody(c, why){
+  const k = campOf(c);
+  const keep = {block:c.block, apt:c.apt};
+  c.gone = false; c.block = pick(BLOCKS); c.apt = "no registered address"; c.canal.caught = G.t; c.canal.transit = null; c.rk = resKnow(c); detain(c, "C15-15");
+  if(!c.det){ c.gone = true; c.canal.caught = null; Object.assign(c, keep); rlog(`${c.name} was stopped by Civil Protection but let go: the cells were full.`, ""); return; }
+  G.res.stats.caught++; if(k) k.heat = clamp(k.heat + 6, 0, 100);
+  rlog(`${c.name} was taken by Civil Protection (${why}).`, "x", {cid:c.cid});
+  logLine("DISPATCH", `Outsider #${c.cid} ${c.name} detained: ${why}. Held at the Nexus.`, "x");
+}
+// what a canal person knows: their camp, the people they live with, a station or two, whether there is a city contact
+function resKnow(c){
+  const R = G.res, k = campOf(c), K = {camp:k ? k.id : null, people:[], stations:[], contact:null};
+  if(k) K.people = shuffle(campPeople(k).filter(x => x !== c)).slice(0, rnd(2, 5)).map(x => x.cid);
+  if(["courier","leader","keeper","forger"].includes(c.canal.role)){ K.stations = R.stations.filter(s => chance(.6)).map(s => s.id); if(chance(.5)) K.contact = R.contacts[0] || null; }
+  else if(chance(.25)) K.stations = R.stations.slice(0, 1).map(s => s.id);
+  return K;
+}
+function campDeath(c, cause){
+  const k = campOf(c);
+  if(c.canal) c.canal.diedAt = c.canal.camp;
+  c.alive = false; c.cause = cause; c.died = G.t; c.sick = false; if(c.rp && c.rp.preg) endPreg(c, "maternal death");
+  if(c.ph){ c.chain = phChain(c); }
+  if(k) k.deaths++; G.res.stats.died++;
+  notifyRel(c, "death");
+  // grief and fear through the camp
+  if(k) for(const x of campPeople(k)){ x.emo.despair = clamp(x.emo.despair + 2, 0, 100); x.fear = clamp(x.fear + 1, 0, 100); }
+}
+// births in the camps: no midwife but whoever is there; a child born outside is a mouth and a hope
+function canalBirth(c){
+  const R2 = c.rp; if(!R2 || !R2.preg || !(R2.preg.lab || R2.preg.d >= 266)) return;
+  const k = campOf(c), med = campMedic(c), b = bmi(c);
+  const pDie = clamp(.03 + (med ? 0 : .04) + (b < 17 ? .05 : 0) + (c.sick ? .04 : 0), .02, .3), pStill = clamp(.06 + (b < 17 ? .1 : 0) + (c.sick ? .05 : 0), .04, .4);
+  const still = chance(pStill), twin = R2.preg.n > 1;
+  endPreg(c, still ? "stillbirth in the canals" : "birth in the canals");
+  R2.pp = {t:G.t}; R2.p = (R2.p || 0) + 1;
+  if(k){ k.births += still ? 0 : (twin ? 2 : 1); k.kids = (k.kids || 0) + (still ? 0 : (twin ? 2 : 1)); }
+  G.res.stats.born += still ? 0 : 1;
+  hist(c, still ? "Gave birth to a stillborn child in the canals." : `Gave birth in ${k ? k.n : "the canals"}${med ? " with the camp medic" : " with no one who knew what to do"}.`);
+  journal(c, still ? "It never cried. They wrapped it in a coat and took it down the tunnel." : "She is so small. There is nothing here for her. I held her anyway.", true);
+  rlog(`${c.name} ${still ? "lost a child at birth" : "gave birth"} at ${k ? k.n : "the canals"}.`, still ? "x" : "", {cid:c.cid});
+  c.emo.grief = clamp(c.emo.grief + (still ? 60 : 0), 0, 100); c.emo.hope = clamp(c.emo.hope + (still ? -15 : 12), 0, 100);
+  injure(c, rnd(10, 30), "fall", "Birth in the canals without care", "accident");
+  if(chance(pDie)){ c.bloodVol = Math.min(c.bloodVol ?? 100, rnd(55, 70)); hist(c, "Bled heavily after the birth."); }
+}
+function canalPsyche(c){
+  const E = c.emo, k = campOf(c), need = tdee(c), r = c.i3/need, T = c.traits;
+  E.hunger = clamp(E.hunger + (r < .6 ? 12 : r < .85 ? 5 : -10), 0, 100);
+  E.despair = clamp(E.despair + (r < .7 ? 1.5 : -.5) + (c.sick ? 1 : 0) + (c.sw ? .6 : 0) - (k ? (k.morale - 50)/40 : 0) - (E.hope - 40)/100, 0, 100);
+  E.hope = clamp(E.hope + (k ? (k.morale - 50)/60 : 0) - (c.sw ? .3 : 0) + (G.res.stats.ops > (c._ops || 0) ? 3 : 0), 0, 100); c._ops = G.res.stats.ops;
+  E.fatigue = clamp(E.fatigue + (r < .8 ? 3 : -4) + (campTemp(c) < 8 ? 3 : 0), 0, 100);
+  c.fear = clamp(c.fear + (k ? k.heat/120 : 0) - .5, 0, 100);
+  c.resent = clamp(c.resent + .2, 0, 100);
+  if(E.despair > 85 && chance(.004*(1.3 - T.courage))){ const how = c.drug && c.drug.morphium ? "Opioid overdose (stopped breathing)" : pick(["Drowned in the canal", "Hanged in a stairwell of the condemned blocks"]); hist(c, "Took their own life."); campDeath(c, how); rlog(`${c.name} took their own life at ${k ? k.n : "the canals"}.`, "x", {cid:c.cid}); }
+}
+
+// ---- survival sex work: hunger, debt and dependants drive it; clients come from the city, from Civil Protection and from the camps ----
+function canalSexWork(){
+  const R = G.res, P = canalPeople().filter(c => cOk(c) && c.rp && !c.canal.transit);
+  const cityC = free().filter(x => sxOk(x) && x.age >= 18 && desire(x) > .3 && !x.cp);
+  const offs = G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA" && !(u.aug && u.aug.castration)).map(person).filter(x => x && x.alive && x.rp && desire(x) > .3);
+  for(const c of P){
+    const k = campOf(c), E = c.emo, enf = k && k.enforcer ? byCid(k.enforcer) : null, enfOn = enf && enf.alive && enf.gone;
+    if(!c.sw){
+      if(c.age > 50) continue;
+      const kin = (c.rel || []).filter(r => { const x = byCid(r.cid); return x && x.alive && x.gone && x.canal && x.canal.camp === c.canal.camp && (x.health < 40 || x.age < 18); }).length;
+      const p = .005*(E.hunger/50 + E.despair/90 + kin*.5 + (c.canal.role === "refugee" ? .4 : 0))*(isF(c) ? 1.5 : .5)*(1.4 - (c.traits.conformity ?? .5))*(k ? 1.3 - k.cohesion*.6 : 1);
+      const coerced = enfOn && c !== enf && chance(.006*(E.hunger/40)*(isF(c) ? 1.4 : .5));
+      if(chance(p) || coerced){ c.sw = {since:G.t, n:0, canal:true, coerced:!!coerced, earn:0, city:0, cp:0, camp:0, hurt:0};
+        hist(c, coerced ? `Forced into selling sex by ${enf.name}, who runs the trade at ${k.n}.` : "Began trading sex for food in the canals.");
+        journal(c, coerced ? `${enf.name.split(" ")[0]} says I owe him. He says this is how I pay.` : "I told myself it would be once. The bread was still warm.", true);
+        rlog(`${c.name} began selling sex at ${k ? k.n : "the canals"}${coerced ? `, forced by ${enf.name}` : ""}.`, "", {cid:c.cid}); }
+      continue;
+    }
+    // leaving it: when food is not the problem any more and nobody holds them to it
+    if(!c.sw.coerced && E.hunger < 25 && E.hope > 50 && chance(.03)){ hist(c, "Stopped selling sex."); c.sw = null; continue; }
+    if(c.sw.coerced && (!enfOn) && chance(.1)){ c.sw.coerced = false; }
+    const n = (chance(.6) ? 1 : 0) + (chance(.3) ? 1 : 0) + (chance(.1) ? 1 : 0);
+    for(let j = 0; j < n && c.alive; j++){
+      const roll = Math.random(), cp = offs.length && roll < .16, city = !cp && cityC.length && roll < .7;
+      const pool = cp ? offs : city ? cityC : canalPeople().filter(x => x !== c && cOk(x) && x.rp && desire(x) > .3 && x.canal.camp === c.canal.camp);
+      const o = pick(pool.filter(x => sxCompat(x, c))); if(!o) continue;
+      const u = cp ? unitOf(o) : null;
+      sxEncounter(c, o, "paid"); if(!c.alive) break;
+      c.sw.n++; R.stats.swN++;
+      // payment: ration bars and tokens from the city, more from an officer, scraps from the camp; sometimes nothing at all
+      let pay = cp ? rnd(800, 2000) : city ? rnd(500, 1400) : rnd(150, 600);
+      if(chance(.1)){ pay = 0; c.sw.hurt++; journal(c, "He left without paying. What was I going to do, call Civil Protection?", true); }
+      c.sw[cp ? "cp" : city ? "city" : "camp"]++;
+      if(cp && chance(.15)){ pay *= .5; if(k) k.med += 1; }   // a ration of stolen medicine as part of the price
+      if(cp && chance(.08)) { const d = pick(["morphium","redline","lullium"]); useDrug(c, d, "Given by a client"); }
+      // the enforcer takes a cut, and beats those who hold back
+      if(enfOn && c !== enf){ const cut = pay*(.3 + (1 - enf.traits.empathy)*.25); pay -= cut; enf.ate += cut*.5; if(k) k.food += cut*.5;
+        if(chance(.025)){ injure(c, rnd(15, 40), "fight_fists", `Beaten by ${enf.name} for holding back money`, "assault"); c.sw.hurt++; c.grudge = c.grudge || {}; c.grudge[enf.cid] = (c.grudge[enf.cid] || 0) + 40; journal(c, `${enf.name.split(" ")[0]} found the tokens in my shoe.`, true); } }
+      c.ate += pay*.8; if(cp || city) c.ateR = (c.ateR || 0) + pay*.8; else c.ateO = (c.ateO || 0) + pay*.8; if(k) k.food += pay*.2; c.sw.earn += pay;
+      // the danger of the work: violence, robbery, rape
+      const drunk = o.drugFx && o.drugFx.until > G.t ? o.drugFx.temper : 1;
+      if(chance(.03*(.5 + (o.traits.temper ?? .5))*drunk*(cp ? 1.6 : 1))){ injure(c, rnd(15, 45), "fight_fists", `Beaten by a ${cp ? "Civil Protection officer" : city ? "client from the city" : "client from the camp"}`, "assault"); c.sw.hurt++; c.fear = clamp(c.fear + 10, 0, 100); journal(c, "He paid and then he hit me anyway, like the money bought that too.", true); }
+      else if(chance(.006*(1.4 - (o.traits.empathy ?? .5))*drunk*(cp ? 2 : 1))){ saEvent(o, c, pick(["a back room by the canal", "the culvert under the bridge", "a boxcar in the rail yard"])); c.sw.hurt++; }
+      // officers who come here are compromised: a record for Overwatch, a lever for the resistance
+      if(u){ const v = R.vice[u.id] = R.vice[u.id] || {n:0, first:G.t, camps:{}, black:false, found:false}; v.n++; v.last = G.t; v.camps[c.canal.camp] = (v.camps[c.canal.camp] || 0) + 1;
+        if(!v.black && v.n >= 3 && chance(.06)){ v.black = true; v.blackT = G.t; u.compromised = true; rlog(`The resistance is blackmailing ${u.des}, a regular in the canals. He now passes them patrol times.`, "", {uid:u.id}); }
+        if(chance(.04) && k){ k.heat = Math.max(0, k.heat - 8); rlog(`${c.name} heard from an officer client where the next patrol would go. The camp moved its cache.`, ""); } }
+    }
+  }
+}
+// ---- drugs: moonshine stills, canal weed in the silt, morphium from raided medkits; the dealers eat off the habits ----
+function canalDrugs(){
+  const P = canalPeople().filter(c => cOk(c) && !c.canal.transit), users = {};
+  for(const c of P) if(c.drug) for(const kk in c.drug) if(G.t - (c.drug[kk].last ?? -1e9) < 7*1440) (users[c.block] = users[c.block] || {}, users[c.block][kk] = (users[c.block][kk] || 0) + 1);
+  for(const c of P){
+    const before = Object.values(c.drug || {}).reduce((s, u) => s + u.uses, 0);
+    drugPerson(c, 1.05, users); if(!c.alive) continue;
+    const used = Object.values(c.drug || {}).reduce((s, u) => s + u.uses, 0) - before;
+    if(used > 0){ const d = canalPeople().find(x => x.canal.role === "dealer" && x.canal.camp === c.canal.camp); if(d && d !== c){ d.ate += 180*used; c.ate = Math.max(0, c.ate - 120*used); if(c.ate < 200 && chance(.15)){ c.debt = (c.debt || 0) + 1; } } }
+    // debt to the dealer goes bad
+    if((c.debt || 0) > 3 && chance(.05)){ const d = canalPeople().find(x => x.canal.role === "dealer" && x.canal.camp === c.canal.camp); if(d && d !== c){ fight(d, c, "a drug debt"); c.debt = 1; } }
+  }
+}
+// ---- violence: fights over food, robbery, debts, grudges, the enforcer's beatings, killings, rape ----
+function canalViolence(day){
+  const R = G.res, P = canalPeople().filter(c => cOk(c) && !c.canal.transit && upright(c));
+  for(const a of P){
+    if(!a.alive) continue;
+    const k = campOf(a), E = a.emo, T = a.traits, fx = a.drugFx && a.drugFx.until > G.t ? a.drugFx.temper : 1;
+    const mates = P.filter(x => x !== a && x.alive && x.canal.camp === a.canal.camp);
+    if(!mates.length) continue;
+    // a fight
+    let p = .0035*(.4 + T.temper*1.6)*(1 + E.hunger/60)*fx*(k ? 1.5 - k.cohesion : 1)*(a.canal.role === "enforcer" ? 2.5 : a.canal.role === "fighter" ? 1.3 : 1)*(1 - a.fear/200);
+    const g = Object.entries(a.grudge || {}).map(([cid, v]) => [byCid(cid), v]).filter(([x, v]) => x && x.alive && x.gone && x.canal && x.canal.camp === a.canal.camp && v > 20);
+    if(g.length) p *= 2.5;
+    if(chance(p)){
+      const b = g.length && chance(.6) ? g.sort((x, y) => y[1] - x[1])[0][0] : pick(mates);
+      const motive = pick(E.hunger > 50 ? ["a tin of food", "a share of the camp's bread", "a stolen ration bar", "a place by the fire"] : ["a debt", "a blanket", "an insult", "a lover", "a stash of moonshine", "who sleeps where"]);
+      fight(a, b, motive);
+      // knives come out more often out here; some fights end in a killing
+      const lethal = .015*(fx > 1.2 ? 2 : 1)*(g.length ? 2 : 1)*(a.canal.role === "enforcer" ? 2 : 1);
+      if(b.alive && chance(lethal)){ campDeath(b, pick(["Stabbed in a fight in the canals", "Beaten to death over food", "Head smashed in a fight in the condemned blocks"])); R.stats.killed++; rlog(`${b.name} was killed by ${a.name} at ${k ? k.n : "the canals"} over ${motive}.`, "x", {cid:b.cid}); a.canal.killed = (a.canal.killed || 0) + 1; }
+    }
+    // robbery of the weak: food taken by force
+    if(chance(.004*(.5 + T.temper)*(1 + E.hunger/50)*(1.6 - T.empathy))){ const v = pick(mates.filter(x => x.health < 60 || x.sw || x.age > 60)); if(v){ const take = Math.min(v.ate, rnd(200, 800)); v.ate -= take; a.ate += take; if(chance(.4)) injure(v, rnd(10, 30), "fight_fists", `Robbed of food by ${a.name}`, "assault"); v.grudge = v.grudge || {}; v.grudge[a.cid] = (v.grudge[a.cid] || 0) + 30; journal(v, `${a.name.split(" ")[0]} took my food and laughed.`, true); } }
+    // a partner who drinks and hits
+    const pr = partnerOf(a); if(pr && pr.alive && pr.gone && chance(.004*(.4 + T.temper*1.6)*fx*fx*(1.5 - T.empathy))){ injure(pr, rnd(10, 35), "fight_fists", `Beaten by their partner, ${a.name}`, "assault"); pr.fear = clamp(pr.fear + 12, 0, 100); journal(pr, "He was sorry in the morning. He is always sorry in the morning.", true); }
+    // rape: the intoxicated, the alone, those who sell sex are the usual victims; nobody out here to report it to
+    if(chance(.0009*Math.pow(1.4 - (T.empathy ?? .5), 3)*(.5 + (T.temper ?? .5))*fx*(k ? 1.6 - k.cohesion : 1)*(isF(a) ? .08 : 1))){
+      const pool = mates.filter(v => v.age >= 18 && v !== a).map(v => [v, (v.sw ? 3 : 0) + (v.drugFx && v.drugFx.until > G.t ? 2 : 0) + (!partnerOf(v) ? 1 : 0) + (isF(v) !== isF(a) ? 2 : .4)]);
+      const tot = pool.reduce((s, x) => s + x[1], 0); let r = Math.random()*tot, v = pool.length ? pool[0][0] : null; for(const [x, w] of pool){ r -= w; if(r <= 0){ v = x; break; } }
+      if(v){ saEvent(a, v, pick(["a dark corner of " + (k ? k.n : "the camp"), "the tunnel beyond the camp", "a stairwell in the condemned blocks"])); if(k){ k.cohesion = clamp(k.cohesion - .02, .05, .95); } }
+    }
+  }
+  // camps police themselves: a known rapist or killer may be driven out or killed by the camp
+  for(const a of P){ if(!a.alive) continue; const recent = (a.crimes || []).filter(x => G.t - x.t < 30*1440).length + (a.canal.killed || 0);
+    const k = campOf(a); if(recent >= 2 && k && chance(.04*k.cohesion)){ if(chance(.4)){ campDeath(a, "Killed by the camp for what he had done"); rlog(`The people of ${k.n} killed ${a.name} for his crimes.`, "x", {cid:a.cid}); } else { const dest = pick(R.camps.filter(x => x !== k)); a.canal.camp = dest.id; a.block = dest.n; rlog(`${a.name} was driven out of ${k.n}.`, "", {cid:a.cid}); } } }
+}
+
+// ---- inside the city: one or two embedded contacts; everyone else is at most a sympathiser ----
+function resContactsInit(){
+  const R = G.res, cands = free().filter(c => c.res && !c.cp).sort((a, b) => b.traits.courage - a.traits.courage);
+  R.contacts = cands.slice(0, rnd(1, 2)).map(c => c.cid);
+  for(const c of free()) if(!c.cp){ if(R.contacts.includes(c.cid)){ c.contact = true; c.res = true; } else { if(c.res) c.sym = Math.max(c.sym || 0, .7); c.res = false; c.sym = c.sym ?? clamp((c.resent - 35)/60, 0, .8); } }
+  if(!R.contacts.length){ const c = free().filter(x => !x.cp && x.resent > 45).sort((a, b) => b.traits.courage - a.traits.courage)[0]; if(c){ c.res = true; c.contact = true; R.contacts.push(c.cid); } }
+}
+const liveContacts = () => (G.res ? G.res.contacts : []).map(byCid).filter(c => c && c.alive && !c.gone && !c.det);
+function contactDaily(){
+  const R = G.res;
+  R.contacts = R.contacts.filter(cid => { const c = byCid(cid); return c && c.alive && !c.gone; });
+  const lc = liveContacts(), dark = (R.dark || 0) > G.t;
+  // a contact taken or exposed: the network cuts the link and goes quiet
+  for(const cid of R.contacts){ const c = byCid(cid); if(c && (c.det || c.revealed) && !c._burnt){ c._burnt = true; R.dark = G.t + rnd(6, 14)*1440; R.camps.forEach(k => k.morale = clamp(k.morale - 8, 0, 100)); rlog(`The city contact ${c.name} is ${c.det ? "in Civil Protection custody" : "exposed"}. The network has gone dark.`, "x", {cid:c.cid}); } }
+  // sympathy grows from anger, losses and grief, shrinks with loyalty and comfort
+  for(const c of free()){ if(c.cp || c.contact) continue; const lost = (c.lastLoss ? .002 : 0); c.sym = clamp((c.sym || 0) + (c.resent - 50)/2500 + c.emo.grief/6000 + lost - Math.max(0, c.loyalty)/5000 - (c.status === "LOYALIST" ? .004 : 0), 0, 1); }
+  // a new contact, recruited from the sympathisers when the link is broken
+  if(!dark && lc.length < 1 + (resStrength() > 70 ? 1 : 0) && chance(.04)){ const c = free().filter(x => !x.cp && !x.revealed && (x.sym || 0) > .65 && x.traits.courage > .5 && x.age < 60).sort((a, b) => (b.sym + b.traits.courage) - (a.sym + a.traits.courage))[0];
+    if(c){ c.res = true; c.contact = true; R.contacts.push(c.cid); hist(c, "Agreed to be the resistance's eyes in the city."); journal(c, "A woman from the canals found me at the ration line. She knew my brother's name. I said yes before I could think.", true); rlog(`${c.name} (Block ${c.block}) became the network's contact in the city.`, "", {cid:c.cid}); } }
+  if(dark || !lc.length) return;
+  // the contact's work: food and medicine out, information out, people out
+  for(const c of lc){
+    const k = pick(R.camps), kc = rnd(1500, 4500)*(.5 + G.bm/100);
+    k.food += kc; if(chance(.12)){ k.med += 1; } if(chance(.04)) k.arms += 1;
+    c.fear = clamp(c.fear + .5, 0, 100);
+    if(chance(.03)) G.credits -= rnd(20, 60);   // ration theft shows up as shrinkage at the depot
+    // extraction: people the contact judges ready and in danger
+    if(R.transit.length < 3 && chance(.07)){
+      const cand = free().filter(x => !x.cp && !x.contact && x.age >= 16 && (x.revealed || (x.sym || 0) > .6 || (x.emo.despair > 80 && (x.sym || 0) > .35) || (x.rp && x.rp.preg && (x.sym || 0) > .35) || (x.case && !x.case.done)) && x.mob !== "bedbound")
+        .map(x => [x, (x.revealed ? 3 : 0) + (x.sym || 0)*2 + (x.rp && x.rp.preg ? 1.5 : 0) + x.emo.despair/60]).sort((a, b) => b[1] - a[1]);
+      if(cand.length){ const x = cand[0][0]; startRail(x, c); }
+    }
+  }
+}
+// ---- the railroad: stations from the city edge out past the wall ----
+function resRailInit(){
+  const R = G.res;
+  R.stations = [
+    {id:"st1", n:"Station 1: the boiler room under Block D", sec:"S3", cap:3, heat:0, keeper:null, city:true},
+    {id:"st2", n:"Station 2: a culvert behind Factory 3", sec:"S4", cap:3, heat:0, keeper:null},
+    {id:"st3", n:"Station 3: the lock-keeper's hut", sec:"S5", cap:4, heat:0, keeper:null},
+    {id:"st4", n:"Station 4: a signal box on the dead line", sec:"S6", cap:4, heat:0, keeper:null}];
+  for(const s of R.stations.slice(1)){ const k = pick(canalPeople().filter(c => c.canal.role === "refugee" && c.health > 50)); if(k){ k.canal.role = "keeper"; s.keeper = k.cid; } }
+}
+function startRail(x, by){
+  const R = G.res;
+  x.gone = true; x.inc = null; x.cause = "Disappeared from the city"; x.canal = {camp:null, role:"refugee", since:G.t, from:"escaped", transit:true};
+  R.transit.push({cid:x.cid, at:0, t:G.t, by:by ? by.cid : null, legs:0});
+  notifyRel(x, "escaped"); hist(x, `Taken out of the city by the railroad${by ? `, through ${by.name}` : ""}.`);
+  journal(x, "Tonight. One bag. Don't look back at the window.", true);
+  rlog(`${x.name} (Block ${x.block}) was taken onto the railroad${by ? ` by ${by.name}` : ""}.`, "", {cid:x.cid});
+  logLine("OVERWATCH", `Citizen #${x.cid} ${x.name} failed to report. Biosignal last seen near ${SECT[R.stations[0].sec].n}.`, "x");
+  G.conf -= .2;
+}
+function railDaily(){
+  const R = G.res, units = G.units.filter(u => u.alive && !u.gone && !u.task && !inRest(u) && u.duty === "patrol");
+  for(const tr of R.transit.slice()){
+    const c = byCid(tr.cid); if(!c || !c.alive){ R.transit = R.transit.filter(x => x !== tr); continue; }
+    const st = R.stations[tr.at], nx = R.stations[tr.at + 1];
+    const pat = units.filter(u => u.loc === (nx || st).sec).length;
+    const risk = .03 + st.heat/500 + (R.checkpoint && (nx || st).sec === "S6" ? .08 : 0) + pat*.025 + ((nx || st).sec === "S5" ? .02 : 0) + (c.mob === "aided" ? .05 : 0) + (c.rp && c.rp.preg && c.rp.preg.d > 200 ? .04 : 0);
+    tr.legs++;
+    if(chance(risk)){
+      const r = Math.random();
+      if(r < .55){ R.transit = R.transit.filter(x => x !== tr); st.heat = clamp(st.heat + 20, 0, 100); c.canal.transit = false; R.stats.lost++; intoCustody(c, `stopped on the railroad near ${st.n.split(":")[0]}`); intelAdd("stations", st.id, .5, "Captured on the railroad"); continue; }
+      if(r < .75){ R.transit = R.transit.filter(x => x !== tr); R.stats.lost++; c.gone = true; c.alive = false; c.cause = (nx || st).sec === "S5" ? pick(["Taken by headcrabs in the canal tunnels", "Drowned crossing the canal at night"]) : "Shot by a patrol at the perimeter"; c.died = G.t; notifyRel(c, "death"); rlog(`${c.name} died on the railroad (${c.cause.toLowerCase()}).`, "x", {cid:c.cid}); continue; }
+      tr.wait = (tr.wait || 0) + 1; rlog(`${c.name} had to hide another night at ${st.n.split(":")[0]}: patrols on the route.`, "", {cid:c.cid}); continue;
+    }
+    if(nx){ tr.at++; continue; }
+    // the end of the line: most stay in the camps; some go on into the Outlands
+    R.transit = R.transit.filter(x => x !== tr); R.stats.arrived++;
+    if(chance(.3) && c.age < 55){ c.canal.transit = false; c.canal.outlands = true; c.cause = "Reached the Outlands by the railroad"; hist(c, "Went on past the last station into the Outlands."); rlog(`${c.name} went on into the Outlands.`, "", {cid:c.cid});
+      if(chance(.5)) for(const r of c.rel || []){ const x = byCid(r.cid); if(x && x.alive && !x.gone && x.emo){ x.emo.hope = clamp(x.emo.hope + 15, 0, 100); journal(x, `A note under the door, in ${c.name.split(" ")[0]}'s hand: "I made it. Don't look for me."`, true); } }
+      continue; }
+    const camp = R.camps.filter(k => k.sec === "S5" || k.sec === "S6").sort((a, b) => campPeople(a).length/a.cap - campPeople(b).length/b.cap)[0];
+    c.canal.transit = false; toCanals(c, camp, "escaped", "the railroad"); rlog(`${c.name} arrived at ${camp.n} off the railroad.`, "", {cid:c.cid});
+  }
+  for(const s of R.stations) s.heat = Math.max(0, s.heat - 1);
+  // arrivals from elsewhere: people who jumped relocation trains, walkers from the countryside
+  if(chance(.11)){ const k = pick(R.camps); const c = makeCanal(k, {origin:pick(["Jumped from a relocation train outside City 15", "Walked in from the Outlands", "Escaped a raid on a camp near City 11"])}); c.canal.since = G.t; rlog(`A newcomer, ${c.name}, turned up at ${k.n}.`, "", {cid:c.cid}); }
+}
+// ---- what Overwatch knows: every fact has a confidence and where it came from ----
+function intelAdd(kind, id, conf, src){
+  const I = G.res.intel[kind] = G.res.intel[kind] || {}, f = I[id] = I[id] || {k:0, src:[], t:G.t};
+  f.k = clamp(f.k + conf*(1 - f.k), 0, 1); f.t = G.t; if(!f.src.includes(src)) f.src.unshift(src); if(f.src.length > 5) f.src.length = 5;
+  if(kind === "camps" && f.k >= .6){ const k = G.res.camps.find(x => x.id === id); if(k && !k.found){ k.found = true; rlog(`Overwatch has located ${k.n}.`, "x", {pub:true}); logLine("OVERWATCH", `Intelligence: resistance camp located: ${k.n} (${SECT[k.sec].n}).`, "x"); } }
+  if(kind === "contact" && f.k >= .7){ const c = byCid(id); if(c && c.res && !c.revealed){ reveal(c); logLine("OVERWATCH", `Intelligence: #${c.cid} ${c.name} identified as the resistance's contact in the city.`, "x"); } }
+}
+const known = (kind, id, th = .3) => G.sandbox || ((G.res.intel[kind] || {})[id] || {k:0}).k >= th;
+function intelDaily(day){
+  const R = G.res;
+  // paid informants in the camps report, sometimes wrongly, and risk being found out
+  for(const inf of R.informants.slice()){
+    const c = byCid(inf.cid); if(!c || !c.alive || !c.gone){ R.informants = R.informants.filter(x => x !== inf); continue; }
+    if(chance(.35)){ const k = campOf(c);
+      if(chance(.8)){ if(k) intelAdd("camps", k.id, .35, "Paid informant"); const p = pick(campPeople(k).filter(x => x !== c)); if(p) intelAdd("people", p.cid, .4, "Paid informant");
+        if(chance(.15) && R.contacts.length) intelAdd("contact", R.contacts[0], .25, "Paid informant"); if(chance(.2)) intelAdd("stations", pick(R.stations).id, .3, "Paid informant"); }
+      else { const wrong = pick(R.camps.filter(x => x !== k)); if(wrong) intelAdd("camps", wrong.id, .15, "Paid informant (unconfirmed)"); } }
+    const k = campOf(c); if(chance(.02 + (k ? k.cohesion*.03 : 0))){ R.informants = R.informants.filter(x => x !== inf); campDeath(c, "Executed by the resistance as an informer"); rlog(`${c.name} was found out as an informer and executed at ${k ? k.n : "the canals"}.`, "x", {cid:c.cid, pub:true}); }
+  }
+  // double agents sent back from the cells: valuable, until they choose a side
+  for(const d of R.doubles.slice()){
+    const c = byCid(d.cid); if(!c || !c.alive){ R.doubles = R.doubles.filter(x => x !== d); continue; }
+    if(chance(.04*(c.resent/60))){ R.doubles = R.doubles.filter(x => x !== d); d.turned = true; rlog(`${c.name} told the camp everything about the deal with Overwatch. Their reports will be lies from now on.`, "x", {cid:c.cid}); c.canal.liar = true; continue; }
+    if(chance(.4)){ const k = campOf(c); if(k) intelAdd("camps", k.id, c.canal.liar ? 0 : .45, "Double agent"); for(const p of campPeople(k || {}).slice(0, 2)) intelAdd("people", p.cid, .35, "Double agent"); if(chance(.3)) intelAdd("stations", pick(R.stations).id, .4, "Double agent"); }
+  }
+  // the checkpoint at the wall costs men and credits
+  if(R.checkpoint){ G.credits -= 40; }
+  for(const k of R.camps) k.heat = Math.max(0, k.heat - .5);
+}
+// ---- the network acts: supplies, sabotage, rescues, ambushes, the Vortigaunts, collaborators ----
+function resOpsDaily(day){
+  const R = G.res, s = resStrength(), lc = liveContacts(), dark = (R.dark || 0) > G.t;
+  if(dark || (G.resPlan || 0) < 25) return;
+  const fighters = canalPeople().filter(c => c.canal.role === "fighter" && c.health > 45), sab = canalPeople().find(c => c.canal.role === "saboteur" && c.health > 40);
+  const arms = R.camps.reduce((t, k) => t + k.arms, 0), dets = G.citizens.filter(c => c.alive && c.det && c.canal);
+  const opts = {
+    depot:(G.resPlan >= 30 && lc.length ? 1.5 : 0) + (R.camps.some(k => k.food < 3000) ? 1.5 : 0),
+    sabotage:G.resPlan >= 45 && sab ? 1 : 0,
+    ambush:G.resPlan >= 55 && fighters.length >= 3 && arms >= 3 ? .8 : 0,
+    rescue:G.resPlan >= 70 && fighters.length >= 4 && arms >= 4 && dets.length ? 1.2 : 0,
+    vorts:G.resPlan >= 60 && R.vort.enslaved > 0 && fighters.length >= 2 ? .5 : 0,
+    collab:G.resPlan >= 40 && lc.length && free().some(c => (c.informer || 0) > 0) ? .6 : 0};
+  if(!chance(.15 + s/700) || Object.values(opts).reduce((a, b) => a + b, 0) <= 0) return;
+  const k = wpick(opts); if(!k || !opts[k]) return;
+  R.stats.ops++;
+  if(k === "depot"){ G.resPlan -= 30; const i = addInc("depot", {sec:"S2", hidden:lc.map(c => c.cid), note:"Ration depot breached at night. Crates missing; a lambda chalked on the shutter."}); i.loot = rnd(6000, 14000); rlog("Raid on the ration depot.", "", {pub:true}); }
+  else if(k === "sabotage"){ G.resPlan -= 45; G.prodToday = Math.max(0, G.prodToday - rnd(20, 45)); addInc("sabotage", {sec:"S4", hidden:[], note:"Coolant line cut at Factory 3. Production lost; the cut was made from the drainage side."}); rlog(`${sab.name} cut a coolant line at Factory 3.`, "", {pub:true}); }
+  else if(k === "ambush"){ G.resPlan -= 55; const pu = G.units.filter(u => u.alive && !u.gone && (u.loc === "S5" || u.loc === "S6" || u.loc === "S4") && u.rank !== "OTA"); const u = pick(pu.length ? pu : G.units.filter(x => x.alive && !x.gone && x.rank !== "OTA"));
+    if(u){ addInc("ambush", {sec:u.loc && ["S5","S6","S4"].includes(u.loc) ? u.loc : "S5", hidden:fighters.slice(0, 3).map(c => c.cid), note:`${u.des} ambushed near the canals by armed outsiders.`}); hurt(u, rnd(10, 30), "Ambushed by the resistance near the canals.", "gunshot"); R.camps.forEach(x => x.arms = Math.max(0, x.arms - .3)); rlog(`Fighters ambushed ${u.des} near the canals.`, "x", {pub:true}); } }
+  else if(k === "rescue"){ G.resPlan -= 70; const i = addInc("rescue", {sec:"S1", hidden:fighters.slice(0, 4).map(c => c.cid), note:"Armed attack on the Nexus holding cells. They want their people back."}); i.target = pick(dets).cid; rlog("Fighters are attacking the Nexus cells to free their people.", "x", {pub:true}); }
+  else if(k === "vorts"){ G.resPlan -= 60; R.vort.enslaved--; R.vort.freed++; R.vort.camp = pick(R.camps).id; rlog(`Fighters broke the shackles of an enslaved Vortigaunt in the sanitation tunnels. It went with them to ${R.camps.find(x => x.id === R.vort.camp).n} and heals the sick there.`, "", {pub:true}); logLine("OVERWATCH", "A Vortigaunt labour unit is missing from the sanitation detail. Its shackles were cut.", "x"); G.conf -= 1; }
+  else if(k === "collab"){ G.resPlan -= 40; const v = pick(free().filter(c => (c.informer || 0) > 0)); if(v){ kill(v, "Killed by the resistance as a collaborator", true); blockFx(v.block, 10, 2); rlog(`The network killed ${v.name}, an informer in Block ${v.block}.`, "x", {pub:true}); } }
+}
+// ---- the uprising: when the city's anger, the network's strength and Overwatch's weakness line up ----
+function uprisingDaily(day){
+  const R = G.res, F = free(); if(!F.length) return;
+  const ang = F.reduce((s, c) => s + c.resent, 0)/F.length, fear = F.reduce((s, c) => s + c.fear, 0)/F.length;
+  R.uprising = clamp(R.uprising + (ang - 52)/18 + (resStrength() - 60)/90 + (G.conf < 35 ? .8 : 0) + (G.today.lethal || 0)*.6 - (fear - 45)/40 - .4, 0, 120);
+  if(R.rising){
+    const riots = G.inc.filter(i => i.type === "riot").length;
+    if(riots < 2 && chance(.5)) spawnRiot();
+    if(G.t > R.rising.until || (riots === 0 && G.t - R.rising.t > 2*1440)){ rlog(riots ? "The uprising has burned out." : "The uprising has been put down.", "x", {pub:true}); logLine("OVERWATCH", "Sociostability restored after the uprising.", "ow"); R.rising = null; R.uprising = 40; }
+    return;
+  }
+  if(R.uprising >= 100){ R.rising = {t:G.t, until:G.t + rnd(3, 6)*1440}; G.conf -= 8; say("Attention all ground protection teams: city-wide civil disturbance. Code: UPRISING. Respond, contain, suppress.", true);
+    logLine("OVERWATCH", "UPRISING: the resistance has called the city out. Riots, sabotage and armed attacks across sectors.", "x"); rlog("The uprising has begun.", "x", {pub:true});
+    for(let j = 0; j < 3; j++) spawnRiot(); if(chance(.7)) addInc("sabotage", {sec:"S4", note:"Factory 3 set alight during the uprising."}); G.resPlan = 120; }
+}
+function spawnRiot(){ const F = free().filter(c => !c.cp && c.resent > 50 && !c.inc); if(F.length < 3) return; const sec = pick(["S2","S3","S3","S4"]); const ppl = shuffle(F).slice(0, rnd(4, 9)); addInc("riot", {sec, cids:ppl.map(c => c.cid), block:ppl[0].block, note:`Uprising: a crowd of ${ppl.length} is fighting Civil Protection in ${SECT[sec].n}.`}); }
+// ---- Overwatch's operations against the canals ----
+function resResolve(i, alive, P){
+  const R = G.res;
+  if(i.type === "sweep"){
+    const camps = R.camps.filter(k => k.sec === i.sec), found = [], caught = [], dead = [];
+    for(const k of camps){ if(chance(.3 + (k.heat/200) + (alive.length*.05))){ intelAdd("camps", k.id, .7, "Canal sweep"); found.push(k.n); }
+      const near = campPeople(k).filter(c => cOk(c) && chance(.08 + alive.length*.02));
+      for(const c of near.slice(0, 3)){ if(P === "lethal" || (c.canal.role === "fighter" && chance(.5))){ campDeath(c, "Shot by Civil Protection in a canal sweep"); dead.push(c.name); } else { intoCustody(c, "caught in a canal sweep"); caught.push(c.name); } }
+      k.heat = clamp(k.heat + 15, 0, 100); k.morale = clamp(k.morale - 6, 0, 100); }
+    if(chance(.25)){ const st = pick(R.stations.filter(s => s.sec === i.sec)); if(st) intelAdd("stations", st.id, .5, "Canal sweep"); }
+    R.uprising += dead.length*2;
+    return `Canal sweep of ${SECT[i.sec].n}: ${found.length ? `found ${found.join(", ")}` : "no camp found"}; ${caught.length} detained, ${dead.length} killed.`;
+  }
+  if(i.type === "campraid"){
+    const k = R.camps.find(x => x.id === i.camp); if(!k) return "Raid: the camp was empty.";
+    const ppl = campPeople(k), lethal = P === "lethal", caught = [], dead = [];
+    for(const c of ppl){ const fight = c.canal.role === "fighter" || c.canal.role === "leader";
+      if(chance(fight ? .55 : .25)){ if(lethal || (fight && chance(.6))){ campDeath(c, "Killed in a Civil Protection raid on the camp"); dead.push(c.name); } else { intoCustody(c, `taken in the raid on ${k.n}`); caught.push(c.name); } }
+      else if(chance(.3)){ injure(c, rnd(15, 45), "stunstick", "Beaten in the raid on the camp", "cp"); } }
+    const lostF = Math.round(k.food*.7), lostA = Math.round(k.arms*.8); k.food -= lostF; k.arms -= lostA; k.med = Math.max(0, k.med - 2); k.fuel = 0; k.morale = clamp(k.morale - 25, 0, 100); k.cohesion = clamp(k.cohesion - .1, .05, .95); k.heat = 100;
+    R.stats.raids++; R.uprising += dead.length*3 + (lethal ? 8 : 2); free().forEach(c => { if((c.sym || 0) > .4) c.resent = clamp(c.resent + 2, 0, 100); });
+    rlog(`Civil Protection raided ${k.n}: ${caught.length} taken, ${dead.length} killed, the stores burned.`, "x", {pub:true});
+    // what survives scatters to the other camps
+    for(const c of campPeople(k)) if(chance(.5)){ const d = pick(R.camps.filter(x => x !== k)); c.canal.camp = d.id; c.block = d.n; }
+    return `Raid on ${k.n}: ${caught.length} detained, ${dead.length} killed; ${lostF} kcal of food and ${lostA} weapons destroyed.`;
+  }
+  if(i.type === "rescue"){ R.camps.forEach(k => k.arms = Math.max(0, k.arms - 1)); const fl = i.hidden.map(byCid).filter(c => c && c.alive && c.gone); for(const c of fl.slice(0, 2)) if(chance(.5)) campDeath(c, "Killed attacking the Nexus cells"); return "Attack on the cells repelled. The prisoners are still held."; }
+  if(i.type === "depot"){ const back = Math.round((i.loot || 0)*.6); R.camps.forEach(k => k.food = Math.max(0, k.food - back/R.camps.length)); const hid = i.hidden.map(byCid).filter(Boolean); for(const c of hid) if(chance(.25)) intelAdd("contact", c.cid, .35, "Depot investigation"); return `Ration depot secured; part of the stolen food recovered.`; }
+  return null;
+}
+function resExpire(i){
+  const R = G.res;
+  if(i.type === "depot"){ const each = (i.loot || 8000)/R.camps.length; R.camps.forEach(k => k.food += each); G.credits -= Math.round((i.loot || 8000)*.011); rlog("The food from the depot reached the camps.", ""); }
+  if(i.type === "rescue"){ const c = byCid(i.target); if(c && c.alive && c.det){ c.det = false; toCanals(c, campOf(c) || pick(R.camps), "escaped", "freed from the cells"); c.canal.caught = null; G.conf -= 3; rlog(`Fighters broke ${c.name} out of the Nexus cells.`, "x", {pub:true}); logLine("OVERWATCH", `Holding cells breached. Detainee #${c.cid} freed by armed outsiders.`, "x"); } }
+}
+
+/* ---------------- RESISTANCE TAB ---------------- */
+let RESSEL = null, RESTAB = "camps";
+const pctB = v => `<span class="hb" style="width:70px"><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${hcol(v)}"></s></span>`;
+function confTag(kind, id){ if(G.sandbox) return ""; const f = (G.res.intel[kind] || {})[id]; if(!f) return `<span class="dim" style="font-size:11.5px">unconfirmed</span>`; return `<span class="${f.k >= .7 ? "ok" : f.k >= .4 ? "warn" : "dim"}" style="font-size:11.5px">${Math.round(f.k*100)}% · ${esc(f.src[0])}</span>`; }
+function campCard(k){
+  const R = G.res, sb = G.sandbox, see = sb || k.found, part = known("camps", k.id, .15), P = campPeople(k);
+  if(!see && !part) return "";
+  if(!see) return `<div class="panel"><div class="panel-h"><span class="lbl">Unlocated camp</span>${confTag("camps", k.id)}</div><div class="panel-b"><p class="dim">Reports of people living somewhere in ${esc(SECT[k.sec].n)}. Not yet located: a canal sweep or more intelligence would find it.</p></div></div>`;
+  const need = P.reduce((s, c) => s + tdee(c), 0) || 1, ld = k.leader && byCid(k.leader), en = k.enforcer && byCid(k.enforcer);
+  const raid = G.inc.some(i => i.type === "campraid" && i.camp === k.id);
+  return `<div class="panel"><div class="panel-h"><span class="lbl">${esc(k.n)}</span><span class="dim" style="font-size:12px">${esc(SECT[k.sec].n)} ${confTag("camps", k.id)}</span></div><div class="panel-b">
+    <p class="dim" style="margin:0 0 8px;font-size:12.5px">${esc(k.d)}</p>
+    <div class="cond">
+      <div><span>People</span><span class="mono">${P.length} of ${k.cap} it can shelter${k.kids ? ` · ${k.kids} children born here` : ""}</span></div>
+      <div><span>Stored food</span><span class="mono ${k.food/need < 1 ? "bad" : k.food/need < 3 ? "warn" : ""}">${Math.round(k.food/1000)}k kcal · ${n1(k.food/need)} days</span></div>
+      <div><span>Medicine · weapons · fuel</span><span class="mono">${n1(k.med)} · ${Math.round(k.arms)} · ${Math.round(k.fuel)}%</span></div>
+      <div><span>Morale</span><span>${pctB(k.morale)} <span class="mono">${Math.round(k.morale)}</span></span></div>
+      <div><span>Cohesion</span><span>${pctB(k.cohesion*100)} <span class="mono">${Math.round(k.cohesion*100)}</span></span></div>
+      <div><span>Sick · selling sex · deaths</span><span class="mono">${P.filter(c => c.sick).length} · ${P.filter(c => c.sw).length} · ${k.deaths}</span></div>
+      <div><span>Overwatch attention</span><span>${pctB(k.heat)} <span class="mono">${Math.round(k.heat)}</span></span></div>
+      ${ld ? `<div><span>Leader</span><span><button class="linkb" data-rsel="${ld.cid}">${esc(ld.name)}</button></span></div>` : ""}
+      ${en && en.alive ? `<div><span class="warn">Runs the trade</span><span><button class="linkb" data-rsel="${en.cid}">${esc(en.name)}</button></span></div>` : ""}
+    </div>
+    ${k.found ? `<div class="row" style="margin-top:8px"><button class="btn sm bad" data-rraid="${k.id}" ${raid ? "disabled" : ""}>${raid ? "Raid ordered" : "Order a raid"}</button></div>` : sb ? `<p class="dim" style="margin-top:8px;font-size:12px">Not yet located by Overwatch.</p>` : ""}
+  </div></div>`;
+}
+function resPeopleRows(){
+  const sb = G.sandbox, L = canalPeople().filter(c => sb || known("people", c.cid, .35)).concat(G.citizens.filter(c => c.canal && c.alive && c.det));
+  if(!L.length) return `<div class="empty">${sb ? "No one lives outside the city." : "No one outside the city has been identified yet."}</div>`;
+  return `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Where</th><th>Health</th><th>Life</th></tr></thead><tbody>${L.sort((a, b) => (a.canal.camp || "").localeCompare(b.canal.camp || "")).map(c => {
+    const k = campOf(c), roleK = sb || known("people", c.cid, .6), dep = Object.entries(c.drug || {}).filter(([, u]) => u.dep > .4).map(([kk]) => STREET[kk].n);
+    const life = [c.sw ? `<span class="warn">sells sex${c.sw.coerced ? " (forced)" : ""} · ${c.sw.n}</span>` : "", dep.length ? `<span class="warn">${esc(dep.join(", "))}</span>` : "", (c.canal.killed || (c.crimes || []).length) ? `<span class="crit">violent</span>` : "", c.sick ? `<span class="bad">${esc(DIS[c.dis].n)}</span>` : "", c.rp && c.rp.preg && c.rp.preg.known ? `<span>pregnant</span>` : ""].filter(Boolean).join(" · ");
+    return `<tr class="click${RESSEL === c.cid ? " sel" : ""}" data-rsel="${c.cid}"><td><b>${esc(c.name)}</b><div class="dim" style="font-size:11.5px">${c.sex === "M" ? "M" : "F"}, ${c.age} · ${esc(c.origin || "")}</div></td><td>${roleK ? esc(CROLE[c.canal.role].n) : `<span class="dim">unknown</span>`}</td><td>${c.det ? `<span class="warn">In the Nexus cells</span>` : k ? esc(k.n) : "on the railroad"}</td><td><span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span></td><td style="font-size:12px">${life || `<span class="dim">surviving</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function resDossier(c){
+  if(!c) return `<div class="panel-h"><span class="lbl">File</span></div><div class="empty">Select a person to open their file.</div>`;
+  const k = campOf(c), roleK = G.sandbox || known("people", c.cid, .6);
+  const tabs = [["overview","Overview"],["life","Life"],["body","Body"],["repro","Reproductive"],["mind","Mind"],["social","Social"],["record","Record"]];
+  if(!tabs.some(([t]) => t === CTAB)) CTAB = "overview";
+  return `<div class="panel-h"><span class="lbl">Outsider file</span><span class="pill st-ANTI-CITIZEN">${c.det ? "DETAINED" : "OUTSIDE"}</span></div><div class="panel-b">
+    <div class="dhead">${mug(c)}<div style="min-width:0"><div class="mono" style="font:600 22px/1 var(--mono);color:var(--accent)">#${c.cid}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
+      <p class="dim" style="font-size:12.5px">${c.sex === "M" ? "Male" : "Female"}, ${c.age} · ${ftIn(c.h)} · ${lbs(c.w)}<br>${roleK ? esc(CROLE[c.canal.role].n) : "Role unknown"} · ${c.det ? "held at the Nexus" : k ? esc(k.n) : "on the railroad"}<br>${esc(c.origin || "")}</p></div>
+      <div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 24px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div></div>
+    ${roleK ? `<p class="dim" style="font-size:12.5px;margin:6px 0">${esc(CROLE[c.canal.role].d)}</p>` : ""}
+    ${c.sw ? `<div class="cond" style="margin:6px 0"><div><span class="warn">Survival sex work</span><span class="mono">since ${fmtT(c.sw.since)} · ${c.sw.n} clients (${c.sw.city || 0} from the city, ${c.sw.cp || 0} Civil Protection, ${c.sw.camp || 0} from the camps) · hurt ${c.sw.hurt || 0} times${c.sw.coerced ? " · forced" : ""}</span></div></div>` : ""}
+    <div class="row"><button class="btn sm" data-rbody="${c.cid}">Full body</button></div>
+    <div class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" aria-selected="${CTAB === t}" class="${CTAB === t ? "on" : ""}" data-rtab="${t}">${l}</button>`).join("")}</div>
+    ${dossierTab(c)}${CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}</div>`;
+}
+function vRes(full){
+  if(!G.res) resInit();
+  if(!full && hovering($("#view"))) return;
+  const R = G.res, sb = G.sandbox, all = canalPeople();
+  const sweepOn = sec => G.inc.some(i => i.type === "sweep" && i.sec === sec);
+  const stat = (l, v) => `<div class="stat" style="display:flex;gap:8px;align-items:baseline;padding:6px 12px;border:1px solid var(--line2);border-radius:4px"><span class="lbl">${l}</span><b class="mono">${v}</b></div>`;
+  const tabs = [["camps","Camps"],["people","People"],["rail","Railroad"],["intel","Intelligence"],["log","Log"]];
+  let body = "";
+  if(RESTAB === "camps") body = `<div class="grid2">${R.camps.map(campCard).join("") || ""}</div>${!R.camps.some(k => sb || k.found || known("camps", k.id, .15)) ? `<div class="empty">No camps are known. Sweep the canals or buy an informant.</div>` : ""}`;
+  else if(RESTAB === "people") body = `<div class="cgrid cellgrid"><div style="min-width:0">${resPeopleRows()}</div><div class="panel" id="rdossier">${resDossier(RESSEL && byCid(RESSEL))}</div></div>`;
+  else if(RESTAB === "rail"){
+    const st = R.stations.filter(s => sb || known("stations", s.id, .3));
+    body = `<div class="panel"><div class="panel-h"><span class="lbl">The railroad</span><span class="dim" style="font-size:12px">${R.stats.arrived} arrived · ${R.stats.lost} lost or caught on the way${R.checkpoint ? " · checkpoint at the wall" : ""}</span></div><div class="panel-b">
+      ${st.length ? `<div class="cond">${st.map(s => { const kp = s.keeper && byCid(s.keeper), T = R.transit.filter(t => t.at === R.stations.indexOf(s));
+        return `<div><span>${esc(s.n)}<br><span class="dim" style="font-size:11.5px">${esc(SECT[s.sec].n)} ${confTag("stations", s.id)}</span></span><span class="mono">${sb ? `keeper ${kp && kp.alive ? esc(kp.name) : s.city ? "the city contact" : "none"} · ` : ""}heat ${Math.round(s.heat)}${sb || T.length ? ` · ${T.length} hiding tonight${T.length ? ": " + T.map(t => esc((byCid(t.cid) || {}).name || "")).join(", ") : ""}` : ""}</span></div>`; }).join("")}</div>` : `<p class="dim">No station of the railroad has been found. Captured refugees and informants can give them up.</p>`}
+      ${sb ? `<p class="dim" style="margin-top:8px;font-size:12.5px">In transit: ${R.transit.length}. Each night a traveller moves one station; patrols in the sector, the checkpoint, station heat, Xen in the canals and their own condition decide whether they are caught, killed or have to hide another night.</p>` : ""}
+    </div></div>`;
+  }
+  else if(RESTAB === "intel"){
+    const lc = R.contacts.map(byCid).filter(Boolean), vice = Object.entries(R.vice).filter(([, v]) => sb || v.found);
+    body = `<div class="grid2">
+      <div class="panel"><div class="panel-h"><span class="lbl">The city contact</span></div><div class="panel-b">${lc.length ? `<div class="cond">${lc.map(c => (sb || known("contact", c.cid, .7)) ? `<div><span><button class="linkb" data-goto-c="${c.cid}">${esc(c.name)}</button><br><span class="dim" style="font-size:11.5px">Block ${esc(c.block)}</span></span><span>${c.det ? `<span class="warn">detained</span>` : c.alive ? "active" : "dead"} ${confTag("contact", c.cid)}</span></div>` : `<div><span>Unidentified</span><span>${confTag("contact", c.cid)}</span></div>`).join("")}</div>` : `<p class="dim">No contact is believed to be active.</p>`}
+        ${(R.dark || 0) > G.t ? `<p class="warn" style="margin-top:6px">The network has gone dark after losing its contact.</p>` : ""}</div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Sources</span></div><div class="panel-b">
+        <div class="cond">${R.informants.map(x => { const c = byCid(x.cid); return c ? `<div><span>Paid informant</span><span>${esc(c.name)} · ${campOf(c) ? esc(campOf(c).n) : ""}</span></div>` : ""; }).join("")}${R.doubles.map(x => { const c = byCid(x.cid); return c ? `<div><span>Double agent</span><span>${esc(c.name)}${sb && c.canal.liar ? ` <span class="bad">(turned back)</span>` : ""}</span></div>` : ""; }).join("")}${!R.informants.length && !R.doubles.length ? `<div><span class="dim">None</span><span></span></div>` : ""}</div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" data-rinf="1" ${G.credits < 150 ? "disabled" : ""}>Buy a slum informant (150 credits)</button></div></div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Operations against the canals</span></div><div class="panel-b">
+        <div class="row"><button class="btn sm" data-rsweep="S5" ${sweepOn("S5") ? "disabled" : ""}>Sweep the canals</button><button class="btn sm" data-rsweep="S6" ${sweepOn("S6") ? "disabled" : ""}>Sweep the perimeter slums</button><button class="btn sm ${R.checkpoint ? "pri" : ""}" data-rcp="1">${R.checkpoint ? "Checkpoint at the wall: on" : "Checkpoint at the wall: off"}</button></div>
+        <p class="dim" style="font-size:12.5px;margin-top:6px">Sweeps send units into the canal sectors to find camps and take people, at a risk to the units. Raids hit a located camp. The checkpoint (40 credits a day) catches more people on the railroad and at the wall. Heavy violence feeds the uprising.</p></div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Compromised officers</span></div><div class="panel-b">${vice.length ? `<div class="cond">${vice.map(([id, v]) => { const u = G.units.find(x => x.id === +id); return u ? `<div><span>${esc(u.des)}</span><span class="mono">${v.n} visits to the canals${v.black ? ` · <span class="bad">blackmailed by the resistance</span>` : ""}</span></div>` : ""; }).join("")}</div>` : `<p class="dim">None known.</p>`}</div></div>
+      <div class="panel"><div class="panel-h"><span class="lbl">Assessment</span></div><div class="panel-b"><div class="cond">
+        <div><span>Network strength</span><span class="mono">${sb ? resStrength() : resStrength() > 90 ? "assessed high" : resStrength() > 50 ? "assessed moderate" : "assessed low"}</span></div>
+        <div><span>Pressure toward an uprising</span><span>${sb ? `${pctB(R.uprising)} <span class="mono">${Math.round(R.uprising)}</span>` : R.uprising > 75 ? `<span class="bad">critical</span>` : R.uprising > 45 ? `<span class="warn">rising</span>` : "contained"}</span></div>
+        <div><span>Vortigaunt labour</span><span class="mono">${R.vort.enslaved} shackled${R.vort.freed ? ` · ${R.vort.freed} freed by the resistance` : ""}</span></div>
+        <div><span>Outside population</span><span class="mono">${sb ? all.length : `${all.filter(c => known("people", c.cid, .35)).length} identified`}</span></div>
+        ${sb ? `<div><span>Deaths · births · killings · overdoses</span><span class="mono">${R.stats.died} · ${R.stats.born} · ${R.stats.killed} · ${all.reduce((s, c) => s + Object.values(c.drug || {}).reduce((t, u) => t + (u.od || 0), 0), 0)}</span></div>` : ""}
+        ${R.rising ? `<div><span class="crit">UPRISING</span><span>since ${fmtT(R.rising.t)}</span></div>` : ""}
+      </div></div></div></div>`;
+  }
+  else { const L = R.log.filter(e => sb || e.pub).slice(0, 120); body = `<div class="panel"><div class="panel-b">${L.length ? `<div class="tbl-wrap" style="border:0"><table><tbody>${L.map(e => `<tr><td class="mono dim" style="white-space:nowrap">${fmtT(e.t)}</td><td class="${e.cls === "x" ? "warn" : ""}" style="font-size:12.5px">${esc(e.x)}${e.cid ? ` <button class="linkb" data-rsel="${e.cid}">file</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${sb ? "Nothing yet." : "Nothing known about the canals yet."}</div>`}</div></div>`; }
+  $("#view").innerHTML = `<div class="vhead"><div><h2>Resistance</h2><p>Inside the city the resistance keeps one or two contacts. Everyone else lives outside: in the canals under the waterworks and in the condemned blocks past the wall, hungry, cold and armed. ${sb ? "Sandbox: the whole network is visible." : "Only what Overwatch has uncovered is shown, with how sure it is and where it came from."}</p></div></div>
+    <div class="row" style="gap:10px;margin-bottom:10px">${stat("Camps known", R.camps.filter(k => sb || k.found).length + "/" + (sb ? R.camps.length : "?"))}${stat("Outsiders identified", sb ? all.length : all.filter(c => known("people", c.cid, .35)).length)}${stat("Held at the Nexus", G.citizens.filter(c => c.canal && c.alive && c.det).length)}${stat("Railroad arrivals", R.stats.arrived)}${R.rising ? `<div class="stat"><span class="lbl crit">Uprising</span><b class="mono crit">ACTIVE</b></div>` : ""}</div>
+    <div class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" aria-selected="${RESTAB === t}" class="${RESTAB === t ? "on" : ""}" data-rt="${t}">${l}</button>`).join("")}</div>
+    <div style="margin-top:12px">${body}</div>`;
+  const V = $("#view");
+  $$("[data-rt]", V).forEach(b => b.onclick = () => { RESTAB = b.dataset.rt; vRes(true); });
+  $$("[data-rsel]", V).forEach(b => b.onclick = e => { e.stopPropagation(); RESSEL = b.dataset.rsel; RESTAB = "people"; vRes(true); });
+  $$("[data-rtab]", V).forEach(b => b.onclick = () => { CTAB = b.dataset.rtab; vRes(true); });
+  $$("[data-rbody]", V).forEach(b => b.onclick = () => openBody(byCid(b.dataset.rbody)));
+  $$("[data-goto-c]", V).forEach(b => b.onclick = () => { CSEL = b.dataset.gotoC; location.hash = "#citizens"; });
+  $$("[data-rraid]", V).forEach(b => b.onclick = () => { const k = R.camps.find(x => x.id === b.dataset.rraid); const i = addInc("campraid", {sec:k.sec, note:`Dispatch order: raid the resistance camp at ${k.n}. Expect armed resistance.`}); i.camp = k.id; rlog(`Raid ordered on ${k.n}.`, "", {pub:true}); refresh(true); });
+  $$("[data-rsweep]", V).forEach(b => b.onclick = () => { addInc("sweep", {sec:b.dataset.rsweep, note:`Dispatch order: sweep ${SECT[b.dataset.rsweep].n} for outsiders and their camps.`}); refresh(true); });
+  $$("[data-rcp]", V).forEach(b => b.onclick = () => { R.checkpoint = !R.checkpoint; logLine("DISPATCH", R.checkpoint ? "Checkpoint established at the perimeter wall." : "Perimeter checkpoint stood down."); vRes(true); });
+  $$("[data-rinf]", V).forEach(b => b.onclick = () => { const c = pick(canalPeople().filter(x => cOk(x) && x.fear > 50 && x.resent < 75 && !["leader","fighter"].includes(x.canal.role) && !R.informants.some(y => y.cid === x.cid)));
+    if(!c){ toast("No one out there will take the money.", true); return; } G.credits -= 150; R.informants.push({cid:c.cid, since:G.t}); intelAdd("people", c.cid, .9, "Recruited as informant"); rlog(`Overwatch bought an informant in the slums: ${c.name}.`, "", {pub:true, cid:c.cid}); toast(`Informant recruited: ${c.name}.`); vRes(true); });
+}
+// a captured outsider can be turned and sent back
+function turnDouble(c){
+  const R = G.res; if(!c || !c.canal || !c.det) return;
+  const p = clamp(.35 + c.fear/200 - c.resent/250 + (c.emo.despair > 70 ? .1 : 0), .05, .85);
+  if(!chance(p)){ toast(`${c.name} refused.`, true); c.resent = clamp(c.resent + 5, 0, 100); return; }
+  c.det = false; const k = R.camps.find(x => x.id === c.canal.camp) || pick(R.camps); toCanals(c, k, "escaped", "released to spy for Overwatch"); c.canal.caught = null; c.canal.role = c.canal.role || "refugee";
+  R.doubles.push({cid:c.cid, since:G.t}); intelAdd("camps", k.id, .3, "Double agent"); rlog(`${c.name} agreed to spy for Overwatch and was sent back to ${k.n}.`, "", {pub:true, cid:c.cid}); toast(`${c.name} turned and released.`); refresh(true);
 }
 
 /* ---------------- SEX WORK ---------------- */
@@ -10184,7 +10825,7 @@ function saEvent(p, v, where){
   v.grudge = v.grudge || {}; v.grudge[p.cid] = (v.grudge[p.cid] || 0) + 60;
   const pr = partnerOf(v); if(pr){ pr.emo.despair = clamp(pr.emo.despair + 10, 0, 100); pr.resent = clamp((pr.resent || 0) + (u ? 20 : 8), 0, 100); }
   // reporting: fear, custody and an attacker in uniform all keep victims silent
-  const rep = chance(.45*(1 - (v.fear || 0)/160)*(u ? .25 : 1)*(v.det ? .35 : 1)*(v.sw ? .35 : 1));
+  const rep = !v.gone && chance(.45*(1 - (v.fear || 0)/160)*(u ? .25 : 1)*(v.det ? .35 : 1)*(v.sw ? .35 : 1));
   const rec = {id:eid, t:G.t, by:p.cid, byN:u ? u.des : p.name, cp:!!u, where:at, reported:rep, out};
   (v.saVic = v.saVic || []).unshift(rec); (p.crimes = p.crimes || []).unshift({id:eid, t:G.t, k:"Sexual assault", v:v.cid, vN:v.name, reported:rep, found:false});
   hist(v, rep ? "Sexually assaulted; reported it and was examined at the CMU." : "Sexually assaulted; told no one.");
@@ -10256,7 +10897,7 @@ function drawCells(D){
       return `<tr class="click${CSEL === c.cid ? " sel" : ""}" data-csel="${c.cid}" tabindex="0" title="Open file"><td class="id">#${c.cid}</td><td><b>${esc(c.name)}</b><div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
       <td><span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span></td>
       <td>${c.revealed?`<span class="crit">Confirmed anti-citizen</span>`:busy?`<span class="warn">Interrogation in progress</span>`:`<span class="dim">Unknown</span>`}</td>
-      <td><div class="row"><button class="btn sm pri" data-x="room" data-c="${c.cid}" ${busy||IS?"disabled":""}>Interrogation room</button><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""} title="A unit questions the subject on its own">Quick</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="castr" data-c="${c.cid}" ${c.castr || c.age < 18 || (c.conv && c.conv.done.includes("sterile")) ? "disabled" : ""} title="Surgical castration as a punishment">Castrate</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
+      <td><div class="row"><button class="btn sm pri" data-x="room" data-c="${c.cid}" ${busy||IS?"disabled":""}>Interrogation room</button><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""} title="A unit questions the subject on its own">Quick</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button>${c.canal ? `<button class="btn sm" data-x="double" data-c="${c.cid}" title="Release them back to the canals to spy for Overwatch">Turn</button>` : ""}<button class="btn sm bad" data-x="castr" data-c="${c.cid}" ${c.castr || c.age < 18 || (c.conv && c.conv.done.includes("sterile")) ? "disabled" : ""} title="Surgical castration as a punishment">Castrate</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
     ${(G.leads||[]).length ? `<div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Statements and leads</span><span class="dim" style="font-size:12px">Reliability is not known until you act on them</span></div><div class="tbl-wrap" style="border:0;max-height:320px"><table><tbody>${G.leads.slice(0,40).map(l => `<tr><td style="font-size:12.5px">${leadLine(l).replace(/^<div>|<\/div>$/g,"").replace("</span><span>"," · ")}</td><td>${l.kind === "self" ? `<span class="dim" style="font-size:12px">Confession</span>` : l.done ? `<span class="dim" style="font-size:12px">Acted on</span>` : `<button class="btn sm" data-lead="${l.id}">${l.kind === "cache" ? "Order raid" : "Order arrest"}</button>`}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
     <div class="panel" style="margin-top:14px"><div class="panel-b">
       <p><b>Interrogation room:</b> conduct the interrogation yourself, turn by turn: questions, rapport, pressure, coercive conditions, force and substances, each acting on the subject's body and mind. Statements are not labelled true or false. Coercion makes subjects talk more and lie, confabulate and accuse innocents more often.</p>
@@ -10267,7 +10908,7 @@ function drawCells(D){
       <p><b>Conversion:</b> staged surgical reduction into a Stalker or a fixture of the city's machinery. Irreversible.</p></div></div>
     ${convPanel()}`;
   $$("[data-x]", box).forEach(b => b.onclick = e => { e.stopPropagation(); const c = byCid(b.dataset.c); if(!c) return;
-    ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate, castr:castrateDetainee})[b.dataset.x](c); if(b.dataset.x !== "room" && b.dataset.x !== "castr") refresh(true); });
+    ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate, castr:castrateDetainee, double:turnDouble})[b.dataset.x](c); if(b.dataset.x !== "room" && b.dataset.x !== "castr") refresh(true); });
   $$("[data-lead]", box).forEach(b => b.onclick = () => { const l = (G.leads||[]).find(x => x.id === +b.dataset.lead); if(l) actOnLead(l); });
   $$("tr[data-csel]", box).forEach(tr => { const go = () => { CSEL = tr.dataset.csel; drawCells(living().filter(inCell)); drawDossier(); if(innerWidth <= 1150) $("#dossier").scrollIntoView({behavior:"smooth", block:"start"}); };
     tr.onclick = e => { if(!e.target.closest("button, a, input, select")) go(); }; tr.onkeydown = e => { if(e.key === "Enter" && e.target === tr) go(); }; });
@@ -10436,6 +11077,16 @@ function vManual(full){
       <li>Hallucinogens make subjects incoherent and make them describe things that never happened. Lethe-3 erases memory: it softens trauma but can destroy the intelligence you came for. Vortessence is the one compound that makes subjects calmer and clearer.</li>
       <li>Morphium-C, Wake-7, Lullium, the OTA stimulant and moonshine are habit-forming. Dependent citizens go through withdrawal after a day without a dose: pain, anxiety, insomnia and fatigue, shown in their file.</li>
       <li>Coercion leaves lasting trauma: worse sleep, more fear and despair for weeks. Relatives hear when someone comes back beaten.</li></ul>
+    <h3>The resistance and the canals</h3><ul>
+      <li>Inside the city the resistance keeps only one or two embedded contacts. Citizens are recruited rarely, through sympathy built by hunger, force and grief. Everyone else lives outside the wall in four camps: Pump Station 6 and Kanal Bridge in the canals (S5), the Condemned Blocks and the Old Rail Yard in the perimeter slums (S6). Escapees, failed arrests and defecting officers end up there.</li>
+      <li>People in the camps are full people with the same body, mind and relationships as citizens. Each has a role: leader, medic, scavenger, fighter, courier, forger, radio operator, saboteur, dealer, enforcer, station keeper or refugee. Each camp tracks food, medicine, arms, fuel, morale, cohesion and heat (how much Overwatch's attention it has drawn).</li>
+      <li>Food comes from scavenging and spoils. Winter, Xen activity and poor health cut the haul, and leaders decide who eats first. Shelter and fuel set the temperature people sleep in. Dirt, cold water and no medicine bring trench foot, infected wounds and sepsis. Headcrabs, leeches, antlions and drowning take people in the tunnels.</li>
+      <li>Survival sex work is often the only income. Clients include citizens and Civil Protection officers; an officer who keeps coming back can be blackmailed into passing patrol times, and appears under Compromised officers. Enforcers take a cut and beat those who hold back. Dealers brew moonshine, grow canal weed and sell diverted morphium and redline, with dependence, withdrawal and overdose.</li>
+      <li>Violence is part of daily life: robbery, fights over food, a place by the fire or a partner, leaders keeping order by force, revenge on informers, and suicide. All of it is recorded in the resistance log.</li>
+      <li>The underground railroad: couriers and the city contact pick citizens to extract (revealed, sympathetic, desperate, pregnant or wanted). They move one station a night. Patrols, the checkpoint, station heat and Xen can catch or kill them on the way. Refugees arrive off the railroad, and some go on into the Outlands.</li>
+      <li>Fog of war: Overwatch only sees what it has learned. Intelligence on camps, people, stations and the city contact has a confidence level and its sources: interrogation, paid slum informants (150 credits; they can be found out and executed), captured outsiders turned and sent back as double agents (who may switch sides), and canal sweeps. A camp is located at 60% confidence; the city contact is identified at 70%. Sandbox mode shows the whole network.</li>
+      <li>Operations: canal and perimeter sweeps find camps and take people at a risk to the units; raids hit a located camp; the perimeter checkpoint costs 40 credits a day and catches more travellers. Lethal posture kills more and feeds the uprising. The resistance runs its own operations as its strength grows: depot raids, prisoner rescues, ambushes, sabotage and freeing enslaved Vortigaunts, who then heal and strengthen a camp.</li>
+      <li>Uprising pressure rises with city resentment, resistance strength, low Overwatch confidence and lethal force, and falls with fear. At 100 the resistance calls the city out: riots in several sectors, sabotage at Factory 3 and a loss of 8 confidence. It ends when the riots are put down or after a few days, and pressure resets to 40.</li></ul>
     <h3>Society</h3><ul>
       <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
       <li>Citizens with resentment above 50 can join the resistance, less often when they are afraid. Members paint graffiti, sabotage Factory 3, ambush patrols and try to escape.</li>
@@ -10451,7 +11102,7 @@ function vManual(full){
     </div></div></div>`;
 }
 
-const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
+const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, res:vRes, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
 
 /* ---------------- end states ---------------- */
 function summary(){
