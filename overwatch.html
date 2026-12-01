@@ -1776,7 +1776,7 @@ function endPreg(c, kind, quiet){
     if(p.known){ E.grief = clamp(E.grief + (p.want > 0 ? 35 : 12), 0, 100); journal(c, p.want > 0 ? "The bleeding started at the ration line. By night it was over. I had already chosen a name." : "I lost it. I don't know what I feel. Relief, and then shame for the relief.", true); if(m && m.emo) m.emo.grief = clamp(m.emo.grief + 20, 0, 100); }
     const w = addInjury(c, "puerperal", "torso", .15, "Miscarriage", "obstetric", "uterus"); w.bleed = .5;
     // an incomplete miscarriage leaves tissue in the womb: bleeding and infection until it is removed
-    if(chance(c.gone ? .3 : .12)){ w.sev = .35; w.bleed = 1.1; w.cause = "Incomplete miscarriage: tissue left in the womb"; w.inf = chance(c.gone ? .45 : .2) ? .3 : 0;
+    if(chance(c.gone ? .3 : .12)){ w.sev = .35; w.bleed = 1.1; w.cause = "Incomplete miscarriage: tissue left in the womb"; w.inf = chance(c.gone ? .28 : .15) ? .18 : 0;
       if(!c.gone && !c.det && G.med >= 1 && chance(.7)){ G.med -= 1; w.bleed = .3; w.inf = 0; rhx(c, "Retained tissue removed at the CMU after the miscarriage."); }
       else { rhx(c, "Incomplete miscarriage: tissue left in the womb."); if(w.inf && chance(.3)) R.tubal = clamp((R.tubal || 0) + .15, 0, 1); } }
     if(c.gone && G.res){ G.res.stats.misc = (G.res.stats.misc || 0) + 1; const k = campOf(c); if(k) k.misc = (k.misc || 0) + 1; rlog(`${c.name} miscarried at ${ga} weeks${k ? ` at ${k.n}` : ""}.`, "", {cid:c.cid}); } }
@@ -10557,6 +10557,9 @@ function unsafeAbortion(c, p, ga, forcer, method){
 // couples and casual sex in the camps: with almost no contraception, this is where most canal pregnancies begin
 function canalCouples(){
   for(const f of canalPeople().filter(c => cOk(c) && c.rp && !c.canal.transit && isF(c) && c.age < 50)){
+    // people pair up out here for warmth, protection and someone to share food with
+    if(!partnerOf(f) && chance(.012)){ const m2 = pick(campPeople(campOf(f) || {}).filter(x => !isF(x) && cOk(x) && x.rp && !partnerOf(x) && Math.abs(x.age - f.age) < 15 && sxCompat(x, f) && !(f.grudge || {})[x.cid]));
+      if(m2){ linkRel(f, m2, "partner"); hist(f, `Took up with ${m2.name} at ${campOf(f).n}.`); hist(m2, `Took up with ${f.name}.`); } }
     const m = partnerOf(f), E = f.emo;
     if(m && m.alive && m.gone && m.canal && m.canal.camp === f.canal.camp && !m.canal.transit && m.rp && cOk(m)){
       if(chance(.2*(1 - E.hunger/160)*(1 - (E.pain || 0)/200)*(.5 + (desire(f) + desire(m))/2)*(f.rp.preg ? .7 : 1))) sxEncounter(f, m, "partner"); }
@@ -10773,7 +10776,9 @@ function railDaily(){
   }
   for(const s of R.stations) s.heat = Math.max(0, s.heat - 1);
   // arrivals from elsewhere: people who jumped relocation trains, walkers from the countryside
-  if(chance(.11)){ const k = pick(R.camps); const c = makeCanal(k, {origin:pick(["Jumped from a relocation train outside City 15", "Walked in from the Outlands", "Escaped a raid on a camp near City 11"])}); c.canal.since = G.t; rlog(`A newcomer, ${c.name}, turned up at ${k.n}.`, "", {cid:c.cid}); }
+  // refugees keep coming: from relocation trains, other cities and broken camps; more find their way when there is room by a fire
+  const nOut = canalPeople().length, inflow = .11 + Math.max(0, 40 - nOut)*.012;
+  for(let j = 0; j < 2; j++) if(chance(j ? inflow - 1 : Math.min(1, inflow))){ const k = R.camps.slice().sort((a, b) => campPeople(a).length/a.cap - campPeople(b).length/b.cap)[0]; const c = makeCanal(k, {origin:pick(["Jumped from a relocation train outside City 15", "Walked in from the Outlands", "Escaped a raid on a camp near City 11"])}); c.canal.since = G.t; rlog(`A newcomer, ${c.name}, turned up at ${k.n}.`, "", {cid:c.cid}); }
 }
 // ---- what Overwatch knows: every fact has a confidence and where it came from ----
 function intelAdd(kind, id, conf, src){
@@ -11244,7 +11249,7 @@ function deathRecord(c, cause){
   if(R && R.dx.hiv && R.dx.hiv.cd4 < 350) chain.push(`HIV infection for about ${Math.max(1, Math.round((R.dx.hiv.days || 0)/365))} year(s); CD4 ${Math.round(R.dx.hiv.cd4)}${R.dx.hiv.cd4 < 200 ? " (AIDS)" : ""}`);
   if(c.sick && !/influenza|dysentery|tuberc/.test(x)) chain.push(`${DIS[c.dis].n}, day ${(c.sickDay || 0) + 1}, ${c.treated ? "treated" : "untreated"}`);
   if(c.dx && c.dx.typhus && !/typhus/.test(x)) chain.push("Epidemic typhus");
-  if(/starv|beriberi|scurvy|pellagra|refeed|kwashiorkor|marasm|malnutrition|cardiac arrest \(starvation/.test(x) || b < 16) chain.push(`Undernutrition: BMI ${n1(b)}, eating about ${Math.round(c.i3 || 0)} kcal a day against a need of ${Math.round(tdee(c))}`);
+  if(/starv|beriberi|scurvy|pellagra|refeed|kwashiorkor|marasm|malnutrition|cardiac arrest \(starvation/.test(x) || b < 16) { const w0 = (c.wh || [])[0]; chain.push(`Undernutrition: BMI ${n1(b)}${w0 && w0 - c.w > 1 ? `, down from ${lbs(w0)} to ${lbs(c.w)}` : ""}${(c.nut ? ["vitc", "b1", "b3", "protein"].filter(k => nv(c, k) < 25).map(k => ({vitc:"vitamin C", b1:"thiamine", b3:"niacin", protein:"protein"})[k]) : []).map((x, j, a) => j === 0 ? `; starved of ${a.join(", ")}` : "")[0] || ""}`); }
   if((c.hyd || 0) >= 1) chain.push(`Dehydration${c.lastDrank !== undefined ? `: drank about ${Math.round(Math.min(150, (c.lastDrank || 0)/Math.max(1, waterNeed(c))*100))}% of need on the last day` : ""}`);
   if(/overdose/.test(x)){ const d = Object.entries(c.drug || {}).sort((p, q) => q[1].uses - p[1].uses)[0]; if(d) chain.push(`${STREET[d[0]] ? STREET[d[0]].n : d[0]} use: ${d[1].uses} times, dependence ${Math.round(d[1].dep*100)}%`); }
   // Part II: other conditions that helped it along
