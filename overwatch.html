@@ -10087,6 +10087,100 @@ function sxSti(a, b, prot, oa, ob, acts){
     }
   }
 }
+// ---- one encounter, simulated in full: arousal and preparation, each act in turn with its own length, lubrication, size and fit,
+// condom failure, injury and its mechanism, ejaculation and orgasm for each person. Recorded clinically. Ranges from clinical and survey
+// research: median ejaculation latency in vaginal intercourse about 5.4 minutes; men reach orgasm in about 9 of 10 partnered encounters,
+// women with men in about 6 to 7 of 10 (more with longer foreplay, oral sex and an established partner; fewer with pain, fear, drink or
+// opioids), women with women more often; lubrication follows arousal, oestrogen, age and fear; condoms break about 1-2% of the time,
+// more with friction, a large size, dryness and anal sex.
+const sxSize = x => { const g = genGenes(x); return g.len*.45 + g.gir*.55; };
+function sxSim(a, b, kind, acts, pk){
+  const paid = kind === "paid", out = new Map([[a, []], [b, []]]), S = new Map();
+  const rec = {fore:0, ph:[], inj:[], or:{}, nm:{[a.cid]:a.name.split(" ")[0], [b.cid]:b.name.split(" ")[0]}, prot:pk, br:0, ej:""};
+  const fxk = x => x.drugFx && x.drugFx.until > G.t ? (x.drugFx.k || []) : [];
+  for(const x of [a, b]){ const E = x.emo || {}, Rx = x.rp, f = isF(x), k = fxk(x), worker = paid && !!x.sw;
+    const anx = clamp(((x.fear || 0) + (E.pain || 0)*.6)/150 + stressOf(x)*.25, 0, 1), drunk = k.includes("moonshine") ? 1 : 0, opi = k.includes("morphium") ? 1 : 0, stim = k.includes("redline") ? 1 : 0;
+    const arous = clamp((worker ? .2 : desire(x)*.8 + .15) - anx*.45 - (E.fatigue || 0)/260 - opi*.25 + stim*.05, 0, 1);
+    const atro = f && !Rx.preg && (Rx.dx.meno || (Rx.E2 ?? 60) < 30) ? 1 : 0;
+    const cap = f ? clamp(.9 + seeded(parseInt(x.cid, 10)*733 + 9)()*.25 + Math.min(Rx.p || 0, 4)*.06 - atro*.12 - (x.age < 20 ? .05 : 0), .6, 1.4) : 0;
+    const erect = f || excised(x) ? 0 : clamp(1 - (Rx.dx.ed ? Rx.dx.ed.sev*.75 : 0) - drunk*.3 - opi*.25 - anx*.35 - Math.max(0, 300 - (Rx.T ?? 450))/500 - Math.max(0, x.age - 55)/60 + stim*.05, 0, 1);
+    const lub = f ? clamp(arous*.7 + clamp(((Rx.E2 ?? 60) - 20)/80, 0, .25) - atro*.3 - (x.hyd || 0)*.15 - (Rx.lact ? .12 : 0), 0, 1) : 0;
+    const rough = !f && ((x.traits || {}).temper ?? .5) > .7 && (drunk || stim) ? 1 : 0;
+    S.set(x, {f, anx, drunk, opi, stim, arous, atro, cap, erect, lub, rough, pain:0, size:f ? 0 : sxSize(x), worker});
+  }
+  // preparation: partners take their time; a paid encounter in a tunnel has almost none
+  const fore = paid ? rnd(0, 2) : clamp(gauss(kind === "partner" ? 9 : 6, 4)*(.6 + (desire(a) + desire(b))/2), 0, 25);
+  rec.fore = Math.round(fore);
+  for(const s of S.values()){ s.arous = clamp(s.arous + fore/30, 0, 1); if(s.f) s.lub = clamp(s.lub + fore/45*(1 - s.atro*.5), 0, 1); }
+  let t = fore, abandon = false;
+  for(const act of acts){
+    const pen = act.k !== "oral", ins = pen ? act.ins : act.gen, rcv = pen ? act.rec : act.mouth, si = S.get(ins), sr = S.get(rcv);
+    if(pen && excised(ins)){ rec.ph.push({k:act.k, min:0, n:`Not possible: ${ins.name.split(" ")[0]} has been castrated`}); continue; }
+    if(pen && si.erect < .3){ const m = clamp(gauss(1.5, .7), .3, 4); rec.ph.push({k:act.k, min:r1(m), a:ins.cid, b:rcv.cid, n:"Abandoned: could not keep an erection"}); out.get(ins).push("Could not keep an erection"); t += m; abandon = true; continue; }
+    let min = act.k === "vaginal" ? Math.exp(gauss(Math.log(5.4), .55))*(1 + si.drunk*.5 + si.opi*.6 + (ins.age > 50 ? .3 : 0))*(pk === "condom" ? 1.2 : 1)
+      : act.k === "anal" ? clamp(gauss(4.5, 2), 1, 15) : clamp(gauss(paid ? 4 : 5, 2), 1, 12);
+    if(paid) min = Math.min(min, rnd(3, 9));
+    min = clamp(min, .5, 40);
+    const ph = {k:act.k, min:r1(min), a:ins.cid, b:rcv.cid};
+    if(pen){
+      // fit: his size against her capacity (more with arousal and after births; less with thin, low-oestrogen tissue), or the anus, which never lubricates itself
+      const fit = si.size/(act.k === "anal" ? .62 + sr.arous*.18 + (((rcv.rp.sx || []).filter(e => (e.acts || []).includes("anal (receptive)")).length > 5) ? .12 : 0) : sr.cap*(1 + sr.arous*.15));
+      const lub = act.k === "vaginal" ? sr.lub : clamp((rcv.gone || paid ? .1 : .35) + (fore > 5 ? .1 : 0), 0, 1);
+      ph.fit = fit > 1.15 ? "tight" : fit < .85 ? "loose" : "comfortable"; ph.lub = lub > .6 ? "good" : lub > .3 ? "some" : "little";
+      const risk = (act.k === "vaginal" ? .004 + Math.max(0, fit - 1)*.04 + Math.pow(1 - lub, 2)*.05*(min/6) : .015 + Math.max(0, fit - 1)*.08 + Math.pow(1 - lub, 2)*.08*(min/5) + (fore < 3 ? .02 : 0))*(paid ? 1.3 : 1)*(si.rough ? 1.5 : 1);
+      if(rcv.parts && chance(risk)){
+        const sev = clamp(.08 + Math.max(0, fit - 1)*.3 + (1 - lub)*.15 + Math.random()*.1, .06, .45);
+        const i = addInjury(rcv, "laceration", "torso", sev, act.k === "anal" ? "Anal fissure during intercourse" : "Vaginal tear during intercourse", "intimate", act.k === "anal" ? "anus" : "vaginal opening"); i.bleed = .03 + sev*.2;
+        const why = [lub < .35 ? (act.k === "anal" ? "no lubrication to speak of" : sr.atro ? "little lubrication: thin, low-oestrogen tissue" : fore < 3 ? "little lubrication after almost no preparation" : "little lubrication: nerves or low arousal") : "", fit > 1.1 ? "a tight fit for his size" : "", min > 12 ? "a long session" : "", si.rough ? "rough, intoxicated handling" : ""].filter(Boolean);
+        rec.inj.push({w:rcv.cid, t:`${act.k === "anal" ? "An anal fissure" : "A tear at the vaginal opening"} (${sev < .15 ? "small" : sev < .3 ? "moderate" : "deep"}, bleeding): ${why.join("; ") || "friction"}`});
+        out.get(rcv).push(act.k === "anal" ? "A tear and bleeding afterwards" : "A small tear afterwards"); sr.pain += 15 + sev*40; rcv.emo.pain = clamp(rcv.emo.pain + 10 + sev*30, 0, 100); }
+      // deep pain: a long penis meeting the cervix before arousal has lifted it, or endometriosis
+      if(act.k === "vaginal" && ((si.size > 1.12 && sr.arous < .5 && chance(.4)) || (rcv.rp.dx.endo && chance(.4*rcv.rp.dx.endo.sev)))){ sr.pain += 15; ph.n = rcv.rp.dx.endo ? "Deep pain (endometriosis)" : "Deep pain: the cervix struck before arousal had lifted it"; }
+      if(lub < .3 && !ph.n) ph.n = "Painful friction";
+      // the condom: old black-market stock breaks more, as do friction, dryness, size and anal sex
+      if(pk === "condom" && !rec.br && chance((.012 + (fit > 1.1 ? .02 : 0) + (lub < .3 ? .02 : 0) + (min > 12 ? .01 : 0))*(act.k === "anal" ? 2 : 1)*(rcv.gone || ins.gone ? 1.5 : 1))){ rec.br = 1; ph.n = (ph.n ? ph.n + "; " : "") + `the condom broke after about ${Math.max(1, Math.round(min*Math.random()))} min`; for(const o of out.values()) o.push("The condom broke"); }
+    } else if(sr.f === false && chance(.03)) ph.n = "Gagging";
+    rec.ph.push(ph); t += min;
+  }
+  // orgasm: his mostly follows penetration; hers depends on preparation, oral sex, the partner, and on pain, nerves, drink and opioids
+  const injuredX = x => rec.inj.some(i => i.w === x.cid);
+  for(const x of [a, b]){ const s = S.get(x), o = x === a ? b : a;
+    let p;
+    if(s.f){ p = .25 + .3*Math.min(1, fore/15) + (acts.some(q => q.k === "oral" && q.gen === x) ? .25 : 0) + (isF(o) ? .25 : 0) + (kind === "partner" ? clamp((sxQ(x, o) - 50)/150, -.15, .2) : 0) + s.arous*.2 - s.anx*.35 - s.opi*.3 - s.drunk*.1 - s.pain/150 - (injuredX(x) ? .3 : 0);
+      if(s.worker) p = .04 + s.arous*.1; }
+    else { const stim = acts.some(q => (q.k !== "oral" && q.ins === x && !excised(x)) || (q.k === "oral" && q.gen === x)); p = (stim ? .96*Math.min(1, s.erect*1.3) : .2) - s.opi*.35 - s.drunk*.12 - s.anx*.15 - s.pain/200;
+      if(s.worker) p *= .35; if(excised(x)) p *= .3; }
+    rec.or[x.cid] = chance(clamp(p, .01, .98)) ? r1(clamp(t*(s.f ? .45 + Math.random()*.5 : .85 + Math.random()*.15), 1, t)) : 0; }
+  // where he finished: what decides conception
+  const lastV = acts.filter(q => q.k === "vaginal" && !excised(q.ins)).pop(), mv = lastV ? lastV.ins : null;
+  if(mv && rec.or[mv.cid] && !abandon){ rec.ej = pk === "condom" && !rec.br ? "in the condom" : pk === "withdrawal" && chance(.8) ? "outside (withdrew)" : "inside"; }
+  else if(acts.some(q => !isF(q.ins || q.gen || a) && rec.or[(q.ins || q.gen || {}).cid])) rec.ej = "outside";
+  const orN = Object.values(rec.or).filter(Boolean).length;
+  return {rec, out, total:clamp(t + (orN ? rnd(1, 4) : 0), 2, 80), broke:!!rec.br, ejV:rec.ej === "inside", satAdj:orN*.08 - rec.inj.length*.15 - (abandon ? .1 : 0) - [...S.values()].reduce((s2, s) => s2 + s.pain/400, 0)};
+}
+// keep the full record only for the most recent encounters: older ones keep the summary
+function sxTrim(R){ if(!R.sx) return; R.sx.forEach((e, j) => { if(j >= 8 && e.sim) delete e.sim; }); }
+const SXN = {vaginal:"Vaginal intercourse", anal:"Anal intercourse", oral:"Oral sex", foreplay:"Foreplay"};
+// the expanded record of one encounter, from this person's side
+function sxDetail(c, e){
+  const S = e.sim; if(!S) return `<p class="dim" style="margin:4px 0">No detailed record kept for this encounter.</p>`;
+  const nm = cid => cid === c.cid ? "You" : S.nm[cid] || "the other";
+  const L = (k, v, cl = "") => `<div><span>${k}</span><span class="${cl}">${v}</span></div>`;
+  const lc = x => x === "You" ? "you" : x, who = p => !p.a ? "" : p.k === "oral" ? ` · given by ${lc(nm(p.b))} to ${lc(nm(p.a))}` : p.k === "anal" ? ` · ${nm(p.a)} insertive, ${lc(nm(p.b))} receptive` : ` · ${nm(p.a)} and ${lc(nm(p.b))}`;
+  const ph = S.ph.map((p, j) => L(`${j + 1}. ${SXN[p.k] || p.k}`, `${p.min ? `${p.min} min` : "—"}${who(p)}${p.fit ? ` · fit ${p.fit}, lubrication ${p.lub}` : ""}${p.n ? ` · <span class="warn">${esc(p.n)}</span>` : ""}`)).join("");
+  const orl = S.forced ? "" : Object.entries(S.or).map(([cid, v]) => L(`Orgasm: ${nm(cid)}`, v ? `yes, after about ${v} min` : "no", v ? "ok" : "dim")).join("");
+  return `<div class="cond" style="margin:4px 0 8px;font-size:12.5px">
+    ${S.forced ? L("Nature", `<span class="bad">Forced: no consent, no preparation${S.cust ? ", in custody" : ""}</span>`) : L("Preparation", S.fore ? `${S.fore} min of foreplay` : "none")}
+    ${ph}
+    ${S.prot && S.prot !== "none" ? L("Protection", `${esc(S.prot)}${S.br ? ` · <span class="bad">broke</span>` : " · held"}`) : L("Protection", "none")}
+    ${S.ej ? L("Ejaculation", esc(S.ej)) : ""}${orl}
+    ${S.inj.length ? S.inj.map(i => L(`Injury: ${nm(i.w)}`, esc(i.t), "warn")).join("") : L("Injuries", "none")}
+  </div>`;
+}
+let SXOPEN = new Set();
+document.addEventListener("click", ev => { const tr = ev.target.closest && ev.target.closest("[data-sxe]"); if(!tr || ev.target.closest("button")) return;
+  const k = tr.dataset.sxe; if(SXOPEN.has(k)) SXOPEN.delete(k); else SXOPEN.add(k);
+  if($("#dossier")) drawDossier(); if($("#rdossier") && typeof vRes === "function") vRes(true); if($("#gfile") && typeof vGraves === "function") vGraves(true); });
 function sxEncounter(a, b, kind){
   const f = isF(a) && !isF(b) ? a : isF(b) && !isF(a) ? b : null, m = f ? (f === a ? b : a) : null;
   const home = a.block === b.block && kind === "partner", eid = G.seq++;
@@ -10102,7 +10196,9 @@ function sxEncounter(a, b, kind){
   const E1 = a.emo, E2 = b.emo, fat = (E1.fatigue + E2.fatigue)/200;
   let dur = clamp(gauss(15, 6)*(1 + ((desire(a) + desire(b))/2 - .5)*.4)*(1 - fat*.4)*(kind === "partner" ? 1 : .8), 3, 55);
   let sat = .55 + Math.min(desire(a), desire(b))*.3 - Math.abs(desire(a) - desire(b))*.2;
-  if(m && m.rp.dx.ed && chance(m.rp.dx.ed.sev*.6)){ dur = Math.min(dur, rnd(2, 6)); sat -= .3; (m === a ? oa : ob).push("Could not keep an erection"); m.emo.despair = clamp(m.emo.despair + 4, 0, 100); }
+  const sim = sxSim(a, b, kind, acts, pk), pkE = sim.broke ? "none" : pk; dur = sim.total; sat = clamp(sat + sim.satAdj, 0, 1);
+  for(const [x, o] of [[a, oa], [b, ob]]) o.push(...sim.out.get(x));
+  if(m && (oa.concat(ob)).includes("Could not keep an erection")) m.emo.despair = clamp(m.emo.despair + 4, 0, 100);
   if(f){ const R = f.rp, of = f === a ? oa : ob; let pain = 0;
     if(R.dx.endo && chance(.5*R.dx.endo.sev)){ pain += 25*R.dx.endo.sev; of.push("Deep pelvic pain (endometriosis)"); }
     if((R.E2 ?? 60) < 30 && !R.preg && chance(.4)){ pain += 10; of.push("Pain from dryness (low oestrogen)"); }
@@ -10117,12 +10213,11 @@ function sxEncounter(a, b, kind){
     if(m && acts.some(x => x.k === "vaginal") && R.uterus && !R.preg && R.cycling && !R.anov && f.age < 52){ const dd = (R.cd || 0) - (R.fol || 14);
       if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd];
         const fec = f.age < 30 ? .32 : f.age < 35 ? .26 : f.age < 38 ? .18 : f.age < 40 ? .12 : f.age < 43 ? .06 : .02;
-        const pf = {condom:.1, withdrawal:.3, calendar:.6, none:1}[pk] ?? 1;
+        const pf = (sim.ejV ? 1 : .05)*(pk === "calendar" ? .6 : 1);   // what matters is where he finished; the calendar method avoids some fertile days
         const pAct = fec*dw*3.8*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1)*(R.dx.asherman ? 1 - R.dx.asherman.sev*.8 : 1);
         if(chance(pAct) && !R.concept) R.concept = {m:m.cid, t:G.t, eid, want:kind === "partner" ? coupleWant(f, m) : -.6}; } }
   }
-  sxSti(a, b, pk, oa, ob, acts);
-  sxActHarm(a, b, acts, kind, oa, ob, sat);
+  sxSti(a, b, pkE, oa, ob, acts);
   // feelings and the relationship
   sat = clamp(sat + (chance(.5) ? .05 : -.05), 0, 1);
   for(const [c, o, out] of [[a, b, oa], [b, a, ob]]){
@@ -10152,7 +10247,7 @@ function sxEncounter(a, b, kind){
   const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sxLast = G.t; R.sx.unshift({id:eid, t:G.t - (G.t % 1440) + hr*60, w:o.cid, n:o.name, kind, dur:Math.round(dur), why:sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
     if(R.sx.length > 60) R.sx.pop(); R.sxN = (R.sxN || 0) + 1; R.sxP = R.sxP || []; if(!R.sxP.includes(o.cid)) R.sxP.push(o.cid);
     if(kind !== "partner"){ R.sxC = R.sxC || {}; R.sxC[o.cid] = (R.sxC[o.cid] || 0) + 1; } };
-  rec(a, b, oa); rec(b, a, ob); a.rp.sx[0].acts = actLabel(a, acts); b.rp.sx[0].acts = actLabel(b, acts);
+  rec(a, b, oa); rec(b, a, ob); a.rp.sx[0].acts = actLabel(a, acts); b.rp.sx[0].acts = actLabel(b, acts); a.rp.sx[0].sim = sim.rec; b.rp.sx[0].sim = sim.rec; sxTrim(a.rp); sxTrim(b.rp);
   G.today.sx = (G.today.sx || 0) + 1;
   // casual partners who keep meeting can become a couple
   if(kind === "casual" && (a.rp.sxC || {})[b.cid] >= 3 && !partnerOf(a) && !partnerOf(b) && sxQ(a, b) > 62 && chance(.3)){
@@ -10333,9 +10428,9 @@ function sxActs(a, b, kind, force){
     if(force ? chance(.85) : chance(paid ? .8 : .93)) acts.push({k:"vaginal", ins:m, rec:f});
     if(force ? chance(.3) : chance(paid ? .55 : .32)){ const fm = force ? b === f : chance(paid ? .9 : .6); acts.push({k:"oral", mouth:fm ? f : m, gen:fm ? m : f}); }
     if(force ? chance(.22) : chance(paid ? .12 : .04)) acts.push({k:"anal", ins:m, rec:f});
-  } else if(!fa){ const ins = force ? a : chance(.5) ? a : b, rec = ins === a ? b : a;
+  } else if(!fa){ const wk = paid ? (a.sw ? a : b.sw ? b : null) : null, ins = force ? a : wk ? (wk === a ? b : a) : chance(.5) ? a : b, rec = ins === a ? b : a;   // the client gets what he paid for
     if(force ? chance(.8) : chance(.6)) acts.push({k:"anal", ins, rec});
-    if(force ? chance(.4) : chance(.7)){ const mo = force ? b : chance(.5) ? a : b; acts.push({k:"oral", mouth:mo, gen:mo === a ? b : a}); }
+    if(force ? chance(.4) : chance(.7)){ const mo = force ? b : wk ? wk : chance(.5) ? a : b; acts.push({k:"oral", mouth:mo, gen:mo === a ? b : a}); }
   } else { acts.push({k:"oral", mouth:a, gen:b}); if(!force && chance(.6)) acts.push({k:"oral", mouth:b, gen:a}); }
   if(!acts.length) acts.push(fa !== fb ? {k:"vaginal", ins:fa ? b : a, rec:fa ? a : b} : !fa ? {k:"anal", ins:a, rec:b} : {k:"oral", mouth:a, gen:b});
   return acts;
@@ -10434,7 +10529,7 @@ function sxSection(c){
   const L = R.sx || [], l30 = L.filter(e => G.t - e.t < 30*1440), a30 = l30.filter(e => e.kind === "assault").length, m30 = l30.filter(e => e.kind !== "solo" && e.kind !== "assault").length, s30 = l30.length - m30 - a30, pr = partnerOf(c);
   const lastP = R.sxLast !== undefined ? Math.floor((G.t - R.sxLast)/1440) : null;
   const ori = {het:c.sex === "F" ? "men" : "women", homo:c.sex === "F" ? "women" : "men", bi:"men and women"}[sxOri(c)];
-  const rows = L.slice(0, 25).map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td>${e.kind === "solo" ? `<span>Alone</span>` : `<button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button>`}<div class="dim" style="font-size:11.5px">${e.kind === "solo" ? "solo" : e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : e.kind === "paid" ? "paid" : e.kind === "assault" ? `<span class="bad">sexual assault${e.why === "Sexually assaulted" ? " (victim)" : " (perpetrator)"}</span>` : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td style="font-size:12px">${esc((e.acts || []).join(", ") || "—")}</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("");
+  const rows = L.slice(0, 25).map(e => `<tr${e.sim ? ` class="click${SXOPEN.has(String(e.id)) ? " sel" : ""}" data-sxe="${e.id}" title="Click for the full record"` : ""}><td class="mono dim">${fmtT(e.t)}</td><td>${e.kind === "solo" ? `<span>Alone</span>` : `<button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button>`}<div class="dim" style="font-size:11.5px">${e.kind === "solo" ? "solo" : e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : e.kind === "paid" ? "paid" : e.kind === "assault" ? `<span class="bad">sexual assault${e.why === "Sexually assaulted" ? " (victim)" : " (perpetrator)"}</span>` : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td style="font-size:12px">${esc((e.acts || []).join(", ") || "—")}</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>${e.sim && SXOPEN.has(String(e.id)) ? `<tr><td colspan="7" style="background:var(--raise)">${sxDetail(c, e)}</td></tr>` : ""}`).join("");
   return `<div><span class="lbl">Sexual activity</span><div class="cond" style="margin-top:6px">
       <div><span>Desire</span><span class="mono ${desire(c) < .2 ? "warn" : ""}">${Math.round(desire(c)*100)}% now · libido ${Math.round(R.lib)}${isF(c) ? "" : ` · testosterone ${R.T} ng/dL`}</span></div>
       <div><span>Attracted to</span><span>${ori}</span></div>
@@ -11375,9 +11470,13 @@ function saEvent(p, v, where){
   const rep = !v.gone && chance(.45*(1 - (v.fear || 0)/160)*(u ? .25 : 1)*(v.det ? .35 : 1)*(v.sw ? .35 : 1));
   const rec = {id:eid, t:G.t, by:p.cid, byN:u ? u.des : p.name, cp:!!u, where:at, reported:rep, out};
   { const injN = (v.inj || []).slice(inj0).length, dur = Math.round(clamp(gauss(custody ? 16 : 12, 6), 4, 45)), hr = custody ? rnd(0, 5) : rnd(20, 27) % 24, tt = G.t - (G.t % 1440) + hr*60;
+    const share = acts.map(() => .5 + Math.random()), tot = share.reduce((x, y) => x + y, 0);
+    const simA = {forced:1, cust:custody ? 1 : 0, fore:0, nm:{[p.cid]:u ? u.des : p.name.split(" ")[0], [v.cid]:v.name.split(" ")[0]}, prot:"none", br:0, ej:"", or:{},
+      ph:acts.map((act, j) => ({k:act.k, min:r1(dur*share[j]/tot), a:(act.ins || act.gen).cid, b:(act.rec || act.mouth).cid, n:act.k === "oral" ? "" : "Forced; no lubrication or preparation"})),
+      inj:(v.inj || []).slice(inj0).map(i => ({w:v.cid, t:`${injName(i).replace(/^\w/, ch => ch.toUpperCase())}: ${i.cause}${/Sexual assault/.test(i.cause) ? (custody ? " (force against a restrained prisoner, no lubrication)" : " (force, no lubrication)") : ""}`}))};
     const vOut = [`${injN} injur${injN === 1 ? "y" : "ies"}`, ...out.filter(x => !/^Acts:/.test(x))], why = custody ? (u.corrupt || (u.aug && u.aug.empathy_block) ? "Assault in custody: desire, and a prisoner who could not refuse" : "Assault in custody: desire and opportunity") : "Sexual assault";
-    if(v.rp){ v.rp.sx = v.rp.sx || []; v.rp.sx.unshift({id:eid, t:tt, w:p.cid, n:u ? u.des : p.name, kind:"assault", dur, why:"Sexually assaulted", prot:"none", where:at, out:vOut, acts:actLabel(v, acts)}); if(v.rp.sx.length > 60) v.rp.sx.pop(); v.rp.saN = (v.rp.saN || 0) + 1; }
-    if(p.rp){ p.rp.sx = p.rp.sx || []; p.rp.sx.unshift({id:eid, t:tt, w:v.cid, n:v.name, kind:"assault", dur, why, prot:"none", where:at, out:[`Victim: ${injN} injur${injN === 1 ? "y" : "ies"}`, ...out.filter(x => /^Infected|Fought|Froze|kept watch/.test(x))], acts:actLabel(p, acts)}); if(p.rp.sx.length > 60) p.rp.sx.pop();
+    if(v.rp){ v.rp.sx = v.rp.sx || []; v.rp.sx.unshift({id:eid, t:tt, w:p.cid, n:u ? u.des : p.name, kind:"assault", dur, why:"Sexually assaulted", prot:"none", where:at, out:vOut, acts:actLabel(v, acts), sim:simA}); if(v.rp.sx.length > 60) v.rp.sx.pop(); sxTrim(v.rp); v.rp.saN = (v.rp.saN || 0) + 1; }
+    if(p.rp){ p.rp.sx = p.rp.sx || []; p.rp.sx.unshift({id:eid, t:tt, w:v.cid, n:v.name, kind:"assault", dur, why, prot:"none", where:at, out:[`Victim: ${injN} injur${injN === 1 ? "y" : "ies"}`, ...out.filter(x => /^Infected|Fought|Froze|kept watch/.test(x))], acts:actLabel(p, acts), sim:simA}); if(p.rp.sx.length > 60) p.rp.sx.pop(); sxTrim(p.rp);
       p.rp.sxLast = G.t; p.rp.arous = (p.rp.arous || 0)*.3; p.rp.saBy = (p.rp.saBy || 0) + 1; }
     // afterwards: those with a conscience carry it; conditioning blunts it
     if(u) u.moral = clamp((u.moral || 0) + (T.empathy ?? .5)*10*(1 - (u.cond || 0)/150), 0, 100); }
@@ -11800,6 +11899,7 @@ function vManual(full){
       <li>Judgements differ: about half of how attractive one person finds another is their own taste. Age preferences, drink (moonshine flatters everyone), love (a partner still wanted looks better), hunger (a small shift toward heavier bodies) and the cycle shift it a little.</li>
       <li>Effects: seeing someone striking raises desire for a while. People are drawn to the attractive but mostly pair with someone about as attractive as themselves; finding each other attractive makes sex more satisfying, and an unattractive partner makes affairs likelier. Attractive sex workers get far more clients, from officers too, and are paid more; smell and visible sores turn clients away. Enforcers in the camps push the ones who will earn.</li>
       <li>Abuse in custody: an officer whose desire runs high and who leans that way (little empathy, a hot temper, corruption, empathy-blocking or aggression implants, compliance conditioning, past assaults; moral injury and a rule-following nature hold back) assaults a detainee in the holding cells instead of going out to the canals, mostly on the night shift. It is more violent than an assault outside: restraint injuries at the wrists, stunstick blows (more if the prisoner fights), sometimes broken ribs, and worse injuries from the acts themselves. A corrupt squadmate may keep watch. Few victims in custody report it. Assaults are recorded clinically in both people's sexual-activity logs, marked as assault, and counted apart from consensual sex. Under the full suppression field officers' desire rarely gets this high.</li>
+      <li>Every encounter is simulated in full and can be opened from the Sexual activity table: the preparation, each act in turn with its own length, the fit (his size against her capacity, which grows with arousal and after births and shrinks with thin, low-oestrogen tissue; the anus never lubricates itself), lubrication (arousal, oestrogen, age, fear, dehydration, breastfeeding), whether the erection held (erectile dysfunction, testosterone, drink, opioids, fear, age), condom failure (dryness, friction, size, anal sex, old black-market stock), each injury with how it came about, where he ejaculated (which decides conception: a broken condom counts), and whether each person reached orgasm (men in about 9 of 10 partnered encounters; women with men about 6 in 10, more with foreplay, oral sex and a good partner, much less with pain, fear, drink or opioids; almost never for a woman selling sex). Assaults record what was done, for how long and how each injury happened; no arousal or orgasm is recorded for them. The full record is kept for each person's eight most recent encounters.</li>
       <li>Sexual acts are recorded clinically: vaginal, oral and anal, often more than one in a session, chosen by the kind of encounter (paid encounters involve more). Infections follow the act and settle where it happened: the throat (mostly silent) or the rectum as well as the genitals; HIV passes far more easily through receptive anal sex (per act about 138 in 10,000 against 8 for receptive vaginal sex), and hardly at all through oral sex. Urine tests miss throat and rectal infections; swabs find them. Rough or paid sex can tear; assault injures according to what was done, and can leave a lasting sphincter injury with incontinence.</li></ul>
     <h3>The graveyard</h3><ul>
       <li>Every death is recorded the moment it happens: the immediate cause, the chain of conditions and events that led to it (the wound and how it was got, the infection, the hunger, the pregnancy or abortion, the failing organs), other contributing conditions, the injuries and organ function found on the body, the last vital signs and final hours, the history before it, the last journal entry, who was left behind and what became of the remains.</li>
