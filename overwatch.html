@@ -1980,8 +1980,8 @@ function startPregnancy(c, m, want, o = {}){
   const R = c.rp; R.try = 0; if(R.dx.infertile){ delete R.dx.infertile; if(m && m.rp) delete m.rp.dx.infertile; }
   const twins = o.n !== undefined ? o.n > 1 : chance(.012 + Math.max(0, c.age - 30)*.0015 + (R.dx.pcos ? .004 : 0)), d0 = o.d0 || 0;
   R.preg = {t0:G.t - d0*1440, d:d0, n:o.n || (twins ? 2 : 1), fw:2, fat:m ? m.cid : null, want, ect:o.ect !== undefined ? !!o.ect : chance(.012*(1 + R.tubal*5)*(R.dx.pid ? 2 : 1)), prev:chance(.005), comp:{}, known:false, fetal:true,
-    rhPos:m && m.btype ? !String(m.btype).includes("-") : true, knowD:rnd(19, 35), anc:0, mz:!!o.mz, dz:!!o.dz, fats:o.fats, chr:o.chr || null, side:o.side, dfi:o.dfi || 12, eid:o.eid};
-  chrFate(R.preg, R.preg.chr); fetInit(R.preg); R.emb = []; R.spm = []; R.egg = null;
+    rhA:m ? half(gtOf(m).rh) : "D", rhPos:true, knowD:rnd(19, 35), anc:0, mz:!!o.mz, dz:!!o.dz, fats:o.fats, chr:o.chr || null, side:o.side, dfi:o.dfi || 12, eid:o.eid};
+  R.preg.rhPos = R.preg.rhA === "D"; chrFate(R.preg, R.preg.chr); fetInit(R.preg); R.emb = []; R.spm = []; R.egg = null;
   R.g++; R.nau = 0;
 }
 function endPreg(c, kind, quiet){
@@ -2228,6 +2228,7 @@ function deliver(c){
       hie:chance(asph) ? clamp(asph + gauss(0, .15), .1, 1) : 0, rds:ga < 35 ? clamp((35 - ga)/10, .1, 1) : 0, rh:R.sens && p.rhPos ? clamp(p.rh || .3, .1, 1) : 0, syph:R.dx.syph && !R.dx.syph.tx && chance(.6),
       gdm:!!(p.comp.gdm && !p.comp.gdmTx), sepsis:0, jaund:0, cold:0, diar:0, cmu, hx:[]};
     n.hx.push({t:G.t, x:`Born at ${Math.floor(ga)} weeks, ${lbOz(bw)}${n.hie ? ", slow to breathe" : ""}${cs ? ", by caesarean section" : ""}.`});
+    { const twin = p.mz ? babies.find(b => b.gen) : null; n.gen = twin ? twin.gen : inherit(c, byCid((p.fats && p.fats[k]) || p.fat) || m); if(!twin && k === 0 && p.rhA) n.gen.rh = [half(gtOf(c).rh), p.rhA]; if(p.mz) n.mz = 1; n.btype = genPheno(n.gen).btype; }
     nbExtra(n, p, L, k, cs); if(n.ap) n.hx.push({t:G.t, x:`Apgar ${n.ap[0]} at one minute, ${n.ap[1]} at five.${n.chr ? ` ${CHRN[n.chr].replace(/^./, ch => ch.toUpperCase())}.` : ""}${n.erb ? " A weak arm after the stuck shoulder (Erb's palsy)." : ""}`});
     G.infants.push(n); babies.push(n);
   }
@@ -2643,13 +2644,74 @@ function childGrow(n, ad, N, m){
   note("anae", n.anae > .6, "Pale and tired: iron-deficiency anaemia.");
 }
 // eighteen: the child is registered as an adult citizen, with the height their childhood gave them and looks from their parents
+/* ---------------- INHERITANCE ---------------- */
+// Children take half their genes from each parent. Simple Mendelian traits are drawn allele by allele: the ABO blood group and the
+// rhesus factor (which decides rhesus disease in the next pregnancy), brown versus blue eyes with a green modifier, and red hair
+// (MC1R, recessive, with freckles). Polygenic traits blend: skin tone, hair darkness, face shape, body proportions, genital
+// anatomy, the parts of attractiveness that are heritable (symmetry least, skin and teeth more), personality (about 40%), the age
+// of menopause and cycle length. Identical twins share everything. Founders' genotypes are inferred from how they look.
+const HAIRMEL = {blond:.12, darkblond:.3, brown:.5, darkbrown:.72, black:.92, red:.35, auburn:.58};
+function gtOf(c){
+  const Lk = lookOf(c); if(Lk.gt) return Lk.gt;
+  const r = seeded(parseInt(c.cid, 10)*2711 + 41), f = isF(c), bt = String(c.btype || "O+"), grp = bt.replace(/[+-]/, ""), neg = bt.includes("-");
+  const abo = grp === "AB" ? ["A", "B"] : grp === "A" ? (r() < .15 ? ["A", "A"] : ["A", "O"]) : grp === "B" ? (r() < .12 ? ["B", "B"] : ["B", "O"]) : ["O", "O"];
+  const rh = neg ? ["d", "d"] : r() < .42 ? ["D", "D"] : ["D", "d"];
+  const eye = ["brown", "darkbrown"].includes(Lk.eye) ? (r() < (Lk.eye === "darkbrown" ? .7 : .45) ? ["B", "B"] : ["B", "b"]) : Lk.eye === "hazel" ? ["B", "b"] : ["b", "b"];
+  const grn = Lk.eye === "green" ? (r() < .3 ? ["G", "G"] : ["G", "g"]) : Lk.eye === "hazel" ? ["G", "g"] : r() < .15 ? ["G", "g"] : ["g", "g"];
+  const mc1r = ["red", "auburn"].includes(Lk.hair) ? ["r", "r"] : r() < (Lk.skin <= 1 ? .3 : .08) ? ["R", "r"] : ["R", "R"];
+  const R = c.rp || {}, bd = bodyGenes(c), gd = genGenes(c), ag = attrGenes(c), T = c.traits || {};
+  Lk.gt = {abo, rh, eye, grn, mc1r, mel:HAIRMEL[Lk.hair] ?? .5, skin:Lk.skin, face:{jaw:Lk.jaw, nose:Lk.nose, brow:Lk.brow, ears:Lk.ears},
+    bd:{...bd}, gd:{...gd}, ag:{...ag}, tr:{...T}, meno:f ? R.menoAge ?? 50.5 : clamp(gauss(50.5, 3.3), 40, 58), cl:f ? R.cl ?? 28.5 : clamp(gauss(28.5, 2.4), 23, 36), lib:R.lib ?? 55};
+  return Lk.gt;
+}
+const half = p => p[Math.random() < .5 ? 0 : 1];
+// blend a polygenic value: the parents' midpoint, pulled a little toward the population mean, plus the child's own luck
+const blendV = (a, b, mean, sd, h) => mean + ((a + b)/2 - mean)*h + gauss(0, sd*Math.sqrt(Math.max(0, 1 - h*h/2)));
+function inherit(mo, fa){
+  const A = gtOf(mo), B = fa ? gtOf(fa) : null, bl = (k, mean, sd, h, lo, hi) => clamp(blendV(A[k] ?? mean, B ? B[k] ?? mean : mean + gauss(0, sd), mean, sd, h), lo, hi);
+  const pick2 = (k, alt) => [half(A[k]), B ? half(B[k]) : alt()];
+  const obj = (k, h, spec) => Object.fromEntries(Object.entries(A[k] || {}).filter(([, v]) => typeof v === "number").map(([q, v]) => { const w = B && B[k] ? B[k][q] ?? v : v, sp = spec[q] || spec._; return [q, clamp(blendV(v, w, sp[0], sp[1], h), sp[2], sp[3])]; }));
+  const g = {abo:pick2("abo", () => wpick({A:.27, B:.07, O:.66})), rh:pick2("rh", () => chance(.6) ? "D" : "d"), eye:pick2("eye", () => chance(.55) ? "B" : "b"), grn:pick2("grn", () => chance(.15) ? "G" : "g"), mc1r:pick2("mc1r", () => chance(.1) ? "r" : "R"),
+    mel:bl("mel", .5, .18, .8, 0, 1), skin:bl("skin", 1.5, 1, .9, 0, SKIN.length - 1), meno:bl("meno", 50.5, 3.3, .5, 40, 58), cl:bl("cl", 28.5, 2.4, .4, 23, 36), lib:bl("lib", 55, 15, .4, 10, 95),
+    face:{jaw:0, nose:0, brow:0, ears:0}, bd:obj("bd", .7, {_:[1, .07, .8, 1.25], bs:[.5, .2, .05, 1], bset:[0, .6, -1.2, 1.2], bpt:[.5, .28, 0, 1], asym:[0, .035, -.07, .07]}),
+    gd:obj("gd", .6, {_:[1, .14, .6, 1.5], hs:[.5, .28, 0, 1], curve:[0, .08, -.18, .18]}),
+    ag:obj("ag", .5, {_:[.5, .18, 0, 1], sym:[.8, .08, .5, .98], lumbar:[0, 1, -2, 2]}), tr:obj("tr", .45, {_:[.5, .18, .05, .95]})};
+  for(const q of ["jaw", "nose", "brow", "ears"]) g.face[q] = clamp(blendV(A.face[q], B ? B.face[q] : Math.random(), .5, .28, .65), 0, 1);
+  g.ag.sym = clamp(blendV(A.ag.sym ?? .8, B ? B.ag.sym ?? .8 : .8, .8, .08, .3), .5, .98);   // symmetry is mostly developmental: hunger and illness while growing count for more
+  return g;
+}
+// what the genes look like
+function genPheno(g){
+  const abo = g.abo.slice().sort().join(""), grp = abo === "AB" ? "AB" : abo.includes("A") ? "A" : abo.includes("B") ? "B" : "O";
+  const red = g.mc1r[0] === "r" && g.mc1r[1] === "r", bb = !g.eye.includes("B");
+  const eye = !bb ? (g.eye[0] === "B" && g.eye[1] === "B" ? "darkbrown" : g.grn.includes("G") ? "hazel" : "brown") : g.grn.includes("G") ? "green" : g.mel > .45 ? "grey" : "blue";
+  const hair = red ? (g.mel > .5 ? "auburn" : "red") : g.mel < .2 ? "blond" : g.mel < .38 ? "darkblond" : g.mel < .6 ? "brown" : g.mel < .82 ? "darkbrown" : "black";
+  return {btype:`${grp}${g.rh.includes("D") ? "+" : "-"}`, eye, hair, skin:Math.round(clamp(g.skin, 0, SKIN.length - 1)), freck:g.mc1r.includes("r") && g.skin < 1.5 && (red || g.mel < .4)};
+}
+// the rhesus factor the father passes on, decided at conception
+function rhDraw(m){ return m ? half(gtOf(m).rh) === "D" : true; }
+// a citizen born here takes on what they inherited
+function applyGenes(c, g){
+  const Lk = lookOf(c), ph = genPheno(g);
+  Object.assign(Lk, {skin:ph.skin, hair:ph.hair, eye:ph.eye, freck:ph.freck, jaw:g.face.jaw, nose:g.face.nose, brow:g.face.brow, ears:g.face.ears});
+  Lk.bd = {...bodyGenes(c), ...g.bd}; Lk.gd = {...genGenes(c), ...g.gd}; Lk.ag = {...attrGenes(c), ...g.ag}; delete Lk.sg;
+  Lk.gt = g; c.btype = ph.btype; c.traits = {...c.traits, ...g.tr};
+  if(c.rp){ c.rp.lib = g.lib; if(isF(c)){ c.rp.menoAge = Math.round(g.meno); c.rp.cl = Math.round(g.cl); c.rp.rh = ph.btype.includes("-") ? "neg" : "pos"; } }
+}
+function genesHtml(n){
+  if(!n.gen) return ""; const ph = genPheno(n.gen), m = byCid(n.mom), d = n.dad ? byCid(n.dad) : null;
+  const carrier = n.gen.mc1r.includes("r") && !(n.gen.mc1r[0] === "r" && n.gen.mc1r[1] === "r");
+  return `Inherited: blood group ${ph.btype} (${n.gen.abo.join("")}, ${n.gen.rh.join("")}); ${ph.eye} eyes; ${ph.hair} hair${carrier ? " (carries red hair)" : ""}${ph.freck ? ", freckles" : ""}; ${n.gen.tr.empathy > .6 ? "a caring" : n.gen.tr.temper > .65 ? "a volatile" : n.gen.tr.courage > .65 ? "a bold" : "an even"} temperament${n.mz ? "; an identical twin" : ""}${m ? ` · mother ${m.btype || "?"}` : ""}${d ? `, father ${d.btype || "?"}` : ""}`;
+}
 function childToCitizen(n){
   childInit(n);
   const m = byCid(n.mom), d = n.dad ? byCid(n.dad) : null, par = [m, d].filter(x => x && x.rel);
   const blk = m && m.alive && !m.gone ? m.block : d && d.alive && !d.gone ? d.block : pick(BLOCKS);
   const c = genCit({cid:n.cid, age:18, sex:n.sex, name:n.name, h:Math.round(n.len), w:Math.round(n.w/100)/10, status:"CITIZEN", block:blk, origin:"Born in City 15", arrived:G.t});
   const Lk = lookOf(c), pl = par.map(lookOf);
-  if(pl.length){ Lk.skin = clamp(Math.round(pl.reduce((s2, x) => s2 + x.skin, 0)/pl.length + (Math.random() - .5)), 0, SKIN.length - 1); Lk.hair = pick(pl).hair; Lk.eye = pick(pl).eye; }
+  if(n.gen) applyGenes(c, n.gen);
+  else if(pl.length){ Lk.skin = clamp(Math.round(pl.reduce((s2, x) => s2 + x.skin, 0)/pl.length + (Math.random() - .5)), 0, SKIN.length - 1); Lk.hair = pick(pl).hair; Lk.eye = pick(pl).eye; }
+  if(n.chr){ c.chr = n.chr; hist(c, `Lives with ${CHRN[n.chr]}.`); }
   c.rel = c.rel || [];
   bodyX(c); c.bx.wear = clamp(n.st*1.2 + (n.kw ? 1 : 0) + (n.orph ? .5 : 0), -2, 8); c.h0 = c.h;
   for(const p of par) linkRel(p, c, kin(c, "son", "daughter"), kin(p, "father", "mother"));
@@ -2661,7 +2723,7 @@ function childToCitizen(n){
 // a child drawn to scale: proportions by age, thin or swollen, bowed legs from rickets, in a Combine-issue tunic
 function childFigureSvg(n){
   childInit(n);
-  const K = 5, GY = 452, X = 168, a = childAgeY(n), hin = n.len/2.54, Hs = hin*K, top = GY - Hs, m = byCid(n.mom), pl = m ? lookOf(m) : {skin:2, hair:"brown"};
+  const K = 5, GY = 452, X = 168, a = childAgeY(n), hin = n.len/2.54, Hs = hin*K, top = GY - Hs, m = byCid(n.mom), pl = n.gen ? genPheno(n.gen) : m ? lookOf(m) : {skin:2, hair:"brown"};
   const skin0 = SKIN[pl.skin] || SKIN[2], skin = n.alive ? mixC(skin0, "#d8d2c8", n.anae*.3) : mixC(skin0, "#9a9a9a", .55), dk = mixC(skin, "#000000", .35), hc = n.kw > .4 ? mixC(HAIRC[pl.hair] || "#5a3f2c", "#c8a070", .5) : HAIRC[pl.hair] || "#5a3f2c";
   const whz = childWHZ(n), wast = clamp(-whz/3, 0, 1), plump = clamp(whz/2, 0, .6), kw = n.kw, rick = n.rick, f = n.sex === "F", tun = "#56636f";
   const vbT = Math.max(0, Math.floor(GY - Math.max(30, hin + 8)*K - 6));
@@ -2718,6 +2780,7 @@ function childHtml(n){
   const ad = ((n.alive ? G.t : n.died) - n.born)/1440, a = ad/365.25, corr = childCorr(n), haz = childHAZ(n), waz = childWAZ(n), whz = childWHZ(n), m = byCid(n.mom), d = n.dad ? byCid(n.dad) : null;
   const L = [], li = (x, cls) => L.push(`<li${cls ? ` class="${cls}"` : ""}>${esc(x)}</li>`);
   li(`Age ${fmtAgeD(ad)}${(n.ga || 40) < 37 && a < 2 ? ` (corrected for prematurity: ${fmtAgeD(corr*365.25)})` : ""}; born at ${n.ga} weeks, ${lbOz(n.bw)}`);
+  if(n.gen) li(genesHtml(n));
   li(`Height ${ftIn(n.len)} (${n.len.toFixed(1)} cm): ${zPct(haz) < 1 ? "below the 1st" : `${zPct(haz)}th`} percentile, z ${haz.toFixed(1)}`, haz < -2 ? "warn" : "");
   li(`Weight ${a < 2 ? lbOz(n.w) : lbs(n.w/1000)}: weight for age z ${waz.toFixed(1)}; weight for height z ${whz.toFixed(1)}`, whz < -2 ? "warn" : "");
   if(a < 3) li(`Head circumference ${(n.hc/2.54).toFixed(1)} in (${n.hc.toFixed(1)} cm)`);
