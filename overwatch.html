@@ -203,6 +203,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
 /* citizens */
 .cgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:14px;align-items:start}
+/* a selected file stays in view: pinned beside the list on wide screens, above it on narrow ones */
+.detailtop>.panel{scroll-margin-top:calc(var(--toph,64px) + 10px)}
+@media (min-width:1151px){.detailtop>.panel{position:sticky;top:calc(var(--toph,64px) + 10px);max-height:calc(100vh - var(--toph,64px) - 20px);overflow:auto}}
+@media (max-width:1150px){.detailtop>.panel{order:-1}}
 @media (min-width:1151px){.cellgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
 @media (max-width:1150px){.cgrid{grid-template-columns:minmax(0,1fr)}}
 .clist{max-height:calc(100vh - 250px)}
@@ -10956,7 +10960,7 @@ function vRes(full){
   const tabs = [["camps","Camps"],["people","People"],["rail","Railroad"],["intel","Intelligence"],["log","Log"]];
   let body = "";
   if(RESTAB === "camps") body = `<div class="grid2">${R.camps.map(campCard).join("") || ""}</div>${!R.camps.some(k => sb || k.found || known("camps", k.id, .15)) ? `<div class="empty">No camps are known. Sweep the canals or buy an informant.</div>` : ""}`;
-  else if(RESTAB === "people") body = `<div class="cgrid cellgrid"><div style="min-width:0">${resPeopleRows()}</div><div class="panel" id="rdossier">${resDossier(RESSEL && byCid(RESSEL))}</div></div>`;
+  else if(RESTAB === "people") body = `<div class="cgrid cellgrid detailtop"><div style="min-width:0">${resPeopleRows()}</div><div class="panel" id="rdossier">${resDossier(RESSEL && byCid(RESSEL))}</div></div>`;
   else if(RESTAB === "rail"){
     const st = R.stations.filter(s => sb || known("stations", s.id, .3));
     body = `<div class="panel"><div class="panel-h"><span class="lbl">The railroad</span><span class="dim" style="font-size:12px">${R.stats.arrived} arrived · ${R.stats.lost} lost or caught on the way${R.checkpoint ? " · checkpoint at the wall" : ""}</span></div><div class="panel-b">
@@ -10993,7 +10997,7 @@ function vRes(full){
     <div style="margin-top:12px">${body}</div>`;
   const V = $("#view");
   $$("[data-rt]", V).forEach(b => b.onclick = () => { RESTAB = b.dataset.rt; vRes(true); });
-  $$("[data-rsel]", V).forEach(b => b.onclick = e => { e.stopPropagation(); RESSEL = b.dataset.rsel; RESTAB = "people"; vRes(true); });
+  $$("[data-rsel]", V).forEach(b => b.onclick = e => { e.stopPropagation(); RESSEL = b.dataset.rsel; RESTAB = "people"; vRes(true); showDetail("#rdossier"); });
   $$("[data-rtab]", V).forEach(b => b.onclick = () => { CTAB = b.dataset.rtab; vRes(true); });
   $$("[data-rbody]", V).forEach(b => b.onclick = () => openBody(byCid(b.dataset.rbody)));
   $$("[data-goto-c]", V).forEach(b => b.onclick = () => { CSEL = b.dataset.gotoC; location.hash = "#citizens"; });
@@ -11317,7 +11321,7 @@ function vGraves(full){
       <select class="inp" id="gf" style="max-width:220px" aria-label="Filter">${[["", "Everyone"], ["city", "Citizens"], ["officer", "Civil Protection"], ["detainee", "Detainees and the converted"], ["outsider", "The canals"], ["infant", "Infants"]].map(([v, l]) => `<option value="${v}"${GQ.f === v ? " selected" : ""}>${l}</option>`).join("")}</select>
       ${GQ.m ? `<button class="btn sm" data-gm="">Clear: ${esc(GQ.m)}</button>` : ""}
     </div>
-    <div class="cgrid" id="gyard"><div class="tbl-wrap clist">${rows.length || irows.length ? `<table><thead><tr><th>Died</th><th>Name</th><th>Age</th><th>Cause</th><th>Manner</th></tr></thead><tbody>
+    <div class="cgrid detailtop" id="gyard"><div class="tbl-wrap clist">${rows.length || irows.length ? `<table><thead><tr><th>Died</th><th>Name</th><th>Age</th><th>Cause</th><th>Manner</th></tr></thead><tbody>
       ${rows.map(c => { const g = graveOf(c); return `<tr class="click${GSEL === c.cid ? " sel" : ""}" data-g="${esc(c.cid)}" tabindex="0"><td class="mono dim" style="white-space:nowrap">${fmtT(g.t)}</td><td>${esc(c.name)}<div class="dim" style="font-size:11.5px">#${esc(c.cid)} · ${esc(g.where)}</div></td><td class="mono">${g.age ?? c.age}</td><td style="font-size:12.5px">${esc(g.cause)}</td><td class="${g.manner[1]}" style="font-size:12.5px">${esc(g.manner[0])}</td></tr>`; }).join("")}
       ${irows.map(x => `<tr class="click${GSEL === x.cid ? " sel" : ""}" data-g="${esc(x.cid)}" tabindex="0"><td class="mono dim">${fmtT(x.n.died)}</td><td>${esc(x.n.name)}<div class="dim" style="font-size:11.5px">infant</div></td><td class="mono">${Math.max(0, Math.floor((x.n.died - x.n.born)/1440))} d</td><td style="font-size:12.5px">${esc(x.n.cause || "")}</td><td class="dim" style="font-size:12.5px">Infant death</td></tr>`).join("")}
       </tbody></table>${arch.length && !GQ.f ? `<p class="dim" style="font-size:12px;padding:8px 10px">${arch.length} older deaths survive only as register entries: ${arch.slice(-6).reverse().map(a => `${esc(a.name)} (${esc(a.cause)})`).join("; ")}${arch.length > 6 ? "…" : ""}</p>` : ""}` : `<div class="empty">No deaths recorded${GQ.f || GQ.m || q ? " for this filter" : " yet"}.</div>`}</div>
@@ -11325,9 +11329,12 @@ function vGraves(full){
   $("#gq").oninput = e => { GQ.q = e.target.value; const p = e.target.selectionStart; vGraves(true); const i = $("#gq"); i.focus(); i.setSelectionRange(p, p); };
   $("#gf").onchange = e => { GQ.f = e.target.value; vGraves(true); };
   $$("[data-gm]").forEach(b => b.onclick = () => { GQ.m = GQ.m === b.dataset.gm ? "" : b.dataset.gm; vGraves(true); });
-  $$("tr[data-g]").forEach(tr => { const go = () => { GSEL = tr.dataset.g; GTAB = "death"; vGraves(true); if(innerWidth <= 1150) $("#gfile").scrollIntoView({behavior:"smooth", block:"start"}); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
+  $$("tr[data-g]").forEach(tr => { const go = () => { GSEL = tr.dataset.g; GTAB = "death"; vGraves(true); showDetail("#gfile"); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
   drawGrave(ppl, inf);
 }
+// bring a just-opened file into view and start it at its top
+function showDetail(sel){ const el = $(sel); if(!el) return; const bar = $(".top"), th = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+  document.documentElement.style.setProperty("--toph", Math.round(th) + "px"); el.scrollTop = 0; const r = el.getBoundingClientRect(); if(r.top < th || r.top > innerHeight*.4) el.scrollIntoView({behavior:Math.abs(r.top) > innerHeight*1.5 ? "auto" : "smooth", block:"start"}); }
 const graveFind = cid => G.citizens.find(c => c.cid === cid) || (G.graves || []).find(c => c.cid === cid);
 function drawGrave(ppl, inf){
   const box = $("#gfile"); if(!box) return;
