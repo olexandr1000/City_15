@@ -992,7 +992,9 @@ function injuryDaily(c){
     if(i.inf){
       i.infD = (i.infD || 0) + 1;
       const abx = i.tx.abxDay === day;
-      i.inf = clamp(i.inf + (abx ? -.3 : (.07 + .1*imm/1.6)*(scurvy ? 1.3 : 1)), 0, 1);
+      // a fed body with a working immune system often walls off a mild infection on its own; a starving or failing one cannot
+      const fight = clamp((c.org.immune - 30)/100, 0, .6)*(bmi(c) < 17 ? .6 : 1)*(scurvy ? .7 : 1)*(i.inf < .5 ? 1 : .35);
+      i.inf = clamp(i.inf + (abx ? -.3 : chance(fight) ? -.12 : (.07 + .1*imm/1.6)*(scurvy ? 1.3 : 1)), 0, 1);
       if(i.inf <= 0){ i.inf = 0; hist(c, `Infection cleared: ${injName(i)}.`); }
       if(i.open && i.inf > .5 && i.k === "fracture" && !i.osteo){ i.osteo = true; hist(c, `Bone infection (osteomyelitis): ${i.site}.`); }
       infMax = Math.max(infMax, i.inf); infPain += i.inf*20;
@@ -1627,6 +1629,8 @@ const RDX = {
   chl:{n:"Chlamydia", sx:"usually silent; damages tubes and testes", sti:true},
   gon:{n:"Gonorrhoea", sx:"discharge and pain, sometimes silent", sti:true},
   syph:{n:"Syphilis", sx:"painless sore, then rash and fever; crosses the placenta", sti:true},
+  asherman:{n:"Intrauterine scarring (Asherman syndrome)", sx:"scant or absent periods, infertility and repeated miscarriage after the womb lining was scraped or infected", sex:"F"},
+  cxinc:{n:"Cervical insufficiency", sx:"a torn, weakened cervix opens too early: late miscarriage and very premature birth", sex:"F"},
   trich:{n:"Trichomoniasis", sx:"frothy, foul discharge, itching and burning; often silent in men", sti:true},
   hsv:{n:"Genital herpes", sx:"painful blistering sores that keep coming back; lifelong", sti:true},
   hiv:{n:"HIV infection", sx:"silent for years while the immune system fails; then wasting and infections", sti:true}
@@ -1644,7 +1648,7 @@ function rset(c, k, sev, quiet){
   else if(had){ delete D[k]; if(!quiet) rhx(c, `Resolved: ${RDX[k].n}.`); }
 }
 function partnerOf(c){
-  for(const r of c.rel || []){ if(r.t !== "partner") continue; const x = byCid(r.cid); if(x && x.alive && !x.gone && x.rp) return x; }
+  for(const r of c.rel || []){ if(r.t !== "partner") continue; const x = byCid(r.cid); if(x && x.alive && !!x.gone === !!c.gone && x.rp) return x; }   // both in the city, or both outside the wall
   return null;
 }
 function together(a, b){
@@ -1738,7 +1742,7 @@ function spermFactor(m){
 function contraFactor(c, m){
   const R = c.rp;
   if((G.aware || 0) < .4) return 1;    // nobody has needed contraception in twenty years
-  if(!R.method || G.t - (R.methodT || 0) > 30*1440){ R.methodT = G.t; R.method = G.bm > 25 && chance(.35) ? "condom" : chance(.45) ? "withdrawal" : chance(.5) ? "calendar" : "none"; }
+  if(!R.method || G.t - (R.methodT || 0) > 30*1440){ R.methodT = G.t; R.method = c.gone ? wpick({none:6, withdrawal:3, calendar:1, condom:.15}) : G.bm > 25 && chance(.35) ? "condom" : chance(.45) ? "withdrawal" : chance(.5) ? "calendar" : "none"; }
   return {condom:.1, withdrawal:.25, calendar:.3, none:1}[R.method];
 }
 function conceiveCheck(c){
@@ -1751,7 +1755,7 @@ function conceiveCheck(c){
   const fec = c.age < 30 ? .32 : c.age < 35 ? .26 : c.age < 38 ? .18 : c.age < 40 ? .12 : c.age < 43 ? .06 : .02;
   const want = coupleWant(c, m), contra = want > .1 ? 1 : contraFactor(c, m);
   R.want = want;
-  const p = window*fec*spermFactor(m)*(1 - R.tubal)*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.lut < 11 ? .45 : 1)*contra*(R.dx.pid ? .5 : 1);
+  const p = window*fec*spermFactor(m)*(1 - R.tubal)*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.lut < 11 ? .45 : 1)*contra*(R.dx.pid ? .5 : 1)*(R.dx.asherman ? 1 - R.dx.asherman.sev*.8 : 1);
   R.lastP = p;
   if(want > .1 && (G.aware || 0) > .4) R.try = (R.try || 0) + 1;
   if(R.try >= 10 && !R.dx.infertile){ rset(c, "infertile", .5); c.rp.dx.infertile.known = true; c.emo.despair = clamp(c.emo.despair + 12, 0, 100); m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
@@ -1770,8 +1774,14 @@ function endPreg(c, kind, quiet){
   G.repro = G.repro || {};
   if(kind === "miscarriage"){ R.loss++; G.repro.misc = (G.repro.misc || 0) + 1; rhx(c, `Miscarriage at ${ga} weeks.`);
     if(p.known){ E.grief = clamp(E.grief + (p.want > 0 ? 35 : 12), 0, 100); journal(c, p.want > 0 ? "The bleeding started at the ration line. By night it was over. I had already chosen a name." : "I lost it. I don't know what I feel. Relief, and then shame for the relief.", true); if(m && m.emo) m.emo.grief = clamp(m.emo.grief + 20, 0, 100); }
-    const w = addInjury(c, "puerperal", "torso", .15, "Miscarriage", "obstetric", "uterus"); w.bleed = .5; }
+    const w = addInjury(c, "puerperal", "torso", .15, "Miscarriage", "obstetric", "uterus"); w.bleed = .5;
+    // an incomplete miscarriage leaves tissue in the womb: bleeding and infection until it is removed
+    if(chance(c.gone ? .3 : .12)){ w.sev = .35; w.bleed = 1.1; w.cause = "Incomplete miscarriage: tissue left in the womb"; w.inf = chance(c.gone ? .45 : .2) ? .3 : 0;
+      if(!c.gone && !c.det && G.med >= 1 && chance(.7)){ G.med -= 1; w.bleed = .3; w.inf = 0; rhx(c, "Retained tissue removed at the CMU after the miscarriage."); }
+      else { rhx(c, "Incomplete miscarriage: tissue left in the womb."); if(w.inf && chance(.3)) R.tubal = clamp((R.tubal || 0) + .15, 0, 1); } }
+    if(c.gone && G.res){ G.res.stats.misc = (G.res.stats.misc || 0) + 1; const k = campOf(c); if(k) k.misc = (k.misc || 0) + 1; rlog(`${c.name} miscarried at ${ga} weeks${k ? ` at ${k.n}` : ""}.`, "", {cid:c.cid}); } }
   else if(kind === "ectopic"){ R.loss++; R.tubal = clamp(R.tubal + .45, 0, 1); G.repro.ectopic = (G.repro.ectopic || 0) + 1; rhx(c, `Ectopic pregnancy at ${ga} weeks.`); E.grief = clamp(E.grief + 20, 0, 100); }
+  else if(kind === "unsafe termination"){ R.loss++; G.repro.unsafe = (G.repro.unsafe || 0) + 1; rhx(c, `Pregnancy ended at ${ga} weeks (unsafe abortion).`); }
   else if(kind === "termination"){ R.loss++; G.repro.terms = (G.repro.terms || 0) + 1; rhx(c, `Pregnancy ended at ${ga} weeks (termination).`); }
   else if(kind === "maternal death"){ G.repro.fetalLost = (G.repro.fetalLost || 0) + p.n; }
 }
@@ -1858,13 +1868,14 @@ function pregDaily(c){
     const m = p.fat ? byCid(p.fat) : null;
     if(p.want > .1){ E.hope = clamp(E.hope + 20, 0, 100); journal(c, "Late. Then sick every morning. I told him at the window and we laughed like idiots.", true); if(m && m.emo) m.emo.hope = clamp(m.emo.hope + 15, 0, 100); }
     else { E.despair = clamp(E.despair + 15, 0, 100); c.fear = clamp(c.fear + 8, 0, 100); journal(c, "Pregnant. Here. On these rations. What will the Combine do with a child?", true); if(m && m.emo) m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
-      if(ga < 12 && p.want < -.25 && !p.termAsk){ p.termAsk = true; const desp = -p.want*.8;
+      if(ga < 12 && p.want < -.25 && !p.termAsk && !c.gone){ p.termAsk = true; const desp = -p.want*.8;
         if(G.policy.terms === "cmu" && !c.det && chance(desp) && G.med >= 1){ G.med -= 1; endPreg(c, "termination"); journal(c, "The CMU did it in an afternoon. The nurse didn't look at me.", true); return; }
-        if(G.policy.terms !== "cmu" && G.bm > 15 && !c.det && chance(desp*.45)){ endPreg(c, "termination"); c.fear = clamp(c.fear + 10, 0, 100);
-          if(chance(.35)){ const w = addInjury(c, "puerperal", "torso", .45, "Unsafe termination on the black market", "obstetric", "uterus"); w.inf = .2; if(chance(.4)) w.bleed = 1.6; }
-          journal(c, "A woman behind the canal pump house. I paid with three ration bars. I am still bleeding.", true); return; } } } }
-  if(p.known && G.policy.anc && !c.det){ p.anc++; if(G.med >= .1) G.med -= .1; }
-  const anc = p.known && G.policy.anc && !c.det;
+        if(G.policy.terms !== "cmu" && G.bm > 15 && !c.det && chance(desp*.45)){ unsafeAbortion(c, p, ga, "");
+          return; } } } }
+  if(c.gone && p.known && !p.ab && ga < 24) abortionDaily(c, p, ga);
+  if(!c.alive || !R.preg) return;
+  if(p.known && G.policy.anc && !c.det && !c.gone){ p.anc++; if(G.med >= .1) G.med -= .1; }
+  const anc = p.known && G.policy.anc && !c.det && !c.gone;
   // ectopic: the embryo implants in the tube, grows, and ruptures
   if(p.ect){
     if(anc && ga > 6 && chance(.25) && G.med >= 2){ G.med -= 2; rhx(c, "CMU scan found an ectopic pregnancy; removed before rupture."); endPreg(c, "ectopic"); return; }
@@ -1883,7 +1894,10 @@ function pregDaily(c){
   // fetal heart and wellbeing
   p.fhr = !p.fetal ? 0 : Math.round(ga < 10 ? 120 + ga*8 : 160 - Math.max(0, ga - 10)*.9 - (p.abrupt ? 40 : 0) - (p.comp.pe > .6 ? 15 : 0) + (c.dx.sepsis ? 20 : 0) + (p.rh > .6 ? -20 : 0));
   // miscarriage
-  if(ga < 20){ const h = (ga < 13 ? .0026 : .0006)*(c.age > 40 ? 3 : c.age > 35 ? 1.6 : 1)*(b < 17.5 ? 1.5 : 1)*(c.sick ? 1.8 : 1)*(1 + st)*((c.dep || {}).morphium > .3 ? 1.5 : 1)*(R.dx.fibroids ? 1.3 : 1)*(c.dx.sepsis ? 3 : 1)*(p.trauma > G.t - 1440 ? 6 : 1)*(R.dx.syph && !R.dx.syph.tx ? 1.4 : 1);
+  if(ga < 20){ const h = (ga < 13 ? .0026 : .0006)*(c.age > 40 ? 3 : c.age > 35 ? 1.6 : 1)*(b < 17.5 ? 1.5 : 1)*(c.sick ? 1.8 : 1)*(1 + st)*((c.dep || {}).morphium > .3 ? 1.5 : 1)*(R.dx.fibroids ? 1.3 : 1)*(c.dx.sepsis ? 3 : 1)*(p.trauma > G.t - 1440 ? 6 : 1)*(R.dx.syph && !R.dx.syph.tx ? 1.4 : 1)
+      *(c.gone ? 1.7 : 1)*(R.dx.chl || R.dx.gon || R.dx.trich ? 1.3 : 1)*((((c.drug || {}).moonshine || {}).dep || 0) > .3 || (((c.drug || {}).redline || {}).dep || 0) > .3 ? 1.4 : 1)
+      *((c.core ?? 37) < 35.5 ? 1.4 : 1)*(R.dx.asherman ? 1 + R.dx.asherman.sev*2 : 1)*(1 + (p.dmg || 0)*2)
+      + (ga >= 14 && R.dx.cxinc ? .006*R.dx.cxinc.sev : 0);
     if(chance(h)){ endPreg(c, "miscarriage"); return; } }
   // gestational diabetes, screened at 24–28 weeks
   if(ga >= 24 && p.comp.gdm === undefined){ p.comp.gdm = chance(.04*(b > 27 ? 2.5 : 1)*(c.age > 35 ? 1.8 : 1)*(R.dx.pcos ? 2 : 1)*(c.chronic && c.chronic.t2d ? 4 : 1)); if(p.comp.gdm){ rhx(c, "Gestational diabetes."); if(anc){ p.comp.gdmTx = true; rhx(c, "Gestational diabetes managed by the CMU (diet, glucose checks)."); } } }
@@ -3359,6 +3373,7 @@ function detain(c, why){
 function kill(c, cause, home=false){
   if(!c.alive) return;
   if(c.gone && c.canal && G.res){ campDeath(c, cause); return; }
+  try { c.grave = deathRecord(c, cause); } catch(e){ c.grave = null; }
   if(c.rp && (c.rp.preg || (c.rp.pp && G.t - c.rp.pp.t < 42*1440)) && G.repro){ G.repro.mat = (G.repro.mat || 0) + 1; logLine("CMU", `Maternal death: #${c.cid} ${c.name} (${cause.toLowerCase()})${c.rp.preg ? `, ${Math.floor(gaW(c.rp.preg))} weeks pregnant` : ""}.`, "x"); }
   if(c.rp && c.rp.preg) endPreg(c, "maternal death");
   if(c.ph){ c.chain = phChain(c); c.ph.tr.push({t:G.t, hr:0, map:0, spo2:0, temp:Math.round(c.ph.temp*10)/10, glu:0, rr:0}); }
@@ -4185,8 +4200,8 @@ function dayPhys(c, day, supp){
     c.ate = 0; c.drank = 0; c.ateR = 0; c.ateO = 0;
 }
 function mortalityOf(c){
-  const b = bmi(c); let p = 0, cause = null, best = 0;
-  const add = (q, why) => { if(q > 0){ if(q > best){ best = q; cause = why; } p = 1 - (1-p)*(1-q); } };
+  const b = bmi(c); let p = 0, cause = null, best = 0; const parts = [];
+  const add = (q, why) => { if(q > 0){ parts.push([why, q]); if(q > best){ best = q; cause = why; } p = 1 - (1-p)*(1-q); } };
   add(b < 12.5 ? .45 : b < 13.5 ? .12 : b < 14.5 ? .03 : b < 15.5 ? .006 : 0, "Starvation (severe acute malnutrition)");
   add(c.hyd >= 3 ? .45 : c.hyd >= 2 ? .1 : c.hyd >= 1.5 ? .02 : 0, "Dehydration");
   if(c.sick) add(DIS[c.dis].mort * c.sev * (1 + Math.max(0, 18.5-b)*.6) * (c.micro < 30 ? 1.5 : 1) * (c.age > 60 ? 2 : 1) * (c.treated ? .3 : 1), DIS[c.dis].n);
@@ -4203,7 +4218,7 @@ function mortalityOf(c){
   if(c.nut) healthDeaths(c, add);
   if(c.inj) injuryDeaths(c, add);
   if(c.rp) reproDeaths(c, add);
-  return {p, cause};
+  return {p, cause, parts};
 }
 function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
@@ -4339,9 +4354,13 @@ function compactDead(){
   // a month on, move them out of the active population into a small capped archive (the death register keeps the dead)
   const keep = new Set([...G.units.map(u => u.pid), ...G.infants.filter(n => n.alive).map(n => n.mom), ...G.inc.map(i => i.cid), CSEL].filter(Boolean).map(String));
   const out = G.citizens.filter(c => c.cmp && G.t - c.endT > 30*1440 && !keep.has(String(c.cid)));
-  if(out.length){ G.archive = G.archive || [];
-    for(const c of out) G.archive.push({cid:c.cid, name:c.name, sex:c.sex, age:c.age, block:c.block, cause:c.cause || (c.alive ? "Left the city" : "Deceased"), t:c.endT});
+  if(out.length){ G.archive = G.archive || []; G.graves = G.graves || [];
+    for(const c of out){ if(c.alive){ G.archive.push({cid:c.cid, name:c.name, sex:c.sex, age:c.age, block:c.block, cause:c.cause || "Left the city", t:c.endT}); continue; }
+      graveOf(c); graveStrip(c); G.graves.push(c); }
     if(G.archive.length > 600) G.archive.splice(0, G.archive.length - 600);
+    // only the most recent dead keep their whole file; older graves keep the death record, the face and the basics
+    const fullG = G.graves.filter(c => !c.lite); if(fullG.length > 60) fullG.slice(0, fullG.length - 60).forEach(graveLite);
+    if(G.graves.length > 600) G.graves.splice(0, G.graves.length - 600);
     const ids = new Set(out.map(c => c.cid)); G.citizens = G.citizens.filter(c => !ids.has(c.cid)); }
 }
 function trainArrival(){
@@ -4460,7 +4479,7 @@ function vitals(){
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
 }
 
-const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["res","Resistance"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["res","Resistance"],["graves","Graveyard"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(inCell).length], reports:[G.reports.length]};
@@ -10047,7 +10066,7 @@ function sxEncounter(a, b, kind){
   const oa = [], ob = [];
   // protection
   let prot = "none";
-  if(f && m){ const want = kind === "partner" ? coupleWant(f, m) : -1; if(want > .1) prot = "none (trying for a child)"; else if(kind === "partner"){ contraFactor(f, m); prot = f.rp.method || "none"; } else prot = (a.gone || b.gone) ? (chance(.07) ? "condom" : "none") : (G.bm || 0) > 25 && chance(.5) ? "condom" : "none"; }
+  if(f && m){ const want = kind === "partner" ? coupleWant(f, m) : -1; if(want > .1) prot = "none (trying for a child)"; else if(kind === "partner"){ contraFactor(f, m); prot = f.rp.method || "none"; if(f.gone && prot === "condom" && chance(.6)) prot = "none"; } else prot = (a.gone || b.gone) ? (chance(.07) ? "condom" : "none") : (G.bm || 0) > 25 && chance(.5) ? "condom" : "none"; }
   else prot = kind !== "partner" && ((a.gone || b.gone) ? chance(.05) : (G.bm || 0) > 25 && chance(.4)) ? "condom" : "none";
   const pk = prot.startsWith("none") ? "none" : prot;
   // how it goes
@@ -10070,7 +10089,7 @@ function sxEncounter(a, b, kind){
       if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd];
         const fec = f.age < 30 ? .32 : f.age < 35 ? .26 : f.age < 38 ? .18 : f.age < 40 ? .12 : f.age < 43 ? .06 : .02;
         const pf = {condom:.1, withdrawal:.3, calendar:.6, none:1}[pk] ?? 1;
-        const pAct = fec*dw*3.8*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1);
+        const pAct = fec*dw*3.8*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1)*(R.dx.asherman ? 1 - R.dx.asherman.sev*.8 : 1);
         if(chance(pAct) && !R.concept) R.concept = {m:m.cid, t:G.t, eid, want:kind === "partner" ? coupleWant(f, m) : -.6}; } }
   }
   sxSti(a, b, pk, oa, ob);
@@ -10403,7 +10422,7 @@ function resDaily(day){
     if(R.vort.freed > 0 && k.id === (R.vort.camp || "slum")) for(const w of P.filter(c => c.health < 60).slice(0, R.vort.freed)){ firstAid(w, 2); if(w.sick && chance(.3)) w.treated = true; }
   }
   // 5. the trade in sex, the drugs, the violence: across all camps
-  canalSexWork(); canalDrugs(); canalViolence(day);
+  canalSexWork(); canalCouples(); canalDrugs(); canalViolence(day);
   // 6. bodies and minds
   for(const c of canalPeople()){
     if(c.canal.transit) continue;
@@ -10463,6 +10482,7 @@ function resKnow(c){
 }
 function campDeath(c, cause){
   const k = campOf(c);
+  try { c.grave = deathRecord(c, cause); } catch(e){ c.grave = null; }
   if(c.canal) c.canal.diedAt = c.canal.camp;
   c.alive = false; c.cause = cause; c.died = G.t; c.sick = false; if(c.rp && c.rp.preg) endPreg(c, "maternal death");
   if(c.ph){ c.chain = phChain(c); }
@@ -10472,10 +10492,81 @@ function campDeath(c, cause){
   if(k) for(const x of campPeople(k)){ x.emo.despair = clamp(x.emo.despair + 2, 0, 100); x.fear = clamp(x.fear + 1, 0, 100); }
 }
 // births in the camps: no midwife but whoever is there; a child born outside is a mouth and a hope
+// ---- unsafe abortion: in the camps, and on the city's black market ----
+// Every method is dangerous: poisons damage the liver and kidneys whether or not they work; instruments perforate the womb,
+// tear the bowel and carry infection; what is left behind bleeds and festers. Failure leaves a pregnancy that may be harmed.
+const ABM = {
+  herbs:{n:"a tea of pennyroyal, tansy and rue from the canal banks", s:"herbal poison", ok:.18, inc:.35, inf:.04, bleed:.08, perf:0, scar:0},
+  ergot:{n:"ergot tablets stolen from the CMU and sold by a dealer", s:"stolen ergot", ok:.55, inc:.4, inf:.08, bleed:.25, perf:0, scar:.02},
+  poison:{n:"a deliberate overdose of moonshine and morphium", s:"drink and morphium", ok:.12, inc:.3, inf:.03, bleed:.1, perf:0, scar:0},
+  wire:{n:"a sharpened wire pushed through the cervix by a woman who does it for ration bars", s:"a sharpened wire", ok:.75, inc:.35, inf:.25, bleed:.25, perf:.035, scar:.1, tool:true},
+  blows:{n:"blows to the belly and a fall down a stairwell", s:"blows to the belly", ok:.2, inc:.4, inf:.05, bleed:.2, perf:0, scar:0},
+  medic:{n:"curettage by the camp medic with instruments boiled in canal water", s:"the camp medic", ok:.85, inc:.12, inf:.08, bleed:.1, perf:.015, scar:.06, tool:true},
+  backroom:{n:"a back-room abortion behind the canal pump house, paid for in ration bars", s:"a back-room abortion", ok:.75, inc:.3, inf:.2, bleed:.2, perf:.03, scar:.12, tool:true}
+};
+// in the camps an unwanted pregnancy is one more mouth that cannot be fed
+function abortionDaily(c, p, ga){
+  const R = c.rp, E = c.emo, k = campOf(c), enf = k && k.enforcer ? byCid(k.enforcer) : null;
+  if(p.abNext && G.t < p.abNext) return;
+  const forced = !!(c.sw && c.sw.coerced && enf && enf.alive && enf.gone && chance(.05));
+  const desp = clamp(-p.want*.6 + E.hunger/200 + E.despair/250 + (c.sw ? .25 : 0) + ((R.p || 0) >= 2 ? .1 : 0) - (c.traits.conformity ?? .5)*.1, 0, 1.2);
+  if(!forced && (p.want > -.05 || !chance(.03*desp))) return;
+  unsafeAbortion(c, p, ga, forced ? enf.name : "");
+}
+function unsafeAbortion(c, p, ga, forcer, method){
+  const R = c.rp, E = c.emo, out = !!c.gone, k = out ? campOf(c) : null, P = k ? campPeople(k) : [];
+  const medic = out && campMedic(c) && k && k.med >= 1, dealer = P.some(x => x.canal.role === "dealer") || (c.sw && c.sw.cp > 0);
+  const w8 = out ? {herbs:3, ergot:dealer ? 2 : 0, poison:(c.drug || {}).morphium || (c.drug || {}).moonshine ? 1 : .3, wire:ga < 22 ? 2.5 + (forcer ? 4 : 0) : 0, blows:ga > 10 ? 1.5 : .6, medic:medic && ga < 16 ? 2.5 : 0}
+    : {backroom:3, herbs:1, ergot:G.bm > 15 ? 1.5 : 0, blows:.4};
+  const m = method || wpick(w8), M = ABM[m], okF = ga < 10 ? 1 : ga < 14 ? .8 : ga < 20 ? .6 : .45, cf = 1 + Math.max(0, ga - 12)/10, notes = [];
+  R.abN = (R.abN || 0) + 1; R.abT = G.t; R.abHow = M.n;
+  // what the method does to the body whether or not it works
+  if(m === "herbs"){ c.org.liver = clamp(c.org.liver - rnd(10, 40), 0, 100); c.org.kidneys = clamp(c.org.kidneys - rnd(5, 20), 0, 100); c.hyd += .6; notes.push("days of vomiting; liver and kidneys poisoned");
+    if(chance(.02)){ c.org.liver = clamp(c.org.liver - 40, 0, 100); notes.push("acute liver failure"); } }
+  if(m === "poison"){ useDrug(c, "moonshine", "Drunk to end a pregnancy"); if(c.alive && chance(.5)) useDrug(c, "morphium", "Taken to end a pregnancy"); if(!c.alive) return; }
+  if(m === "ergot" && chance(.05)){ E.pain = clamp(E.pain + 30, 0, 100); notes.push("ergotism: cold, blue, burning fingers"); }
+  if(m === "blows"){ addInjury(c, "contusion", "torso", .35 + Math.random()*.35, "Struck on the belly to end a pregnancy", "self", "abdomen"); p.trauma = G.t; if(chance(.25)) addInjury(c, "contusion", pick(["lleg", "rleg", "head"]), .3 + Math.random()*.3, "Threw herself down a stairwell to end a pregnancy", "self"); }
+  // through the wall of the womb, sometimes into the bowel
+  let perf = null;
+  if(chance(M.perf*cf)){ perf = addInjury(c, "internal", "torso", .55 + Math.random()*.35, `Womb perforated in an unsafe abortion (${M.s})`, "obstetric", "uterus"); perf.bleed = .6 + Math.random()*.8;
+    if(out && campMedic(c) && chance(.45)){ perf.bleed *= .4; notes.push("the camp medic packed the bleeding"); }
+    if(chance(.35)){ perf.inf = .5; notes.push("the bowel was torn"); } R.org.tract = clamp((R.org.tract ?? 100) - 40, 0, 100); notes.push("the womb was perforated"); }
+  const ok = chance(M.ok*okF); let w = null;
+  if(ok){ const inc = chance(M.inc*cf); endPreg(c, "unsafe termination");
+    w = addInjury(c, "puerperal", "torso", .25 + (inc ? .2 : 0) + Math.random()*.15, `Unsafe abortion: ${M.s}`, "obstetric", "uterus");
+    w.bleed = chance(M.bleed*cf) ? 1.1 + Math.random()*.8 : inc ? .8 : .4;
+    w.inf = chance(M.inf*cf*(inc ? 1.6 : 1)*((c.hyg ?? 50) < 40 ? 1.3 : 1)) ? .15 + Math.random()*.2 : 0;
+    if(inc) notes.push("tissue was left behind"); if(w.bleed > 1.3) notes.push("heavy bleeding"); if(w.inf) notes.push("infection set in"); }
+  else { p.abFail = (p.abFail || 0) + 1; p.abNext = G.t + rnd(4, 12)*1440; p.dmg = clamp((p.dmg || 0) + (["herbs", "poison", "ergot"].includes(m) ? .25 : .15), 0, 1); if(p.abFail >= 3) p.ab = true;
+    if(M.tool && chance(M.inf*.4)){ w = addInjury(c, "puerperal", "torso", .3, `Unsafe abortion attempt: ${M.s}`, "obstetric", "cervix"); w.inf = .15 + Math.random()*.2; notes.push("infection set in"); }
+    notes.push("the pregnancy went on"); }
+  // lasting damage to the reproductive organs
+  if(M.tool && chance(M.scar*cf*(w && w.inf ? 2 : 1))){ rset(c, "asherman", clamp(.3 + Math.random()*.55, 0, 1), true); notes.push("the lining of the womb was scraped away"); }
+  if(w && w.inf) R.tubal = clamp((R.tubal || 0) + .1 + Math.random()*.3, 0, 1);
+  if(M.tool && ga > 12 && chance(.15)){ rset(c, "cxinc", .5, true); notes.push("the cervix was torn"); }
+  // in the city a perforation means the CMU, if there is anything left to work with
+  if(perf && !out && !c.det){ if(G.med >= 3 && chance(.6)){ G.med -= 3; perf.bleed = .1; perf.inf = 0; R.uterus = false; rhx(c, "Emergency hysterectomy at the CMU after a perforated womb."); notes.push("the CMU removed her womb to stop the bleeding"); }
+    else obstetricCall(c, "collapsed bleeding from a perforated womb after an unsafe abortion"); }
+  else if(!out && !c.det && w && w.bleed > 1.3) obstetricCall(c, "haemorrhage after an unsafe abortion");
+  E.pain = clamp(E.pain + 40, 0, 100); c.fear = clamp((c.fear || 0) + 15, 0, 100); E.despair = clamp(E.despair + 10, 0, 100); E.grief = clamp(E.grief + (ok ? 15 : 5), 0, 100);
+  rhx(c, `${forcer ? `Made to end the pregnancy by ${forcer}: ` : "Tried to end the pregnancy: "}${M.n}${ok ? "" : " (it failed)"}${notes.length ? `; ${notes.join(", ")}` : ""}.`);
+  hist(c, `Unsafe abortion at ${Math.floor(ga)} weeks: ${M.s}${ok ? "" : ", failed"}.`);
+  journal(c, forcer ? `${forcer.split(" ")[0]} said a belly doesn't earn. He held my arm while she did it.` : m === "herbs" ? "The tea tasted of mint and rot. I was sick all night and it didn't work, or it did. I can't tell yet." : m === "blows" ? "I asked him to hit me there. He cried while he did it." : m === "medic" ? "The medic boiled the tools in a can over the fire and told me to bite the strap." : M.tool ? "She didn't ask my name. It hurt worse than anything, and then it was done, and then the fever." : "I took all of it at once and lay down to wait.", true);
+  if(out && G.res){ G.res.stats.abort = (G.res.stats.abort || 0) + 1; if(k) k.abort = (k.abort || 0) + 1; rlog(`${c.name} ${ok ? "ended a pregnancy" : "tried to end a pregnancy"} at ${Math.floor(ga)} weeks with ${M.s}${notes.length ? `: ${notes.slice(0, 3).join(", ")}` : ""}.`, perf || (w && (w.inf || w.bleed > 1.3)) ? "x" : "", {cid:c.cid}); }
+}
+// couples and casual sex in the camps: with almost no contraception, this is where most canal pregnancies begin
+function canalCouples(){
+  for(const f of canalPeople().filter(c => cOk(c) && c.rp && !c.canal.transit && isF(c) && c.age < 50)){
+    const m = partnerOf(f), E = f.emo;
+    if(m && m.alive && m.gone && m.canal && m.canal.camp === f.canal.camp && !m.canal.transit && m.rp && cOk(m)){
+      if(chance(.2*(1 - E.hunger/160)*(1 - (E.pain || 0)/200)*(.5 + (desire(f) + desire(m))/2)*(f.rp.preg ? .7 : 1))) sxEncounter(f, m, "partner"); }
+    else if(chance(.012*(.5 + desire(f)))){ const o = pick(campPeople(campOf(f) || {}).filter(x => x !== f && !isF(x) && cOk(x) && x.rp && sxCompat(x, f))); if(o) sxEncounter(f, o, "casual"); }
+  }
+}
 function canalBirth(c){
   const R2 = c.rp; if(!R2 || !R2.preg || !(R2.preg.lab || R2.preg.d >= 266)) return;
   const k = campOf(c), med = campMedic(c), b = bmi(c);
-  const pDie = clamp(.03 + (med ? 0 : .04) + (b < 17 ? .05 : 0) + (c.sick ? .04 : 0), .02, .3), pStill = clamp(.06 + (b < 17 ? .1 : 0) + (c.sick ? .05 : 0), .04, .4);
+  const pDie = clamp(.03 + (med ? 0 : .04) + (b < 17 ? .05 : 0) + (c.sick ? .04 : 0), .02, .3), pStill = clamp(.06 + (b < 17 ? .1 : 0) + (c.sick ? .05 : 0) + (R2.preg.dmg || 0)*.35, .04, .6);
   const still = chance(pStill), twin = R2.preg.n > 1;
   endPreg(c, still ? "stillbirth in the canals" : "birth in the canals");
   R2.pp = {t:G.t}; R2.p = (R2.p || 0) + 1;
@@ -10668,7 +10759,7 @@ function railDaily(){
     if(chance(risk)){
       const r = Math.random();
       if(r < .55){ R.transit = R.transit.filter(x => x !== tr); st.heat = clamp(st.heat + 20, 0, 100); c.canal.transit = false; R.stats.lost++; intoCustody(c, `stopped on the railroad near ${st.n.split(":")[0]}`); intelAdd("stations", st.id, .5, "Captured on the railroad"); continue; }
-      if(r < .75){ R.transit = R.transit.filter(x => x !== tr); R.stats.lost++; c.gone = true; c.alive = false; c.cause = (nx || st).sec === "S5" ? pick(["Taken by headcrabs in the canal tunnels", "Drowned crossing the canal at night"]) : "Shot by a patrol at the perimeter"; c.died = G.t; notifyRel(c, "death"); rlog(`${c.name} died on the railroad (${c.cause.toLowerCase()}).`, "x", {cid:c.cid}); continue; }
+      if(r < .75){ R.transit = R.transit.filter(x => x !== tr); R.stats.lost++; c.gone = true; c.alive = false; c.cause = (nx || st).sec === "S5" ? pick(["Taken by headcrabs in the canal tunnels", "Drowned crossing the canal at night"]) : "Shot by a patrol at the perimeter"; c.died = G.t; try { c.grave = deathRecord(c, c.cause); } catch(e){} notifyRel(c, "death"); rlog(`${c.name} died on the railroad (${c.cause.toLowerCase()}).`, "x", {cid:c.cid}); continue; }
       tr.wait = (tr.wait || 0) + 1; rlog(`${c.name} had to hide another night at ${st.n.split(":")[0]}: patrols on the route.`, "", {cid:c.cid}); continue;
     }
     if(nx){ tr.at++; continue; }
@@ -10814,6 +10905,7 @@ function campCard(k){
       <div><span>Morale</span><span>${pctB(k.morale)} <span class="mono">${Math.round(k.morale)}</span></span></div>
       <div><span>Cohesion</span><span>${pctB(k.cohesion*100)} <span class="mono">${Math.round(k.cohesion*100)}</span></span></div>
       <div><span>Sick · selling sex · deaths</span><span class="mono">${P.filter(c => c.sick).length} · ${P.filter(c => c.sw).length} · ${k.deaths}</span></div>
+      <div><span>Pregnant · miscarriages · abortions</span><span class="mono">${P.filter(c => c.rp && c.rp.preg).length} · ${k.misc || 0} · ${k.abort || 0}</span></div>
       ${sb || known("camps", k.id, .8) ? (() => { const n = j => P.filter(c => c.rp && c.rp.dx[j]).length, X = c => c.org ? bodyX(c) : {};
         return `<div><span>STIs</span><span class="mono ${n("syph") + n("gon") + n("hiv") > 2 ? "warn" : ""}">chlamydia ${n("chl")} · gonorrhoea ${n("gon")} · syphilis ${n("syph")} · trich ${n("trich")} · herpes ${n("hsv")} · HIV ${n("hiv")}</span></div>
         <div><span>Lice · scabies · fevers</span><span class="mono">${P.filter(c => X(c).lice).length} · ${P.filter(c => X(c).scab).length} · ${P.filter(c => c.dx && (c.dx.typhus || c.dx.lepto)).length}${P.some(c => c.dx && c.dx.typhus) ? ` <span class="bad">typhus</span>` : ""}</span></div>`; })() : ""}
@@ -10844,7 +10936,8 @@ function resDossier(c){
     ${roleK ? `<p class="dim" style="font-size:12.5px;margin:6px 0">${esc(CROLE[c.canal.role].d)}</p>` : ""}
     ${c.sw ? `<div class="cond" style="margin:6px 0"><div><span class="warn">Survival sex work</span><span class="mono">since ${fmtT(c.sw.since)} · ${c.sw.n} clients (${c.sw.city || 0} from the city, ${c.sw.cp || 0} Civil Protection, ${c.sw.camp || 0} from the camps) · hurt ${c.sw.hurt || 0} times${c.sw.coerced ? " · forced" : ""}</span></div></div>` : ""}
     ${(() => { const inf = c.rp ? STI_K.filter(k => c.rp.dx[k]).map(k => `${RDX[k].n}${k === "hiv" ? ` (CD4 ${Math.round(c.rp.dx.hiv.cd4)})` : ""}${c.rp.dx[k].known ? "" : " · does not know"}`) : [], fv = ["typhus", "lepto"].filter(k => c.dx && c.dx[k]).map(k => DX[k].n), X = c.org ? bodyX(c) : {};
-      const all = inf.concat(fv, X.lice ? ["Body lice"] : [], X.scab ? ["Scabies"] : []); return all.length ? `<div class="cond" style="margin:6px 0"><div><span class="warn">Infections</span><span>${esc(all.join(" · "))}</span></div></div>` : ""; })()}
+      const RP = c.rp, preg = RP && isF(c) && (RP.preg || RP.abN || RP.loss) ? `<div><span class="warn">Pregnancies</span><span>${RP.preg ? `pregnant, ${Math.floor(gaW(RP.preg))} weeks${RP.preg.abFail ? ` · ${RP.preg.abFail} failed attempt${RP.preg.abFail > 1 ? "s" : ""} to end it` : ""} · ` : ""}${RP.loss || 0} lost or ended${RP.abN ? ` · ${RP.abN} unsafe abortion${RP.abN > 1 ? "s" : ""}` : ""}${RP.dx.asherman ? " · scarred womb" : ""}${RP.uterus === false ? " · womb removed" : ""}</span></div>` : "";
+      const all = inf.concat(fv, X.lice ? ["Body lice"] : [], X.scab ? ["Scabies"] : []); return all.length || preg ? `<div class="cond" style="margin:6px 0">${all.length ? `<div><span class="warn">Infections</span><span>${esc(all.join(" · "))}</span></div>` : ""}${preg}</div>` : ""; })()}
     <div class="row"><button class="btn sm" data-rbody="${c.cid}">Full body</button></div>
     <div class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" aria-selected="${CTAB === t}" class="${CTAB === t ? "on" : ""}" data-rtab="${t}">${l}</button>`).join("")}</div>
     ${dossierTab(c)}${CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}</div>`;
@@ -11116,6 +11209,163 @@ function vReports(full){
 }
 
 /* ---------------- MANUAL ---------------- */
+/* ---------------- THE GRAVEYARD: everyone who has died in City 15 and outside it, and what led to it ---------------- */
+// manner of death, as the CMU coroner would enter it: read from the cause and from the injury or event behind it
+function deathManner(cause, behind){
+  const x = (cause + " " + (behind || "")).toLowerCase();
+  if(/own life|hanged|suicide|threw (himself|herself)|cut (his|her) wrists/.test(x)) return ["Suicide", "bad"];
+  if(/executed by the resistance|killed by [a-z]+ [a-z]+ at|stabbed|beaten to death|strangled|murder|robbed and|over a place|in a fight|fight in the canals|assault/.test(x) && !/civil protection|officer|unit /.test(x)) return ["Homicide", "bad"];
+  if(/civil protection|patrol|\bota\b|overwatch|shot by|interrogat|stunstick|in custody|canal sweep|camp raid|conversion|executed|amputation punishment|nexus/.test(x)) return ["Killed by the state", "bad"];
+  if(/killed in action|ambush|uprising|riot/.test(x)) return ["Killed in action", "bad"];
+  if(/headcrab|zombie|leech|antlion|barnacle|xen|vortigaunt/.test(x)) return ["Killed by Xen wildlife", "warn"];
+  if(/overdose|poisoning/.test(x)) return ["Overdose", "warn"];
+  if(/abortion|termination/.test(x)) return ["Unsafe abortion", "bad"];
+  if(/eclampsia|obstructed labour|placenta|ectopic|miscarriage|maternal|postpartum|puerperal|childbirth|hellp|amniotic/.test(x)) return ["Pregnancy and childbirth", "warn"];
+  if(/drown|accident|fall|crush|press|machine|electro|burn|fire|collapsed tunnel|work/.test(x)) return ["Accident", "warn"];
+  if(/starv|beriberi|scurvy|pellagra|refeed|kwashiorkor|marasm|malnutrition|dehydrat|hypotherm|exposure|frost/.test(x)) return ["Deprivation", "bad"];
+  return ["Natural causes", ""];
+}
+const ORGN = {brain:"Brain", heart:"Heart", lungs:"Lungs", liver:"Liver", kidneys:"Kidneys", gut:"Gut", blood:"Blood", immune:"Immune system", muscle:"Muscle", bones:"Bones", skin:"Skin"};
+// the record is written at the moment of death, while the body and its history are still all there
+function deathRecord(c, cause){
+  const b = bmi(c), R = c.rp, x = String(cause).toLowerCase(), chain = [];
+  let mo = null; try { mo = mortalityOf(c); } catch(e){ mo = null; }
+  const inj = activeInj(c).slice().sort((p, q) => (q.sev + (q.inf || 0) + (q.bleed || 0)*.5 + (q.gang ? 1 : 0)) - (p.sev + (p.inf || 0) + (p.bleed || 0)*.5 + (p.gang ? 1 : 0)));
+  const injN = i => `${i.k === "puerperal" && /abortion|miscarriage/i.test(i.cause || "") ? "Wound" : INJ[i.k] ? INJ[i.k].n : i.k} of the ${i.site || i.part}${i.inf > .3 ? ", infected" : ""}${i.gang ? ", gangrenous" : ""}`;
+  // Part I: from the immediate cause back to what started it
+  const behind = /sepsis|septic|gangren|wound|blood loss|bleed|haemorrh|hemorrh|shock|tetanus|trauma|injur|brain|perforat|abscess|killed in action/.test(x) ? inj[0] : null;
+  if(c.dx && c.dx.sepsis && !/sepsis|septic/.test(x)) chain.push("Sepsis");
+  if(behind) chain.push(`${injN(behind)}, ${fmtT(behind.t)}: ${behind.cause || "cause not recorded"}`);
+  const violent = /headcrab|zombie|shot|patrol|killed|stabbed|beaten|drown|leech|antlion|hanged|own life|executed|overdose/.test(x);
+  if(R && R.abT && G.t - R.abT < 40*1440 && !violent) chain.push(`Unsafe abortion ${Math.max(0, Math.floor((G.t - R.abT)/1440))} days before: ${R.abHow}`);
+  if(R && R.preg && !violent) chain.push(`Pregnant, ${Math.floor(gaW(R.preg))} weeks`);
+  if(!violent && c.org){ if(c.org.liver < 35) chain.push(`Liver failure (function ${Math.round(c.org.liver)}%)`); if(c.org.kidneys < 25 && !/kidney/.test(x)) chain.push(`Kidney failure (function ${Math.round(c.org.kidneys)}%)`); }
+  if(R && R.pp && G.t - R.pp.t < 42*1440) chain.push(`Gave birth ${Math.floor((G.t - R.pp.t)/1440)} days before`);
+  if(R && R.dx.hiv && R.dx.hiv.cd4 < 350) chain.push(`HIV infection for about ${Math.max(1, Math.round((R.dx.hiv.days || 0)/365))} year(s); CD4 ${Math.round(R.dx.hiv.cd4)}${R.dx.hiv.cd4 < 200 ? " (AIDS)" : ""}`);
+  if(c.sick && !/influenza|dysentery|tuberc/.test(x)) chain.push(`${DIS[c.dis].n}, day ${(c.sickDay || 0) + 1}, ${c.treated ? "treated" : "untreated"}`);
+  if(c.dx && c.dx.typhus && !/typhus/.test(x)) chain.push("Epidemic typhus");
+  if(/starv|beriberi|scurvy|pellagra|refeed|kwashiorkor|marasm|malnutrition|cardiac arrest \(starvation/.test(x) || b < 16) chain.push(`Undernutrition: BMI ${n1(b)}, eating about ${Math.round(c.i3 || 0)} kcal a day against a need of ${Math.round(tdee(c))}`);
+  if((c.hyd || 0) >= 1) chain.push(`Dehydration${c.lastDrank !== undefined ? `: drank about ${Math.round(Math.min(150, (c.lastDrank || 0)/Math.max(1, waterNeed(c))*100))}% of need on the last day` : ""}`);
+  if(/overdose/.test(x)){ const d = Object.entries(c.drug || {}).sort((p, q) => q[1].uses - p[1].uses)[0]; if(d) chain.push(`${STREET[d[0]] ? STREET[d[0]].n : d[0]} use: ${d[1].uses} times, dependence ${Math.round(d[1].dep*100)}%`); }
+  // Part II: other conditions that helped it along
+  const contrib = (mo && mo.parts ? mo.parts : []).filter(([w, q]) => w !== cause && q > .0004).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([w]) => w);
+  const cond = Object.entries(c.dx || {}).filter(([k]) => DX[k]).map(([k, d]) => `${DX[k].n}${d.sev ? ` (${Math.round(d.sev*100)}%)` : ""}`)
+    .concat(R ? Object.keys(R.dx).filter(k => RDX[k] && !["fieldHypo", "amen"].includes(k)).map(k => RDX[k].n) : [], Object.keys(c.chronic || {}).filter(k => CHRONIC[k]).map(k => CHRONIC[k].n), (c.disab || []).map(d => DISAB[d.k] ? DISAB[d.k].n : d.k),
+      Object.entries(c.drug || {}).filter(([, u]) => u.dep > .35).map(([k]) => `Dependence: ${STREET[k] ? STREET[k].n : k}`));
+  const org = Object.entries(c.org || {}).filter(([k]) => ORGN[k]).sort((p, q) => p[1] - q[1]).slice(0, 4).map(([k, v]) => [ORGN[k], Math.round(v)]);
+  const tr = c.ph && c.ph.tr ? c.ph.tr.filter(t => t.hr > 0).slice(-1)[0] : null;
+  const hist = (c.mh || []).slice(-10).concat(R && R.hx ? R.hx.slice(-5) : []).filter(h => h && h.x).sort((p, q) => p.t - q.t).slice(-12).map(h => ({t:h.t, x:h.x}));
+  const lastJ = (c.journal || []).slice(-1)[0];
+  const surv = (c.rel || []).map(r => ({r, p:byCid(r.cid)})).filter(o => o.p && o.p.alive).map(o => ({cid:o.p.cid, name:o.p.name, t:o.r.t})).slice(0, 8);
+  const out = !!(c.gone && c.canal), k = out && G.res ? campOf(c) : null, u = c.cp ? unitOf(c) : null;
+  const where = c.det ? "In the holding cells at the Nexus" : out ? (c.canal.transit ? "On the underground railroad" : k ? `${k.n}, ${k.kind === "canal" ? "the canals" : "the perimeter slums"}` : "Outside the wall") : u ? `On duty as ${u.des}` : `Block ${c.block}${c.apt ? " " + c.apt : ""}`;
+  const man = deathManner(cause, behind ? behind.cause : "");
+  const seen = !out || /civil protection|patrol|sweep|raid|custody|wall|checkpoint/.test(x) || c.det;
+  const disp = c.det ? "Body removed from the cells by Nexus staff and sent for processing." : u ? "Biosignal lost. Mask, armour and implants recovered by the division; the body sent for processing." : out ? (/patrol|wall|sweep|raid|civil protection/.test(x) ? "Body collected by Civil Protection at the perimeter and sent for processing." : /headcrab|zombie|drown|leech|antlion|railroad/.test(x) ? "No body was recovered." : `Buried by the camp${k ? ` near ${k.n}` : ""}, in a grave marked with scrap.`) : "Body collected by the CMU and sent for processing. No funeral is permitted.";
+  return {t:G.t, age:c.age, sex:c.sex, cause, manner:man, chain, contrib, cond:cond.slice(0, 14),
+    inj:inj.slice(0, 6).map(i => ({n:injN(i), sev:Math.round(i.sev*100), c:i.cause || "", t:i.t})),
+    body:{w:c.w, bmi:Math.round(b*10)/10, org, hyd:c.hyd || 0, vit:tr ? {hr:tr.hr, map:tr.map, spo2:tr.spo2, temp:tr.temp} : null},
+    hours:c.ph ? phChain(c) : [], hist, last:lastJ ? {t:lastJ.t, x:lastJ.x} : null, surv, where, disp, seen,
+    role:out ? (CROLE[c.canal.role] || {}).n : u ? `${u.rank} · ${u.div || ""}`.replace(/ · $/, "") : c.det ? "Detainee" : JOBS[c.job] ? JOBS[c.job].n : "",
+    kind:out ? "outsider" : u ? "officer" : c.conv ? "converted" : c.det ? "detainee" : "citizen"};
+}
+// people who died before this register existed get a record built from what is left
+function graveOf(c){ if(!c.grave){ try { c.grave = {...deathRecord(c, c.cause || "Unknown"), t:c.died || c.endT || 0, late:true}; c.grave.hours = []; } catch(e){ c.grave = {t:c.died || 0, cause:c.cause || "Unknown", manner:deathManner(c.cause || ""), chain:[], contrib:[], cond:[], inj:[], body:null, hours:[], hist:[], surv:[], where:c.block || "", disp:"", kind:"citizen", late:true}; } } return c.grave; }
+// a month on, the dead leave the active population for the graveyard; older graves keep only the record, the face and the basics
+function graveStrip(c){
+  for(const k of ["wh", "journal", "viol", "mh"]) if(Array.isArray(c[k])) c[k] = c[k].slice(-4);
+  if(c.rp){ delete c.rp.sx; delete c.rp.cyc; if(c.rp.hx) c.rp.hx = c.rp.hx.slice(-6); }
+  delete c.ag; delete c.ph; delete c.crimes;
+}
+function graveLite(c){
+  const keep = new Set(["cid", "name", "sex", "age", "h", "w", "fat", "lean", "lean0", "look", "grave", "status", "job", "block", "apt", "cause", "died", "endT", "alive", "gone", "canal", "origin", "btype", "cp", "conv", "stk", "cmp", "prewar"]);
+  for(const k of Object.keys(c)) if(!keep.has(k)) delete c[k];
+  if(c.canal) c.canal = {camp:c.canal.camp, role:c.canal.role, from:c.canal.from};
+  c.lite = true;
+}
+let GQ = {q:"", f:"", m:""}, GSEL = null, GTAB = "death";
+function graveRows(){
+  const sb = G.sandbox, known_ = c => sb || !c.canal || graveOf(c).seen || (G.res && known("people", c.cid, .35));
+  const ppl = G.citizens.filter(c => !c.alive && c.died !== undefined).concat(G.graves || []).filter(known_);
+  const inf = (G.infants || []).filter(n => !n.alive && n.died).map(n => ({inf:true, cid:"inf" + n.id, n}));
+  return {ppl, inf};
+}
+function vGraves(full){
+  if(!full && $("#gyard")) return;
+  const {ppl, inf} = graveRows(), M = {}, C = {};
+  for(const c of ppl){ const g = graveOf(c); M[g.manner[0]] = (M[g.manner[0]] || 0) + 1; const k = String(g.cause).replace(/\s*\(.*$/, ""); C[k] = (C[k] || 0) + 1; }
+  const top = Object.entries(C).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const q = GQ.q.trim().toLowerCase().replace(/^#/, ""), flt = {"":() => true, city:c => !c.canal && !c.cp && !graveOf(c).kind.match(/detainee|converted/), officer:c => !!c.cp, outsider:c => !!c.canal, detainee:c => /detainee|converted/.test(graveOf(c).kind)}[GQ.f] || (() => true);
+  const rows = (GQ.f === "infant" ? [] : ppl.filter(c => flt(c) && (!GQ.m || graveOf(c).manner[0] === GQ.m) && (!q || `${c.cid} ${c.name} ${graveOf(c).cause} ${graveOf(c).where}`.toLowerCase().includes(q)))).sort((a, b) => graveOf(b).t - graveOf(a).t);
+  const irows = GQ.f === "infant" || GQ.f === "" ? inf.filter(x => !q || `${x.n.name} ${x.n.cause}`.toLowerCase().includes(q)).sort((a, b) => b.n.died - a.n.died) : [];
+  const arch = (G.archive || []).filter(a => a.cause && !/Left the city/.test(a.cause));
+  $("#view").innerHTML = `
+    <div class="vhead"><div><h2>Graveyard</h2><p>Everyone who has died: citizens, officers, detainees, the people of the canals${G.sandbox ? "" : " known to Overwatch"}, and infants. Each record holds the cause of death, the chain of events that led to it and the conditions found on the body.</p></div></div>
+    <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <div class="panel" style="padding:8px 12px"><span class="lbl">Dead</span> <span class="mono" style="font-size:18px">${ppl.length + inf.length + arch.length}</span></div>
+      ${Object.entries(M).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<button class="panel linkb" data-gm="${esc(m)}" style="padding:8px 12px;${GQ.m === m ? "border-color:var(--accent)" : ""}"><span class="lbl">${esc(m)}</span> <span class="mono" style="font-size:16px">${n}</span></button>`).join("")}
+      ${inf.length ? `<div class="panel" style="padding:8px 12px"><span class="lbl">Infants</span> <span class="mono" style="font-size:16px">${inf.length}</span></div>` : ""}
+    </div>
+    ${top.length ? `<p class="dim" style="font-size:12.5px;margin:0 0 10px">Leading causes: ${top.map(([k, n]) => `${esc(k)} (${n})`).join(" · ")}</p>` : ""}
+    <div class="row" style="margin-bottom:12px">
+      <input class="inp mono" id="gq" placeholder="CID, name, cause…" style="max-width:280px" value="${esc(GQ.q)}" aria-label="Search the dead">
+      <select class="inp" id="gf" style="max-width:220px" aria-label="Filter">${[["", "Everyone"], ["city", "Citizens"], ["officer", "Civil Protection"], ["detainee", "Detainees and the converted"], ["outsider", "The canals"], ["infant", "Infants"]].map(([v, l]) => `<option value="${v}"${GQ.f === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      ${GQ.m ? `<button class="btn sm" data-gm="">Clear: ${esc(GQ.m)}</button>` : ""}
+    </div>
+    <div class="cgrid" id="gyard"><div class="tbl-wrap clist">${rows.length || irows.length ? `<table><thead><tr><th>Died</th><th>Name</th><th>Age</th><th>Cause</th><th>Manner</th></tr></thead><tbody>
+      ${rows.map(c => { const g = graveOf(c); return `<tr class="click${GSEL === c.cid ? " sel" : ""}" data-g="${esc(c.cid)}" tabindex="0"><td class="mono dim" style="white-space:nowrap">${fmtT(g.t)}</td><td>${esc(c.name)}<div class="dim" style="font-size:11.5px">#${esc(c.cid)} · ${esc(g.where)}</div></td><td class="mono">${g.age ?? c.age}</td><td style="font-size:12.5px">${esc(g.cause)}</td><td class="${g.manner[1]}" style="font-size:12.5px">${esc(g.manner[0])}</td></tr>`; }).join("")}
+      ${irows.map(x => `<tr class="click${GSEL === x.cid ? " sel" : ""}" data-g="${esc(x.cid)}" tabindex="0"><td class="mono dim">${fmtT(x.n.died)}</td><td>${esc(x.n.name)}<div class="dim" style="font-size:11.5px">infant</div></td><td class="mono">${Math.max(0, Math.floor((x.n.died - x.n.born)/1440))} d</td><td style="font-size:12.5px">${esc(x.n.cause || "")}</td><td class="dim" style="font-size:12.5px">Infant death</td></tr>`).join("")}
+      </tbody></table>${arch.length && !GQ.f ? `<p class="dim" style="font-size:12px;padding:8px 10px">${arch.length} older deaths survive only as register entries: ${arch.slice(-6).reverse().map(a => `${esc(a.name)} (${esc(a.cause)})`).join("; ")}${arch.length > 6 ? "…" : ""}</p>` : ""}` : `<div class="empty">No deaths recorded${GQ.f || GQ.m || q ? " for this filter" : " yet"}.</div>`}</div>
+      <div class="panel" id="gfile"></div></div>`;
+  $("#gq").oninput = e => { GQ.q = e.target.value; const p = e.target.selectionStart; vGraves(true); const i = $("#gq"); i.focus(); i.setSelectionRange(p, p); };
+  $("#gf").onchange = e => { GQ.f = e.target.value; vGraves(true); };
+  $$("[data-gm]").forEach(b => b.onclick = () => { GQ.m = GQ.m === b.dataset.gm ? "" : b.dataset.gm; vGraves(true); });
+  $$("tr[data-g]").forEach(tr => { const go = () => { GSEL = tr.dataset.g; GTAB = "death"; vGraves(true); if(innerWidth <= 1150) $("#gfile").scrollIntoView({behavior:"smooth", block:"start"}); }; tr.onclick = go; tr.onkeydown = e => { if(e.key === "Enter") go(); }; });
+  drawGrave(ppl, inf);
+}
+const graveFind = cid => G.citizens.find(c => c.cid === cid) || (G.graves || []).find(c => c.cid === cid);
+function drawGrave(ppl, inf){
+  const box = $("#gfile"); if(!box) return;
+  if(GSEL && String(GSEL).startsWith("inf")){ const x = inf.find(y => y.cid === GSEL); if(x){ const n = x.n, m = byCid(n.mom) || graveFind(n.mom);
+    box.innerHTML = `<div class="panel-h"><span class="lbl">Infant death</span></div><div class="panel-b"><h3>${esc(n.name)}</h3><p class="dim" style="font-size:12.5px">${n.sex === "M" ? "Boy" : "Girl"} · born ${fmtT(n.born)}${n.ga ? ` at ${n.ga} weeks` : ""}${n.bw ? `, ${Math.round(n.bw)} g` : ""} · died ${fmtT(n.died)}, ${Math.max(0, Math.floor((n.died - n.born)/1440))} days old</p>
+      <div class="critbox" style="margin:10px 0">${esc(n.cause || "Unknown")}</div>
+      <div class="cond">${m ? `<div><span>Mother</span><span><button class="linkb" data-gsel="${esc(m.cid)}">${esc(m.name)}</button></span></div>` : ""}</div>
+      ${(n.hx || []).length ? `<h3 style="margin-top:12px">Short life</h3><div class="cond">${n.hx.slice(-12).map(h => `<div><span class="mono dim">${fmtT(h.t)}</span><span>${esc(h.x)}</span></div>`).join("")}</div>` : ""}</div>`;
+    $$("[data-gsel]", box).forEach(b => b.onclick = () => { GSEL = b.dataset.gsel; vGraves(true); }); return; } }
+  const c = GSEL && ppl.find(p => p.cid === GSEL);
+  if(!c){ box.innerHTML = `<div class="panel-h"><span class="lbl">Record</span></div><div class="empty">Select someone to open their record.</div>`; return; }
+  const g = graveOf(c), lite = !!c.lite;
+  let face = ""; try { face = lite && !c.look ? "" : mug(c); } catch(e){ face = ""; }
+  const tabs = [["death", "Cause of death"]].concat(lite ? [] : [["overview", "Overview"], ["life", "Life"], ["body", "Body"], ["repro", "Reproductive"], ["mind", "Mind"], ["social", "Social"], ["record", "Record"]]);
+  const L = (a, b, cl = "") => `<div><span>${a}</span><span class="${cl}">${b}</span></div>`;
+  const cert = `
+    <div class="cond">${L("Died", `${fmtT(g.t)}, aged ${g.age ?? c.age}`)}${L("Where", esc(g.where))}${g.role ? L("Life", esc(g.role)) : ""}${L("Manner", esc(g.manner[0]), g.manner[1])}</div>
+    <h3 style="margin-top:12px">Cause of death</h3>
+    <div class="cond">${L("I (a) Immediate", esc(g.cause), "crit")}${g.chain.map((x, j) => L(`${j === 0 ? "(b) Due to" : `(${"cdefgh"[j - 1]}) Due to`}`, esc(x), "warn")).join("")}
+      ${g.contrib.length || g.cond.length ? L("II Contributing", esc([...new Set(g.contrib.concat(g.cond))].filter(x => x !== g.cause).slice(0, 12).join(" · ") || "None recorded")) : ""}</div>
+    ${g.hours.length ? `<h3 style="margin-top:12px">Final hours</h3><ol class="dim" style="font-size:12.5px;padding-left:20px;margin:4px 0">${g.hours.map(h => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
+    ${g.body ? `<h3 style="margin-top:12px">The body</h3><div class="cond">${L("Weight", `${lbs(g.body.w)} · BMI ${g.body.bmi}`, g.body.bmi < 16 ? "crit" : g.body.bmi < 18.5 ? "warn" : "")}
+      ${g.body.org.length ? L("Organs worst affected", esc(g.body.org.map(([n, v]) => `${n} ${v}%`).join(" · ")), g.body.org[0] && g.body.org[0][1] < 25 ? "crit" : "") : ""}
+      ${g.body.vit ? L("Last vital signs", `HR ${g.body.vit.hr} · MAP ${g.body.vit.map} · SpO₂ ${g.body.vit.spo2}% · ${n1(g.body.vit.temp*9/5 + 32)} °F`) : ""}
+      ${g.inj.length ? L("Injuries", esc(g.inj.map(i => `${i.n} (${i.sev}%)${i.c ? `: ${i.c}` : ""}`).join("; "))) : ""}</div>` : ""}
+    ${g.hist.length ? `<h3 style="margin-top:12px">What led here</h3><div class="cond">${g.hist.map(h => L(`<span class="mono dim">${fmtT(h.t)}</span>`, esc(h.x))).join("")}</div>` : ""}
+    ${g.last ? `<h3 style="margin-top:12px">Last journal entry</h3><p style="font-style:italic;font-size:13px">“${esc(g.last.x)}” <span class="dim mono" style="font-style:normal">${fmtT(g.last.t)}</span></p>` : ""}
+    ${g.surv.length ? `<h3 style="margin-top:12px">Left behind</h3><div class="cond">${g.surv.map(s => L(esc(s.t || "relative"), byCid(s.cid) && byCid(s.cid).alive ? `<button class="linkb" data-goc="${esc(s.cid)}">${esc(s.name)}</button>` : `${esc(s.name)} <span class="dim">(since died)</span>`)).join("")}</div>` : ""}
+    <h3 style="margin-top:12px">Remains</h3><p class="dim" style="font-size:12.5px">${esc(g.disp || "Not recorded.")}</p>
+    ${g.late ? `<p class="dim" style="font-size:11.5px">Record reconstructed after death from the remaining file.</p>` : ""}`;
+  let tab = cert;
+  if(GTAB !== "death" && !lite){ const sv = CTAB; CTAB = GTAB; try { tab = dossierTab(c) + (GTAB === "mind" ? drugSection(c) : GTAB === "record" ? crimeSection(c) : ""); } catch(e){ tab = `<p class="dim">This part of the file was not kept.</p>`; } CTAB = sv; }
+  box.innerHTML = `<div class="panel-h"><span class="lbl">${g.kind === "officer" ? "Officer's" : g.kind === "outsider" ? "Outsider's" : "Citizen's"} death record</span><span class="pill" style="border-color:var(--bad);color:var(--bad)">DECEASED</span></div>
+    <div class="panel-b"><div class="dhead"><div style="filter:grayscale(.85) brightness(.85)">${face}</div>
+      <div style="min-width:0"><div class="mono" style="font:600 24px/1 var(--mono);color:var(--dim)">#${esc(c.cid)}</div><h3 style="margin-top:6px">${esc(c.name)}</h3>
+        <p class="dim" style="font-size:12.5px">${c.sex === "M" ? "Male" : "Female"}, ${g.age ?? c.age}${c.h ? ` · ${ftIn(c.h)}` : ""}${c.origin ? `<br>${esc(c.origin)}` : ""}</p></div>
+      <div class="critbox hscore">${esc(g.cause)}</div></div>
+      <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${GTAB === k}" class="${GTAB === k ? "on" : ""}" data-gt="${k}">${l}</button>`).join("")}</div>
+      ${tab}</div>`;
+  $$("[data-gt]", box).forEach(b => b.onclick = () => { GTAB = b.dataset.gt; drawGrave(ppl, inf); });
+  $$("[data-goc]", box).forEach(b => b.onclick = () => { const p = byCid(b.dataset.goc); if(!p) return; if(p.gone && p.canal){ RESSEL = p.cid; location.hash = "#res"; } else { CSEL = p.cid; location.hash = "#citizens"; } });
+  $$("[data-gsel]", box).forEach(b => b.onclick = () => { GSEL = b.dataset.gsel; vGraves(true); });
+}
 function vManual(full){
   if(!full) return;
   $("#view").innerHTML = `<div class="manual">
@@ -11227,6 +11477,10 @@ function vManual(full){
       <li>Hallucinogens make subjects incoherent and make them describe things that never happened. Lethe-3 erases memory: it softens trauma but can destroy the intelligence you came for. Vortessence is the one compound that makes subjects calmer and clearer.</li>
       <li>Morphium-C, Wake-7, Lullium, the OTA stimulant and moonshine are habit-forming. Dependent citizens go through withdrawal after a day without a dose: pain, anxiety, insomnia and fatigue, shown in their file.</li>
       <li>Coercion leaves lasting trauma: worse sleep, more fear and despair for weeks. Relatives hear when someone comes back beaten.</li></ul>
+    <h3>The graveyard</h3><ul>
+      <li>Every death is recorded the moment it happens: the immediate cause, the chain of conditions and events that led to it (the wound and how it was got, the infection, the hunger, the pregnancy or abortion, the failing organs), other contributing conditions, the injuries and organ function found on the body, the last vital signs and final hours, the history before it, the last journal entry, who was left behind and what became of the remains.</li>
+      <li>Each death is classed by manner: natural causes, deprivation, accident, Xen wildlife, overdose, pregnancy and childbirth, unsafe abortion, suicide, homicide, killed in action or killed by the state. The Graveyard tab lists the dead with filters, counts by manner and leading causes, and opens each person's file as usual alongside the death record.</li>
+      <li>A month after death the dead leave the active population for the graveyard. The most recent sixty keep their whole file; older graves keep the death record, the face and the basics. Deaths in the canals appear only for people Overwatch has identified, or whose bodies it recovered, except in sandbox mode. Infant deaths are listed too.</li></ul>
     <h3>The resistance and the canals</h3><ul>
       <li>Inside the city the resistance keeps only one or two embedded contacts. Citizens are recruited rarely, through sympathy built by hunger, force and grief. Everyone else lives outside the wall in four camps: Pump Station 6 and Kanal Bridge in the canals (S5), the Condemned Blocks and the Old Rail Yard in the perimeter slums (S6). Escapees, failed arrests and defecting officers end up there.</li>
       <li>People in the camps are full people with the same body, mind and relationships as citizens. Each has a role: leader, medic, scavenger, fighter, courier, forger, radio operator, saboteur, dealer, enforcer, station keeper or refugee. Each camp tracks food, medicine, arms, fuel, morale, cohesion and heat (how much Overwatch's attention it has drawn).</li>
@@ -11239,6 +11493,10 @@ function vManual(full){
       <li>Disease is everywhere in the camps and rarely treated. Most adults there carry at least one sexually transmitted infection, those selling sex most of all, and condoms are almost unknown. Untreated chlamydia, gonorrhoea and trichomoniasis worsen into pelvic infection, orchitis and disseminated gonorrhoea; syphilis moves from chancre to rash to a latent stage and, years on, to the brain. Herpes is lifelong, with outbreaks brought on by hunger, stress and a failing immune system. HIV (per act about 0.2%, many times higher through sores and inflammation, and through shared morphium needles) erodes the CD4 count over years into AIDS: tuberculosis, shingles, wasting and pneumocystis pneumonia. City 15 has no antiretrovirals.</li>
       <li>Camps also suffer scabies and body lice in shared bedding, louse-borne epidemic typhus (rare, deadly to the starving), leptospirosis caught wading through rat-fouled canal water (some cases become Weil's disease, with jaundice and kidney failure), dysentery, tuberculosis and influenza. A camp medic treats only with medicine the camp has, and seldom.</li>
       <li>Infections cross into the city with the clients who slip out past the wall (at most every few nights) and the officers who visit, together with coughs, mites and lice. Citizens put off the CMU until the symptoms are too bad to hide; partners notified and people found on screening come in promptly. Each treated case is asked where it came from: cases traced to the canals feed intelligence on the people and camps there. Canal workers in the city can catch leptospirosis too.</li>
+      <li>Pregnancy outside the wall: the suppression field reaches the camps too, so while it is up almost nobody conceives. Lower it and cycles return over weeks (more slowly in the starving), and with no contraception to speak of, couples, casual partners and clients start pregnancies. Miscarriage is far more common out there: hunger, cold, infection, drink and old scarring all add to it, and an incomplete miscarriage leaves tissue that bleeds and festers.</li>
+      <li>An unwanted pregnancy in a camp is one more mouth that cannot be fed. Women try to end it, and enforcers sometimes force it on the women they run. The methods are a herbal tea of pennyroyal and tansy (it poisons the liver and kidneys and seldom works), stolen ergot tablets, a deliberate overdose of moonshine and morphium, blows and falls, a sharpened wire used by a woman who does it for ration bars, or, where a camp has a medic and medicine, a curettage with instruments boiled in canal water. In the city the black market offers back-room abortions behind the pump house.</li>
+      <li>The risks: incomplete abortion, haemorrhage, infection and sepsis, a perforated womb (sometimes with a torn bowel), lasting damage (scarred womb lining, or Asherman syndrome, which causes infertility and repeated miscarriage; scarred fallopian tubes; a torn, weak cervix that miscarries later pregnancies), and rarely death. A failed attempt leaves a pregnancy that may be harmed, and she may try again. In the city a perforation is an emergency for the CMU, which may have to remove the womb.</li>
+      <li>Wound infections: a fed body with a working immune system often contains a mild infection on its own; a starving, scurvy-ridden or immunocompromised one cannot, and without antibiotics the infection spreads to sepsis.</li>
       <li>The canals mostly try to survive. Operations are rare and are driven far more by hunger (depot raids) than by politics. Uprising pressure rises with city resentment, resistance strength, low Overwatch confidence and lethal force, but only to the extent that the camps are fed, in good heart and mostly healthy; it falls with fear and decays on its own. Uprisings are rare. At 100 the resistance calls the city out: riots in several sectors, sabotage at Factory 3 and a loss of 8 confidence. It ends when the riots are put down or after a few days, and pressure resets to 40.</li></ul>
     <h3>Society</h3><ul>
       <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
@@ -11255,7 +11513,7 @@ function vManual(full){
     </div></div></div>`;
 }
 
-const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, res:vRes, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
+const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, res:vRes, graves:vGraves, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
 
 /* ---------------- end states ---------------- */
 function summary(){
