@@ -4988,7 +4988,7 @@ function faceMarks(c, FG, FS, g){
   if(alive && FS.sweat) s += [[-8, -16], [6, -18], [13, -6], [-14, -4]].map(([x, y]) => `<path d="M${cx + x} ${cy + y} q.9 1.8 0 2.6 q-.9 -.8 0 -2.6" style="fill:#d4eef8;opacity:.7"/>`).join("");
   return s;
 }
-function bodyTabs(){ return [["0", "Clothed"], ["1", "Examination"], ["3", "Back"], ["5", "Side"], ["2", "Face close-up"], ["4", "Hands and feet"]].map(([k, n]) => `<button class="btn sm ${String(+BODYX) === k ? "pri" : ""}" data-bx="${k}">${n}</button>`).join(""); }
+function bodyTabs(){ return [["0", "Clothed"], ["1", "Examination"], ["3", "Back"], ["2", "Face close-up"], ["4", "Hands and feet"]].map(([k, n]) => `<button class="btn sm ${String(+BODYX) === k ? "pri" : ""}" data-bx="${k}">${n}</button>`).join(""); }
 function faceCloseHtml(c){
   const svg = `<svg class="facefig" viewBox="27 17 66 76" role="img" aria-label="Face close-up of ${esc(c.name)}"><rect x="0" y="0" width="120" height="150" style="fill:var(--panel2)"/>${portraitSvg(c, {headOnly:true, k:"fz", x:0, y:0, w:120})}</svg>`;
   return `<div class="bodyv"><div class="bodyfig-w">${svg}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl">${faceFindings(c)}</div></div>`;
@@ -7013,6 +7013,7 @@ function handsFeetHtml(c){
   return `<div class="bodyv"><div class="bodyfig-w">${handsFeetSvg(c)}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl"><p style="margin:0 0 6px"><b>${esc(c.name)}</b> <span class="dim">· hands and feet</span></p>${list("Nails", N.nails)}${list("Hands", N.hands)}${list("Feet", N.feet)}</div></div>`;
 }
 function bodyHtml(c){
+  if(BODYX === 5) BODYX = 0;   // the side view is switched off for now
   if(BODYX === 2) return faceCloseHtml(c);
   if(BODYX === 4) return handsFeetHtml(c);
   const {svg, fnd} = BODYX === 5 ? bodySideSvg(c, true) : BODYX === 3 ? bodyBackSvg(c, c.age >= 18 || true) : bodyFigureSvg(c, BODYX === 1), M = bodyModel(c), b = bmi(c), U = c.cp ? unitOf(c) : null, C = c.conv;
