@@ -1717,6 +1717,12 @@ const RDX = {
   tca:{n:"Testicular cancer", sx:"a painless hard lump in one testis; curable with surgery", sex:"M"},
   peyr:{n:"Peyronie's disease", sx:"a scarred plaque bends the erect penis; painful at first", sex:"M"},
   gyn:{n:"Gynaecomastia", sx:"breast tissue growing in a man: liver failure raises oestrogen", sex:"M"},
+  menorr:{n:"Heavy menstrual bleeding", sx:"over 80 mL a period, with clots and flooding; drains iron", sex:"F"},
+  dysmen:{n:"Painful periods (dysmenorrhoea)", sx:"cramping pelvic pain on the first days of each period", sex:"F"},
+  adeno:{n:"Adenomyosis", sx:"the lining grows into the muscle of the womb: heavy, painful periods, a bulky womb", sex:"F"},
+  polyp:{n:"Endometrial polyp", sx:"a small growth of the lining: bleeding between periods", sex:"F"},
+  bart:{n:"Bartholin's cyst", sx:"a swelling at the entrance of the vagina; can become an abscess", sex:"F"},
+  atrovag:{n:"Vaginal atrophy", sx:"thin, dry, fragile lining from low oestrogen: soreness, pain with sex, infections", sex:"F"},
   priap:{n:"Priapism", sx:"a painful erection lasting hours; without draining, scarring and permanent erectile dysfunction", sex:"M"}
 };
 const STI_K = ["chl", "gon", "syph", "trich", "hsv", "hiv", "hpv", "hbv"], STI_CURE = {chl:1, gon:1, syph:1, trich:1};
@@ -1866,7 +1872,7 @@ function spermQ(m){ const R = m.rp; if(!R || R.sc === undefined || excised(m)) r
 // sperm deposited in the vagina: how many, and how long they will survive depends on the mucus they meet
 function spermIn(f, m, v, eid, want){
   const R = f.rp; if(!R || !m || !m.rp || !isF(f) || isF(m)) return 0;
-  const vv = rd3(v*spermQ(m)*abstF(m)); m.rp.ejT = G.t;
+  const vv = rd3(v*spermQ(m)*abstF(m)); m.rp.ejT = G.t; if(v > .1) R.ejIn = G.t;
   if(!R.uterus || R.preg || vv <= 0) return vv;
   const mq = R.mq ?? .1; R.spm = R.spm || []; const s = {t:G.t, v:vv, m:m.cid, eid, want:want ?? -.6, tau:rd2(.4 + 3.2*mq)}; R.spm.push(s);
   if(R.egg && !R.egg.done) fertilise(f, [{...s, s:.6}]);   // the egg is already waiting in the tube
@@ -2398,7 +2404,7 @@ function reproF(c){
   if(fac.field < .3) rset(c, "fieldAmen", 0, true);
   R.cd++;
   if(R.cd > R.len){
-    R.cyc.push({len:R.len, ov:!R.anov, t:G.t}); if(R.cyc.length > 8) R.cyc.shift();
+    R.cyc.push({len:R.len, ov:!R.anov, t:G.t, mL:(R.mens || {}).tot || 0, pain:Math.round(((R.mens || {}).pg || 0)*100), pms:Math.max(0, ...(R.clog || []).map(z => z.pms || 0)), fol:R.fol, bl:(R.mens || {}).days || R.bleed}); if(R.cyc.length > 8) R.cyc.shift();
     cycleSetup(c); R.cd = 1; R.lastMen = G.t;
     if(R.amenD > 45 && R.bleed){ rhx(c, `Periods returned after ${R.amenD} days without one.`); journal(c, R.amenD > 300 ? "I bled today for the first time in years. I sat on the stairs and cried, and I don't know why." : "My period came back. My body remembers what it is for.", true); }
     if(R.bleed){ R.amenD = 0; R.cycling = true; rset(c, "fieldAmen", 0, true); rset(c, "hypoAmen", 0, true); }
@@ -2408,10 +2414,9 @@ function reproF(c){
   ovDaily(c);
   const men = R.cd <= R.bleed;
   R.phase = men ? "menstrual" : R.anov ? "anovulatory" : R.cd < R.fol - 1 ? "follicular" : R.cd <= R.fol ? "ovulatory" : "luteal";
-  if(men){ const heavy = R.dx.fibroids ? 1 + R.dx.fibroids.sev*3 : 1; c.nut.iron = clamp(c.nut.iron - .25*heavy*R.vtr, 0, 100); if(heavy > 2) c.bloodVol = clamp((c.bloodVol ?? 100) - .4*heavy, 50, 100);
-    E.pain = clamp(E.pain + (R.cd <= 2 ? 6*R.vtr + (R.dx.endo ? 35*R.dx.endo.sev : 0) : 2), 0, 100); }
+  if(men) mensDay(c);
   if(R.dx.endo && !men) E.pain = clamp(E.pain + 6*R.dx.endo.sev, 0, 100);
-  if(!R.anov && R.cd > R.fol + 9){ E.fatigue = clamp(E.fatigue + 1, 0, 100); if(R.pmdd){ E.despair = clamp(E.despair + 3, 0, 100); c.resent = clamp(c.resent + 1, 0, 100); } }
+  cycDay(c);
   if(!R.anov && R.cd === R.fol){ ovulate(c); conceiveCheck(c); }
 }
 function reproM(c){
@@ -10913,16 +10918,119 @@ function hbvDaily(c, d){
     if(c.org.liver < 35 && !d.cirr){ d.cirr = true; d.sym = true; rhx(c, "Cirrhosis from chronic hepatitis B: a swollen belly, yellowing, easy bruising."); } }
 }
 // bacterial vaginosis and thrush: not sexually transmitted, but sex, poor hygiene, antibiotics, diabetes and HIV bring them on
-function vagDaily(c){
-  const R = c.rp, E = c.emo; if(!R || !isF(c) || c.age < 15) return; const D = R.dx, hy = c.hyg ?? 60, recent = R.sxLast !== undefined && G.t - R.sxLast < 3*1440;
-  if(!D.bv && chance(.0012*(1 + (hy < 40 ? 1 : 0) + (recent ? .8 : 0) + (D.trich ? 1 : 0) + ((R.sxP || []).length > 3 ? .6 : 0) + (c.gone ? .5 : 0))*(D.meno ? .4 : 1))){ rset(c, "bv", .3, true); D.bv.sym = chance(.5); D.bv.days = 0; }
-  if(D.bv){ const B = D.bv; B.days = (B.days || 0) + 1; if(B.sym && !B.known && chance(.1)){ B.known = true; rhx(c, "Bacterial vaginosis: a thin, grey, fishy-smelling discharge."); }
-    if(B.known && B.sym && careOK(c, .2, .04)){ rset(c, "bv", 0, true); rhx(c, `Treated: bacterial vaginosis (metronidazole${c.gone ? " from the camp medic" : ""}).`); }
-    else if(chance(.007)) rset(c, "bv", 0, true); }
-  const ab = R.abx && G.t - R.abx < 14*1440, dm = c.chronic && (c.chronic.t1d || c.chronic.t2d), hivL = D.hiv && D.hiv.cd4 < 350;
-  if(!D.thrush && chance(.0014*(1 + (ab ? 6 : 0) + (dm ? 1.5 : 0) + (hivL ? 4 : 0) + (R.preg ? 1.5 : 0) + (hy < 30 ? .5 : 0)))){ rset(c, "thrush", .35, true); D.thrush.known = true; D.thrush.sym = true; rhx(c, "Vaginal thrush: itching, soreness and a thick white discharge."); }
-  if(D.thrush){ E.pain = clamp(E.pain + 5, 0, 100); if(careOK(c, .1, .08)){ rset(c, "thrush", 0, true); rhx(c, "Treated: thrush (antifungal pessary)."); } else if(chance(hivL ? .02 : .06)) rset(c, "thrush", 0, true); }
+/* ---------------- THE LIVING ORGAN: VAGINA, CERVIX AND WOMB, DAY BY DAY ---------------- */
+// The vagina is an ecosystem. Oestrogen thickens its lining and fills the cells with glycogen; lactobacilli feed on it and make
+// lactic acid, holding the pH near 4. Menstrual blood, semen, poor hygiene, a new partner and antibiotics push the pH up and let
+// anaerobes take over (bacterial vaginosis: a Nugent score of 7 or more) or let yeast overgrow (thrush). Without oestrogen
+// (the menopause, breastfeeding, the suppression field) the lining thins and dries (atrophy). Discharge follows all of it.
+// The cervix rises, softens and opens around ovulation; a young or pregnant cervix shows its glandular lining (ectropion) and
+// bleeds on contact. The womb has its own diseases: adenomyosis, polyps. Each woman's constitution is her own: how painful her
+// periods are, how badly PMS takes her, how her womb lies, whether a bleeding disorder runs in her blood.
+// Periods: the loss follows the lining built that cycle (about 35 mL on average; over 80 mL is heavy), made heavier by fibroids,
+// adenomyosis, polyps, cycles without ovulation and bleeding disorders, spread over the days with clots on the heaviest. Each mL
+// takes iron. Cramps follow prostaglandins: worst in the young, the childless, and with endometriosis or adenomyosis. The city
+// issues few pads; the canals have rags. (Hallberg 1966 and Fraser 2015 on menstrual loss; Nugent 1991; Amsel criteria.)
+function vgOf(c){
+  const R = c.rp; if(!R || !isF(c)) return null; if(R.vg) return R.vg;
+  const r = seeded(parseInt(c.cid, 10)*4271 + 13);
+  R.vg = {L:.85, An:.07, Y:.03, ph:4.1, epi:.8, gly:.8, infl:0, dis:{ml:2, k:"little, sticky"}, len:r1(7 + r()*2.5), ret:r() < .2 ? 1 : 0, prim:Math.pow(r(), .55), pmsS:r(), vwd:r() < .012 ? 1 : 0,
+    nab:r() < .3 ? 1 + Math.floor(r()*3) : 0, mitt:r() < .25 ? 1 : 0, ecto:0, nP:(R.sxP || []).length, fl:rd2(Math.exp(.5*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r())))};
+  return R.vg;
 }
+const DISCH = (c, R, V, men) => { const D = R.dx, x = (R.cd || 0) - (R.fol || 14);
+  return men ? "menstrual blood" : D.trich ? "frothy, yellow-green and fishy" : D.thrush ? "thick, white and curd-like" : D.bv && D.bv.sym ? "thin, grey and fishy-smelling" : D.gon || D.chl ? "yellowish, from an inflamed cervix"
+    : D.cxca && D.cxca.sev > .35 ? "watery and blood-stained" : R.preg ? "thin and milky (normal in pregnancy)" : (R.mq || 0) > .6 ? "clear, stretchy and wet" : x > 0 && R.cycling && !R.anov ? "thick, white and creamy" : V.epi < .35 ? "scant: the lining is dry" : "little and sticky"; };
+function vgDaily(c){
+  const R = c.rp, V = vgOf(c); if(!V || c.age < 12) return; const D = R.dx, E = c.emo;
+  const E2 = R.E2 ?? 40, men = R.cycling && !R.preg && (R.cd || 0) >= 1 && (R.cd || 0) <= (R.bleed || 0), semen = R.ejIn && G.t - R.ejIn < 1440, abx = R.abx && G.t - R.abx < 7*1440, metro = V.metro && G.t - V.metro < 7*1440, azole = V.azole && G.t - V.azole < 5*1440, hy = c.hyg ?? 60;
+  const newP = (R.sxP || []).length > (V.nP ?? 0); V.nP = (R.sxP || []).length;
+  // the lining and its glycogen follow oestrogen
+  V.gly = rd2(clamp(V.gly + (clamp((E2 - 15)/120, .05, 1)*(R.preg ? 1.1 : 1) - V.gly)*.08, 0, 1));
+  V.epi = rd2(clamp(V.epi + (clamp(.25 + E2/150, .15, 1) - V.epi)*.03, 0, 1));
+  // three populations compete: lactobacilli, anaerobes, yeast
+  const L = V.L, An = V.An, Y = V.Y;
+  const dL = .22*V.gly*L*(1 - L - An*.6) - (abx ? .25*L : 0) - (men ? .03*L : 0) - (hy < 35 ? .02*L : 0);
+  const dA = .16*An*(1 - An - L*1.1) + (V.ph > 4.5 ? .015 : 0) + (men && hy < 45 ? .02 : 0) + (semen ? .012 : 0) + (newP ? .06 : 0) + (D.trich ? .02 : 0) - (metro ? .5*An : 0) - (V.ph < 4.3 ? .04*An : 0) + .0015;
+  const dY = .1*Y*(1 - Y)*(abx ? 3 : 1)*(c.chronic && (c.chronic.t1d || c.chronic.t2d) ? 2 : 1)*(D.hiv && D.hiv.cd4 < 350 ? 2.5 : 1)*(R.preg ? 1.6 : 1)*(E2 > 200 ? 1.3 : 1) - .14*L*Y - (azole ? .5*Y : 0) + .0008;
+  V.L = rd3(clamp(L + dL, .02, .98)); V.An = rd3(clamp(An + dA, .01, .95)); V.Y = rd3(clamp(Y + dY, .005, .9));
+  V.ph = Math.round(clamp(3.8 + (1 - V.L)*1.6 + V.An*.9 + (men ? .5 : 0) + (semen ? .6 : 0) + (E2 < 25 && !R.preg ? .5 : 0), 3.6, 7)*10)/10;
+  V.nug = Math.round(clamp((1 - V.L)*6 + V.An*5, 0, 10));
+  // what the flora means: bacterial vaginosis and thrush come and go with it
+  if(V.nug >= 7 && !D.bv){ rset(c, "bv", .3, true); D.bv.sym = V.An > .55; D.bv.days = 0; } else if(V.nug <= 3 && D.bv) rset(c, "bv", 0, true);
+  if(D.bv){ D.bv.sym = V.An > .55; D.bv.days = (D.bv.days || 0) + 1; if(D.bv.sym && !D.bv.known && chance(.1)){ D.bv.known = true; rhx(c, "Bacterial vaginosis: a thin, grey, fishy-smelling discharge."); }
+    if(D.bv.known && D.bv.sym && careOK(c, .2, .05)){ V.metro = G.t; rhx(c, `Treated: bacterial vaginosis (metronidazole${c.gone ? " from the camp medic" : ""}).`); D.bv.known = false; } }
+  if(V.Y > .35 && !D.thrush){ rset(c, "thrush", .35, true); D.thrush.known = true; D.thrush.sym = true; rhx(c, "Vaginal thrush: itching, soreness and a thick white discharge."); } else if(V.Y < .15 && D.thrush) rset(c, "thrush", 0, true);
+  if(D.thrush){ E.pain = clamp(E.pain + 5, 0, 100); if(!azole && careOK(c, .1, .08)){ V.azole = G.t; rhx(c, "Treated: thrush (antifungal pessary)."); } }
+  // atrophy without oestrogen: thin, dry, easily torn, prone to infection
+  rset(c, "atrovag", V.epi < .38 && c.age >= 18 ? clamp((.42 - V.epi)*3, .15, 1) : 0, true);
+  // inflammation: infections, recent injuries, atrophy; and its slow settling
+  const injV = (c.inj ? activeInj(c) : []).some(i => /vagin|perineum/.test(i.site || ""));
+  V.infl = rd2(clamp(V.infl*.85 + (D.thrush ? .25 : 0) + (D.trich ? .25 : 0) + (D.gon || D.chl ? .12 : 0) + (injV ? .2 : 0) + (D.atrovag ? .06 : 0), 0, 1));
+  // the cervix: high, soft and open near ovulation; a young or pregnant cervix shows its red glandular lining
+  const x = (R.cd || 0) - (R.fol || 14);
+  V.cxPos = R.preg ? "closed, soft and bluish" : R.cycling && !R.anov && x >= -3 && x <= 0 ? "high, soft and slightly open" : men ? "low, slightly open, blood at the os" : "low, firm and closed";
+  V.ecto = rd2(clamp(V.ecto + ((c.age < 25 ? .5 : c.age < 32 ? .3 : .1) + (R.preg ? .4 : 0) + (E2 > 200 ? .1 : 0) - V.ecto)*.02, 0, 1));
+  V.os = (R.p || 0) > 0 || (R.labs || []).some(b => b.mode !== "cs") ? "a transverse slit (after a vaginal birth)" : "small and round";
+  // discharge, daily
+  V.dis = {ml:r1(1.2 + V.epi + (R.mq || 0)*2.5 + (R.preg ? 2 : 0) + V.infl*2.5 + (D.bv && D.bv.sym ? 1.5 : 0)), k:DISCH(c, R, V, men)};
+  // the womb's own diseases
+  if(!D.adeno && (R.p || 0) > 0 && c.age > 33 && c.age < (R.menoAge || 51) && chance(.00008)) rset(c, "adeno", .25, true);
+  if(D.adeno){ D.adeno.sev = clamp(D.adeno.sev + .0003, 0, 1); if(!D.adeno.known && D.adeno.sev > .45 && chance(.01)){ D.adeno.known = true; rhx(c, "Adenomyosis: the lining has grown into the muscle of the womb; heavy, painful periods."); } if(D.meno) D.adeno.sev = Math.max(0, D.adeno.sev - .002); }
+  if(!V.polyp && c.age > 28 && chance(.00006)) V.polyp = {mm:rnd(5, 12), t:G.t};
+  if(V.polyp){ V.polyp.mm = Math.min(30, V.polyp.mm + .01); rset(c, "polyp", .3, true); if(!c.gone && careOK(c, .5, .004)){ V.polyp = null; rset(c, "polyp", 0, true); rhx(c, "An endometrial polyp was removed at the CMU."); } } else rset(c, "polyp", 0, true);
+  if(!V.bart && c.age > 18 && c.age < 50 && chance(.00004)) V.bart = {mm:rnd(10, 25), side:pick(["L", "R"]), abs:0};
+  if(V.bart){ const B = V.bart; if(!B.abs && hy < 40 && chance(.01)){ B.abs = 1; rhx(c, `A Bartholin's gland on the ${B.side === "L" ? "left" : "right"} became an abscess: hot, swollen, very painful.`); }
+    if(B.abs){ E.pain = clamp(E.pain + 25, 0, 100); if(careOK(c, .3, .3)){ V.bart = null; rhx(c, "The Bartholin's abscess was drained."); } }
+    else if(chance(.004)) V.bart = null; }
+  rset(c, "bart", V.bart ? (V.bart.abs ? .6 : .2) : 0, true);
+  // basal body temperature: up a third of a degree after ovulation, while progesterone is high
+  R.bbt = Math.round((36.3 + ((R.P4 ?? 0) > 3 ? .35 : 0) + gauss(0, .05) + (c.sick ? .4 : 0))*100)/100;
+}
+// a period, planned on its first day from the lining built this cycle
+function mensPlan(c){
+  const R = c.rp, V = vgOf(c), D = R.dx, lin = R.linPeak ?? R.lin ?? 9;
+  const tot = 31*(V.fl ?? 1)*clamp(lin/10, .4, 2)*(D.fibroids ? (R.fibSub ? 2.5 : 1 + D.fibroids.sev*.6) : 1)*(D.adeno ? 1 + D.adeno.sev*1.2 : 1)*(V.polyp ? 1.25 : 1)*(V.vwd ? 2 : 1)*(R.anov ? 1.5 : 1)
+    *(D.peri ? (chance(.5) ? 1.6 : .6) : 1)*(D.cxca && D.cxca.sev > .3 ? 1.3 : 1)*((R.H ?? 1) < .5 ? .7 : 1)*clamp(gauss(1, .18), .6, 1.5);
+  const days = clamp(Math.round(2.5 + tot/16 + gauss(0, .8)) + (R.anov ? rnd(0, 3) : 0), 2, 10);
+  const w = [.24, .3, .2, .12, .08, .04, .02, .01, .01, .01].slice(0, days), ws = w.reduce((s, v) => s + v, 0);
+  const pg = clamp(V.prim*(c.age < 25 ? 1 : c.age < 35 ? .7 : .45)*((R.p || 0) ? .6 : 1) + (D.endo ? D.endo.sev*.8 : 0) + (D.adeno ? D.adeno.sev*.6 : 0) + V.ret*.15, 0, 1.5);
+  const prod = c.gone ? "rags" : (G.bm || 0) > 20 && chance(.3) ? "black-market pads" : chance(.6) ? "rationed CWU pads" : "folded cloth";
+  R.bleed = days; R.mens = {t:G.t, tot:Math.round(tot), days, plan:w.map(v => r1(tot*v/ws)), log:[], pg:rd2(pg), prod, rag:prod === "rags" && chance(.15)};
+  R.linPeak = 0;
+}
+function mensDay(c){
+  const R = c.rp, V = vgOf(c), E = c.emo, D = R.dx, d = R.cd;
+  if(d === 1 || !R.mens || G.t - R.mens.t > 12*1440) mensPlan(c);
+  const M = R.mens, ml = M.plan[d - 1] ?? .5, clots = ml > 20 ? Math.round((ml - 16)/5) : 0, cramp = d === 1 ? M.pg : d === 2 ? M.pg*.7 : d === 3 ? M.pg*.3 : 0;
+  E.pain = clamp(E.pain + cramp*35 + (D.endo ? 20*D.endo.sev : 0), 0, 100); E.fatigue = clamp(E.fatigue + (ml > 25 ? 4 : 1.5), 0, 100);
+  if(c.nut) c.nut.iron = clamp(c.nut.iron - ml*.04*R.vtr, 0, 100); if(ml > 35) c.bloodVol = clamp((c.bloodVol ?? 100) - (ml - 35)*.04, 50, 100);
+  c.hyg = clamp((c.hyg ?? 60) - ml*.06*(M.prod === "rags" || M.prod === "folded cloth" ? 1.6 : 1), 0, 100);
+  if(ml > 30 && (M.prod !== "black-market pads") && chance(.4)) M.leak = (M.leak || 0) + 1;   // soaked through
+  // a rag pushed inside as a tampon: rarely, toxic shock
+  if(M.rag && chance(.00025)){ setDx(c, "sepsis", .35); rhx(c, "Toxic shock syndrome from a rag used as a tampon: fever, a sunburn-like rash, collapsing blood pressure."); M.rag = false; }
+  M.log.push({d, ml, clots, pain:Math.round(cramp*100)});
+  if(d === M.days){ const heavy = M.tot > 80, painful = M.pg > .7;
+    rset(c, "menorr", heavy ? clamp((M.tot - 60)/120, .2, 1) : (D.menorr && (R.cyc || []).slice(-3).every(x => (x.mL || 0) < 70) ? 0 : (D.menorr || {}).sev || 0), true); if(heavy && D.menorr && !D.menorr.known && chance(.3)){ D.menorr.known = true; rhx(c, `Heavy periods: about ${M.tot} mL this time, with clots.`); }
+    rset(c, "dysmen", painful ? clamp(M.pg/1.2, .2, 1) : 0, true); }
+}
+// the rest of the cycle: ovulation pain, the days before a period
+function cycDay(c){
+  const R = c.rp, V = vgOf(c), E = c.emo, x = (R.cd || 0) - (R.fol || 14), len = R.len || 28;
+  R.linPeak = Math.max(R.linPeak || 0, R.lin || 0);
+  if(!R.anov && x === 0 && V.mitt) E.pain = clamp(E.pain + 12, 0, 100);
+  if(V.polyp && chance(.05)) R.spot = G.t;
+  if(V.ecto > .5 && R.sxLast && G.t - R.sxLast < 1440 && chance(.3)) R.spot = G.t;
+  // premenstrual: in the last days of the luteal phase, as progesterone falls
+  R.pms = null;
+  if(!R.anov && R.cd > len - 6 && R.cd <= len){ const s = V.pmsS > .95 || R.pmdd ? 1 : V.pmsS > .7 ? .55 : V.pmsS > .4 ? .2 : 0;
+    if(s){ R.pms = s; E.despair = clamp(E.despair + s*2.5, 0, 100); E.fatigue = clamp(E.fatigue + s*2, 0, 100); E.hunger = clamp(E.hunger + s*2, 0, 100); if(s >= 1){ c.resent = clamp(c.resent + 1, 0, 100); } } }
+  // a diary of the cycle, day by day
+  R.clog = R.clog || []; if(R.cd === 1) R.clog = [];
+  const ml = R.mens && R.cd <= (R.bleed || 0) ? (R.mens.plan[R.cd - 1] ?? 0) : R.spot && G.t - R.spot < 1440 ? .5 : 0;
+  R.clog.push({d:R.cd, E2:Math.round(R.E2 || 0), P4:r1(R.P4 || 0), LH:r1(R.LH || 0), FSH:r1(R.FSH || 0), bbt:R.bbt, mq:R.mq ?? 0, lin:R.lin ?? 0, dom:R.dom || R.clut || 0, ml, pain:Math.round(E.pain), ph:V.ph, pms:R.pms || 0});
+  if(R.clog.length > 60) R.clog.shift();
+}
+function vagDaily(c){ vgDaily(c); }
 /* ---------------- THE ENCOUNTER, HALF A MINUTE AT A TIME ---------------- */
 // Positions change what each body gets: depth (and so deep pain and cervix contact), clitoral contact (most women need it to
 // reach orgasm), who does the work, and the risk of a penile fracture (highest with the woman on top). People change position
@@ -10975,7 +11083,7 @@ function sxSim(a, b, kind, acts, pk, ctx = {}){
       ["Low testosterone", -Math.max(0, 300 - (Rx.T ?? 450))/500], ["Age", -Math.max(0, x.age - 55)/60], ["Stimulants", stim === 1 ? -.2 : stim*.1], ["Sedatives", sed === 1 ? -.12 : 0], ["Canal weed", weed === 1 ? -.1 : 0], ["Went along reluctantly", -rel*.15],
       [rx ? EDRX[rx].k : "", rx ? EDRX[rx].er : 0], ["Curved penis (Peyronie's)", Rx.peyr ? -Math.min(.3, Rx.peyr.deg/200) : 0]].filter(z => Math.abs(z[1]) > .005).map(z => [z[0], r2(z[1])]);
     const erect = f || excised(x) ? 0 : clamp(1 + erF.reduce((s2, z) => s2 + z[1], 0), 0, 1);
-    const lub = f ? clamp(arous*.7 + clamp(((Rx.E2 ?? 60) - 20)/80, 0, .25) - atro*.3 - (x.hyd || 0)*.15 - (Rx.lact ? .12 : 0) + (cyc === "fertile" ? .08 : cyc === "luteal" ? -.04 : cyc === "period" ? .04 : 0) - (weed === 1 ? .08 : 0) - sed*.05 - (Rx.dx.thrush ? .12 : 0) - SD.gpp*.15, 0, 1) : 0;
+    const lub = f ? clamp(arous*.7 + clamp(((Rx.E2 ?? 60) - 20)/80, 0, .25) - atro*.3 - (x.hyd || 0)*.15 - (Rx.lact ? .12 : 0) + (cyc === "fertile" ? .08 : cyc === "luteal" ? -.04 : cyc === "period" ? .04 : 0) - (weed === 1 ? .08 : 0) - sed*.05 - (Rx.dx.thrush ? .12 : 0) - SD.gpp*.15 + ((Rx.vg ? Rx.vg.epi : .8) - .7)*.25, 0, 1) : 0;
     const rough = !f && ((x.traits || {}).temper ?? .5) > .7 && (drunk || stim) ? 1 : 0;
     S.set(x, {f, anx, drunk, opi, stim, sed, weed, arous, atro, cap, erect, lub, rough, pain:0, size:f ? 0 : sxSize(x), worker, sd:SD, tr:TR, tl, rel, pe:f ? 0 : SD.pe || 0, de:f ? 0 : SD.de || 0, an:f ? SD.an || 0 : 0, gpp:f ? SD.gpp || 0 : 0, rx, cyc, trig:null, peHit:0});
     // the state each of them came in with, for the record
@@ -11743,6 +11851,7 @@ function attrCalc(c){
   S((c.disab || []).some(d => d.k === "fistula" || d.k === "sphincter") ? .7 : 0, "Incontinence"); S(c.sick && c.dis === "dys" ? .5 : 0, "Diarrhoea");
   S(D.trench ? D.trench.sev*.5 : 0, "Rotting feet (trench foot)"); S(b < 16 ? .15 : 0, "The acetone breath of starvation");
   S(c.drugFx && c.drugFx.until > G.t && (c.drugFx.k || []).includes("moonshine") ? .25 : 0, "Moonshine on the breath");
+  S(c.rp && c.rp.cycling && (c.rp.cd || 0) >= 1 && (c.rp.cd || 0) <= (c.rp.bleed || 0) && (c.hyg ?? 60) < 45 ? .3 : 0, "Stale menstrual blood (no clean pads)");
   S(O.kidneys < 25 ? .3 : 0, "Uraemic breath"); S(O.liver < 25 ? .3 : 0, "Musty liver breath"); S(D.scurvy && D.scurvy.sev > .4 ? .25 : 0, "Bad breath from diseased gums");
   const sorted = sm.map(x => x[1]).sort((p, q) => q - p), smell = clamp((sorted[0] || 0) + .3*sorted.slice(1).reduce((s, x) => s + x, 0), 0, 1);
   // close up: discharge, genital sores, warts of infection
