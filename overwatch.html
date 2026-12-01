@@ -4075,6 +4075,8 @@ function mortalityOf(c){
 }
 function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
+  // a Division Leader without the Overwatch package (newly promoted, or from an older save) has it fitted
+  for(const u of G.units) if(u.alive && !u.gone && u.rank === "DvL" && !(u.aug && u.aug.castration)){ const pc = person(u); if(pc && pc.alive) dvlKit(u, pc, false); }
   const F = free(), L = living();
   updateWeather();
   sexDaily(); swDaily(); drugsDaily(); crimeDaily();
@@ -4283,6 +4285,25 @@ function relocate(c){
   c.det = false; c.gone = true; c.cause = "Permanent off-world relocation (Nova Prospekt)"; blockFx(c.block, 8, 4); notifyRel(c, "relocated");
   G.conf += c.revealed ? 1 : -.3;
   say(`Citizen #${c.cid} transferred to Nova Prospekt. Permanent off-world relocation.`); dirty = true;
+}
+// punishment in the holding cells: castration at the Nexus surgery. Not conversion: the detainee keeps their identity and goes back to
+// the cell to heal. Their block learns of it; fear rises everywhere, resentment more so when they were never shown to be an anti-citizen
+function castrateDetainee(c){
+  if(c.castr || (c.conv && c.conv.done.includes("sterile"))){ toast("Already castrated.", true); return; }
+  if(c.age < 18){ toast("Overwatch does not permit this for a minor.", true); return; }
+  if(G.med < 1){ toast("Not enough medical supplies (1 needed).", true); return; }
+  openModal(`Castrate #${c.cid}`, `<div class="critbox">Surgical castration of <b>${esc(c.name)}</b> (${isF(c) ? "both ovaries removed" : "both testes removed"}) as a punishment. Irreversible. The detainee returns to the cell to heal. Their block will hear of it: fear rises${c.revealed ? "" : ", and resentment sharply, since they are not a confirmed anti-citizen"}.</div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="cx-c">Cancel</button><button class="btn bad" id="cx-g">Carry out</button></div>`,
+    () => { $("#cx-c").onclick = closeModal; $("#cx-g").onclick = () => { closeModal();
+      G.med -= 1; castrate(c, "cell", c.revealed ? "Anti-citizen activity" : "Detention punishment");
+      c.trauma = clamp((c.trauma || 0) + 35, 0, 100); c.emo.despair = clamp(c.emo.despair + 30, 0, 100); c.emo.pain = clamp(c.emo.pain + 45, 0, 100); c.fear = clamp((c.fear || 0) + 25, 0, 100); c.resent = clamp((c.resent || 0) + 30, 0, 100);
+      blockFx(c.block, 8, c.revealed ? 5 : 10); G.conf += c.revealed ? .4 : -.5;
+      violation(c, "AC", "Castrated in detention");
+      hist(c, `Castrated in the holding cells as a punishment (${isF(c) ? "ovaries removed" : "testes removed"}).`);
+      journal(c, "They held me down and the doctor did it without a word. They brought me back to the same cell. The others won't look at me.", true);
+      for(const r of c.rel || []){ const k = byCid(r.cid); if(k && k.alive && !k.gone){ k.resent = clamp((k.resent || 0) + 12, 0, 100); k.emo.despair = clamp(k.emo.despair + 8, 0, 100); } }
+      logLine("NEXUS", `#${c.cid} castrated in detention as a punishment.`, "x"); say(`Individual #${c.cid}: corrective procedure administered.`);
+      dirty = true; refresh(true); }; });
 }
 function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf += c.revealed ? 1 : -.7; G.today.lethal++; violation(c, "AC", "Amputated"); kill(c, "Amputated: judicial verdict"); say(`Individual #${c.cid}: verdict administered. Code: AMPUTATE, ZERO, CONFIRM.`); dirty = true; }
 
@@ -7541,7 +7562,7 @@ function femAnat(c){
       if(sv > .5) for(const sd of [-1, 1]) s += `<path d="M${F1(cx + sd*Wu*.45)} ${F1(top + H*.5)} Q${F1(cx + sd*(Wu*.5 + 20))} ${F1(top + H*.6)} ${F1(ovaries[sd].ox)} ${F1(ovaries[sd].oy + 6)}" style="fill:none;stroke:#e8d8d0;stroke-width:.6;opacity:.7"/>`;
       F.push(["Endometriosis", `${n} implants on the uterus, ovaries and pelvic wall${sv > .5 ? ", with adhesions binding them" : ""}`, "warn"]); }
     if(!ster && !preg) F.push(["Ovaries", `${mlOz(8*Math.pow(ovaries[-1].of, 2))} each · ${meno ? "no follicles left" : `about ${Math.round(clamp((R.AMH || 2)*3.2*(D.pcos ? 2.4 : 1), 0, 28))} resting follicles`}${D.pcos ? ", enlarged with a ring of small follicles (polycystic)" : ""}${supp ? "; quiet, suppressed" : ""}`, D.pcos ? "warn" : ""]);
-    if(ster) F.push(["Ovaries", R.ovx ? "Removed by court-ordered castration; the vessels are closed with clips" : "Removed in conversion; the vessels are closed with clips", "crit"]);
+    if(ster) F.push(["Ovaries", R.ovx ? `Removed by ${castrN(c)}; the vessels are closed with clips` : "Removed in conversion; the vessels are closed with clips", "crit"]);
     F.push(["Uterus", preg ? `Enlarged by the pregnancy` : `${mmIn(75*k)} long${meno ? ", shrunk after the menopause" : ""}${ppd < 42 ? `, shrinking back after the birth (${Math.round((1 - ppd/42)*100)}% left to go)` : ""}`, ""]);
   }
   // blood, lochia, mucus and discharge in the vagina
@@ -7611,7 +7632,7 @@ function maleAnat(c){
     if(orch) F.push(["Epididymo-orchitis", `${sd < 0 ? "Right" : "Left"} testis and epididymis swollen and inflamed`, "crit"]);
   }
   if(D.syph) for(const sd of [-1, 1]) s += `<ellipse cx="${cx + sd*96}" cy="186" rx="7" ry="5" style="fill:#d8b0a0;stroke:#9a6a5a"/>`;
-  F.push(["Testes", ster ? "Both removed in conversion; the cords are closed with clips" : c.castr ? "Both removed by court-ordered castration; the cords are closed with clips" : nT === 0 ? "None" : `${vols[-1] ? mlOz(vols[-1]) : "absent"} right · ${vols[1] ? mlOz(vols[1]) : "absent"} left${lowT > .2 ? " · small and soft from low testosterone" : ""}`, ster || lowT > .2 ? "warn" : ""]);
+  F.push(["Testes", ster ? "Both removed in conversion; the cords are closed with clips" : c.castr ? `Both removed by ${castrN(c)}; the cords are closed with clips` : nT === 0 ? "None" : `${vols[-1] ? mlOz(vols[-1]) : "absent"} right · ${vols[1] ? mlOz(vols[1]) : "absent"} left${lowT > .2 ? " · small and soft from low testosterone" : ""}`, ster || lowT > .2 ? "warn" : ""]);
   F.push(["Sperm", ster || nT === 0 ? "None" : `${r1(R.sc || 0)} million/mL, ${Math.round(R.mot || 0)}% moving${R.obstruct ? " · ducts scarred shut" : ""}`, (R.sc || 0) < 15 ? "warn" : ""]);
   F.push(["Prostate", `${mlOz(pv)}${bph > .2 ? " · enlarged centrally, squeezing the urethra" : ""}`, bph > .5 ? "warn" : ""]);
   F.push(["Bladder", `${mlOz(pvr)} left after voiding${bph > .5 ? "; wall thickened and ridged from straining" : ""}`, pvr > 200 ? "crit" : ""]);
@@ -8559,6 +8580,8 @@ const AUGS = {
   renal_cartridge:{n:"Renal filtration cartridge", cat:"metabolic", proc:"major", min:"OfC", cost:600, maint:2, decay:1.3, imm:.2, nl:0, fp:.004, fail:["leak","portinf"], fx:{tox:.2}, org:{kidneys:.12}, d:"Filters the blood alongside the kidneys.", se:"Needs cartridge exchanges; port infections."},
   hepatic_filter:{n:"Hepatic detoxification implant", cat:"metabolic", proc:"major", min:"i1", cost:520, maint:1, decay:.8, imm:.15, nl:0, fp:.003, fail:["leak"], fx:{tox:.25, sedres:.5}, org:{liver:.08}, d:"Synthetic hepatocyte bed; clears drugs and poisons.", se:"Sedatives and painkillers barely work."},
   // endocrine
+  castration:{n:"Surgical castration", cat:"endocrine", proc:"minor", min:"i3", cost:60, maint:0, decay:0, imm:0, nl:0, fp:0, fail:[], fx:{gonad:1, emo:.08, agg:-.1, fear:.04}, org:{bones:-.03}, castr:true,
+    d:"Bilateral orchiectomy (oophorectomy in women) under local anaesthetic. Unlike the suppression implant it cannot fail, drift or be removed: reproduction and its hormones end for good. Expected of senior officers.", se:"No libido; hot flushes; fat gain and muscle and bone loss without androgen support; mood flattens; irreversible."},
   gonadal:{n:"Gonadal suppression implant", cat:"endocrine", proc:"minor", min:"i4", cost:90, maint:.2, decay:.3, imm:.05, nl:0, fp:.001, fail:["glitch"], fx:{gonad:.97, emo:.05, agg:-.05}, org:{bones:-.02}, d:"Standard for Overwatch: reproduction is not a soldier's concern.", se:"No libido; bone thinning; mood flattens."},
   androgen:{n:"Synthetic androgen depot", cat:"endocrine", proc:"injection", min:"i3", cost:160, maint:.4, decay:1.2, imm:.05, nl:0, fp:.002, fail:["leak"], fx:{force:.08, musF:70, agg:.15, gonad:.85, andro:1}, org:{liver:-.05, heart:-.03}, rev:true, d:"Long-acting synthetic androgens.", se:"Aggression, liver strain, infertility, heart thickening."},
   cortisol_block:{n:"Cortisol blocker", cat:"endocrine", proc:"injection", min:"i2", cost:180, maint:.4, decay:1, imm:.05, nl:0, fp:.002, fail:["crash"], fx:{fear:.1, regen:.05, imm:-.5}, rev:true, d:"Blunts the stress response.", se:"Weakened immunity; collapse under severe illness."},
@@ -8704,7 +8727,7 @@ function finishSurgery(u){
     if(p && A.limb) fitLimb(u, p, k);
     u.aug[k] = {integ:cxs.includes("nonunion") ? 45 : 100, since:G.t, rej:0, cal:100, fault:null};
     unitRec(u, `Augmentation installed: ${A.n}.`); logLine("NEXUS", `${u.des}: ${A.n} installed${cxs.length ? ` with complications (${cxs.map(x => CX[x].n.toLowerCase()).join(", ")})` : ""}.`, cxs.length ? "x" : "u");
-    if(p){ hist(p, `Augmentation installed: ${A.n} (${PT.n.toLowerCase()}).`); augJournal(p, k); }
+    if(p){ hist(p, `Augmentation installed: ${A.n} (${PT.n.toLowerCase()}).`); if(A.castr && !p.castr) castrate(p, "aug", "Civil Protection augmentation", {healed:true}); augJournal(p, k); }
   }
   if(p){
     if(PT.h >= 3 && A.proc !== "series"){ const si = addInjury(p, "laceration", "torso", Math.min(.6, .12 + PT.rec/60), "Surgical incision", "cp", A.proc === "neuro" ? "scalp (craniotomy)" : A.proc === "thoracic" ? "chest (sternotomy)" : A.proc === "ocular" ? "eye" : "operative site"); si.tx.clean = true; si.tx.close = true; si.bleed = 0; }
@@ -8728,7 +8751,7 @@ function fitLimb(u, p, k){
   giveAid(p, A.limb === "arm" ? "hook" : "leg", part, 1, A.n); (p.aids || []).slice(-1).forEach(x => { x.cyber = true; x.ak = k; });
 }
 function augJournal(p, k){
-  const J = {suppressor:"I woke up and could not remember why I used to cry at night.", memory_dampener:"There was something I did yesterday. It's gone. I think that's good.", compliance_chip:"When I obey there is a warmth behind my eyes. When I hesitate it goes cold.", aggression_mod:"I'm not afraid any more. I'm angry instead. All the time.", overwatch_link:"The voices on the radio are inside my head now. They never sleep.", thermal_eye:"I see their heat through the walls. Children glow the brightest.", cyber_arm:"The new hand doesn't feel cold or warm. It feels nothing at all.", cyber_leg:"I walked the stairs on a leg that isn't mine.", stim_pump:"I haven't slept in three days and I've never felt clearer.", sleep_regulator:"Four hours of black, then awake. No dreams at all.", grafts:"The muscles burn like I've worked a double shift, every hour of the day.", gonadal:"They said it was standard. I didn't ask what it meant.", empathy_block:"The woman cried while I held her down. It meant nothing. That frightens me less than it should.", dermal_plating:"Under my skin there are plates. I can feel their edges when I sleep."}[k];
+  const J = {suppressor:"I woke up and could not remember why I used to cry at night.", memory_dampener:"There was something I did yesterday. It's gone. I think that's good.", compliance_chip:"When I obey there is a warmth behind my eyes. When I hesitate it goes cold.", aggression_mod:"I'm not afraid any more. I'm angry instead. All the time.", overwatch_link:"The voices on the radio are inside my head now. They never sleep.", thermal_eye:"I see their heat through the walls. Children glow the brightest.", cyber_arm:"The new hand doesn't feel cold or warm. It feels nothing at all.", cyber_leg:"I walked the stairs on a leg that isn't mine.", stim_pump:"I haven't slept in three days and I've never felt clearer.", sleep_regulator:"Four hours of black, then awake. No dreams at all.", grafts:"The muscles burn like I've worked a double shift, every hour of the day.", gonadal:"They said it was standard. I didn't ask what it meant.", castration:"They did it under local. I watched the ceiling and counted the lights. Afterwards there was nothing left to want.", empathy_block:"The woman cried while I held her down. It meant nothing. That frightens me less than it should.", dermal_plating:"Under my skin there are plates. I can feel their edges when I sleep."}[k];
   if(J) journal(p, J, true);
 }
 function augWithdraw(u, p, k){
@@ -8859,6 +8882,16 @@ function unitRec(u, x, merit=0, demerit=0){
   if(merit){ u.merit = Math.max(0, (u.merit || 0) + merit); u.meritDay = (u.meritDay || 0) + merit; }
   if(demerit) u.demerits = (u.demerits || 0) + demerit;
 }
+// the Division Leader is a step short of the Transhuman Arm: nearly the whole Overwatch package, castrated, but keeping memory and
+// a human spine. New leaders arrive with it; an officer promoted to the rank, or one from an older save, has it fitted
+const DVL_KIT = ["dampener","reflex","grafts","suppressor","lungs","gonadal","castration","vocoder","overwatch_link","dermal_plating","retinal_hud","cardiac_regulator","immunosuppressor","targeting_link","squad_mesh","compliance_chip","neural_coprocessor","cortical_recorder"];
+function dvlKit(u, c, fresh){
+  if(!c) return; u.aug = u.aug || {}; const added = [];
+  for(const k of DVL_KIT){ if(!AUGS[k] || u.aug[k]) continue; added.push(k); u.aug[k] = {integ:fresh ? clamp(gauss(88, 8), 60, 100) : 100, since:fresh ? u.enlisted : G.t, rej:clamp(gauss(.06, .04), 0, .2), cal:fresh ? rnd(70, 100) : 100, fault:null}; }
+  if(!c.castr) castrate(c, "aug", "Civil Protection augmentation", fresh ? {healed:true, t:G.t - rnd(20, 300)*1440} : {});
+  c.traits.conformity = Math.max(c.traits.conformity, .85); c.traits.courage = Math.max(c.traits.courage, .8); c.loyalty = Math.max(c.loyalty || 0, 90); c.org.muscle = Math.max(c.org.muscle, 92);
+  if(!fresh && added.length){ unitRec(u, `Division Leader package installed: ${added.map(k => AUGS[k].n.toLowerCase()).join(", ")}.`); hist(c, "Fitted with the Division Leader augmentation package, including castration."); logLine("NEXUS", `${u.des}: Division Leader augmentation package installed (${added.length} procedures).`, "u"); }
+}
 function makeOfficer(u, c){
   const fresh = !c;
   const ota = u.rank === "OTA";
@@ -8882,15 +8915,18 @@ function makeOfficer(u, c){
   u.stats = u.stats || {resolved:0, failed:0, lethal:0, wounds:0, interros:0, force:0};
   u.record = u.record || [];
   u.aug = u.aug || {};
-  const give = k => { if(!AUGS[k] || u.aug[k]) return; u.aug[k] = {integ:clamp(gauss(85, 12), 50, 100), since:u.enlisted, rej:ota ? 0 : clamp(gauss(.1, .08), 0, .35), cal:rnd(60, 100), fault:null}; };
+  const give = k => { if(!AUGS[k] || u.aug[k]) return; u.aug[k] = {integ:clamp(gauss(85, 12), 50, 100), since:u.enlisted, rej:ota ? 0 : clamp(gauss(.1, .08), 0, .35), cal:rnd(60, 100), fault:null};
+    if(AUGS[k].castr && !c.castr) castrate(c, "aug", "Civil Protection augmentation", {healed:true, t:u.enlisted + rnd(30, 400)*1440 > G.t ? G.t - rnd(5, 60)*1440 : u.enlisted + rnd(30, 400)*1440}); };
   give("biosignal"); give("mask");
-  if(ota){ ["dampener","reflex","grafts","suppressor","lungs","memory","gonadal","vocoder","overwatch_link","dermal_plating","retinal_hud","cardiac_regulator","immunosuppressor","stalker_spine","targeting_link","squad_mesh"].forEach(give); c.name = "[Identity erased]"; c.rel = []; c.journal = []; c.traits.courage = .95; c.traits.conformity = .98; c.loyalty = 100; c.resent = 0; c.org.muscle = 100; }
+  if(ota){ ["dampener","reflex","grafts","suppressor","lungs","memory","gonadal","castration","vocoder","overwatch_link","dermal_plating","retinal_hud","cardiac_regulator","immunosuppressor","stalker_spine","targeting_link","squad_mesh"].forEach(give); c.name = "[Identity erased]"; c.rel = []; c.journal = []; c.traits.courage = .95; c.traits.conformity = .98; c.loyalty = 100; c.resent = 0; c.org.muscle = 100; }
   else if(fresh){
     if(ri >= 2 && chance(.5)) give(pick(["cochlear","ocular_lens","squad_mesh","vocoder"]));
     if(ri >= 3){ give("dampener"); if(chance(.35)) give(pick(["dermal_weave","nightvision","scanner_relay","marrow_stim","trachea_filter"])); }
     if(ri >= 4 && chance(.4)) give(pick(["compliance_chip","vagal_governor","retinal_hud","coag_reservoir","metabolic_regulator","gonadal"]));
     if(ri >= 6){ give("reflex"); if(chance(.5)) give(pick(["cardiac_regulator","immunosuppressor","bone_lattice","stim_pump"])); }
     if(ri >= 7){ give("grafts"); give("suppressor"); give("overwatch_link"); if(chance(.5)) give(pick(["neural_coprocessor","adrenal_pump","thermal_eye","empathy_block"])); }
+    // the Division Leader is a step short of the Transhuman Arm: nearly the whole Overwatch package, castrated, but keeping memory and a human spine
+    if(u.rank === "DvL") dvlKit(u, c, true);
     if(u.div === "HELIX" && chance(.6)) give("regen_gel");
     if(u.div === "JURY" && chance(.6)) give(pick(["empathy_block","cortical_recorder"]));
     if(u.div === "GRID" && chance(.6)) give("manhack_iface");
@@ -9761,7 +9797,7 @@ function reproInspection(c){
     add("Penis", `${Gn.circ ? "Circumcised; glans exposed" : "Uncircumcised; foreskin retracts easily over the glans"}; ${sz < .75 ? "small" : sz > 1.25 ? "large" : "average"} flaccid length${cold > .2 ? " (retracted from cold)" : ""}${fatHide > .3 ? ", partly buried in the suprapubic fat pad" : ""}${Math.abs(Gn.curve) > .1 ? `; slight curve to the ${Gn.curve > 0 ? "left" : "right"}` : ""}${D.syph && (D.syph.days ?? 0) < 60 ? "; a single painless, firm ulcer on the shaft" : ""}.`, D.syph && (D.syph.days ?? 0) < 60);
     add("Urethral meatus", D.gon ? "Thick yellow-green discharge." : D.chl ? "Scant clear discharge; meatus red." : "Normal position, no discharge.", D.gon || D.chl);
     add("Scrotum", `${cold > .2 ? "Tight and drawn up" : ageL > .5 ? "Lax" : "Normal laxity"}${M.ed > .3 ? ", oedematous" : ""}${D.orchitis ? `; the ${Gn.lowL ? "left" : "right"} side red and swollen` : ""}${pelvInj ? "; bruised" : ""}.`, D.orchitis || pelvInj);
-    add("Testes", nT === 0 ? (c.castr ? "Neither present: removed by court-ordered castration; healed scrotal scar." : "Neither present.") : `${nT === 1 ? "Only the left present; the right side is empty with a small scar" : "Both present"}; ${lowT > .2 ? "small and soft" : "normal size and consistency"}; the ${Gn.lowL ? "left" : "right"} lies lower (normal)${D.orchitis ? "; one tender and enlarged" : ""}.`, nT < 2 || lowT > .2 || D.orchitis);
+    add("Testes", nT === 0 ? (c.castr ? `Neither present: removed by ${castrN(c)}; healed scrotal scar.` : "Neither present.") : `${nT === 1 ? "Only the left present; the right side is empty with a small scar" : "Both present"}; ${lowT > .2 ? "small and soft" : "normal size and consistency"}; the ${Gn.lowL ? "left" : "right"} lies lower (normal)${D.orchitis ? "; one tender and enlarged" : ""}.`, nT < 2 || lowT > .2 || D.orchitis);
     if(D.varicocele) add("Spermatic cord", "Dilated, tortuous veins above the left testis like a bag of worms, filling on standing.", true);
   }
   add("Groin nodes", D.syph ? "Enlarged, rubbery, painless nodes on both sides." : "Not enlarged.", !!D.syph);
@@ -10127,26 +10163,33 @@ function saEvent(p, v, where){
     else { addInc("assault", {cid:p.cid, sec:(p.ag && p.ag.sec) || "S3", note:"Reported sexual assault"}); const inc = G.inc[G.inc.length - 1]; if(inc) inc.victim = v.cid; p.case = {k:"sa", v:v.cid, t:G.t}; p.crimes[0].found = true; }
   }
 }
-// sentence on conviction: surgical castration at the CMU (orchiectomy; oophorectomy for women)
-function sentenceCastration(c){
-  const R = c.rp; c.case.done = true;
+// surgical castration (orchiectomy; oophorectomy for women): the gonads are removed and with them the sex hormones.
+// kind: "court" (sentence), "aug" (Civil Protection augmentation), "cell" (punishment in the holding cells)
+function castrate(c, kind, why, o = {}){
+  const R = c.rp;
   if(R){ R.org.gon = 0; if(isF(c)) R.ovx = true; else { R.testes = 0; R.sc = 0; } }
-  addInjury(c, "laceration", "torso", .35, "Surgical castration (court sentence)", "medical", "pelvis").tx.surg = true;
-  c.castr = {t:G.t, why:"Sexual assault"}; c.trauma = clamp((c.trauma || 0) + 30, 0, 100); c.emo.despair = clamp(c.emo.despair + 25, 0, 100); c.status = "ANTI-CITIZEN";
+  if(!o.healed) addInjury(c, "laceration", "torso", .3, `Surgical castration (${kind === "court" ? "court sentence" : kind === "aug" ? "Civil Protection augmentation" : "punishment"})`, kind === "aug" ? "cp" : "medical", "pelvis").tx.surg = true;
+  c.castr = {t:o.t ?? G.t, why, kind};
+  if(R) rhx(c, `${kind === "court" ? "Court-ordered" : kind === "aug" ? "Civil Protection" : "Punitive"} castration (${isF(c) ? "bilateral oophorectomy" : "bilateral orchiectomy"}).`);
+}
+const castrN = c => !c.castr ? "castration" : c.castr.kind === "aug" ? "castration as a Civil Protection augmentation" : c.castr.kind === "cell" ? "castration as a punishment in the holding cells" : "court-ordered castration";
+// sentence on conviction: surgical castration at the CMU
+function sentenceCastration(c){
+  c.case.done = true;
+  castrate(c, "court", "Sexual assault"); c.trauma = clamp((c.trauma || 0) + 30, 0, 100); c.emo.despair = clamp(c.emo.despair + 25, 0, 100); c.status = "ANTI-CITIZEN";
   for(const x of c.crimes || []) if(x.k === "Sexual assault") x.found = true;
   hist(c, `Sentenced for sexual assault: surgical castration (${isF(c) ? "ovaries removed" : "testes removed"}) at the CMU.`);
-  if(c.rp) rhx(c, `Court-ordered castration (${isF(c) ? "bilateral oophorectomy" : "bilateral orchiectomy"}).`);
   journal(c, "They did it this morning. The doctor never once looked at my face.", true);
   logLine("OVERWATCH", `#${c.cid} sentenced for sexual assault: surgical castration carried out at the CMU.`, "ow");
   if(c.det && !c.conv) release(c);
 }
 function crimeSection(c){
   const V = c.saVic || [], C = (c.crimes || []).filter(x => x.found);
-  if(!V.length && !C.length && !c.castr && !c.sw) return "";
+  if(!V.length && !C.length && !(c.castr && c.castr.kind !== "aug") && !c.sw && !c.castr) return "";
   return `<div style="margin-top:14px"><span class="lbl">Crime record</span><div class="cond" style="margin-top:6px">
     ${V.map(r => `<div><span class="crit">Victim of sexual assault<br><span class="dim" style="font-size:11.5px">${fmtT(r.t)}</span></span><span>By ${r.cp ? `Civil Protection officer ${esc(r.byN)}` : `<button class="linkb" data-goto="${esc(r.by)}">${esc(r.byN)}</button>`} · ${esc(r.where)} · ${r.reported ? "reported" : "<b>never reported</b>"}${r.out.length ? `<br><span class="dim" style="font-size:12px">${esc(r.out.join("; "))}</span>` : ""}</span></div>`).join("")}
     ${C.map(x => `<div><span class="crit">Offender: ${esc(x.k)}<br><span class="dim" style="font-size:11.5px">${fmtT(x.t)}</span></span><span>Victim <button class="linkb" data-goto="${esc(x.v)}">${esc(x.vN)}</button></span></div>`).join("")}
-    ${c.castr ? `<div><span class="crit">Sentence</span><span>Surgical castration for ${esc(c.castr.why.toLowerCase())}, ${fmtT(c.castr.t)}</span></div>` : ""}
+    ${c.castr ? `<div><span class="crit">${c.castr.kind === "aug" ? "Augmentation" : c.castr.kind === "cell" ? "Punishment" : "Sentence"}</span><span>Surgical castration${c.castr.kind === "aug" ? " (Civil Protection)" : ` for ${esc(c.castr.why.toLowerCase())}`}, ${fmtT(c.castr.t)}</span></div>` : ""}
     ${c.sw ? `<div><span class="warn">Sex work</span><span>Since ${fmtT(c.sw.since)} · ${c.sw.n} client${c.sw.n === 1 ? "" : "s"} recorded</span></div>` : ""}
   </div></div>`;
 }
@@ -10174,17 +10217,18 @@ function drawCells(D){
       return `<tr class="click${CSEL === c.cid ? " sel" : ""}" data-csel="${c.cid}" tabindex="0" title="Open file"><td class="id">#${c.cid}</td><td><b>${esc(c.name)}</b><div class="dim" style="font-size:12px">${esc(c.viol.length ? c.viol[c.viol.length-1].code : "")} · Block ${esc(c.block)}</div></td><td class="mono dim">${fmtDur(G.t - c.detT)}</td>
       <td><span class="hb"><s style="width:${c.health}%;background:${hcol(c.health)}"></s></span> <span class="mono dim">${Math.round(c.health)}</span></td>
       <td>${c.revealed?`<span class="crit">Confirmed anti-citizen</span>`:busy?`<span class="warn">Interrogation in progress</span>`:`<span class="dim">Unknown</span>`}</td>
-      <td><div class="row"><button class="btn sm pri" data-x="room" data-c="${c.cid}" ${busy||IS?"disabled":""}>Interrogation room</button><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""} title="A unit questions the subject on its own">Quick</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
+      <td><div class="row"><button class="btn sm pri" data-x="room" data-c="${c.cid}" ${busy||IS?"disabled":""}>Interrogation room</button><button class="btn sm" data-x="interro" data-c="${c.cid}" ${busy?"disabled":""} title="A unit questions the subject on its own">Quick</button><button class="btn sm" data-x="release" data-c="${c.cid}">Release</button><button class="btn sm" data-x="relocate" data-c="${c.cid}">Nova Prospekt</button><button class="btn sm bad" data-x="castr" data-c="${c.cid}" ${c.castr || c.age < 18 || (c.conv && c.conv.done.includes("sterile")) ? "disabled" : ""} title="Surgical castration as a punishment">Castrate</button><button class="btn sm bad" data-x="amp" data-c="${c.cid}" ${AL[G.alert].lethal?"":"disabled title='Needs Judgment Waiver'"}>Amputate</button></div></td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Holding cells are empty.</div>`}</div>
     ${(G.leads||[]).length ? `<div class="panel" style="margin-top:14px"><div class="panel-h"><span class="lbl">Statements and leads</span><span class="dim" style="font-size:12px">Reliability is not known until you act on them</span></div><div class="tbl-wrap" style="border:0;max-height:320px"><table><tbody>${G.leads.slice(0,40).map(l => `<tr><td style="font-size:12.5px">${leadLine(l).replace(/^<div>|<\/div>$/g,"").replace("</span><span>"," · ")}</td><td>${l.kind === "self" ? `<span class="dim" style="font-size:12px">Confession</span>` : l.done ? `<span class="dim" style="font-size:12px">Acted on</span>` : `<button class="btn sm" data-lead="${l.id}">${l.kind === "cache" ? "Order raid" : "Order arrest"}</button>`}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
     <div class="panel" style="margin-top:14px"><div class="panel-b">
       <p><b>Interrogation room:</b> conduct the interrogation yourself, turn by turn: questions, rapport, pressure, coercive conditions, force and substances, each acting on the subject's body and mind. Statements are not labelled true or false. Coercion makes subjects talk more and lie, confabulate and accuse innocents more often.</p>
       <p><b>Quick:</b> a unit questions the subject on its own (JURY units are faster and more reliable).</p>
       <p><b>Nova Prospekt:</b> permanent removal by train. Their block grows afraid and resentful. Overwatch approves only when the detainee is a confirmed anti-citizen.</p>
+      <p><b>Castrate:</b> surgical castration as a punishment, separate from conversion. Irreversible; the detainee keeps their identity and heals in the cell. Their block and family grow afraid and resentful, more so when guilt was never established.</p>
       <p><b>Amputate:</b> execution. Large fear and resentment in their block; heavy resentment if they were innocent.</p>
       <p><b>Conversion:</b> staged surgical reduction into a Stalker or a fixture of the city's machinery. Irreversible.</p></div></div>
     ${convPanel()}`;
   $$("[data-x]", box).forEach(b => b.onclick = e => { e.stopPropagation(); const c = byCid(b.dataset.c); if(!c) return;
-    ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate})[b.dataset.x](c); if(b.dataset.x !== "room") refresh(true); });
+    ({room:openRoom, interro:startInterrogation, release, relocate, amp:amputate, castr:castrateDetainee})[b.dataset.x](c); if(b.dataset.x !== "room" && b.dataset.x !== "castr") refresh(true); });
   $$("[data-lead]", box).forEach(b => b.onclick = () => { const l = (G.leads||[]).find(x => x.id === +b.dataset.lead); if(l) actOnLead(l); });
   $$("tr[data-csel]", box).forEach(tr => { const go = () => { CSEL = tr.dataset.csel; drawCells(living().filter(inCell)); drawDossier(); if(innerWidth <= 1150) $("#dossier").scrollIntoView({behavior:"smooth", block:"start"}); };
     tr.onclick = e => { if(!e.target.closest("button, a, input, select")) go(); }; tr.onkeydown = e => { if(e.key === "Enter" && e.target === tr) go(); }; });
@@ -10301,6 +10345,7 @@ function vManual(full){
       <li>In the Holding cells, select a detainee's row to open their full file beside the list, with every tab, the portrait and the full-body view; conversion subjects open there too.</li>
     </ul>
     <h3>The conversion programme</h3><ul>
+      <li>Castration: Civil Protection can be castrated as an augmentation (irreversible; ends sex hormones); every Division Leader carries it with nearly the full Overwatch package. In the holding cells, castration is also a punishment in its own right, separate from conversion; it costs 1 medical supply and angers and frightens the detainee's block and family.</li>
       <li>Detainees, and officers stripped of rank for misconduct, infiltration or corruption, can be sentenced to conversion: the Combine practice that produces Stalkers. Conversion is a sequence of real surgical stages: intake, a cortical compliance column, laryngeal excision, gonadal excision, removal of the gut with a nutrient line, replacement of the arms and legs with actuators, an optical apparatus with a cutting beam, dermal stripping, nociceptive retention and a service harness. Each stage uses the surgical procedure, risk, complication and recovery system, and costs credits and medical supplies. Stages wait while the subject is too weak, and subjects can die on the table.</li>
       <li>Builds decide what they become. A full Stalker is transferred to the Citadel for a bounty and Overwatch's approval. A Factory 3 labour unit works around the clock. A waterworks unit cuts dysentery. A scanner node makes one sector far more watched. A theatre assistant adds CMU capacity. A penitent exhibit is kept aware and in pain at the Trainstation as a lesson: fear rises across the city, and so does hatred. Modules can be chosen one by one; how well a subject serves depends on which ones fit the purpose.</li>
       <li>Each stage takes away part of the self. Without the compliance column the subject stays aware of everything; with it, little remains. Families grieve and their blocks harden. Officers learn that it can happen to them. Stalkers in service live on nutrient paste and decline slowly until they die.</li>
