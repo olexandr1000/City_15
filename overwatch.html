@@ -1784,6 +1784,7 @@ function cycleSetup(c, init){
   R.len = R.anov ? R.fol + rnd(8, 26) : R.fol + R.lut;
   R.bleed = R.anov && chance(.3) ? 0 : clamp(rnd(3, 6) + (R.dx.fibroids ? 2 : 0), 2, 9);
   if(init){ R.cd = rnd(1, R.len); }
+  ovCycle(c);
 }
 function cycleHormones(c, cd, R){
   R = R || c.rp; const H = R.H ?? 1, pcos = R.dx.pcos ? R.dx.pcos.sev : 0, peri = c.age >= R.menoAge - 5, amh = R.AMH ?? 2;
@@ -1809,6 +1810,147 @@ function intimacy(c, m){
   return 2.3*lib*(age > 60 ? .45 : age > 45 ? .7 : 1)*(1 - Math.max(E1.despair, E2.despair)/160)*(1 - (E1.hunger + E2.hunger)/300)*(1 - (E1.fatigue + E2.fatigue)/400)*(1 - Math.max(E1.pain, E2.pain)/130)
     *((c.rp.pp && G.t - c.rp.pp.t < 42*1440) || (m.rp.pp && G.t - m.rp.pp.t < 42*1440) ? .1 : 1)*(upright(c) && upright(m) ? 1 : .4)*((c.grudge || {})[m.cid] > 20 ? .4 : 1);
 }
+/* ---------------- OVARIES, SPERM AND CONCEPTION ---------------- */
+// The cycle at the level of the ovary: a cohort of antral follicles each month, one selected around a week before ovulation that
+// grows about 1.8 mm a day to some 20 mm and releases its egg from one side; sometimes two (non-identical twins, more often in the
+// late thirties and after births). Cervical mucus follows oestradiol: dry and closed early, wet and stretchy in the last days before
+// ovulation, when sperm survive up to five days in it; thick and hostile again once progesterone rises. The egg lives about a day.
+// Fertilisation happens in the tube on that side; a scarred tube can trap the embryo (ectopic) or keep egg and sperm apart.
+// The embryo travels for about five days and tries to implant around day eight. Chromosomal errors rise steeply with the mother's
+// age and are the main cause of failed implantation and early miscarriage; most early losses are never known.
+// (Wilcox 1995 and 1999 on the fertile window and implantation; Wallace & Kelsey 2010 on the ovarian reserve; Franasiak 2014 on
+// embryo aneuploidy by age; Hassold & Hunt on trisomies.)
+const rd3 = v => Math.round(v*1000)/1000;
+function eggsLeft(c){
+  const R = c.rp; if(!R || !isF(c) || R.ovx || (R.org.gon ?? 100) <= 0) return 0;
+  const a = c.age, m = R.menoAge || 51, n = a >= m - 14 ? 1000*Math.exp(.2*(m - a)) : 1000*Math.exp(2.8)*Math.exp(.09*(m - 14 - a));
+  return Math.max(0, Math.round(n*clamp(R.reserve ?? 1, .2, 2)*((R.org.gon ?? 100)/100)*((R.ovs || ["L", "R"]).length/2)));
+}
+const tubeOf = (c, side) => { const R = c.rp; if(!R.tube) R.tube = {L:R.tubal || 0, R:R.tubal || 0}; return side ? clamp(R.tube[side] ?? 0, 0, 1) : 0; };
+// a new cycle: which ovary, and whether two follicles will ovulate
+function ovCycle(c){
+  const R = c.rp, ovs = R.ovs || ["L", "R"], a = c.age;
+  R.side = ovs.length ? ovs[Math.floor(Math.random()*ovs.length)] : null;
+  const dz = .022*(a < 25 ? .8 : a < 30 ? 1 : a < 35 ? 1.25 : a < 40 ? 1.6 : 1.2)*(1 + Math.min(R.p || 0, 4)*.08)*((R.FSH || 6) > 10 ? 1.2 : 1);
+  R.dz = !R.anov && chance(dz); R.egg = null; R.emb = R.emb || []; R.cyN = (R.cyN || 0) + 1;
+}
+// each day of a cycle: the dominant follicle, then the corpus luteum; the lining; the mucus; sperm dying off
+function ovDaily(c){
+  const R = c.rp, cd = R.cd, fol = R.fol || 14, x = cd - fol, D = R.dx;
+  R.afc = Math.round(clamp((R.AMH ?? 2)*4.5, 0, 40));
+  R.dom = R.anov ? r1(clamp(6 + cd*.9, 6, 34)) : x < -7 ? r1(6 + Math.max(0, cd)*.45) : x <= 0 ? r1(19.5 + x*1.8) : null;
+  R.clut = !R.anov && x > 0 && x <= (R.lut || 14) ? r1(18 + Math.min(x, 6) - Math.max(0, x - 9)*2.2) : null;
+  const men = cd <= (R.bleed || 0);
+  R.lin = r1(clamp((men ? 2 + cd*.4 : 3 + ((R.E2 ?? 60) - 30)/28 + (x > 0 && !R.anov ? 2.5 : 0))*(D.asherman ? 1 - D.asherman.sev*.6 : 1)*((R.E2 ?? 60) < 30 ? .7 : 1), 1.5, 16));
+  const infl = D.bv || D.thrush || D.chl || D.gon || D.trich ? .7 : 1;
+  // fertile mucus appears about six days before ovulation and is best on the last day or two
+  R.mq = rd2(clamp(R.anov ? ((R.E2 ?? 60) - 60)/220 : x >= -6 && x <= 0 ? (.35 + (x + 6)*.11)*(.4 + .6*(R.H ?? 1)) : x < -6 ? .05 + Math.max(0, x + 9)*.04 : .04, .02, 1)*infl);
+  if(R.spm) R.spm = R.spm.filter(s => G.t - s.t < 6*1440);
+  if(R.egg && G.t - R.egg.t >= 1440) R.egg = null;   // the egg lives about a day
+}
+const MUC = q => q > .75 ? "clear, stretchy and wet (most fertile)" : q > .45 ? "creamy and wet" : q > .15 ? "sticky" : "dry or thick (closed to sperm)";
+// how many days since a man last ejaculated changes what he delivers: low after a day, highest after three to five, staler after ten
+function abstF(m){ const dd = (G.t - (m.rp.ejT ?? G.t - 5*1440))/1440; return clamp(.3 + .7*(1 - Math.exp(-dd/1.8)), .3, 1)*(dd > 10 ? .9 : 1); }
+function spermQ(m){ const R = m.rp; if(!R || R.sc === undefined || excised(m)) return 0;
+  const conc = R.sc < .5 ? 0 : R.sc < 5 ? .12 : R.sc < 15 ? .45 : R.sc < 40 ? .8 : 1;
+  return conc*clamp(R.mot/45, 0, 1.1)*clamp(.6 + R.morph/20, .6, 1.1); }
+// sperm deposited in the vagina: how many, and how long they will survive depends on the mucus they meet
+function spermIn(f, m, v, eid, want){
+  const R = f.rp; if(!R || !m || !m.rp || !isF(f) || isF(m)) return 0;
+  const vv = rd3(v*spermQ(m)*abstF(m)); m.rp.ejT = G.t;
+  if(!R.uterus || R.preg || vv <= 0) return vv;
+  const mq = R.mq ?? .1; R.spm = R.spm || []; const s = {t:G.t, v:vv, m:m.cid, eid, want:want ?? -.6, tau:rd2(.4 + 3.2*mq)}; R.spm.push(s);
+  if(R.egg && !R.egg.done) fertilise(f, [{...s, s:.6}]);   // the egg is already waiting in the tube
+  return vv;
+}
+// the chance this deposit leads to a pregnancy, from where she is in her cycle: for the encounter record
+function concEst(f, vv){
+  const R = f.rp; if(!R.cycling || R.anov || R.preg || !R.uterus) return 0;
+  const dt = (R.fol || 14) - (R.cd || 0), tau = .4 + 3.2*(R.mq ?? .1), s = dt >= 0 ? Math.exp(-dt/Math.max(.2, tau)) : dt === -1 && R.egg && !R.egg.done ? .6 : 0;
+  const aP = aneuP(f.age), imp = ((1 - aP)*.5 + aP*.15)*receptivity(f);
+  return rd3((1 - Math.exp(-2*vv*s))*eggQ(f.age)*(1 - tubeOf(f, R.side)*.4)*imp);
+}
+const eggQ = a => a < 35 ? .95 : a < 38 ? .88 : a < 40 ? .78 : a < 43 ? .6 : .4;
+const aneuP = a => a < 30 ? .24 : a < 35 ? .3 : a < 38 ? .42 : a < 41 ? .58 : a < 43 ? .72 : .86;
+// which chromosomal error: most are incompatible with life; a few, like trisomy 21, can be born
+function chrType(a){ const t21 = .02 + .003*Math.max(0, a - 30); return wpick({T21:t21, T18:.025, T13:.015, XO:.05, XXY:.03, XXX:.02, triploid:.08, T16:.18, other:.6 - t21}); }
+const CHRN = {T21:"trisomy 21 (Down syndrome)", T18:"trisomy 18 (Edwards syndrome)", T13:"trisomy 13 (Patau syndrome)", XO:"monosomy X (Turner syndrome)", XXY:"XXY (Klinefelter syndrome)", XXX:"trisomy X", triploid:"triploidy", T16:"trisomy 16", other:"another trisomy or monosomy"};
+function receptivity(c){
+  const R = c.rp, D = R.dx;
+  return clamp(clamp((R.lin ?? 9)/9, .2, 1.05)*((R.lut || 14) < 11 ? .6 : 1)*(D.asherman ? 1 - D.asherman.sev*.8 : 1)*(D.fibroids ? (R.fibSub ? .6 : .92) : 1)*(D.endo ? 1 - D.endo.sev*.3 : 1)
+    *(D.pid ? .6 : 1)*(stressOf(c) > .7 ? .85 : 1)*(c.sick ? .8 : 1)*(bmi(c) < 17 ? .8 : 1)*(R.cs && R.csNiche ? .85 : 1), 0, 1.05);
+}
+function ovulate(c){
+  const R = c.rp; if(!R.side) return;
+  R.egg = {t:G.t, n:R.dz ? 2 : 1, side:R.side, done:false}; R.ovT = G.t;
+  const coh = (R.spm || []).map(s => ({...s, s:Math.exp(-((G.t - s.t)/1440)/Math.max(.2, s.tau))})).filter(s => s.s > .01);
+  if(coh.length) fertilise(c, coh);
+}
+function fertilise(c, coh){
+  const R = c.rp, E = R.egg; if(!E || E.done) return;
+  const tb = tubeOf(c, E.side), pass = tb >= .95 ? .1 : 1 - tb*.4, S = coh.reduce((s, x) => s + x.v*x.s, 0), eq = eggQ(c.age);
+  const got = []; for(let k = 0; k < E.n; k++) if(chance((1 - Math.exp(-2*S))*eq*pass)) got.push(wpickBy(coh, x => x.v*x.s));   // each egg's father: whose sperm were there in numbers
+  if(!got.length) return; E.done = true;
+  for(const src of got){ const m = byCid(src.m), eu = !chance(aneuP(c.age) + (m && m.age > 45 ? .02 : 0));
+    R.emb.push({t:G.t, m:src.m, eid:src.eid, want:src.want, day:0, side:E.side, eu, chr:eu ? null : chrType(c.age), dfi:m && m.rp ? m.rp.dfi || 12 : 12}); }
+}
+// the embryo, day by day: down the tube, then one chance to implant
+function embDaily(c){
+  const R = c.rp; if(!R.emb || !R.emb.length) return;
+  const keep = [], imp = []; let lost = 0;
+  for(const e of R.emb){ e.day++;
+    if(e.day === 4){ const tb = tubeOf(c, e.side); if(chance(.008 + (tb > .05 && tb < .95 ? tb*.3 : 0) + (R.dx.pid ? .02 : 0))) e.ect = 1; }
+    if(e.day >= 8){ if(e.ect || R.preg){ if(e.ect) imp.push(e); continue; }
+      const pI = (e.eu ? .5 : .15)*receptivity(c)*(e.dfi > 30 ? 1 - Math.min(.5, (e.dfi - 30)/60) : 1);
+      if(chance(pI)) imp.push(e); else lost++; continue; }
+    keep.push(e); }
+  R.emb = keep;
+  if(imp.length && !R.preg){ const e0 = imp.find(e => e.ect) || imp[0], ect = !!e0.ect, mz = !ect && chance(.004);
+    const n = ect ? 1 : imp.length + (mz ? 1 : 0), m = byCid(e0.m);
+    startPregnancy(c, m, e0.want, {n, mz, ect, chr:e0.chr, eu:e0.eu, side:e0.side, fats:imp.map(e => e.m), dz:imp.length > 1, d0:8, dfi:e0.dfi, eid:e0.eid});
+    for(const e of imp) concMark(c, byCid(e.m), e.eid); }
+  if(lost){ R.chem = (R.chem || 0) + lost; G.repro = G.repro || {}; G.repro.chem = (G.repro.chem || 0) + lost; R.chemT = G.t; }
+}
+// tell both people's records which encounter it was
+function concMark(c, m, eid){ if(eid === undefined || eid === null) return; sxMark(c, m, eid, "Led to pregnancy");
+  for(const x of [c, m]) if(x && x.rp && x.rp.sx){ const e = x.rp.sx.find(z => z.id === eid); if(e && e.sim && e.sim.pg) e.sim.pg.hit = 1; } }
+// a chromosomal error decides the pregnancy's course: most end in early miscarriage
+function chrFate(p, chr){
+  if(!chr) return; const F = {T21:[.55, 0], T18:[.7, .25], T13:[.7, .25], XO:[.95, 0], XXY:[.05, 0], XXX:[.05, 0], triploid:[.97, .03], T16:[1, 0], other:[1, 0]}[chr] || [1, 0];
+  const r = Math.random(); p.chrOut = r < F[0] ? "loss" : r < F[0] + F[1] ? "still" : "live"; p.chrGa = p.chrOut === "loss" ? 6 + Math.random()*(chr === "T21" || chr === "T18" || chr === "T13" ? 14 : 6) : 24 + Math.random()*15;
+}
+// how a man's sperm are made: about 74 days from start to ejaculate, so a fever or heat shows two to three months later;
+// DNA damage in sperm rises with age, heat, varicocele and drink, and lowers the chance of a healthy pregnancy
+function spermPipe(c, scT, heat){
+  const R = c.rp;
+  if(!R.spq){ R.spq = Array(10).fill(R.sc || 0); R.spqA = [0, 0]; }
+  R.spqA[0] += scT; R.spqA[1]++; if(R.spqA[1] >= 7){ R.spq.push(R.spqA[0]/R.spqA[1]); R.spq.shift(); R.spqA = [0, 0]; }
+  if(!R.testes || R.obstruct){ R.spq = R.spq.map(() => 0); }
+  const due = (!R.testes || R.obstruct ? 0 : R.spq[0]*.5 + R.spq[1]*.3 + R.spq[2]*.2)*(1 - heat*.3);
+  R.sc = Math.max(0, R.sc + (due - R.sc)*(due < R.sc ? .12 : .1)); R.scDue = Math.round(R.spq[R.spq.length - 1]*10)/10;
+  R.dfi = Math.round(clamp(12 + Math.max(0, c.age - 35)*.7 + heat*25 + (R.dx.varicocele ? R.dx.varicocele.sev*15 : 0) + ((c.dep || {}).moonshine || 0)*12 + (bmi(c) > 30 ? 5 : 0) + (R.dx.chl || R.dx.gon ? 4 : 0), 5, 70));
+}
+// what the ovary, the tract and the embryo are doing, for the reproductive file
+function ovHtml(c){
+  const R = c.rp, f = isF(c), L = (k, v, cl = "") => v ? `<div><span>${k}</span><span class="${cl}">${v}</span></div>` : "";
+  if(!f){ if(c.age < 14) return ""; const dd = R.ejT !== undefined ? Math.floor((G.t - R.ejT)/1440) : null;
+    return `<div><span class="lbl">Sperm</span><div class="cond" style="margin-top:6px">
+      ${L("Now", excised(c) ? "none: no testes" : `${r1(R.sc || 0)} million/mL · motility ${Math.round(R.mot || 0)}% · DNA fragmentation ${R.dfi ?? 12}%${(R.dfi ?? 12) > 30 ? " (high: lowers the chance of a healthy pregnancy)" : ""}`, (R.dfi ?? 12) > 30 ? "warn" : "")}
+      ${L("In two to three months", R.spq && !excised(c) ? `${r1(R.scDue ?? R.sc)} million/mL: what the testes are making now reaches the ejaculate after about 74 days` : "")}
+      ${L("Last ejaculation", dd !== null ? `${dd === 0 ? "today" : `${dd} day${dd === 1 ? "" : "s"} ago`} · ${Math.round(abstF(c)*100)}% of a full ejaculate` : "")}</div></div>`; }
+  if(c.age < 12) return "";
+  const n = eggsLeft(c), x = (R.cd || 0) - (R.fol || 14), sd = {L:"left", R:"right"};
+  const cyc = !R.cycling || R.preg ? "" : R.anov ? `No follicle will release an egg this cycle (largest ${R.dom} mm${R.dom > 25 ? ": may persist as a cyst" : ""})`
+    : x < -7 ? `Antral follicles growing, none selected yet (${R.afc} visible)` : x <= 0 ? `Dominant follicle ${R.dom} mm in the ${sd[R.side] || "?"} ovary${R.dz ? ", with a second close behind" : ""} · ovulation ${x === 0 ? "today" : `in about ${-x} day${x === -1 ? "" : "s"}`}`
+    : `Ovulated on day ${R.fol} from the ${sd[R.side] || "?"} ovary${R.dz ? " (two eggs)" : ""} · corpus luteum ${R.clut ?? "—"} mm`;
+  const sp = (R.spm || []).map(s => { const al = Math.exp(-((G.t - s.t)/1440)/Math.max(.2, s.tau)); return al > .02 ? `${esc((byCid(s.m) || {name:"?"}).name.split(" ")[0])} ${Math.floor((G.t - s.t)/1440) ? `${Math.floor((G.t - s.t)/1440)} d ago` : "today"} (${Math.round(al*100)}% alive)` : ""; }).filter(Boolean);
+  const em = (R.emb || []).map(e => `fertilised ${fmtT(e.t).split(" ")[0]} (${esc((byCid(e.m) || {name:"?"}).name.split(" ")[0])}): day ${e.day}, ${e.day < 5 ? `in the ${sd[e.side]} tube` : "in the womb"}${e.ect ? `, <span class="crit">lodged in the tube</span>` : e.eu ? "" : `, <span class="warn">${esc(CHRN[e.chr])}</span>`}; implantation ${e.day < 8 ? `in about ${8 - e.day} days` : "now"}`);
+  return `<div><span class="lbl">Ovaries and conception</span><div class="cond" style="margin-top:6px">
+    ${L("Eggs remaining", R.ovx || !n ? "none" : `about ${n.toLocaleString("en-US")} · AMH ${R.AMH ?? "—"} ng/mL · ${R.afc ?? "—"} antral follicles`, n < 3000 ? "warn" : "")}
+    ${L("This cycle", cyc)}${R.cycling && !R.preg ? L("Lining", `${R.lin ?? "—"} mm${(R.lin ?? 9) < 7 && x > -3 ? " (thin: implantation less likely)" : ""}`) : ""}${R.cycling && !R.preg ? L("Cervical mucus", MUC(R.mq ?? 0)) : ""}
+    ${L("Sperm present", sp.join(" · "))}${L("Embryo", em.join("<br>") ? `${em.join("<br>")} <span class="dim">· she cannot know</span>` : "")}
+    ${L("Early losses", R.chem ? `${R.chem} embryo${R.chem > 1 ? "s" : ""} lost before a missed period, never known to her` : "", "dim")}</div></div>`;
+}
 function spermFactor(m){
   const R = m.rp; if(!R || R.sc === undefined) return 0;
   const conc = R.sc < .5 ? 0 : R.sc < 5 ? .12 : R.sc < 15 ? .45 : R.sc < 40 ? .8 : 1;
@@ -1822,8 +1964,6 @@ function contraFactor(c, m){
 }
 function conceiveCheck(c){
   const R = c.rp; if(!R.uterus || R.preg || c.age < 18) return;
-  const cc = R.concept && G.t - R.concept.t < 7*1440 ? R.concept : null; R.concept = null;
-  if(cc){ const f2 = byCid(cc.m); startPregnancy(c, f2, cc.want); sxMark(c, f2, cc.eid, "Led to pregnancy"); return; }
   const m = partnerOf(c); if(!m || m.sex !== "M" || m.age < 18) return;
   const tog = together(c, m); if(!tog) return;
   const freq = intimacy(c, m)*tog, window = 1 - Math.exp(-freq*.85);
@@ -1836,18 +1976,19 @@ function conceiveCheck(c){
   if(R.try >= 10 && !R.dx.infertile){ rset(c, "infertile", .5); c.rp.dx.infertile.known = true; c.emo.despair = clamp(c.emo.despair + 12, 0, 100); m.emo.despair = clamp(m.emo.despair + 8, 0, 100);
     journal(c, "Another month and nothing. The others in the block are showing. What is wrong with us?", true); if(m.rp) rset(m, "infertile", .5, true); }
 }
-function startPregnancy(c, m, want){
+function startPregnancy(c, m, want, o = {}){
   const R = c.rp; R.try = 0; if(R.dx.infertile){ delete R.dx.infertile; if(m && m.rp) delete m.rp.dx.infertile; }
-  const twins = chance(.012 + Math.max(0, c.age - 30)*.0015 + (R.dx.pcos ? .004 : 0));
-  R.preg = {t0:G.t, d:0, n:twins ? 2 : 1, fw:2, fat:m ? m.cid : null, want, ect:chance(.012*(1 + R.tubal*5)*(R.dx.pid ? 2 : 1)), prev:chance(.005), comp:{}, known:false, fetal:true,
-    rhPos:m && m.btype ? !String(m.btype).includes("-") : true, knowD:rnd(19, 35), anc:0};
+  const twins = o.n !== undefined ? o.n > 1 : chance(.012 + Math.max(0, c.age - 30)*.0015 + (R.dx.pcos ? .004 : 0)), d0 = o.d0 || 0;
+  R.preg = {t0:G.t - d0*1440, d:d0, n:o.n || (twins ? 2 : 1), fw:2, fat:m ? m.cid : null, want, ect:o.ect !== undefined ? !!o.ect : chance(.012*(1 + R.tubal*5)*(R.dx.pid ? 2 : 1)), prev:chance(.005), comp:{}, known:false, fetal:true,
+    rhPos:m && m.btype ? !String(m.btype).includes("-") : true, knowD:rnd(19, 35), anc:0, mz:!!o.mz, dz:!!o.dz, fats:o.fats, chr:o.chr || null, side:o.side, dfi:o.dfi || 12, eid:o.eid};
+  chrFate(R.preg, R.preg.chr); R.emb = []; R.spm = []; R.egg = null;
   R.g++; R.nau = 0;
 }
 function endPreg(c, kind, quiet){
   const R = c.rp, p = R.preg; if(!p) return; const ga = Math.floor(gaW(p)), E = c.emo, m = p.fat ? byCid(p.fat) : null;
   R.preg = null; R.nau = 0; R.cd = 1; cycleSetup(c); R.cd = -rnd(14, 28);   // first cycle returns after some weeks
   G.repro = G.repro || {};
-  if(kind === "miscarriage"){ R.loss++; G.repro.misc = (G.repro.misc || 0) + 1; rhx(c, `Miscarriage at ${ga} weeks.`);
+  if(kind === "miscarriage"){ R.loss++; G.repro.misc = (G.repro.misc || 0) + 1; if(p.chr) G.repro.miscChr = (G.repro.miscChr || 0) + 1; rhx(c, `Miscarriage at ${ga} weeks${p.chr ? ` (the embryo had ${CHRN[p.chr]})` : ""}.`);
     if(p.known){ E.grief = clamp(E.grief + (p.want > 0 ? 35 : 12), 0, 100); journal(c, p.want > 0 ? "The bleeding started at the ration line. By night it was over. I had already chosen a name." : "I lost it. I don't know what I feel. Relief, and then shame for the relief.", true); if(m && m.emo) m.emo.grief = clamp(m.emo.grief + 20, 0, 100); }
     const w = addInjury(c, "puerperal", "torso", .15, "Miscarriage", "obstetric", "uterus"); w.bleed = .5;
     // an incomplete miscarriage leaves tissue in the womb: bleeding and infection until it is removed
@@ -1969,11 +2110,14 @@ function pregDaily(c){
   // fetal heart and wellbeing
   p.fhr = !p.fetal ? 0 : Math.round(ga < 10 ? 120 + ga*8 : 160 - Math.max(0, ga - 10)*.9 - (p.abrupt ? 40 : 0) - (p.comp.pe > .6 ? 15 : 0) + (c.dx.sepsis ? 20 : 0) + (p.rh > .6 ? -20 : 0));
   // miscarriage
-  if(ga < 20){ const h = (ga < 13 ? .0026 : .0006)*(c.age > 40 ? 3 : c.age > 35 ? 1.6 : 1)*(b < 17.5 ? 1.5 : 1)*(c.sick ? 1.8 : 1)*(1 + st)*((c.dep || {}).morphium > .3 ? 1.5 : 1)*(R.dx.fibroids ? 1.3 : 1)*(c.dx.sepsis ? 3 : 1)*(p.trauma > G.t - 1440 ? 6 : 1)*(R.dx.syph && !R.dx.syph.tx ? 1.4 : 1)
+  if(ga < 20){ const h = (ga < 13 ? .0011 : .0005)*(c.age > 40 ? 1.3 : c.age > 35 ? 1.1 : 1)*(1 + Math.max(0, (p.dfi || 12) - 25)/60)*(b < 17.5 ? 1.5 : 1)*(c.sick ? 1.8 : 1)*(1 + st)*((c.dep || {}).morphium > .3 ? 1.5 : 1)*(R.dx.fibroids ? 1.3 : 1)*(c.dx.sepsis ? 3 : 1)*(p.trauma > G.t - 1440 ? 6 : 1)*(R.dx.syph && !R.dx.syph.tx ? 1.4 : 1)
       *(c.gone ? 1.7 : 1)*(R.dx.chl || R.dx.gon || R.dx.trich ? 1.3 : 1)*((((c.drug || {}).moonshine || {}).dep || 0) > .3 || (((c.drug || {}).redline || {}).dep || 0) > .3 ? 1.4 : 1)
       *((c.core ?? 37) < 35.5 ? 1.4 : 1)*(R.dx.asherman ? 1 + R.dx.asherman.sev*2 : 1)*(1 + (p.dmg || 0)*2)
       + (ga >= 14 && R.dx.cxinc ? .006*R.dx.cxinc.sev : 0);
     if(chance(h)){ endPreg(c, "miscarriage"); return; } }
+  // a chromosomal error ends most pregnancies early, some late
+  if(p.chrOut === "loss" && ga >= p.chrGa){ p.chrLost = true; endPreg(c, "miscarriage"); return; }
+  if(p.chrOut === "still" && p.fetal && ga >= p.chrGa){ p.fetal = false; p.iufdT = G.t; rhx(c, `No fetal movements (intrauterine death at ${Math.floor(ga)} weeks).`); E.grief = clamp(E.grief + 30, 0, 100); }
   // gestational diabetes, screened at 24–28 weeks
   if(ga >= 24 && p.comp.gdm === undefined){ p.comp.gdm = chance(.04*(b > 27 ? 2.5 : 1)*(c.age > 35 ? 1.8 : 1)*(R.dx.pcos ? 2 : 1)*(c.chronic && c.chronic.t2d ? 4 : 1)); if(p.comp.gdm){ rhx(c, "Gestational diabetes."); if(anc){ p.comp.gdmTx = true; rhx(c, "Gestational diabetes managed by the CMU (diet, glucose checks)."); } } }
   // pre-eclampsia and eclampsia: the only cure is delivery
@@ -2022,6 +2166,7 @@ function reproF(c){
   R.T = Math.round(25 + (R.dx.pcos ? R.dx.pcos.sev*55 : 0) - (1 - H)*8);
   // libido
   R.lib = clamp(R.lib + ((55 + (R.vtr - 1)*20)*clamp(.5 + H*.6, .3, 1)*(1 - E.despair/140)*(1 - E.pain/160)*(c.dx.depression ? 1 - c.dx.depression.sev*.6 : 1) - R.lib)*.1, 2, 100);
+  embDaily(c);
   if(R.preg){ pregDaily(c); return; }
   if(R.pp){ const ppd = (G.t - R.pp.t)/1440; R.pp.days = Math.floor(ppd);
     if(ppd > 2 && ppd < 30 && R.pp.ppd === undefined){ R.pp.ppd = chance(.12*(E.despair > 50 ? 2 : 1)*(partnerOf(c) ? 1 : 1.6)*((G.hunger || 0) > .3 ? 1.4 : 1)*(R.lact === null && R.p > 0 ? 2.5 : 1)); if(R.pp.ppd) rset(c, "ppd", .4); }
@@ -2064,13 +2209,14 @@ function reproF(c){
     const last = R.cyc.slice(-4); rset(c, "irregular", last.length >= 3 && last.filter(x => !x.ov || x.len > 40 || x.len < 21).length >= 2 ? .4 : 0, true);
   }
   const h = cycleHormones(c, R.cd); R.E2 = Math.round(h.E2); R.P4 = r1(h.P4); R.LH = r1(h.LH); R.FSH = r1(h.FSH);
+  ovDaily(c);
   const men = R.cd <= R.bleed;
   R.phase = men ? "menstrual" : R.anov ? "anovulatory" : R.cd < R.fol - 1 ? "follicular" : R.cd <= R.fol ? "ovulatory" : "luteal";
   if(men){ const heavy = R.dx.fibroids ? 1 + R.dx.fibroids.sev*3 : 1; c.nut.iron = clamp(c.nut.iron - .25*heavy*R.vtr, 0, 100); if(heavy > 2) c.bloodVol = clamp((c.bloodVol ?? 100) - .4*heavy, 50, 100);
     E.pain = clamp(E.pain + (R.cd <= 2 ? 6*R.vtr + (R.dx.endo ? 35*R.dx.endo.sev : 0) : 2), 0, 100); }
   if(R.dx.endo && !men) E.pain = clamp(E.pain + 6*R.dx.endo.sev, 0, 100);
   if(!R.anov && R.cd > R.fol + 9){ E.fatigue = clamp(E.fatigue + 1, 0, 100); if(R.pmdd){ E.despair = clamp(E.despair + 3, 0, 100); c.resent = clamp(c.resent + 1, 0, 100); } }
-  if(!R.anov && R.cd === R.fol) conceiveCheck(c);
+  if(!R.anov && R.cd === R.fol){ ovulate(c); conceiveCheck(c); }
 }
 function reproM(c){
   const R = c.rp, E = c.emo, {H, fac} = gnrh(c); R.H = H; R.fac = fac;
@@ -2081,7 +2227,7 @@ function reproM(c){
   R.LH = r1(graft ? .3 : clamp(5*Math.max(H, .05)*(leydig < .6 ? 3 - 2*leydig : 1), .2, 30)); R.FSH = r1(graft ? .3 : clamp(4.5*Math.max(H, .05)*(R.org.gon < 60 || testF < 1 ? 2.2 : 1), .2, 40));
   const heat = Math.min(.85, (c.sick ? c.sev*.6 : 0) + (c.dx.sepsis ? .8 : 0) + (R.dx.varicocele ? R.dx.varicocele.sev*.35 : 0) + (R.dx.orchitis ? .5 : 0));
   const scT = graft ? 0 : R.scB*Math.pow(H, 1.6)*testF*(R.org.gon/100)*(1 - heat)*(c.age > 50 ? .8 : 1)*(1 - Math.min(.5, ((c.dep || {}).moonshine || 0)*.4))*(bmi(c) < 17 ? .5 : 1)*(R.dx.chl ? .9 : 1)*(R.obstruct ? 0 : 1);
-  R.sc = Math.max(0, R.sc + (scT - R.sc)*(scT < R.sc ? .06 : .035));    // spermatogenesis takes ~74 days
+  spermPipe(c, scT, heat);
   R.mot = clamp(R.mot + ((55 - heat*30)*(nv(c,"vitc") < 25 ? .85 : 1)*(nv(c,"protein") < 30 ? .85 : 1)*(c.age > 50 ? .85 : 1) - R.mot)*.04, 3, 80);
   R.lib = clamp(R.lib + ((55 + (R.vtr - 1)*20)*clamp(R.T/450, .1, 1.3)*(1 - E.despair/140)*(1 - E.pain/160)*(c.dx.depression ? 1 - c.dx.depression.sev*.6 : 1) - R.lib)*.1, 2, 100);
   rset(c, "fieldHypo", fac.field > .5 && R.T < 280 ? clamp((300 - R.T)/300, .2, 1) : 0, true);
@@ -7906,6 +8052,8 @@ function reproTab(c){
     return `<div><span class="lbl">Pregnancy</span><div class="cond" style="margin-top:6px">
       <div><span>Gestation</span><span class="mono">${Math.floor(ga)} weeks ${Math.floor((ga % 1)*7)} days · trimester ${ga < 14 ? 1 : ga < 28 ? 2 : 3} · due ${fmtT(p.t0 + 266*1440).split(" ")[0]}</span></div>
       <div><span>Fetus${p.n > 1 ? "es (twins)" : ""}</span><span class="mono ${p.iugr || !p.fetal ? "crit" : ""}">${p.fetal ? `${lbOz(p.fw)} estimated (expected ${lbOz(p.exp || fwExp(ga))}) · heart ${p.fhr || "—"} bpm` : "no heartbeat"}</span></div>
+      ${p.n > 1 ? `<div><span>Twins</span><span>${p.mz ? "identical: one embryo that split" : `non-identical: two eggs${p.fats && new Set(p.fats).size > 1 ? `, <span class="warn">by two different fathers</span>` : ""}`}</span></div>` : ""}
+      ${p.chr ? `<div><span>Chromosomes</span><span class="warn">${esc(CHRN[p.chr])} <span class="dim">· not detectable at the CMU</span></span></div>` : ""}
       <div><span>Complications</span><span class="${cmp.length ? "crit" : "ok"}">${cmp.join("; ") || "none detected"}</span></div>
       <div><span>Wanted</span><span>${p.want > .1 ? "Wanted" : p.want > -.25 ? "Ambivalent" : "Unwanted"}${p.known ? "" : " · she does not know yet"}</span></div>
       <div><span>Care</span><span>${G.policy.anc && p.known ? `CMU antenatal care, ${p.anc} days` : "No antenatal care"} · ${G.policy.births === "cmu" ? "CMU delivery planned" : "home birth"}</span></div>
@@ -7924,6 +8072,7 @@ function reproTab(c){
       ${pr ? `<div><span>Partner</span><span>${esc(pr.name)} (#${esc(pr.cid)}) · ${together(c, pr) === 1 ? "lives together" : together(c, pr) ? "lives apart" : "separated (detention)"}${pr.sex !== c.sex ? ` · contact ~${r1(intimacy(c, pr)*together(c, pr))}/week` : ""}</span></div>` : `<div><span>Partner</span><span class="dim">none</span></div>`}
       ${want !== null && pr && pr.sex !== c.sex ? `<div><span>Family plans</span><span>${want > .1 ? "Want a child" : want > -.25 ? "Ambivalent" : `Avoiding pregnancy${(f ? R : pr.rp).method ? ` (${(f ? R : pr.rp).method})` : ""}`}${(f ? R.try : pr.rp.try) ? ` · trying for ${f ? R.try : pr.rp.try} cycles` : ""}${f && R.lastP !== undefined ? ` · last cycle ${Math.round(R.lastP*100)}% chance` : ""}</span></div>` : ""}
     </div>
+    ${ovHtml(c)}
     ${preg}
     ${cycleSvg(c) ? `<div><span class="lbl">This cycle</span><div style="margin-top:6px">${cycleSvg(c)}</div></div>` : ""}
     <div><span class="lbl">${f ? "Hormone panel" : "Hormones and semen analysis"}</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${hormoneRows(c)}</tbody></table></div></div>
@@ -10568,6 +10717,7 @@ function sxSim(a, b, kind, acts, pk, ctx = {}){
   if(mv && rec.or[mv.cid] && !abandon){ rec.ej = pk === "condom" && !rec.br ? "in the condom" : pk === "withdrawal" && chance(.8) ? "outside (withdrew)" : "inside"; }
   else if(acts.some(q => !isF(q.ins || q.gen || a) && rec.or[(q.ins || q.gen || {}).cid])) rec.ej = "outside";
   const orN = Object.values(rec.or).filter(Boolean).length;
+  for(const x of [a, b]) if(!S.get(x).f && rec.or[x.cid] && x.rp) x.rp.ejT = G.t;
   // what they learn: a good experience deepens a taste, an injury puts the one hurt off it
   // breath play is often kept up despite the marks: only passing out or worse puts people off it
   for(const e of rec.ex) for(const x of [a, b]){ const K = kinkOf(x); if(!K || !K.v[e.k]) continue; const hurt = x.cid === e.b && rec.inj.some(i => i.w === x.cid);
@@ -10925,15 +11075,13 @@ function sxEncounter(a, b, kind, ctx = {}){
     // cystitis after intercourse, likelier with poor hygiene and rationed water
     if(!R.dx.uti && chance(.015*((f.hyg ?? 60) < 40 ? 2 : 1)*(G.policy.water === "open" ? 1 : 1.5))){ rset(f, "uti", .3, true); of.push("Developed cystitis two days later"); }
     // conception: only in the fertile window, with per-day odds that peak just before ovulation
-    if(m && acts.some(x => x.k === "vaginal")) sim.rec.pg = {why:!R.uterus ? "no womb" : R.preg ? "already pregnant" : !R.cycling ? "not ovulating (no periods)" : R.anov ? "no ovulation this cycle" : f.age >= 52 ? "past the menopause" : null, cd:R.cd || 0, p:0, hit:0};
-    if(m && acts.some(x => x.k === "vaginal") && R.uterus && !R.preg && R.cycling && !R.anov && f.age < 52){ const dd = (R.cd || 0) - (R.fol || 14);
-      if(!(dd >= -5 && dd <= 0)) sim.rec.pg.why = `cycle day ${R.cd || 0}: outside the fertile window`;
-      if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd];
-        const fec = f.age < 30 ? .32 : f.age < 35 ? .26 : f.age < 38 ? .18 : f.age < 40 ? .12 : f.age < 43 ? .06 : .02;
-        const pf = (sim.ejV ? 1 : .05)*(pk === "calendar" ? .6 : 1);   // what matters is where he finished; the calendar method avoids some fertile days
-        const pAct = fec*dw*3.8*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1)*(R.dx.asherman ? 1 - R.dx.asherman.sev*.8 : 1);
-        sim.rec.pg.p = Math.round(pAct*1000)/1000; sim.rec.pg.fw = 1; if(!sim.ejV) sim.rec.pg.why = `cycle day ${R.cd || 0}, fertile, but ${sim.rec.ej ? `ejaculation ${sim.rec.ej}` : "no ejaculation"}: chance ${Math.max(.1, Math.round(pAct*1000)/10)}%`;
-        if(chance(pAct) && !R.concept){ R.concept = {m:m.cid, t:G.t, eid, want:kind === "partner" ? coupleWant(f, m) : -.6}; sim.rec.pg.hit = 1; } } }
+    if(m && acts.some(x => x.k === "vaginal")){ const dd = (R.cd || 0) - (R.fol || 14);
+      sim.rec.pg = {why:!R.uterus ? "no womb" : R.preg ? "already pregnant" : !R.cycling ? "not ovulating (no periods)" : R.anov ? "no ovulation this cycle" : f.age >= 52 ? "past the menopause" : null, cd:R.cd || 0, p:0, hit:0, fw:dd >= -5 && dd <= 1 ? 1 : 0, mq:R.mq ?? null};
+      // what matters is where he finished; withdrawal leaks a little; the calendar method avoids some fertile days
+      const v = (sim.ejV ? 1 : .03)*(pk === "calendar" ? .6 : 1), vv = spermIn(f, m, v, eid, kind === "partner" ? coupleWant(f, m) : -.6);
+      if(!sim.rec.pg.why){ sim.rec.pg.p = concEst(f, vv); sim.rec.pg.vv = vv;
+        if(!sim.rec.pg.fw) sim.rec.pg.why = `cycle day ${R.cd || 0}: ${dd < -5 ? `${-dd} days before ovulation; sperm will not survive that long in ${MUC(R.mq ?? 0).split(" (")[0]} mucus` : "after ovulation: the egg is gone"}`;
+        else if(!sim.ejV) sim.rec.pg.why = `cycle day ${R.cd || 0}, fertile, but ${sim.rec.ej ? `ejaculation ${sim.rec.ej}` : "no ejaculation"}: chance ${Math.max(.1, Math.round(sim.rec.pg.p*1000)/10)}%`; } }
   }
   sxSti(a, b, pkE, oa, ob, acts, sim.rec);
   // feelings and the relationship
@@ -11284,7 +11432,7 @@ function sxSolo(c, pr, away){
   if(obj){ const lub = f ? clamp(.3 + desire(c)*.3 - ((R.E2 ?? 60) < 30 ? .25 : 0), 0, 1) : .15, intox = c.drugFx && c.drugFx.until > G.t && (c.drugFx.k || []).some(x => ["moonshine", "redline", "morphium"].includes(x)) ? 1 : 0;
     out.push(...objHarm(c, obj, site, site === "vaginal" ? lub : .15, intox, sim, c)); }
   const oF = [["Alone (baseline)", f ? .85 : .95], ["Erectile dysfunction", !f && R.dx.ed ? -R.dx.ed.sev*.4 : 0], ["Stress", -stressOf(c)*.3], ["Injured", sim.inj.length ? -.4 : 0]].filter(z => Math.abs(z[1]) > .005).map(z => [z[0], Math.round(z[1]*100)/100]), oP = clamp(oF.reduce((s2, z) => s2 + z[1], 0), .05, .98);
-  sim.why = {[c.cid]:{p:Math.round(oP*100)/100, f:oF}}; sim.or[c.cid] = chance(oP) ? r1(dur*(.7 + Math.random()*.3)) : 0;
+  sim.why = {[c.cid]:{p:Math.round(oP*100)/100, f:oF}}; sim.or[c.cid] = chance(oP) ? r1(dur*(.7 + Math.random()*.3)) : 0; if(!f && sim.or[c.cid]) R.ejT = G.t;
   sim.tot = dur; sim.ph[0].t0 = 0; if(sim.ph[1]) sim.ph[1].t0 = r1(dur - om); for(const i of sim.inj) if(i.at === undefined) i.at = r1(dur - om*.5);
   sim.st = {[c.cid]:{d:Math.round(desire(c)*100)/100, lib:Math.round(R.lib ?? 50), hope:Math.round(E.hope ?? 0), desp:Math.round(E.despair ?? 0), fat:Math.round(E.fatigue ?? 0), pain:Math.round(E.pain ?? 0), fear:Math.round(c.fear || 0), intox:(c.drugFx && c.drugFx.until > G.t ? c.drugFx.k || [] : []).slice(0, 3), a0:Math.round(clamp(desire(c)*.6, .1, .9)*100)/100, a1:Math.round(clamp(desire(c)*.6, .1, .9)*100)/100, hr0:c.ph ? Math.round(c.ph.hr) : 72, f:f ? 1 : 0, age:c.age}};
   sim.injO = (c.inj || []).slice(nI0).map(i => ({w:c.cid, id:i.id, k:i.k, s:i.site || "", p:i.part, sev:Math.round(i.sev*100)/100}));
@@ -12238,12 +12386,9 @@ function saEvent(p, v, where){
   // infection: no protection, and injured tissue raises the odds
   for(const [x, y] of [[p, v], [v, p]]) if(x.rp && y.rp) for(const k of STI_K){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue;
     for(const act of acts){ const r = stiRoute(k, d, x, y, act); const pp = r ? stiP(k, d, x, y, "force", r) : 0, hit = pp > 0 && chance(pp); if(pp > 0) expA.push({k, f:x.cid, t:y.cid, a:act.k, p:Math.round(pp*1000)/1000, hit:hit ? 1 : 0}); if(hit){ stiCatch(y, k, x, r.site); if(y === v) out.push(`Infected with ${RDX[k].n.toLowerCase()}${r.site !== "genital" ? ` (${r.site})` : ""}`); break; } } }
-  // pregnancy, through the same fertile-window biology
+  // pregnancy, through the same biology: sperm in the tract, the egg, the embryo
   const pgA = isF(v) && !isF(p) && R ? {why:ejA !== "vaginal" ? `no ejaculation in the vagina (${ejA || "none"})` : !R.uterus ? "no womb" : R.preg ? "already pregnant" : !R.cycling ? "not ovulating (no periods)" : R.anov ? "no ovulation this cycle" : null, cd:R.cd || 0, p:0, hit:0} : null;
-  if(pgA && !pgA.why && !((R.cd || 0) - (R.fol || 14) >= -5 && (R.cd || 0) - (R.fol || 14) <= 0)) pgA.why = `cycle day ${R.cd || 0}: outside the fertile window`;
-  if(isF(v) && !isF(p) && ejA === "vaginal" && R && R.uterus && !R.preg && R.cycling && !R.anov && p.rp){ const dd = (R.cd || 0) - (R.fol || 14); if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd], fec = v.age < 30 ? .32 : v.age < 35 ? .26 : v.age < 40 ? .15 : .04;
-    const pA = fec*dw*3.8*spermFactor(p); if(pgA){ pgA.p = Math.round(pA*1000)/1000; pgA.fw = 1; }
-    if(chance(pA) && !R.concept){ R.concept = {m:p.cid, t:G.t, eid, want:-1}; if(pgA) pgA.hit = 1; } } }
+  if(isF(v) && !isF(p) && p.rp && R){ const vv = spermIn(v, p, ejA === "vaginal" ? 1 : 0, eid, -1); if(pgA && !pgA.why){ pgA.p = concEst(v, vv); const dd = (R.cd || 0) - (R.fol || 14); pgA.fw = dd >= -5 && dd <= 1 ? 1 : 0; if(!pgA.fw) pgA.why = `cycle day ${R.cd || 0}: outside the fertile window`; } }
   // the harm to the mind and to the relationships around it
   const E = v.emo; v.trauma = clamp((v.trauma || 0) + 45, 0, 100); v.fear = clamp((v.fear || 0) + 25, 0, 100); E.despair = clamp(E.despair + 20, 0, 100); E.hope = clamp(E.hope - 15, 0, 100); E.pain = clamp(E.pain + 25, 0, 100); v.sleep = clamp((v.sleep || 7) - 2, 1, 9);
   if(v.rp) v.rp.lib = clamp(v.rp.lib - 15, 2, 100);
@@ -12273,7 +12418,7 @@ function saEvent(p, v, where){
   journal(v, rep ? "I said it out loud to the medic. My voice didn't sound like mine." : "I washed until the water ran out. I won't tell anyone. Who would I tell?", true);
   if(rep){
     // forensic care: injuries treated, infection prophylaxis, emergency contraception
-    if(G.med >= 1 && !v.det){ G.med -= 1; out.push("Examined at the CMU: injuries treated, antibiotics given"); for(const k of ["chl", "gon", "syph"]) if(v.rp && v.rp.dx[k] && G.t - v.rp.dx[k].since < 1440){ delete v.rp.dx[k]; } if(v.rp && v.rp.concept && v.rp.concept.eid === eid){ v.rp.concept = null; out.push("Emergency contraception given"); } }
+    if(G.med >= 1 && !v.det){ G.med -= 1; out.push("Examined at the CMU: injuries treated, antibiotics given"); for(const k of ["chl", "gon", "syph"]) if(v.rp && v.rp.dx[k] && G.t - v.rp.dx[k].since < 1440){ delete v.rp.dx[k]; } if(v.rp && (v.rp.spm || []).some(z => z.eid === eid)){ v.rp.spm = v.rp.spm.filter(z => z.eid !== eid); out.push("Emergency contraception given"); } }
     else out.push("Reported; no medical care available");
     if(u){ if(chance(.5)){ p.crimes[0].found = true; u.demerits = (u.demerits || 0) + 3; logLine("OVERWATCH", `Internal investigation: ${u.des} found responsible for a sexual assault. Unit arrested.`, "x"); dischargeUnit(u, true); if(p.alive){ detain(p, "C15-17s"); p.case = {k:"sa", v:v.cid, t:G.t}; } out.push("The officer was found responsible and arrested"); }
       else out.push("Internal investigation found nothing"); }
