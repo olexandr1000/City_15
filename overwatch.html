@@ -1981,7 +1981,7 @@ function startPregnancy(c, m, want, o = {}){
   const twins = o.n !== undefined ? o.n > 1 : chance(.012 + Math.max(0, c.age - 30)*.0015 + (R.dx.pcos ? .004 : 0)), d0 = o.d0 || 0;
   R.preg = {t0:G.t - d0*1440, d:d0, n:o.n || (twins ? 2 : 1), fw:2, fat:m ? m.cid : null, want, ect:o.ect !== undefined ? !!o.ect : chance(.012*(1 + R.tubal*5)*(R.dx.pid ? 2 : 1)), prev:chance(.005), comp:{}, known:false, fetal:true,
     rhPos:m && m.btype ? !String(m.btype).includes("-") : true, knowD:rnd(19, 35), anc:0, mz:!!o.mz, dz:!!o.dz, fats:o.fats, chr:o.chr || null, side:o.side, dfi:o.dfi || 12, eid:o.eid};
-  chrFate(R.preg, R.preg.chr); R.emb = []; R.spm = []; R.egg = null;
+  chrFate(R.preg, R.preg.chr); fetInit(R.preg); R.emb = []; R.spm = []; R.egg = null;
   R.g++; R.nau = 0;
 }
 function endPreg(c, kind, quiet){
@@ -2001,6 +2001,187 @@ function endPreg(c, kind, quiet){
   else if(kind === "termination"){ R.loss++; G.repro.terms = (G.repro.terms || 0) + 1; rhx(c, `Pregnancy ended at ${ga} weeks (termination).`); }
   else if(kind === "maternal death"){ G.repro.fetalLost = (G.repro.fetalLost || 0) + p.n; }
 }
+/* ---------------- PREGNANCY: THE MOTHER, THE PLACENTA, EACH BABY ---------------- */
+// Each baby has its sex from conception, its own share of growth (twins differ), and a position that settles head-down for most
+// by term (about a quarter are breech at 28 weeks, 3-4% at term). The placenta's function falls with pre-eclampsia, hunger,
+// anaemia, opioids, infection and after 41 weeks; it sets growth, amniotic fluid, the baby's movements and how well the baby
+// tolerates labour. The mother's blood pressure, haemoglobin and the height of the womb follow from it all.
+function fetInit(p){
+  if(p.fet) return p.fet; const n = p.n || 1, s0 = p.chr === "XO" ? "F" : p.chr === "XXY" ? "M" : null, f = [];
+  for(let k = 0; k < n; k++){ const sex = s0 || (p.mz && f[0] ? f[0].sex : chance(.512) ? "M" : "F");
+    f.push({sex, pos:"cephalic", dis:k === 0 ? 1 : clamp(gauss(p.mz ? .97 : .95, .07), .7, 1.15), mv:0}); }
+  return p.fet = f;
+}
+function pregPhys(c, p, ga, nutr){
+  const R = c.rp, F = fetInit(p), anc = p.known && G.policy.anc && !c.det && !c.gone;
+  // the placenta
+  const pT = clamp(1 - (p.comp.pe || 0)*.55 - Math.max(0, .75 - nutr)*.9 - (c.dx.anaemia ? c.dx.anaemia.sev*.2 : 0) - (((c.dep || {}).morphium || 0) > .3 ? .15 : 0) - (c.age > 40 ? .05 : 0)
+    - Math.max(0, ga - 41)*.18 - (p.n > 1 && ga > 32 ? .08 : 0) - (c.dx.sepsis ? .2 : 0) - (R.dx.syph && !R.dx.syph.tx ? .12 : 0) - (p.abrupt ? .4 : 0), .05, 1);
+  p.pl = rd2((p.pl ?? 1) + (pT - (p.pl ?? 1))*.06);
+  // amniotic fluid (index, cm): low with a failing placenta or broken waters, high with untreated diabetes or twins
+  p.afi = ga < 16 ? null : r1(clamp((ga < 24 ? ga*.55 : 13 - Math.max(0, ga - 38)*1.2)*(.45 + .55*p.pl) + (p.comp.gdm && !p.comp.gdmTx ? 8 : 0) + (p.n > 1 ? 3 : 0) + (p.prom ? -7 : 0), 1, 35));
+  // position: most turn head-down by term; an experienced womb leaves more room to stay sideways
+  for(const f of F){ if(ga < 26) continue; if(f.pos === "cephalic" && ga < 34 && chance(.004)) f.pos = "breech";
+    if(f.pos !== "cephalic" && chance(ga < 34 ? .03 : .012)) f.pos = "cephalic";
+    if(!f.posSet && ga >= 28){ f.posSet = 1; f.pos = chance(.24) ? "breech" : chance(R.p >= 3 ? .02 : .004) ? "transverse" : "cephalic"; } }
+  // turning a breech baby by hand at the CMU at 37 weeks: about half succeed
+  if(anc && ga >= 37 && !p.ecv && F[0].pos === "breech" && p.n === 1 && G.med >= .3){ p.ecv = 1; G.med -= .3; if(chance(.5)){ F[0].pos = "cephalic"; rhx(c, "The CMU turned the breech baby head-down (external cephalic version)."); } else rhx(c, "The CMU tried to turn the breech baby; it would not turn."); }
+  // movements: felt from about 18 weeks; fewer as the placenta fails; she notices when they slow
+  for(const f of F) f.mv = ga < 18 || !p.fetal ? 0 : Math.round(clamp((10 + Math.min(10, (ga - 18)*.8))*(p.pl < .5 ? .3 + p.pl : 1)*(c.dep && (c.dep.morphium || 0) > .3 ? .7 : 1), 0, 25));
+  if(p.fetal && ga >= 28 && F[0].mv < 6 && !p.rfm){ p.rfm = G.t; rhx(c, "The baby is moving less than before.");
+    if(anc && G.med >= .3){ G.med -= .3; rhx(c, "Checked at the CMU for reduced movements: the placenta is failing."); if(ga >= 34 && !p.lab){ startLabour(c, "induced: reduced movements and a failing placenta"); if(p.lab) p.lab.cmu = true; } } }
+  // the mother
+  const htn = c.chronic && c.chronic.htn ? 22 : 0, pe = p.comp.pe || 0;
+  p.bp = [Math.round(110 + htn + pe*60 - (ga > 14 && ga < 28 ? 4 : 0) + gauss(0, 4)), Math.round(68 + htn*.6 + pe*38 - (ga > 14 && ga < 28 ? 3 : 0) + gauss(0, 3))];
+  p.hb = r1(clamp(13.2 - (ga > 16 ? Math.min(1.6, (ga - 16)*.1) : 0) - (c.dx.anaemia ? c.dx.anaemia.sev*4 : 0) - Math.max(0, 30 - (c.nut ? c.nut.iron : 50))*.06, 5, 15));
+  if(ga > 20 && c.nut) c.nut.iron = clamp(c.nut.iron - .12*(p.n), 0, 100);   // the baby and the bigger blood volume take iron
+  p.fh = ga < 20 ? null : r1(ga*Math.pow(Math.max(.4, p.fw/Math.max(1, fwExp(ga))), .3) + (p.n > 1 ? 4 : 0) + ((p.afi || 12) - 12)*.25);
+  if(!p.gh || !p.gh.length || ga - p.gh[p.gh.length - 1][0] >= 1){ (p.gh = p.gh || []).push([r1(ga), Math.round(p.fw), Math.round(fwExp(ga)), p.bp[0], p.bp[1], p.hb, p.pl]); if(p.gh.length > 45) p.gh.shift(); }
+}
+/* ---------------- LABOUR, HOUR BY HOUR ---------------- */
+// Labour follows modern curves (Zhang 2010): slow to about 6 cm, then 1-2 cm an hour, faster after a previous birth; pushing up to
+// three hours in a first birth; then the placenta. Each contraction squeezes the placenta: a weak placenta, a cord problem or an
+// obstructed labour shows as falling heart rates, and oxygen debt accumulates. At the CMU slow labour gets oxytocin, distress an
+// urgent delivery, obstruction a caesarean; at home nobody may know until it is too late.
+function labInit(c, L){
+  const R = c.rp, p = R.preg, F = fetInit(p), prim = (R.p || 0) === 0;
+  Object.assign(L, {st:1, cx:rnd(1, 3), stn:-3, h:0, hyp:0, rom:!!p.prom, ctx:2, fhr:"normal", par:[], ev:[], prim, s2h:0, oxy:false,
+    pos:F[0].pos, op:F[0].pos === "cephalic" && chance(.08), arrest:L.obst ? r1(5 + Math.random()*4) : null, mec:false});
+  if(L.pos === "transverse") L.obst = true, L.arrest = r1(4 + Math.random()*3);
+  L.ev.push([0, `Labour began${L.why ? ` (${L.why})` : ""}: ${L.pos === "cephalic" ? (L.op ? "head down, facing forward (posterior)" : "head down") : L.pos === "breech" ? "bottom first (breech)" : "lying sideways (transverse)"}`]);
+}
+function labourHour(c){
+  const R = c.rp, p = R.preg, L = p.lab, cmu = L.cmu;
+  if(L.st === undefined) labInit(c, L);
+  L.h++; const att = cmu || L.att || (c.gone ? !!campMedic(c) : !!birthAttendant(c));
+  const slow = L.st === 1 && L.cx >= 6 && L.par.length >= 3 && L.cx - L.par[L.par.length - 3].cx < 1.2;
+  if(cmu && !L.oxy && slow && G.med >= .2){ L.oxy = true; G.med -= .2; L.ev.push([L.h, "Oxytocin drip started: labour too slow"]); }
+  L.ctx = r1((L.st === 1 ? (L.cx < 6 ? 2 + L.cx*.25 : 3.5 + (L.cx - 6)*.2) : 4.5)*(L.oxy ? 1.15 : 1));
+  // the waters
+  if(!L.rom && chance(L.cx >= 8 ? .35 : .05)){ L.rom = true; L.mec = p.fetal && chance(L.hyp > .3 || gaW(p) > 41 ? .35 : .08);
+    L.ev.push([L.h, `The waters broke${L.mec ? ", stained green with meconium" : ""}`]);
+    if(chance(L.pos === "cephalic" ? .002 : .04)){ L.cord = 1; L.ev.push([L.h, "The cord slipped down ahead of the baby (cord prolapse)"]); obstetricCall(c, "the umbilical cord has prolapsed"); } }
+  // progress
+  if(L.st === 1){
+    let rate = (L.cx < 6 ? (L.prim ? .45 : .7) : (L.prim ? 1.3 : 2))*clamp(gauss(1, .3), .2, 2)*(L.op ? .75 : 1)*(L.oxy ? 1.4 : 1)*(L.h > 20 ? .8 : 1);
+    if(L.arrest && L.cx >= L.arrest) rate = 0;
+    if(rate === 0 && !L.stuck){ L.stuck = G.t; L.ev.push([L.h, `Progress stopped at ${r1(L.cx)} cm: the baby will not come down (obstructed)`]); rhx(c, "Labour has stopped progressing: the baby is stuck."); obstetricCall(c, "obstructed labour, the baby will not come"); }
+    L.cx = r1(Math.min(10, L.cx + rate)); L.stn = r1(Math.min(0, -3 + L.cx*.3));
+    if(L.cx >= 10){ L.st = 2; L.ev.push([L.h, "Fully dilated: pushing"]); }
+  } else if(L.st === 2){
+    L.s2h++; const d = L.arrest || L.dystoc ? 0 : (L.prim ? 2.2 : 4.5)*clamp(gauss(1, .3), .2, 2)*(L.op ? .7 : 1)*(c.emo.fatigue > 85 ? .7 : 1);
+    if(d === 0 && !L.stuck){ L.stuck = G.t; L.ev.push([L.h, "Pushing gets nowhere: obstructed"]); obstetricCall(c, "obstructed labour, the baby will not come"); }
+    L.stn = r1(Math.min(3, L.stn + d));
+    if(L.stn >= 3 && !L.mode) L.mode = L.pos === "breech" ? "breech" : "vaginal";
+    if(cmu && !L.mode && L.s2h >= (L.prim ? 3 : 2)) L.mode = L.stn >= 1 ? "vacuum" : "cs";
+  }
+  // the baby's heart under the contractions
+  if(!p.fetal) L.fhr = "none";
+  else { const stress = L.ctx/5*(L.oxy ? 1.2 : 1) + (L.cord ? 2 : 0) + (L.stuck ? 1 : 0) + (p.abrupt ? 1.5 : 0) + (L.st === 2 ? .3 : 0) + (L.mec ? .2 : 0), dd = stress*(1.15 - (p.pl ?? 1));
+    L.hyp = rd2(clamp(L.hyp + Math.max(0, dd - .45)*.09 - (dd < .35 ? .03 : 0), 0, 1));
+    L.fhr = L.hyp > .6 ? "bradycardia" : L.hyp > .3 ? "late decelerations" : dd > .45 ? "early decelerations" : "normal";
+    if(L.hyp > .85 && chance(.12)){ p.fetal = false; L.ev.push([L.h, "The baby's heartbeat stopped"]); } }
+  // the scar of a previous caesarean can tear, more with oxytocin
+  if(R.cs && !L.rupt && chance(.00045*R.cs*(L.oxy ? 2 : 1))){ L.rupt = 1; L.hyp = Math.max(L.hyp, .7); addInjury(c, "internal", "torso", .8, "Uterine rupture along the old caesarean scar", "obstetric", "uterus"); L.ev.push([L.h, "The old caesarean scar tore open (uterine rupture)"]); obstetricCall(c, "the uterus has ruptured along an old caesarean scar"); if(chance(.4)) p.fetal = false; }
+  // at the CMU: deliver a distressed baby now; caesarean for obstruction, transverse lie, most breech, a torn uterus
+  if(cmu && !L.mode){ if(L.hyp > .35 && p.fetal) L.mode = L.st === 2 && L.stn >= 1 ? "vacuum" : "cs"; else if(L.stuck || L.pos === "transverse" || L.cord || L.rupt || L.cs || (L.pos === "breech" && L.breechCs !== false && (L.breechCs = L.breechCs ?? chance(.6)))) L.mode = "cs"; }
+  if(L.mode && L.mode !== "vaginal" && L.mode !== "breech") L.ev.push([L.h, L.mode === "cs" ? `Caesarean section${L.hyp > .35 ? " for fetal distress" : L.stuck ? " for obstructed labour" : ""}` : "Vacuum delivery"]);
+  L.par.push({h:L.h, cx:L.cx, stn:L.stn, ctx:L.ctx, fhr:L.fhr, hyp:L.hyp}); if(L.par.length > 72) L.par.shift();
+  c.emo.fatigue = clamp(c.emo.fatigue + 3, 0, 100); c.emo.pain = clamp(c.emo.pain + (L.st === 2 ? 25 : 8 + L.cx*1.5), 0, 100);
+  // an obstructed labour at home ends when the baby dies and the body gives way, or not at all
+  const stuckH = L.stuck ? (G.t - L.stuck)/60 : 0;
+  if(L.mode || (L.stuck && !cmu && (stuckH > 30 || (stuckH > 8 && chance(.04))))){ if(!L.mode) L.mode = "obstructed"; deliver(c); }
+}
+// the mother at the birth: tears by degree, blood lost in millilitres, the placenta
+function birthMother(c, p, L, cs, cmu, att){
+  const R = c.rp, bw = Math.max(...((p.fet || []).map(f => f.bw || p.fw))), out = {};
+  // tears: most first births tear a little; the anal sphincter (third and fourth degree) with big babies, instruments and a posterior head
+  if(!cs){ const anyT = (L.prim ? .78 : .45)*(cmu ? .85 : 1), deep = .05*(L.prim ? 1.4 : .6)*(bw > 4000 ? 1.8 : 1)*(L.mode === "vacuum" ? 2 : 1)*(L.op ? 1.5 : 1)*(L.dyst ? 1.6 : 1)*(cmu ? .8 : 1);
+    if(chance(anyT)){ const dg = chance(deep/anyT) ? (chance(.2) ? 4 : 3) : chance(.5) ? 2 : 1; out.tear = dg;
+      if(dg >= 2) addInjury(c, "laceration", "torso", dg === 2 ? .25 : .45, `${["", "First", "Second", "Third", "Fourth"][dg]}-degree perineal tear in childbirth`, "obstetric", "perineum");
+      if(dg >= 3){ const rep = cmu || (att && chance(.3)); if(chance(rep ? .12 : .55)){ addDisab(c, "sphincter", "torso", "a torn anal sphincter in childbirth"); out.sph = 1; }
+        R.pf = clamp((R.pf ?? 1) - .15, 0, 1); } } }
+  R.pf = clamp((R.pf ?? 1) - (cs ? .01 : .06 + (bw > 4000 ? .04 : 0) + (L.s2h > 2 ? .03 : 0) + (L.mode === "vacuum" ? .04 : 0)), 0, 1);   // the pelvic floor
+  // blood: a normal birth loses about 350 mL, a caesarean 700; a womb that will not contract, a retained placenta or a deep tear adds more
+  const atony = chance(Math.min(.5, .06*(c.dx.anaemia ? 1.4 : 1)*(p.n > 1 ? 2 : 1)*(L.oxy ? 1.4 : 1)*(L.h > 18 ? 1.6 : 1)*(p.comp.pe ? 1.4 : 1)*((R.p || 0) >= 4 ? 1.5 : 1)*(p.abrupt ? 2.5 : 1)*(p.prev ? 2 : 1)*(R.dx.fibroids ? 1.4 : 1)*((p.afi || 12) > 24 ? 1.5 : 1)));
+  const ret = !cs && chance(.025*(L.h > 20 ? 1.5 : 1)*(R.dx.asherman ? 3 : 1));
+  let mL = Math.max(100, gauss(cs ? 700 : 350, cs ? 150 : 120)) + (atony ? Math.max(300, gauss(900, 450)) : 0) + (ret ? Math.max(200, gauss(600, 250)) : 0) + ((out.tear || 0) >= 3 ? 250 : 0) + (L.rupt ? 1500 : 0);
+  if(cmu && (atony || ret)){ mL *= .55; if(G.med >= .5) G.med -= .5; }
+  out.mL = Math.round(mL); out.atony = atony; out.ret = ret;
+  if(ret) L.ev.push([L.h, `The placenta did not come away${cmu ? "; removed by hand at the CMU" : ""}`]);
+  if(mL >= 500){ const sev = clamp((mL - 500)/2000, .15, 1), ph = addInjury(c, "pph", "torso", sev, atony ? "Postpartum haemorrhage: the womb would not contract" : ret ? "Haemorrhage from a retained placenta" : p.abrupt ? "Haemorrhage after placental abruption" : "Postpartum haemorrhage", "obstetric", "uterus");
+    ph.bleed = (1.2 + 2.6*sev)*(cmu ? .25 : att ? .55 : 1); if(ph.bleed > .8) obstetricCall(c, `bleeding heavily after the birth (about ${Math.round(mL/100)*100} mL)`); }
+  return out;
+}
+// the newborn's first minutes: Apgar from the oxygen debt and maturity; a stuck shoulder; the chromosomes from conception
+function nbExtra(n, p, L, k, cs){
+  const ga = n.ga || 39, hyp = L.hyp ?? 0;
+  const a5 = Math.round(clamp(9.2 - hyp*9 - (ga < 28 ? 3 : ga < 32 ? 1.5 : ga < 37 ? .5 : 0) - (L.mec && hyp > .3 ? 1 : 0) - (L.dyst && k === 0 ? 2 : 0) + gauss(0, .6), 0, 10));
+  n.ap = [Math.max(0, a5 - rnd(0, a5 > 7 ? 2 : 3)), a5];
+  if(a5 < 4) n.hie = Math.max(n.hie || 0, clamp(.45 + (4 - a5)*.13, 0, 1)); else if(a5 < 7 && chance(.3)) n.hie = Math.max(n.hie || 0, .2); else if(a5 >= 8) n.hie = Math.min(n.hie || 0, .1);
+  if(L.dyst && k === 0 && chance(.15)) n.erb = 1;
+  if(L.mec && hyp > .3 && chance(.25)) n.mas = 1;
+  if(p.chr && p.chrOut === "live" && (k === 0 || p.mz)) n.chr = p.chr;
+  const exp = fwExp(ga); n.sga = n.bw < exp*.8 ? 1 : 0; n.lga = n.bw > exp*1.2 ? 1 : 0;
+  if(n.chr === "T21" && chance(.4)) n.chd = 1;   // a heart defect, in four of ten
+}
+// a record of the labour for the file: the partogram, events, how it ended
+function labRecord(c, p, L, cs, babies, mo){
+  const R = c.rp; R.labs = R.labs || [];
+  R.labs.unshift({t:G.t, ga:r1(gaW(p)), prim:L.prim ? 1 : 0, h:L.h || 0, s2:L.s2h || 0, mode:cs ? "cs" : L.mode || "vaginal", par:L.par || [], ev:(L.ev || []).slice(0, 30), oxy:!!L.oxy, where:L.cmu ? "the CMU" : c.gone ? "the canals" : "home",
+    tear:mo.tear || 0, sph:mo.sph || 0, mL:mo.mL, atony:mo.atony ? 1 : 0, ret:mo.ret ? 1 : 0, dyst:L.dyst ? 1 : 0, rupt:L.rupt ? 1 : 0, cord:L.cord ? 1 : 0, babies:babies.map(b => ({sex:b.sex, bw:b.bw, still:!!b.still, ap:b.ap || null, name:b.name || null}))});
+  if(R.labs.length > 4) R.labs.pop();
+}
+// a partogram: dilation and the baby's descent over the hours, the baby's heart below
+function partoSvg(rec){
+  const P = rec.par || []; if(P.length < 2) return "";
+  const W = 460, H = 210, x0 = 34, x1 = W - 10, y0 = 10, y1 = 150, T = Math.max(4, P[P.length - 1].h), X = h => x0 + h/T*(x1 - x0), Y = cm => y1 - cm/10*(y1 - y0), YS = st => y1 - (st + 3)/6*(y1 - y0);
+  const fc = {normal:"var(--ok)", "early decelerations":"#8fbf5d", "late decelerations":"var(--warn)", bradycardia:"var(--crit)", none:"#555"};
+  let s = [0, 2, 4, 6, 8, 10].map(v => `<line x1="${x0}" x2="${x1}" y1="${F1(Y(v))}" y2="${F1(Y(v))}" stroke="var(--line)"/><text x="${x0 - 4}" y="${F1(Y(v) + 3)}" text-anchor="end" class="sxax">${v}</text>`).join("");
+  // the alert line (1 cm an hour from 6 cm) and the action line four hours behind it, cut off at the chart's edge
+  const seg = (h0, col, t) => { if(h0 >= T) return ""; const h1 = Math.min(h0 + 4, T); return `<line x1="${F1(X(h0))}" y1="${F1(Y(6))}" x2="${F1(X(h1))}" y2="${F1(Y(6 + (h1 - h0)))}" stroke="${col}" stroke-dasharray="4 3"><title>${t}</title></line>`; };
+  const a6 = P.find(q => q.cx >= 6); if(a6) s += seg(a6.h, "var(--warn)", "Alert line: 1 cm an hour") + seg(a6.h + 4, "var(--crit)", "Action line");
+  s += `<polyline fill="none" stroke="var(--accent)" stroke-width="2.2" points="${P.map(q => `${F1(X(q.h))},${F1(Y(q.cx))}`).join(" ")}"/>`;
+  s += `<polyline fill="none" stroke="#c39be8" stroke-width="1.6" stroke-dasharray="5 3" points="${P.map(q => `${F1(X(q.h))},${F1(YS(q.stn))}`).join(" ")}"/>`;
+  P.forEach((q, j) => { const nx = P[j + 1] ? X(P[j + 1].h) : X(q.h) + 3; s += `<rect x="${F1(X(q.h))}" y="${y1 + 8}" width="${F1(Math.max(1, nx - X(q.h)))}" height="10" fill="${fc[q.fhr] || "#555"}"><title>${q.h} h: ${q.fhr}</title></rect>`; });
+  for(const [h, t] of rec.ev || []) if(h > 0) s += `<path d="M${F1(X(h))} ${y1 + 22} l4 7 h-8z" fill="var(--dim)"><title>${esc(t)}</title></path>`;
+  s += `<text x="${x0}" y="${y1 + 44}" class="sxax">0</text><text x="${x1}" y="${y1 + 44}" text-anchor="end" class="sxax">${T} hours</text><text x="${x0 - 30}" y="${y0 + 4}" class="sxax">cm</text>`;
+  return `<svg class="sxsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Partogram">${s}</svg><div class="sxleg"><span><i style="background:var(--accent)"></i>Cervix (cm)</span><span><i class="dash" style="border-color:#c39be8"></i>Baby's head descending</span><span><i style="background:var(--ok)"></i>Heart normal</span><span><i style="background:var(--warn)"></i>Late decelerations</span><span><i style="background:var(--crit)"></i>Bradycardia</span></div>`;
+}
+// the baby's growth against the expected curve (10th to 90th centile), with the mother's blood pressure
+function growthSvg(p){
+  const P = p.gh || []; if(P.length < 3) return "";
+  const W = 460, H = 170, x0 = 40, x1 = W - 34, y0 = 8, y1 = H - 26, g0 = Math.max(8, Math.floor(P[0][0])), g1 = Math.max(g0 + 4, 42), mx = fwExp(g1)*1.25;
+  const X = g => x0 + (g - g0)/(g1 - g0)*(x1 - x0), Y = w => y1 - w/mx*(y1 - y0), YB = b => y1 - clamp((b - 60)/120, 0, 1)*(y1 - y0);
+  const band = []; for(let g = g0; g <= g1; g += .5) band.push([g, fwExp(g)]);
+  let s = `<polygon fill="var(--accent)" opacity=".12" points="${band.map(([g, w]) => `${F1(X(g))},${F1(Y(w*1.15))}`).join(" ")} ${band.slice().reverse().map(([g, w]) => `${F1(X(g))},${F1(Y(w*.85))}`).join(" ")}"/>`;
+  s += `<polyline fill="none" stroke="var(--dim)" stroke-dasharray="3 3" points="${band.map(([g, w]) => `${F1(X(g))},${F1(Y(w))}`).join(" ")}"/>`;
+  s += `<polyline fill="none" stroke="var(--accent)" stroke-width="2.2" points="${P.map(q => `${F1(X(q[0]))},${F1(Y(q[1]))}`).join(" ")}"/>`;
+  s += `<polyline fill="none" stroke="var(--crit)" stroke-width="1.4" stroke-dasharray="5 3" points="${P.map(q => `${F1(X(q[0]))},${F1(YB(q[3]))}`).join(" ")}"/>`;
+  for(let g = Math.ceil(g0/4)*4; g <= g1; g += 4) s += `<text x="${F1(X(g))}" y="${y1 + 14}" text-anchor="middle" class="sxax">${g}</text>`;
+  s += [1000, 2000, 3000, 4000].filter(w => w < mx).map(w => `<text x="${x0 - 4}" y="${F1(Y(w) + 3)}" text-anchor="end" class="sxax">${(w/453.6).toFixed(1)}</text>`).join("") + [100, 140, 160].map(b => `<text x="${x1 + 4}" y="${F1(YB(b) + 3)}" class="sxax" fill="var(--crit)">${b}</text>`).join("");
+  return `<svg class="sxsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fetal growth">${s}</svg><div class="sxleg"><span><i style="background:var(--accent)"></i>Estimated weight (lb)</span><span><i style="background:var(--accent);opacity:.3"></i>Normal range</span><span><i class="dash" style="border-color:var(--crit)"></i>Her systolic pressure</span><span class="dim">weeks of pregnancy</span></div>`;
+}
+// a birth in the canals: the same labour, no CMU, a camp medic if there is one
+function canalDeliver(c, p, L){
+  const R = c.rp, k = campOf(c), med = campMedic(c), ga = gaW(p), F = fetInit(p), cs = false;
+  const babies = F.map((f, j) => { const bw = Math.max(350, Math.round(p.fw*(f.dis || 1)*gauss(1, .05))); f.bw = bw; const still = !p.fetal || chance((L.hyp ?? .2)*.45 + (ga < 26 ? .6 : 0) + (L.mode === "obstructed" ? .5 : 0)); return {sex:f.sex, bw, still, ap:still ? null : [Math.max(0, Math.round(9 - (L.hyp ?? 0)*9) - 1), Math.round(clamp(9.2 - (L.hyp ?? 0)*9, 0, 10))]}; });
+  const mo = birthMother(c, p, L, cs, false, !!med);
+  const stuckH = L.stuck ? (G.t - L.stuck)/60 : 0;
+  if(L.stuck && stuckH > 10 && chance(.45)) addDisab(c, "fistula", "torso", "obstructed labour");
+  if(L.stuck && stuckH > 14 && chance(.3)){ addInjury(c, "internal", "torso", .85, "Ruptured uterus in obstructed labour", "obstetric", "uterus"); R.uterus = chance(.2); }
+  if(!med && (c.hyg ?? 60) < 40 && chance(.15)){ const w = addInjury(c, "puerperal", "torso", .25, "Childbirth in the canals", "obstetric", "uterus"); w.inf = .14; }
+  labRecord(c, p, L, cs, babies, mo);
+  const still = babies.every(b => b.still), live = babies.filter(b => !b.still).length;
+  endPreg(c, still ? "stillbirth in the canals" : "birth in the canals");
+  R.pp = {t:G.t}; R.p = (R.p || 0) + 1; R.lact = live ? {days:0, supply:.3} : null;
+  if(k){ k.births += live; k.kids = (k.kids || 0) + live; }
+  G.res.stats.born += live;
+  hist(c, still ? `Gave birth to a stillborn child in the canals after ${L.h} hours of labour.` : `Gave birth in ${k ? k.n : "the canals"} after ${L.h} hours${med ? " with the camp medic" : " with no one who knew what to do"} (about ${Math.round(mo.mL/50)*50} mL of blood lost).`);
+  journal(c, still ? "It never cried. They wrapped it in a coat and took it down the tunnel." : "She is so small. There is nothing here for her. I held her anyway.", true);
+  rlog(`${c.name} ${still ? "lost a child at birth" : "gave birth"} at ${k ? k.n : "the canals"}.`, still ? "x" : "", {cid:c.cid});
+  c.emo.grief = clamp(c.emo.grief + (still ? 60 : 0), 0, 100); c.emo.hope = clamp(c.emo.hope + (still ? -15 : 12), 0, 100);
+}
 // ---- labour and birth ----
 function birthAttendant(c){
   return free().find(x => x !== c && x.block === c.block && upright(x) && ((x.skills || []).includes("first aid") || /nurse|pharmacist/.test(x.prewar || "")));
@@ -2009,7 +2190,8 @@ function startLabour(c, why){
   const R = c.rp, p = R.preg; if(!p || p.lab) return;
   const ga = gaW(p), prim = R.p === 0;
   const obst = chance(clamp(.025*(c.h < 150 ? 2.5 : c.h < 155 ? 1.5 : 1)*(R.pelvis ? 3 : 1)*(p.fw > 4000 ? 2.5 : 1)*(p.n > 1 ? 1.8 : 1)*(prim ? 1.4 : .8)*(c.age < 19 ? 1.5 : 1), 0, .6));
-  p.lab = {t:G.t, dur:Math.round((prim ? rnd(10, 20) : rnd(5, 12))*60*(ga < 34 ? .7 : 1)), obst, breech:chance(ga < 32 ? .2 : ga < 37 ? .08 : .035), why:why || "", cmu:!!(c.cp || c.det), stuck:0};
+  const F = fetInit(p); if(ga < 28 && chance(.25)) F[0].pos = "breech";
+  p.lab = {t:G.t, dur:Math.round((prim ? rnd(10, 20) : rnd(5, 12))*60*(ga < 34 ? .7 : 1)), obst, breech:F[0].pos === "breech", why:why || "", cmu:!!(c.cp || c.det), stuck:0};
   rhx(c, `Labour began at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}.`);
   if(!p.lab.cmu && G.policy.births === "cmu" && !c.inc && G.inc && !c.gone) addInc("labour", {cid:c.cid, sec:"S3", block:c.block, note:`#${c.cid} ${c.name} is in labour at ${Math.floor(ga)} weeks${why ? ` (${why})` : ""}. Transport to the CMU maternity ward requested.`});
 }
@@ -2026,39 +2208,42 @@ function cmuBirthCost(c, cs){
 function deliver(c){
   const R = c.rp, p = R.preg, L = p.lab, ga = gaW(p), E = c.emo, m = p.fat ? byCid(p.fat) : null;
   G.repro = G.repro || {};
-  let cmu = L.cmu && cmuBirthCost(c, L.obst || L.cs); if(cmu) c.prio = G.t + 3*1440; let cs = cmu && (L.obst || L.cs || (L.breech && chance(.6)));
+  if(c.gone){ canalDeliver(c, p, L); return; }
+  let cmu = L.cmu && cmuBirthCost(c, L.mode === "cs" || L.obst || L.cs); if(cmu) c.prio = G.t + 3*1440; let cs = cmu && (L.mode ? L.mode === "cs" : (L.obst || L.cs || (L.breech && chance(.6))));
   if(cs){ const staff = free().filter(x => x.job === "cmu" && upright(x)).length, surgeons = staff >= 2 ? Math.floor(staff/2) : G.units.some(u => u.alive && u.div === "HELIX") ? 1 : 0;
     if((G.today.surgUsed || 0) >= surgeons && !c.cp){ cs = false; rhx(c, "No surgeon free for a caesarean section."); } else G.today.surgUsed = (G.today.surgUsed || 0) + 1; }
   const att = cmu ? "the CMU maternity ward" : birthAttendant(c) ? `a neighbour (${birthAttendant(c).name})` : null;
   const stuckH = L.stuck ? (G.t - L.stuck)/60 : 0;
-  const asph = (L.obst && !cs ? .35 + Math.min(.4, stuckH/40) : 0) + (L.breech && !cs ? .12 : 0) + (p.abrupt ? .45 : 0) + (p.comp.ecl ? .25 : 0) + (att ? 0 : .04) + (p.comp.pe > .6 ? .08 : 0);
+  const F0 = fetInit(p); F0.forEach(f => f.bw = Math.max(350, Math.round(p.fw*(f.dis || 1)*gauss(1, .04))));
+  if(!cs && p.fetal) L.dyst = chance(.006*(Math.max(...F0.map(f => f.bw)) > 4000 ? 5 : 1)*(p.comp.gdm && !p.comp.gdmTx ? 2 : 1));
+  if(L.dyst) (L.ev = L.ev || []).push([L.h || 0, "The shoulders stuck after the head was born (shoulder dystocia)"]);
+  const asph = L.hyp !== undefined ? clamp(L.hyp*.85 + (L.dyst ? .25 : 0) + (L.mode === "breech" ? .08 : 0) + (att ? 0 : .03) + (p.comp.ecl ? .15 : 0), 0, 1) : ((L.obst && !cs ? .35 + Math.min(.4, stuckH/40) : 0) + (L.breech && !cs ? .12 : 0) + (p.abrupt ? .45 : 0) + (p.comp.ecl ? .25 : 0) + (att ? 0 : .04) + (p.comp.pe > .6 ? .08 : 0));
   const babies = [];
   for(let k = 0; k < p.n; k++){
-    const bw = Math.max(350, Math.round(p.fw*gauss(1, .07)));
+    const bw = F0[k] ? F0[k].bw : Math.max(350, Math.round(p.fw*gauss(1, .07)));
     const dead = !p.fetal || chance(asph*.35 + (ga < 24 ? .9 : ga < 26 ? .25 : 0));
-    const sex = chance(.51) ? "M" : "F";
+    const sex = F0[k] ? F0[k].sex : chance(.51) ? "M" : "F";
     if(dead){ babies.push({still:true, sex, bw}); continue; }
     const n = {id:G.seq++, cid:genCid(), name:`${pick(sex === "M" ? FIRST_M : FIRST_F)} ${c.name.split(" ").slice(-1)[0]}`, sex, mom:c.cid, dad:p.fat, born:G.t, ga:Math.floor(ga), bw, w:bw, alive:true, feed:"breast",
       hie:chance(asph) ? clamp(asph + gauss(0, .15), .1, 1) : 0, rds:ga < 35 ? clamp((35 - ga)/10, .1, 1) : 0, rh:R.sens && p.rhPos ? clamp(p.rh || .3, .1, 1) : 0, syph:R.dx.syph && !R.dx.syph.tx && chance(.6),
       gdm:!!(p.comp.gdm && !p.comp.gdmTx), sepsis:0, jaund:0, cold:0, diar:0, cmu, hx:[]};
     n.hx.push({t:G.t, x:`Born at ${Math.floor(ga)} weeks, ${lbOz(bw)}${n.hie ? ", slow to breathe" : ""}${cs ? ", by caesarean section" : ""}.`});
+    nbExtra(n, p, L, k, cs); if(n.ap) n.hx.push({t:G.t, x:`Apgar ${n.ap[0]} at one minute, ${n.ap[1]} at five.${n.chr ? ` ${CHRN[n.chr].replace(/^./, ch => ch.toUpperCase())}.` : ""}${n.erb ? " A weak arm after the stuck shoulder (Erb's palsy)." : ""}`});
     G.infants.push(n); babies.push(n);
   }
   const live = babies.filter(b => !b.still), still = babies.filter(b => b.still);
   // mother: haemorrhage, wound, tears, fistula, infection
-  const pphP = .05*(c.dx.anaemia ? 1.5 : 1)*(p.n > 1 ? 2 : 1)*(L.obst && !cs ? 2.2 : 1)*(p.comp.pe ? 1.5 : 1)*(R.p >= 4 ? 1.5 : 1)*(p.abrupt ? 2.5 : 1)*(p.prev ? 2 : 1)*(R.dx.fibroids ? 1.4 : 1);
-  if(chance(Math.min(.6, pphP))){ const sev = clamp(.4 + Math.random()*.55, 0, 1); const ph = addInjury(c, "pph", "torso", sev, p.abrupt ? "Haemorrhage after placental abruption" : "Postpartum haemorrhage", "obstetric", "uterus");
-    ph.bleed = (1.4 + 2.6*sev)*(cmu ? .25 : att ? .55 : 1); if(cmu && G.med >= 1){ G.med -= 1; ph.bleed *= .6; }
-    if(ph.bleed > .8) obstetricCall(c, `bleeding heavily after the birth (${sevLabel(sev).toLowerCase()} postpartum haemorrhage)`); }
+  const mo = birthMother(c, p, L, cs, cmu, att);
   const w = addInjury(c, "puerperal", "torso", cs ? .5 : .22 + (L.obst ? .2 : 0), cs ? "Caesarean section" : "Childbirth", "obstetric", cs ? "lower abdomen (caesarean scar)" : "uterus");
   w.bleed = 0; if(cmu) w.tx.clean = true; if(cs){ w.tx.surg = true; R.cs = (R.cs || 0) + 1; R.csT = G.t; }
   if(!cmu && (!att || stuckH > 12 || (c.hyg ?? 60) < 35) && chance(.08 + (stuckH > 12 ? .2 : 0) + (att ? 0 : .08))) w.inf = .12;
-  if(!cs && chance(R.p === 0 ? .32 : .14)) addInjury(c, "laceration", "torso", R.p === 0 ? .3 : .2, "Perineal tear in childbirth", "obstetric", "perineum");
   if(L.obst && !cs && stuckH > 10 && chance(.45)) addDisab(c, "fistula", "torso", "obstructed labour");
   if(L.obst && !cs && stuckH > 14 && chance(.3)){ addInjury(c, "internal", "torso", .85, "Ruptured uterus in obstructed labour", "obstetric", "uterus"); R.uterus = chance(.2); obstetricCall(c, "the uterus has ruptured after obstructed labour"); }
   if(R.rh === "neg" && p.rhPos && !R.sens && chance(.15)) R.sens = true;
   // bookkeeping and feelings
   if(ga >= 20) R.p++; else R.loss++;
+  labRecord(c, p, L, cs, babies, mo);
+  if(mo.mL >= 1000 || (mo.tear || 0) >= 3) rhx(c, `${mo.mL >= 1000 ? `Lost about ${Math.round(mo.mL/100)*100} mL of blood${mo.atony ? " (the womb would not contract)" : mo.ret ? " (retained placenta)" : ""}` : ""}${mo.mL >= 1000 && mo.tear >= 3 ? "; " : ""}${mo.tear >= 3 ? `a ${mo.tear === 3 ? "third" : "fourth"}-degree tear into the anal sphincter${mo.sph ? ", leaving incontinence" : ""}` : ""}.`);
   R.preg = null; R.nau = 0; R.pp = {t:G.t, cs}; R.lact = live.length ? {days:0, supply:.3} : null; R.cd = -rnd(30, 60); cycleSetup(c);
   G.repro.births = (G.repro.births || 0) + live.length; G.repro.still = (G.repro.still || 0) + still.length; G.today.births = (G.today.births || 0) + live.length;
   const where = cmu ? (cs ? "by caesarean section at the CMU" : "at the CMU") : att ? `at home with ${att}` : "at home, alone";
@@ -2107,6 +2292,7 @@ function pregDaily(c){
   const plac = (p.comp.pe ? 1 - p.comp.pe*.5 : 1)*((c.dep || {}).morphium > .3 ? .85 : 1)*(c.dx.anaemia ? 1 - c.dx.anaemia.sev*.2 : 1)*(b < 17 ? .8 : 1)*(c.dx.sepsis ? .7 : 1)*((c.core ?? 37) < 35.5 ? .85 : 1);
   if(p.fetal){ const inc = fwExp(ga) - fwExp(ga - 1/7); p.fw = ga < 12 ? fwExp(ga) : p.fw + inc*Math.min(1.25, nutr*plac*(p.comp.gdm && !p.comp.gdmTx ? 1.18 : 1))*(p.n > 1 && ga > 30 ? .85 : 1); }
   p.exp = fwExp(ga); p.iugr = p.fetal && ga > 24 && p.fw < p.exp*.85;
+  pregPhys(c, p, ga, nutr);
   // fetal heart and wellbeing
   p.fhr = !p.fetal ? 0 : Math.round(ga < 10 ? 120 + ga*8 : 160 - Math.max(0, ga - 10)*.9 - (p.abrupt ? 40 : 0) - (p.comp.pe > .6 ? 15 : 0) + (c.dx.sepsis ? 20 : 0) + (p.rh > .6 ? -20 : 0));
   // miscarriage
@@ -2135,7 +2321,7 @@ function pregDaily(c){
   // rhesus disease: maternal antibodies destroy fetal red cells
   if(R.sens && p.rhPos && ga > 18){ p.rh = clamp((p.rh || 0) + .006, 0, 1); }
   // stillbirth
-  if(p.fetal && ga >= 22){ const h = .00012*(p.iugr ? 3 : 1)*(p.comp.pe ? 2 : 1)*(p.comp.gdm && !p.comp.gdmTx ? 2.2 : 1)*(R.dx.syph && !R.dx.syph.tx ? 4 : 1)*(p.rh > .7 ? 6 : 1)*(c.age > 40 ? 1.8 : 1)*(b < 17 ? 2 : 1)*(ga > 41 ? 3 : 1)*(c.dx.sepsis ? 5 : 1)*((c.core ?? 37) < 35 ? 3 : 1)*(p.trauma > G.t - 1440 ? 10 : 1);
+  if(p.fetal && ga >= 22){ const h = .00012*(p.pl < .5 ? 1 + (.5 - p.pl)*10 : 1)*(p.iugr ? 3 : 1)*(p.comp.pe ? 2 : 1)*(p.comp.gdm && !p.comp.gdmTx ? 2.2 : 1)*(R.dx.syph && !R.dx.syph.tx ? 4 : 1)*(p.rh > .7 ? 6 : 1)*(c.age > 40 ? 1.8 : 1)*(b < 17 ? 2 : 1)*(ga > 41 ? 3 : 1)*(c.dx.sepsis ? 5 : 1)*((c.core ?? 37) < 35 ? 3 : 1)*(p.trauma > G.t - 1440 ? 10 : 1);
     if(chance(h)){ p.fetal = false; p.iufdT = G.t; rhx(c, `No fetal movements since yesterday (intrauterine death at ${Math.floor(ga)} weeks).`); E.grief = clamp(E.grief + 30, 0, 100); journal(c, "It stopped kicking. I keep pressing my hand there, waiting.", true); } }
   if(!p.fetal && !p.lab && p.iufdT && G.t - p.iufdT > rnd(2, 10)*1440) startLabour(c, "after fetal death");
   // labour
@@ -2341,16 +2527,8 @@ function reproDaily(c){
 }
 function reproHourly(){
   for(const c of G.citizens){
-    if(!c.alive || c.gone || !c.rp || !c.rp.preg || !c.rp.preg.lab) continue;
-    const L = c.rp.preg.lab;
-    if(G.t < L.t + L.dur) continue;
-    if(L.obst && !L.cmu){
-      if(!L.stuck){ L.stuck = G.t; rhx(c, "Labour has stopped progressing: the baby is stuck."); obstetricCall(c, "obstructed labour, the baby will not come"); }
-      const h = (G.t - L.stuck)/60;
-      if(h > 30 || (h > 8 && chance(.04))) deliver(c);
-      continue;
-    }
-    deliver(c);
+    if(!c.alive || (c.gone && !(c.canal && !c.canal.transit)) || !c.rp || !c.rp.preg || !c.rp.preg.lab) continue;
+    labourHour(c);
   }
 }
 function reproDeaths(c, add){
@@ -2602,6 +2780,8 @@ function infantDaily(){
     const A = (q, w) => { if(q > h){ h = q; why = w; } };
     if(n.rds && age < 10) A((n.ga < 26 ? .25 : n.ga < 28 ? .12 : n.ga < 32 ? .035 : .008)*(n.cmu ? .6 : 1)*(n.cold > .4 ? 1.6 : 1), "Prematurity (breathing failure)");
     if(n.hie && age < 7) A(n.hie > .7 ? .15 : n.hie > .4 ? .04 : .005, "Birth asphyxia");
+    if(n.chd && age < 365) A(.0015*(n.cmu ? .7 : 1), "A heart defect (Down syndrome)");
+    if(n.mas && age < 5) A(.03, "Meconium aspiration");
     if(n.cold > .45) A(.2*n.cold, "Neonatal hypothermia");
     if(n.sepsis > .4) A(.18*n.sepsis, "Neonatal sepsis");
     if(n.diar > .5) A(.12*n.diar, "Infant diarrhoea and dehydration");
@@ -7781,7 +7961,7 @@ function cycleSvg(c){
 function infantRows(list){
   return list.map(n => { const age = Math.max(0, Math.floor(((n.alive ? G.t : n.died) - n.born)/1440)), m = byCid(n.mom), haz = n.len ? childHAZ(n) : 0, whz = n.len ? childWHZ(n) : 0;
     const issues = [n.rds && age < 10 ? "premature lungs" : "", n.hie ? "birth asphyxia" : "", n.cold > .3 ? "hypothermic" : "", n.sepsis ? "sepsis" : "", n.diar ? "diarrhoea" : "", n.jaund > .5 ? "jaundiced" : "", n.kern ? "kernicterus" : "", n.syph && age > 14 ? "congenital syphilis" : "", n.rh > .5 ? "rhesus disease" : "", n.w < n.bw*.85 && age > 7 && age < 120 ? "losing weight" : "",
-      age > 365 && haz < -2 ? "stunted" : "", age > 180 && whz < -2 ? "wasted" : "", n.rick > .3 ? "rickets" : "", n.kw > .3 ? "kwashiorkor" : "", n.anae > .5 ? "anaemic" : "", n.orph ? "orphaned" : "", n.arrest ? "puberty held by the field" : ""].filter(Boolean);
+      age > 365 && haz < -2 ? "stunted" : "", age > 180 && whz < -2 ? "wasted" : "", n.rick > .3 ? "rickets" : "", n.kw > .3 ? "kwashiorkor" : "", n.anae > .5 ? "anaemic" : "", n.orph ? "orphaned" : "", n.arrest ? "puberty held by the field" : "", n.chr ? (CHRN[n.chr] || "").split(" (")[0] : "", n.chd ? "heart defect" : "", n.erb ? "Erb's palsy" : "", n.ap && age < 3 ? `Apgar ${n.ap[0]}/${n.ap[1]}` : ""].filter(Boolean);
     return `<tr${m ? ` class="click" data-cit="${m.cid}"` : ""}><td><span class="mono">#${esc(n.cid)}</span> ${esc(n.name)}<div class="dim" style="font-size:11.5px">${n.sex === "M" ? "boy" : "girl"} · mother #${esc(n.mom)}</div></td><td class="mono">${fmtAgeD(age)}</td><td class="mono">${n.ga} wk · ${lbOz(n.bw)}</td><td class="mono ${(age < 120 ? n.w < n.bw*.9 && age > 7 : whz < -2) ? "crit" : ""}">${age < 730 ? lbOz(n.w) : lbs(n.w/1000)}${n.len && age > 30 ? `<div class="dim" style="font-size:11px">${ftIn(n.len)}</div>` : ""}</td><td>${esc(n.feed)}</td><td class="${n.alive ? (issues.length ? "warn" : "ok") : "crit"}">${n.alive ? issues.join(", ") || "well" : `died: ${esc(n.cause)}`} <button class="btn sm" data-child="${n.id}" style="margin-left:4px">Growth</button></td></tr>`; }).join("");
 }
 /* ---------------- INTERNAL REPRODUCTIVE ANATOMY (atlas-style, front cutaway) ---------------- */
@@ -7842,7 +8022,7 @@ function femAnat(c){
   s += `<path d="M${cx} ${cy0 + 26} V${cy0 + 116}" style="stroke:${mixC(vagC, "#000000", .45)};stroke-width:1"/>`;
   // cervix
   const cvC = D.chl || D.gon || D.pid ? "#d06a6a" : preg ? "#b48ab0" : "#d89090";
-  const dil = p && p.lab ? clamp((G.t - p.lab.t)/Math.max(60, p.lab.dur), 0, 1)*10*(p.lab.stuck ? .6 : 1) : 0;
+  const dil = p && p.lab ? (p.lab.cx ?? 1) : 0;
   if(R.uterus === false){
     s += `<path d="M${cx - vw} ${cy0 + 18} Q${cx} ${cy0 + 8} ${cx + vw} ${cy0 + 18}" style="fill:none;stroke:#8a4a4a;stroke-width:1.6"/>` + [0,1,2,3].map(n => `<path d="M${cx - 9 + n*6} ${cy0 + 11} v6" style="stroke:#222;stroke-width:.6"/>`).join("");
     F.push(["Uterus", "Removed with the cervix and tubes (hysterectomy); the vaginal vault is closed with sutures", "dim"]);
@@ -8057,8 +8237,17 @@ function reproTab(c){
       <div><span>Complications</span><span class="${cmp.length ? "crit" : "ok"}">${cmp.join("; ") || "none detected"}</span></div>
       <div><span>Wanted</span><span>${p.want > .1 ? "Wanted" : p.want > -.25 ? "Ambivalent" : "Unwanted"}${p.known ? "" : " · she does not know yet"}</span></div>
       <div><span>Care</span><span>${G.policy.anc && p.known ? `CMU antenatal care, ${p.anc} days` : "No antenatal care"} · ${G.policy.births === "cmu" ? "CMU delivery planned" : "home birth"}</span></div>
-      ${p.lab ? `<div><span>Labour</span><span class="crit">${Math.round((G.t - p.lab.t)/60)} h${p.lab.stuck ? " · obstructed" : ""}${p.lab.breech ? " · breech" : ""}${p.lab.cmu ? " · at the CMU" : " · at home"}</span></div>` : ""}
-    </div></div>`; })() : "";
+      ${p.bp ? `<div><span>Mother</span><span class="mono ${p.bp[0] >= 140 ? "crit" : ""}">BP ${p.bp[0]}/${p.bp[1]} · Hb ${p.hb} g/dL${p.hb < 10 ? " (anaemic)" : ""}${p.fh ? ` · womb ${p.fh} cm` : ""}</span></div>` : ""}
+      ${p.pl !== undefined ? `<div><span>Placenta</span><span class="mono ${p.pl < .5 ? "crit" : p.pl < .75 ? "warn" : ""}">function ${Math.round(p.pl*100)}%${p.afi ? ` · amniotic fluid ${p.afi} cm${p.afi < 5 ? " (too little)" : p.afi > 24 ? " (too much)" : ""}` : ""}</span></div>` : ""}
+      ${(p.fet || []).map((f, j) => `<div><span>${p.n > 1 ? `Twin ${"AB"[j] || j + 1}` : "Baby"}</span><span>${f.sex === "M" ? "boy" : "girl"}${G.policy.anc && p.known && ga >= 20 && !c.gone ? "" : " <span class=\"dim\">(not known to her)</span>"} · ${ga >= 28 ? f.pos === "cephalic" ? "head down" : f.pos : "position not settled"}${ga >= 18 && p.fetal ? ` · ${f.mv} movements in two hours` : ""}${p.n > 1 ? ` · ${lbOz(p.fw*(f.dis || 1))}` : ""}</span></div>`).join("")}
+      ${p.lab ? (() => { const L = p.lab; return `<div><span>Labour</span><span class="crit">${L.h || 0} h · ${L.st === 2 ? "pushing" : "first stage"} · ${L.cx ?? "?"} cm · contractions ${L.ctx ?? "?"} per 10 min · baby's heart: ${esc(L.fhr || "?")}${L.stuck ? " · obstructed" : ""}${L.oxy ? " · oxytocin" : ""}${L.cmu ? " · at the CMU" : c.gone ? " · in the canals" : " · at home"}</span></div>`; })() : ""}
+    </div>${growthSvg(p) ? `<div class="sxcard" style="margin-top:8px"><div class="sxch">Growth and blood pressure</div>${growthSvg(p)}</div>` : ""}${p.lab && p.lab.par && p.lab.par.length > 1 ? `<div class="sxcard" style="margin-top:8px"><div class="sxch">Partogram (live)</div>${partoSvg(p.lab)}</div>` : ""}</div>`; })() : "";
+  const lastB = R.labs && R.labs[0] ? (() => { const B = R.labs[0]; return `<div><span class="lbl">Last birth: ${fmtT(B.t).split(" ")[0]}</span><div class="cond" style="margin-top:6px">
+      <div><span>How</span><span>${{cs:"caesarean section", vacuum:"vacuum delivery", breech:"vaginal breech birth", obstructed:"after obstructed labour", vaginal:"vaginal birth"}[B.mode] || esc(B.mode)} at ${esc(B.where)} · ${B.ga} weeks · ${B.h} h of labour${B.s2 ? `, ${B.s2} h pushing` : ""}${B.oxy ? " · oxytocin" : ""}</span></div>
+      <div><span>Mother</span><span class="${B.mL >= 1000 || B.tear >= 3 ? "crit" : ""}">about ${Math.round(B.mL/50)*50} mL of blood lost${B.atony ? " (atony)" : ""}${B.ret ? " (retained placenta)" : ""} · ${B.tear ? `${["", "first", "second", "third", "fourth"][B.tear]}-degree tear${B.sph ? ", sphincter not healed" : ""}` : B.mode === "cs" ? "abdominal wound" : "no tear"}${B.rupt ? " · uterine rupture" : ""}</span></div>
+      ${B.babies.map(x => `<div><span>${x.sex === "M" ? "Boy" : "Girl"}</span><span class="${x.still ? "crit" : ""}">${x.still ? "stillborn" : esc(x.name || "")} · ${lbOz(x.bw)}${x.ap ? ` · Apgar ${x.ap[0]}/${x.ap[1]}` : ""}</span></div>`).join("")}
+      ${B.ev.length ? `<div><span>Events</span><span style="font-size:12px">${B.ev.map(([h, t]) => `<span class="mono dim">${h} h</span> ${esc(t)}`).join("<br>")}</span></div>` : ""}</div>
+      ${B.par.length > 1 ? `<div class="sxcard" style="margin-top:8px"><div class="sxch">Partogram</div>${partoSvg(B)}</div>` : ""}</div>`; })() : "";
   return `
     <div><span class="lbl">Pre-inspection</span><div class="cond" style="margin-top:6px">${reproInspection(c)}</div>
       <div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn pri sm" data-rexam>Begin diagnostic examination</button></div></div>
@@ -8073,7 +8262,7 @@ function reproTab(c){
       ${want !== null && pr && pr.sex !== c.sex ? `<div><span>Family plans</span><span>${want > .1 ? "Want a child" : want > -.25 ? "Ambivalent" : `Avoiding pregnancy${(f ? R : pr.rp).method ? ` (${(f ? R : pr.rp).method})` : ""}`}${(f ? R.try : pr.rp.try) ? ` · trying for ${f ? R.try : pr.rp.try} cycles` : ""}${f && R.lastP !== undefined ? ` · last cycle ${Math.round(R.lastP*100)}% chance` : ""}</span></div>` : ""}
     </div>
     ${ovHtml(c)}
-    ${preg}
+    ${preg}${p ? "" : lastB}
     ${cycleSvg(c) ? `<div><span class="lbl">This cycle</span><div style="margin-top:6px">${cycleSvg(c)}</div></div>` : ""}
     <div><span class="lbl">${f ? "Hormone panel" : "Hormones and semen analysis"}</span><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference</th><th></th></tr></thead><tbody>${hormoneRows(c)}</tbody></table></div></div>
     ${sxSection(c)}
@@ -11842,20 +12031,7 @@ function canalCouples(){
   }
 }
 function canalBirth(c){
-  const R2 = c.rp; if(!R2 || !R2.preg || !(R2.preg.lab || R2.preg.d >= 266)) return;
-  const k = campOf(c), med = campMedic(c), b = bmi(c);
-  const pDie = clamp(.03 + (med ? 0 : .04) + (b < 17 ? .05 : 0) + (c.sick ? .04 : 0), .02, .3), pStill = clamp(.06 + (b < 17 ? .1 : 0) + (c.sick ? .05 : 0) + (R2.preg.dmg || 0)*.35, .04, .6);
-  const still = chance(pStill), twin = R2.preg.n > 1;
-  endPreg(c, still ? "stillbirth in the canals" : "birth in the canals");
-  R2.pp = {t:G.t}; R2.p = (R2.p || 0) + 1;
-  if(k){ k.births += still ? 0 : (twin ? 2 : 1); k.kids = (k.kids || 0) + (still ? 0 : (twin ? 2 : 1)); }
-  G.res.stats.born += still ? 0 : 1;
-  hist(c, still ? "Gave birth to a stillborn child in the canals." : `Gave birth in ${k ? k.n : "the canals"}${med ? " with the camp medic" : " with no one who knew what to do"}.`);
-  journal(c, still ? "It never cried. They wrapped it in a coat and took it down the tunnel." : "She is so small. There is nothing here for her. I held her anyway.", true);
-  rlog(`${c.name} ${still ? "lost a child at birth" : "gave birth"} at ${k ? k.n : "the canals"}.`, still ? "x" : "", {cid:c.cid});
-  c.emo.grief = clamp(c.emo.grief + (still ? 60 : 0), 0, 100); c.emo.hope = clamp(c.emo.hope + (still ? -15 : 12), 0, 100);
-  injure(c, rnd(10, 30), "fall", "Birth in the canals without care", "accident");
-  if(chance(pDie)){ c.bloodVol = Math.min(c.bloodVol ?? 100, rnd(55, 70)); hist(c, "Bled heavily after the birth."); }
+  const R2 = c.rp; if(R2 && R2.preg && !R2.preg.lab && R2.preg.d >= 300) startLabour(c, "long overdue");
 }
 function canalPsyche(c){
   const E = c.emo, k = campOf(c), need = tdee(c), r = c.i3/need, T = c.traits;
