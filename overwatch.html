@@ -653,6 +653,7 @@ const DISAB = {
   amp_leg:{n:"Leg amputated above the knee", work:.28, mob:.95, pain:15, lvl:3, limb:"leg"},
   phantom:{n:"Phantom limb pain", work:.05, pain:16},
   fistula:{n:"Obstetric fistula (incontinence)", work:.2, pain:6},
+  sphincter:{n:"Anal sphincter injury (faecal incontinence)", work:.15, pain:5},
   hemiparesis:{n:"Weakness down one side after a stroke", work:.45, mob:.5, cog:.1, pain:4},
   aphonia:{n:"Larynx removed (no voice)", work:.1},
   apparatus:{n:"Eyes replaced by an optical apparatus", work:0, pain:6},
@@ -2082,16 +2083,17 @@ function stiDaily(c){
       if(d.ob > G.t && d.days >= 4){ d.sym = true; d.sev = d.days < 30 ? .7 : .45; E.pain = clamp(E.pain + (d.days < 30 ? 22 : 12), 0, 100); if(d.days < 30) E.fatigue = clamp(E.fatigue + 6, 0, 100); } else d.sev = .2; }
     else if(k === "hiv") hivDaily(c, d);
     else {
-      if(!d.sym && chance(k === "chl" ? (isF(c) ? .003 : .008) : k === "gon" ? (isF(c) ? .01 : .05) : (isF(c) ? .02 : .005))) d.sym = true;
+      const st = d.site || "genital", sf = st === "throat" ? .12 : st === "rectal" ? .45 : 1;
+      if(!d.sym && chance((k === "chl" ? (isF(c) ? .003 : .008) : k === "gon" ? (isF(c) ? .01 : .05) : (isF(c) ? .02 : .005))*sf)) d.sym = true;
       // left alone, it gets worse: more discharge, burning, pelvic or testicular pain
-      if(d.sym){ d.sev = clamp(d.sev + (k === "gon" ? .009 : .005)*(hy < 40 ? 1.4 : 1), 0, 1); E.pain = clamp(E.pain + d.sev*(k === "trich" ? 6 : 9), 0, 100); }
+      if(d.sym){ d.sev = clamp(d.sev + (k === "gon" ? .009 : .005)*(hy < 40 ? 1.4 : 1)*(st === "throat" ? .5 : 1), 0, 1); E.pain = clamp(E.pain + d.sev*(k === "trich" ? 6 : 9)*(st === "throat" ? .4 : 1), 0, 100); }
       // disseminated gonorrhoea: fever, scattered pustules and a hot, swollen joint
       if(k === "gon" && d.sev > .7 && !d.dgi && chance(.004)){ d.dgi = true; rhx(c, "Disseminated gonorrhoea: fever, scattered pustules and a hot, swollen knee."); if(!c.dx.sepsis) setDx(c, "sepsis", .2); }
     }
-    if(d.sym && !d.known && (k !== "hsv" || d.ob > G.t) && k !== "hiv"){ d.known = true; rhx(c, `${RDX[k].n}: the symptoms can't be ignored.`); }
+    if(d.sym && !d.known && (k !== "hsv" || d.ob > G.t) && k !== "hiv"){ d.known = true; rhx(c, `${RDX[k].n}${d.site && d.site !== "genital" ? ` (${d.site === "throat" ? "a sore throat" : d.site === "mouth" ? "a sore on the lip" : "rectal pain and discharge"})` : ""}: the symptoms can't be ignored.`); }
     if(R.preg && R.preg.known && G.policy.anc && !out && (k !== "hiv" || d.days > 21)) d.known = true;
-    if(isF(c) && (k === "chl" || k === "gon") && !R.dx.pid && chance((k === "chl" ? .002 : .004)*(.5 + d.sev*1.5))) rset(c, "pid", .2);
-    if(!isF(c) && (k === "chl" || k === "gon") && !R.dx.orchitis && chance(.0015*(.5 + d.sev*1.5))){ rset(c, "orchitis", .4); R.dx.orchitis.known = true; }
+    if((d.site || "genital") === "genital" && isF(c) && (k === "chl" || k === "gon") && !R.dx.pid && chance((k === "chl" ? .002 : .004)*(.5 + d.sev*1.5))) rset(c, "pid", .2);
+    if((d.site || "genital") === "genital" && !isF(c) && (k === "chl" || k === "gon") && !R.dx.orchitis && chance(.0015*(.5 + d.sev*1.5))){ rset(c, "orchitis", .4); R.dx.orchitis.known = true; }
     // citizens put off the CMU until it hurts too much to hide it; people in the canals mostly go without
     if(d.known && STI_CURE[k]){ const urge = d.called ? .35 : k === "syph" ? (d.neuro ? .3 : d.sym && d.stage <= 2 ? .1 : .02) : d.sev < .45 ? .015 : .12 + (d.sev - .45)*.9;
       if(careOK(c, .5, urge)) stiCured(c, k, pr); }
@@ -4230,7 +4232,7 @@ function daily(){
   for(const u of G.units) if(u.alive && !u.gone && u.rank === "DvL" && !(u.aug && u.aug.castration)){ const pc = person(u); if(pc && pc.alive) dvlKit(u, pc, false); }
   const F = free(), L = living();
   updateWeather();
-  sexDaily(); swDaily(); drugsDaily(); crimeDaily();
+  attractDaily(); sexDaily(); swDaily(); drugsDaily(); crimeDaily();
   // detainees eat prison rations
   L.filter(c => c.det).forEach(c => { const pk = c.conv ? (c.conv.tube && c.conv.fed === false ? 0 : c.stk ? 1700 : 1900) : 700; c.ate += c.noFood ? 0 : pk; c.ateR = (c.ateR || 0) + (c.noFood ? 0 : pk); if(c.conv){ c.drank += waterNeed(c); return; } c.drank += c.noWater ? 0 : Math.max(1.5, waterNeed(c)); c.noFood = c.noWater = false; c.fear = clamp(c.fear+5,0,100); c.resent = clamp(c.resent+4,0,100); });
   // tap water
@@ -4910,7 +4912,7 @@ function vCitizens(full){
     <div class="vhead"><div><h2>Citizens</h2><p>Every resident of City 15. Each file holds a full medical scan, vital signs, feelings, personality, family and an inferred inner monologue.</p></div></div>
     <div class="row" style="margin-bottom:12px">
       <input class="inp mono" id="cq" placeholder="CID, name, block…" style="max-width:280px" value="${esc(CQ.q)}" aria-label="Search citizens">
-      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["injured","Injured"],["disabled","Permanently disabled"],["amputee","Amputees"],["pregnant","Pregnant"],["mothers","Mothers of infants"],["rdx","Reproductive disorders"],["immobile","Housebound or bedbound"],["stranded","Stranded without care"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
+      <select class="inp" id="cf" style="max-width:240px" aria-label="Filter">${[["","All living"],["sick","Sick"],["looks","Most attractive (top 10%)"],["plain","Least attractive (bottom 10%)"],["under","Underweight (BMI < 18.5)"],["crit","Health critical"],["hyd","Dehydrated"],["det","Detained"],["phys","Physical diagnosis"],["mind","Psychiatric diagnosis"],["chronic","Chronic illness"],["injured","Injured"],["disabled","Permanently disabled"],["amputee","Amputees"],["pregnant","Pregnant"],["mothers","Mothers of infants"],["rdx","Reproductive disorders"],["immobile","Housebound or bedbound"],["stranded","Stranded without care"],["anti","Known anti-citizens"],["dead","Deceased & gone"]].map(([v,l]) => `<option value="${v}"${CQ.f===v?" selected":""}>${l}</option>`).join("")}</select>
     </div>
     <div class="cgrid"><div class="tbl-wrap clist" id="clist"></div><div class="panel" id="dossier"></div></div>`;
     $("#cq").oninput = e => { CQ.q = e.target.value; drawCList(); };
@@ -4922,7 +4924,7 @@ function vCitizens(full){
 function drawCList(){
   if(!$("#clist")) return;
   const q = CQ.q.trim().toLowerCase().replace(/^#/,"");
-  const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
+  const fl = {"":c=>c.alive&&!c.gone, sick:c=>c.alive&&!c.gone&&c.sick, looks:c=>c.alive&&!c.gone&&c.att&&c.att.pct>=90, plain:c=>c.alive&&!c.gone&&c.att&&c.att.pct<=10, under:c=>c.alive&&!c.gone&&bmi(c)<18.5, crit:c=>c.alive&&!c.gone&&c.health<25, hyd:c=>c.alive&&!c.gone&&c.hyd>=.5,
     det:c=>c.alive&&c.det, anti:c=>c.alive&&!c.gone&&c.revealed, dead:c=>!c.alive||c.gone,
     phys:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="phys"), mind:c=>c.alive&&!c.gone&&Object.keys(c.dx||{}).some(k=>DX[k]&&DX[k].k==="mind"), injured:c=>c.alive&&!c.gone&&activeInj(c).length>0, disabled:c=>c.alive&&!c.gone&&(c.disab||[]).length>0, amputee:c=>c.alive&&!c.gone&&!!limbsText(c), pregnant:c=>c.alive&&!c.gone&&!!(c.rp&&c.rp.preg), mothers:c=>c.alive&&!c.gone&&G.infants.some(n=>n.alive&&(n.mom===c.cid||n.dad===c.cid)), rdx:c=>c.alive&&!c.gone&&!!c.rp&&Object.keys(c.rp.dx).some(k=>!["meno","peri","fieldAmen","fieldHypo"].includes(k)), immobile:c=>c.alive&&!c.gone&&!upright(c), stranded:c=>c.alive&&!c.gone&&!c.det&&!upright(c)&&!cared(c),
     chronic:c=>c.alive&&!c.gone&&Object.keys(c.chronic||{}).length>0}[CQ.f];
@@ -8112,7 +8114,7 @@ function drawDossier(){
         <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).filter(([k]) => k !== "cp").map(([k,J]) => `<option value="${k}"${k === c.job ? " selected" : ""}>${esc(J.n)}</option>`).join("")}</select>
       </div>` : ""}
       <div class="tabs" role="tablist">${tabs.map(([k,l]) => `<button role="tab" aria-selected="${CTAB === k}" class="${CTAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
-      ${dossierTab(c)}${CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}
+      ${dossierTab(c)}${CTAB === "body" ? appearanceSection(c) : CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}
     </div>`, `d${c.cid}|${CTAB}`);
   $$("[data-tab]", box).forEach(b => b.onclick = () => { CTAB = b.dataset.tab; drawDossier(); });
   $$("[data-goto]", box).forEach(b => b.onclick = () => { if(byCid(b.dataset.goto)){ CSEL = b.dataset.goto; drawCList(); drawDossier(); } });
@@ -9808,7 +9810,9 @@ function testResult(c, cs, k){
     case "psa": { if(f) return `<p class="dim">Not applicable.</p>`; const v = .8 + (c.age > 50 ? (c.age - 50)*.05 : 0) + tsev(cs, "bph")*5 + tsev(cs, "prca")*120 + r()*.5; return `<div class="cond">${line("PSA", `${v.toFixed(1)} ng/mL`, v > 4)}</div>`; }
     case "sti": { const ch = has(cs, "chl") && sens(.95), go = has(cs, "gon") && sens(.95), sd = c.rp && c.rp.dx && c.rp.dx.syph ? c.rp.dx.syph.days ?? 0 : -1, sy = has(cs, "syph") && sens(sd < 30 ? .78 : .98);
       const RD = (c.rp && c.rp.dx) || {}, tr = !!RD.trich && sens(.95), hs = !!(RD.hsv && RD.hsv.ob > G.t) && sens(.95), hv = RD.hiv, hp = !!hv && (hv.days ?? 0) > 21 && sens(.99);
-      return `<div class="cond">${line("Chlamydia NAAT", ch ? "Detected" : "Not detected", ch)}${line("Gonorrhoea NAAT", go ? "Detected" : "Not detected", go)}${line("Trichomonas NAAT", tr ? "Detected" : "Not detected", tr)}${line("RPR / TPPA", sy ? `Reactive 1:${sd < 60 ? 16 : 64} / positive` : "Non-reactive", sy)}${line("HSV PCR (lesion swab)", RD.hsv && RD.hsv.ob > G.t ? (hs ? "HSV-2 detected" : "Not detected") : "No lesion to swab", hs)}${line("HIV antigen/antibody", hp ? "Reactive; confirmed" : "Negative", hp)}${hp ? line("CD4 count", `${Math.round(hv.cd4)} cells/µL${hv.cd4 < 200 ? " (AIDS)" : ""}`, hv.cd4 < 350) : ""}</div><p class="dim" style="font-size:11.5px">NAAT sensitivity ~95%; RPR can still be negative in the first weeks of a chancre; the HIV test misses the first three weeks of infection. There are no antiretrovirals in City 15.</p>`; }
+      const ex = (k, st) => RD[k] && RD[k].site === st && sens(.9), gen = k => !!RD[k] && (RD[k].site || "genital") === "genital";
+      const swab = [["throat", "Throat swab NAAT"], ["rectal", "Rectal swab NAAT"]].map(([st, n]) => ["chl", "gon"].some(k => ex(k, st)) ? line(n, ["chl", "gon"].filter(k => ex(k, st)).map(k => RDX[k].n).join(", ") + " detected", true) : "").join("");
+      return `<div class="cond">${line("Chlamydia NAAT (urine)", ch && gen("chl") ? "Detected" : "Not detected", ch && gen("chl"))}${line("Gonorrhoea NAAT (urine)", go && gen("gon") ? "Detected" : "Not detected", go && gen("gon"))}${swab}${line("Trichomonas NAAT", tr ? "Detected" : "Not detected", tr)}${line("RPR / TPPA", sy ? `Reactive 1:${sd < 60 ? 16 : 64} / positive` : "Non-reactive", sy)}${line("HSV PCR (lesion swab)", RD.hsv && RD.hsv.ob > G.t ? (hs ? "HSV-2 detected" : "Not detected") : "No lesion to swab", hs)}${line("HIV antigen/antibody", hp ? "Reactive; confirmed" : "Negative", hp)}${hp ? line("CD4 count", `${Math.round(hv.cd4)} cells/µL${hv.cd4 < 200 ? " (AIDS)" : ""}`, hv.cd4 < 350) : ""}</div><p class="dim" style="font-size:11.5px">NAAT sensitivity ~95%; RPR can still be negative in the first weeks of a chancre; the HIV test misses the first three weeks of infection. There are no antiretrovirals in City 15.</p>`; }
     case "sero": { const ty = has(cs, "typhus"), lp = has(cs, "lepto");
       return `<div class="cond">${line("Rickettsial serology (Weil-Felix OX-19)", ty ? "1:640, rising" : "1:20", ty)}${line("Leptospira MAT", lp ? "1:800 (L. icterohaemorrhagiae)" : "Negative", lp)}</div><p class="dim" style="font-size:11.5px">Antibodies rise only in the second week: an early negative does not exclude either.</p>`; }
     case "cult": { const org = ["Escherichia coli", "Staphylococcus aureus", "Streptococcus pneumoniae", "Klebsiella pneumoniae"][Math.floor(r()*4)], pos = has(cs, "sepsis") && sens(.7), w = has(cs, "woundinf");
@@ -10021,6 +10025,7 @@ function desire(c){
   if(c.dx && c.dx.depression) d *= 1 - c.dx.depression.sev*.4;
   d *= 1 - (c.fear || 0)/250; if((c.dep || {}).moonshine > .3) d *= 1.15;
   if(c.drugFx && c.drugFx.until > G.t) d *= c.drugFx.desire;
+  d *= 1 + (R.arous || 0)*.35;
   return clamp(d, 0, 1.9);
 }
 const SX_WHY = {
@@ -10041,24 +10046,31 @@ function sxReason(c, o, kind){
 // per-act transmission: chlamydia ~10%; gonorrhoea ~50% to a woman, ~20% to a man; syphilis ~30% while sores or rash are present;
 // trichomonas ~15%/6%; herpes ~10% in an outbreak, ~1% from silent shedding; HIV ~0.2%, many times higher through sores and inflammation,
 // in the first weeks after infection and late in AIDS, when the virus load is highest
-function stiP(k, d, x, y, prot){
+function stiP(k, d, x, y, prot, r){
+  r = r || {route:isF(y) ? "vaginalR" : "vaginalI", f:1};
   const Y = y.rp.dx, ulcer = (Y.syph && (Y.syph.days ?? 0) < 45) || (Y.hsv && Y.hsv.ob > G.t), infl = Y.gon || Y.chl || Y.trich;
-  let p = k === "chl" ? .1 : k === "gon" ? (isF(y) ? .5 : .2) : k === "syph" ? ((d.days ?? 0) < 130 ? .3 : .02) : k === "trich" ? (isF(y) ? .15 : .06)
-    : k === "hsv" ? (d.ob > G.t ? .1 : .012) : .002*(isF(y) ? 2 : 1)*(ulcer ? 4 : infl ? 2.5 : 1)*((d.days ?? 0) < 60 ? 6 : (d.cd4 ?? 600) < 200 ? 3 : 1);
+  const sy = (d.days ?? 0) < 130 ? .3 : .02, hs = d.ob > G.t ? .1 : .012;
+  const T = {vaginalR:{chl:.1, gon:.5, syph:sy, trich:.15, hsv:hs, hiv:.0012}, vaginalI:{chl:.1, gon:.2, syph:sy, trich:.06, hsv:hs*.6, hiv:.0006},
+    analR:{chl:.1, gon:.4, syph:sy, trich:0, hsv:hs, hiv:.02}, analI:{chl:.06, gon:.15, syph:sy*.8, trich:0, hsv:hs*.6, hiv:.0016},
+    oralM:{chl:.05, gon:.35, syph:sy*.5, trich:0, hsv:hs*.5, hiv:.0001}, oralG:{chl:.02, gon:.1, syph:sy*.5, trich:0, hsv:hs, hiv:0}}[r.route] || {};
+  let p = (T[k] || 0)*r.f;
+  if(k === "hiv") p *= (ulcer ? 4 : infl ? 2.5 : 1)*((d.days ?? 0) < 60 ? 6 : (d.cd4 ?? 600) < 200 ? 3 : 1);
   if(prot === "condom") p *= k === "hsv" ? .5 : .1;
-  if(prot === "force") p = Math.min(.95, p*1.3);
+  if(prot === "force") p = Math.min(.95, p*1.3*(r.route === "analR" || r.route === "vaginalR" ? 1.5 : 1));
   return p;
 }
-function stiCatch(y, k, from){
-  const d = y.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0, from:from ? from.cid : null};
+function stiCatch(y, k, from, site){
+  const d = y.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0, from:from ? from.cid : null, site:site || "genital"};
   if(k === "hiv"){ d.cd4 = rnd(750, 1050); d.sev = .05; }
   if(k === "hsv") d.ob = G.t + rnd(14, 24)*1440;   // the first outbreak, after a few days' incubation, is the worst
   return d;
 }
-function sxSti(a, b, prot, oa, ob){
+function sxSti(a, b, prot, oa, ob, acts){
+  acts = acts || [{k:"vaginal", ins:isF(a) ? b : a, rec:isF(a) ? a : b}];
   for(const [x, y, ox, oy] of [[a, b, oa, ob], [b, a, ob, oa]]){
     for(const k of STI_K){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue;
-      if(chance(stiP(k, d, x, y, prot))){ stiCatch(y, k, x); ox.push(`Passed on ${RDX[k].n.toLowerCase()}${d.known ? "" : " (neither knew)"}`); oy.push(`Caught ${RDX[k].n.toLowerCase()}`); }
+      for(const act of acts){ const r = stiRoute(k, d, x, y, act); if(!r) continue;
+        if(chance(stiP(k, d, x, y, prot, r))){ stiCatch(y, k, x, r.site); ox.push(`Passed on ${RDX[k].n.toLowerCase()}${d.known ? "" : " (neither knew)"}`); oy.push(`Caught ${RDX[k].n.toLowerCase()}${r.site !== "genital" ? ` (${r.site})` : ""}`); break; } }
     }
   }
 }
@@ -10067,7 +10079,7 @@ function sxEncounter(a, b, kind){
   const home = a.block === b.block && kind === "partner", eid = G.seq++;
   const hr = kind === "partner" ? (chance(.75) ? rnd(20, 23) : rnd(5, 7)) : rnd(18, 25) % 24;
   const where = home ? "at home" : kind === "partner" ? `the partner's apartment, Block ${b.block}` : kind === "paid" ? pick(["the canal tunnels", "under the canal bridge", "a dark corner by the railway", "a back room near the canals"]) : pick(["a quiet corner of the block", "a disused stairwell", "an empty flat upstairs", "the canal tunnels", "behind the Factory 3 loading dock"]);
-  const oa = [], ob = [];
+  const oa = [], ob = [], acts = sxActs(a, b, kind);
   // protection
   let prot = "none";
   if(f && m){ const want = kind === "partner" ? coupleWant(f, m) : -1; if(want > .1) prot = "none (trying for a child)"; else if(kind === "partner"){ contraFactor(f, m); prot = f.rp.method || "none"; if(f.gone && prot === "condom" && chance(.6)) prot = "none"; } else prot = (a.gone || b.gone) ? (chance(.07) ? "condom" : "none") : (G.bm || 0) > 25 && chance(.5) ? "condom" : "none"; }
@@ -10089,14 +10101,15 @@ function sxEncounter(a, b, kind){
     // cystitis after intercourse, likelier with poor hygiene and rationed water
     if(!R.dx.uti && chance(.015*((f.hyg ?? 60) < 40 ? 2 : 1)*(G.policy.water === "open" ? 1 : 1.5))){ rset(f, "uti", .3, true); of.push("Developed cystitis two days later"); }
     // conception: only in the fertile window, with per-day odds that peak just before ovulation
-    if(m && R.uterus && !R.preg && R.cycling && !R.anov && f.age < 52){ const dd = (R.cd || 0) - (R.fol || 14);
+    if(m && acts.some(x => x.k === "vaginal") && R.uterus && !R.preg && R.cycling && !R.anov && f.age < 52){ const dd = (R.cd || 0) - (R.fol || 14);
       if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd];
         const fec = f.age < 30 ? .32 : f.age < 35 ? .26 : f.age < 38 ? .18 : f.age < 40 ? .12 : f.age < 43 ? .06 : .02;
         const pf = {condom:.1, withdrawal:.3, calendar:.6, none:1}[pk] ?? 1;
         const pAct = fec*dw*3.8*spermFactor(m)*pf*(1 - (R.tubal || 0))*(R.dx.endo ? 1 - R.dx.endo.sev*.5 : 1)*(R.dx.fibroids ? .85 : 1)*(R.dx.pid ? .5 : 1)*(R.dx.asherman ? 1 - R.dx.asherman.sev*.8 : 1);
         if(chance(pAct) && !R.concept) R.concept = {m:m.cid, t:G.t, eid, want:kind === "partner" ? coupleWant(f, m) : -.6}; } }
   }
-  sxSti(a, b, pk, oa, ob);
+  sxSti(a, b, pk, oa, ob, acts);
+  sxActHarm(a, b, acts, kind, oa, ob, sat);
   // feelings and the relationship
   sat = clamp(sat + (chance(.5) ? .05 : -.05), 0, 1);
   for(const [c, o, out] of [[a, b, oa], [b, a, ob]]){
@@ -10104,11 +10117,12 @@ function sxEncounter(a, b, kind){
     if((c.grudge || {})[o.cid]) c.grudge[o.cid] = Math.max(0, c.grudge[o.cid] - 12*sat);
     out.unshift(sat > .7 ? "Satisfying for both" : sat > .45 ? "Unremarkable" : "Unsatisfying; tension afterwards");
   }
+  sat += (attrSeen(a, b, true) + attrSeen(b, a, true) - 100)/600;   // finding each other attractive makes it better
   sxQAdd(a, b, (sat - .5)*8);
   // affairs can be found out
   // sex work: payment in ration bars, and its dangers
   if(kind === "paid"){ const wk = a.sw ? a : b, cl = wk === a ? b : a, ow = wk === a ? oa : ob, oc = wk === a ? ob : oa;
-    wk.ate = (wk.ate || 0) + 600; cl.ate = Math.max(0, (cl.ate || 0) - 400); if(wk.sw) wk.sw.n++; ow.push("Paid about 600 kcal in ration bars"); oc.push("Paid in ration bars");
+    const fee = Math.round(600*(.6 + .4*Math.min(2.2, swDemand(wk)))*(1 + .25*(acts.length - 1))); wk.ate = (wk.ate || 0) + fee; cl.ate = Math.max(0, (cl.ate || 0) - 400); if(wk.sw) wk.sw.n++; ow.push(`Paid about ${fee} kcal in ration bars`); oc.push("Paid in ration bars");
     wk.emo.despair = clamp(wk.emo.despair + 3, 0, 100); wk.trauma = clamp((wk.trauma || 0) + 2, 0, 100);
     if(chance(.03)){ fight(cl, wk, "payment"); ow.push("Beaten by the client"); }
     if(chance(.006)) { saEvent(cl, wk, where); ow.push("Sexually assaulted by the client (see the crime record)"); }
@@ -10125,7 +10139,7 @@ function sxEncounter(a, b, kind){
   const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sxLast = G.t; R.sx.unshift({id:eid, t:G.t - (G.t % 1440) + hr*60, w:o.cid, n:o.name, kind, dur:Math.round(dur), why:sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
     if(R.sx.length > 60) R.sx.pop(); R.sxN = (R.sxN || 0) + 1; R.sxP = R.sxP || []; if(!R.sxP.includes(o.cid)) R.sxP.push(o.cid);
     if(kind !== "partner"){ R.sxC = R.sxC || {}; R.sxC[o.cid] = (R.sxC[o.cid] || 0) + 1; } };
-  rec(a, b, oa); rec(b, a, ob);
+  rec(a, b, oa); rec(b, a, ob); a.rp.sx[0].acts = actLabel(a, acts); b.rp.sx[0].acts = actLabel(b, acts);
   G.today.sx = (G.today.sx || 0) + 1;
   // casual partners who keep meeting can become a couple
   if(kind === "casual" && (a.rp.sxC || {})[b.cid] >= 3 && !partnerOf(a) && !partnerOf(b) && sxQ(a, b) > 62 && chance(.3)){
@@ -10134,6 +10148,226 @@ function sxEncounter(a, b, kind){
 }
 // mark the encounter that led to a pregnancy, in both records
 function sxMark(c, m, eid, text){ for(const x of [c, m]) if(x && x.rp && x.rp.sx){ const e = x.rp.sx.find(e => e.id === eid); if(e && !e.out.includes(text)) e.out.push(text); } }
+/* ---------------- ATTRACTIVENESS ---------------- */
+// What people find attractive, from the research literature, read from the same body and face the game draws:
+//  faces: averageness, symmetry and sex-typical features (femininity in women, masculinity in men); healthy skin, youth and a little
+//    facial fat; skin colour matters little (Foo et al. 2017; Grammer & Thornhill 1994);
+//  women's bodies: BMI is the strongest single cue, low-normal rated highest; waist-to-hip ratio next (about 0.7); then breasts,
+//    the buttocks and lumbar curve, and leg length (Tovée et al.);
+//  men's bodies: cues of upper-body strength explain most of it, the strongest rated highest, with height and leanness (Sell et al. 2017);
+//  presence: charisma, confidence, humour, warmth and voice, weighed more heavily when women judge men;
+//  disgust: visible illness, wounds and smell outweigh beauty (the behavioural immune system);
+//  taste: a large share of any one judgement is the observer's own; drink, love, hunger and the cycle shift it a little;
+//  people tend to end up with partners about as attractive as themselves.
+// Adults only: nobody under 18 is scored.
+function attrGenes(c){
+  const Lk = lookOf(c); if(Lk.ag) return Lk.ag;
+  const r = seeded(parseInt(c.cid, 10)*6151 + 53), g = (m, sd) => m + sd*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r());
+  Lk.ag = {sym:clamp(g(.8, .08), .5, .98), skin:clamp(g(.6, .17), .1, 1), teeth:clamp(g(.65, .18), .1, 1), voice:clamp(g(.5, .2), 0, 1), charm:clamp(g(.5, .18), .05, .97),
+    humour:clamp(g(.5, .2), 0, 1), grace:clamp(g(.5, .18), 0, 1), lumbar:clamp(g(0, 1), -2, 2)};
+  return Lk.ag;
+}
+// circumferences and breadths, by the same formulas the body figure is drawn from
+function bodyMeas(c){
+  const f = isF(c), B = bodyGenes(c), X2 = bodyX(c), fatP = c.fat && c.w ? c.fat/c.w : (f ? .27 : .17), fkg = c.fat ?? c.w*fatP, hm = c.h/100, parity = (c.rp && c.rp.p) || 0;
+  const ffmi = (c.lean ?? c.w*(1 - fatP))/(hm*hm), fmi = Math.max(.3, fkg/(hm*hm)), ffr = ffmi - (f ? 15 : 18.5);
+  const WC = ((f ? 56 : 69) + (f ? 2.8 : 3.1)*fmi*(.75 + X2.vis*(f ? 2.8 : 1.5)) + ffr*.8 + clamp((c.age - 38)/40, 0, 1))*B.wa + (f ? Math.min(parity, 4)*1.2 : 0);
+  const HC = ((f ? 82 : 86) + (f ? 2.3 : 1.5)*fmi*(f ? .7 + X2.gyn*.8 : 1) + ffr*.6)*B.hip*(1 + (f ? Math.min(parity, 4)*.025 : 0));
+  const SH = ((f ? 19.2 : 22.3) + ffr*(f ? .45 : .55) + (X2.mu.arm - 1)*2.2 + (X2.mu.core - 1) + fmi*.12)*B.sh*2;
+  return {WC, HC, SH, whr:WC/HC, swr:SH*2.55/WC, ffmi, fatP, fkg, glute:fkg*X2.gyn, B, X2};
+}
+const ATT_W = {F:{face:.42, body:.38, pres:.12, youth:.08}, M:{face:.32, body:.36, pres:.26, youth:.06}};
+function attrCalc(c){
+  if(!c || c.age < 18 || !c.org) return null;
+  const f = isF(c), FG = faceGenes(c), AG = attrGenes(c), Lk = lookOf(c), m = bodyMeas(c), b = bmi(c), va = visAge(c), D = c.dx || {}, R = c.rp || {dx:{}}, RD = R.dx || {}, O = c.org, E = c.emo || {}, X = m.X2, T = c.traits || {};
+  let M = null; try { M = bodyModel(c); } catch(e){ M = null; }
+  const gs = (x, mu, sd) => Math.exp(-(((x - mu)/sd)**2)), plus = [], minus = [];
+  // ---- the face ----
+  const dev = Math.abs(FG.eyeSz - 1)/.07 + Math.abs(FG.noseW - 1)/.1 + Math.abs(FG.noseL - 1)/.07 + Math.abs(FG.mouthW - 1)/.07 + Math.abs(FG.eyeSp)/.45 + Math.abs(FG.forehead)/.8 + Math.abs(FG.len - 1)/.02 + Math.abs(FG.philtrum - 1)/.1 + (FG.unibrow ? 1.5 : 0);
+  const avg = Math.exp(-dev/9), sym = clamp((AG.sym - .6)/.35, 0, 1);
+  const dim = f ? clamp(.5 + .22*(FG.eyeSz - 1)/.07 + .2*((FG.lipU + FG.lipL)/2 - 1)/.15 + .14*(FG.cb - .5)/.25 - .14*(FG.noseW - 1)/.1 - .12*(FG.jawAdj + .03)/.1 - .08*(FG.browTh - 1)/.18, 0, 1)
+    : clamp(.5 + .2*(FG.jawAdj - .03)/.1 + .18*(FG.browTh - 1)/.18 + .14*(FG.cb - .5)/.25 + .1*(FG.chinP - .3)/.3 + (FG.cleft ? .05 : 0) - .1*(FG.eyeSz - 1)/.07, 0, 1);
+  const acne = FG.acne > .7 && c.age < 26 ? (FG.acne - .7)/.3*(c.age < 20 ? 1 : .6) : 0;
+  const nutr = c.nut ? clamp((nv(c, "vitc") + nv(c, "protein") + nv(c, "b3"))/300, 0, 1) : clamp((c.micro ?? 60)/100, 0, 1);
+  const skin = clamp(AG.skin*.55 + nutr*.25 + clamp((c.hyg ?? 60)/100, 0, 1)*.2 - acne*.25 - (FG.scar ? .1 : 0), 0, 1);
+  const fb = faceBody(c), fadip = clamp(1 - Math.abs(fb.tis - .3)/1.6, 0, 1);
+  const teeth = clamp(AG.teeth - (D.scurvy ? D.scurvy.sev*.5 : 0) - Math.max(0, c.age - 50)*.01, 0, 1);
+  const youth = f ? clamp(1 - Math.max(0, va - 23)/32 - Math.max(0, 18 - va)*.04, 0, 1) : clamp(1 - Math.max(0, va - 30)/40, 0, 1);
+  const expr = clamp(.5 + ((E.hope ?? 40) - (E.despair ?? 30))/160 - (c.fear || 0)/400 - (E.pain || 0)/300, 0, 1), tired = clamp(((E.fatigue ?? 30) - 40)/60, 0, 1);
+  const hairQ = clamp(1 - (!f && Lk.recede ? clamp((c.age - 25)/30, 0, 1)*.4 : 0) - Math.max(0, c.age - (Lk.greyAt ?? 45))/60*.4 - (c.nut && nv(c, "protein") < 25 ? .2 : 0), 0, 1);
+  const face = clamp(avg*.2 + sym*.17 + dim*.2 + skin*.15 + youth*.12 + fadip*.06 + teeth*.04 + hairQ*.03 + expr*.03 - tired*.05, 0, 1);
+  if(sym > .75) plus.push("A strikingly symmetrical face"); else if(sym < .25) minus.push("A noticeably lopsided face");
+  if(avg > .62) plus.push("Even, well-proportioned features"); else if(avg < .3) minus.push("Unusual, uneven proportions");
+  if(dim > .72) plus.push(f ? "Feminine features: large eyes, full lips, high cheekbones" : "A masculine face: strong jaw, heavy brow, high cheekbones"); else if(dim < .3) minus.push(f ? "Heavy, coarse features" : "A soft, weak-jawed face");
+  if(skin > .72) plus.push("Clear, even skin"); else if(skin < .35) minus.push(acne > .3 ? "Acne" : "Poor, uneven skin");
+  if(teeth < .3) minus.push("Bad teeth");
+  if(!f && Lk.recede && c.age > 35) minus.push("Balding");
+  // ---- the body ----
+  const post = clamp(AG.grace*.5 + (1 - clamp(((X.kyph || 25) - 25)/25, 0, 1))*.3 + (c.mob === "walking" || !c.mob ? .2 : 0) - ((c.disab || []).some(d => d.k === "limp") ? .2 : 0), 0, 1);
+  let body;
+  if(f){
+    const bmiS = b < 20.5 ? gs(b, 20.5, 2.4) : gs(b, 20.5, 4.6), whrS = gs(m.whr, .7, .09);
+    const br = M && M.br, brS = br ? clamp(gs(br.size, .7, .42)*.5 + (1 - br.sag)*.35 + (1 - Math.abs(br.asym || 0)/.07)*.15, 0, 1) : .5;
+    const buttS = clamp(.45 + .15*AG.lumbar + .2*(X.mu.leg - 1)/.3 + .2*clamp((m.glute - 3)/5, -1, 1) - clamp((va - 35)/40, 0, .3), 0, 1), legS = clamp(.5 + (m.B.leg - 1)/.07, 0, 1);
+    body = bmiS*.34 + whrS*.2 + brS*.16 + buttS*.14 + legS*.06 + post*.1;
+    if(bmiS > .85) plus.push(`A slim, healthy figure (BMI ${n1(b)})`); else if(b < 17.5) minus.push(`Too thin (BMI ${n1(b)})`); else if(b > 28) minus.push(`Heavy (BMI ${n1(b)})`);
+    if(whrS > .85) plus.push(`An hourglass waist (waist-to-hip ${m.whr.toFixed(2)})`); else if(m.whr > .85) minus.push(`A thick waist (waist-to-hip ${m.whr.toFixed(2)})`);
+    if(br && brS > .72) plus.push(br.size > .8 ? "Full, firm breasts" : "Shapely breasts"); else if(br && br.sag > .7) minus.push("Sagging breasts");
+    if(buttS > .72) plus.push("Rounded buttocks and a pronounced lower-back curve"); else if(buttS < .3) minus.push("Flat buttocks");
+    if(legS > .8) plus.push("Long legs");
+  } else {
+    const strength = clamp((m.ffmi - 17)/7, 0, 1)*.6 + clamp((O.muscle ?? 70)/100, 0, 1)*.2 + clamp((X.mu.arm - .7)/.6, 0, 1)*.2;
+    const swrS = clamp((m.swr - 1.2)/.45, 0, 1), lean = m.fatP < .08 ? gs(m.fatP, .1, .04) : gs(m.fatP, .12, .08), hS = clamp((c.h - 162)/24, 0, 1) - Math.max(0, (c.h - 196)/20);
+    body = strength*.45 + swrS*.15 + lean*.17 + hS*.13 + post*.1;
+    if(strength > .7) plus.push("Visibly strong: broad, muscular upper body"); else if(strength < .3) minus.push("Weak, slight build");
+    if(swrS > .75) plus.push(`A V-shaped torso (shoulders ${m.swr.toFixed(2)}× the waist)`);
+    if(lean > .85) plus.push("Lean"); else if(m.fatP > .26) minus.push("A soft, heavy belly");
+    if(hS > .8) plus.push(`Tall (${ftIn(c.h)})`); else if(hS < .25) minus.push(`Short (${ftIn(c.h)})`);
+  }
+  if(M && M.wast > .3){ body *= 1 - M.wast*.6; minus.push("Wasted by hunger"); }
+  if(M && M.loose > .3) body *= 1 - M.loose*.15;
+  const amp = (c.disab || []).filter(d => /^amp_/.test(d.k) && !/fingers|toes/.test(d.k)).length; if(amp){ body *= 1 - Math.min(.3, amp*.15); minus.push("A missing limb"); }
+  // ---- presence: charisma, confidence, humour, warmth, voice and standing ----
+  const conf = clamp(.85 - (c.fear || 0)/100*.7 - (E.despair ?? 30)/100*.3 + ((T.courage ?? .5) - .5)*.6, 0, 1);
+  const voice = f ? AG.voice : clamp(AG.voice*.6 + clamp((R.T ?? 450)/700, 0, 1)*.4, 0, 1);
+  const stand = c.cp ? .08 : c.status === "LOYALIST" ? .04 : c.canal && ["leader", "fighter"].includes(c.canal.role) ? .06 : 0;
+  const pres = clamp(AG.charm*.32 + conf*.2 + AG.humour*.14 + (T.empathy ?? .5)*.12 + voice*.1 + expr*.12 + stand - (D.depression ? D.depression.sev*.2 : 0) - (D.psychosis ? .3 : 0), 0, 1);
+  if(pres > .68) plus.push(f ? "Warm, magnetic presence" : "Charismatic and self-assured"); else if(pres < .3) minus.push("Withdrawn, no presence");
+  // ---- visible illness: disgust outweighs beauty ----
+  const vis = [], V = (on, pen, l) => { if(on && pen > 0) vis.push([l, Math.round(pen*100)/100]); };
+  V(O.liver < 45, clamp((45 - O.liver)/45, .1, .5)*.6, "Yellow skin and eyes (jaundice)");
+  V(D.anaemia && D.anaemia.sev > .4, .1, "Pale, washed-out skin");
+  V(fb.puff > .4, fb.puff*.25, "A puffy, swollen face");
+  V(!!D.pellagra, (D.pellagra || {}).sev*.3, "Rough, darkened rash on the neck and hands (pellagra)");
+  V(D.scurvy && D.scurvy.sev > .3, .15, "Bleeding gums and bruises (scurvy)");
+  V(RD.syph && RD.syph.stage === 2 && RD.syph.sym, .3, "A copper-coloured rash (syphilis)");
+  V(RD.syph && RD.syph.site === "mouth" && (RD.syph.days || 0) < 45, .3, "An open sore on the lip (syphilis)");
+  V(RD.hsv && RD.hsv.site === "mouth" && RD.hsv.ob > G.t, .18, "Cold sores on the lips");
+  V(RD.hiv && RD.hiv.cd4 < 200, .25, "The wasting and thrush of AIDS");
+  V(!!D.scabies, .14, "A scratched, crusted rash (scabies)");
+  V(!!D.lice, .1, "Lice and constant scratching");
+  const fInj = (c.inj ? activeInj(c) : []).filter(i => i.part === "head" && i.sev > .15); V(fInj.length > 0, clamp(Math.max(0, ...fInj.map(i => i.sev))*.4, .05, .35), "A bruised or cut face");
+  V((c.scars || []).some(s => s.part === "head" && s.sev > .4), .1, "A disfiguring facial scar");
+  V(c.sick, (c.sev || .3)*.25, `Visibly ill (${c.sick ? DIS[c.dis].n.toLowerCase() : ""})`);
+  V(!!(D.typhus || D.lepto || D.sepsis), .3, "Feverish and grey with sickness");
+  V(c.bx && c.bx.ij > 10 && c.bx.ijT > G.t - 20*1440, .1, "Track marks on the arms");
+  V((c.hyg ?? 60) < 30, (30 - (c.hyg ?? 60))/30*.25, "Grimy, unwashed");
+  const hpen = clamp(1 - vis.reduce((p, [, x]) => p*(1 - x), 1), 0, .9);
+  // ---- smell: at a distance, and close up ----
+  const sm = [], S = (v, l) => { if(v > .05) sm.push([l, Math.round(clamp(v, 0, 1)*100)/100]); };
+  const infMax = Math.max(0, ...(c.inj ? activeInj(c) : []).map(i => i.inf || 0)), gang = (c.inj || []).some(i => i.gang && i.heal < 1);
+  S(clamp((55 - (c.hyg ?? 60))/50, 0, 1)*.7, "Unwashed body odour"); S(infMax*.8, "The sweetish smell of an infected wound"); S(gang ? .95 : 0, "The smell of gangrene");
+  S((c.disab || []).some(d => d.k === "fistula" || d.k === "sphincter") ? .7 : 0, "Incontinence"); S(c.sick && c.dis === "dys" ? .5 : 0, "Diarrhoea");
+  S(D.trench ? D.trench.sev*.5 : 0, "Rotting feet (trench foot)"); S(b < 16 ? .15 : 0, "The acetone breath of starvation");
+  S(c.drugFx && c.drugFx.until > G.t && (c.drugFx.k || []).includes("moonshine") ? .25 : 0, "Moonshine on the breath");
+  S(O.kidneys < 25 ? .3 : 0, "Uraemic breath"); S(O.liver < 25 ? .3 : 0, "Musty liver breath"); S(D.scurvy && D.scurvy.sev > .4 ? .25 : 0, "Bad breath from diseased gums");
+  const sorted = sm.map(x => x[1]).sort((p, q) => q - p), smell = clamp((sorted[0] || 0) + .3*sorted.slice(1).reduce((s, x) => s + x, 0), 0, 1);
+  // close up: discharge, genital sores, warts of infection
+  const im = [], I = (v, l) => { if(v > .05) im.push([l, v]); };
+  I(RD.trich ? .35 : 0, "A fishy discharge (trichomoniasis)"); I(RD.gon && RD.gon.sym && (RD.gon.site || "genital") === "genital" ? .25 : 0, "A discharge (gonorrhoea)"); I(RD.pid ? .2 : 0, "A foul discharge (pelvic infection)");
+  I(RD.hsv && (RD.hsv.site || "genital") === "genital" && RD.hsv.ob > G.t ? .4 : 0, "Genital sores (herpes)"); I(RD.syph && (RD.syph.site || "genital") === "genital" && (RD.syph.days || 0) < 45 ? .3 : 0, "A genital sore (syphilis)");
+  const intimate = clamp(im.reduce((s, [, x]) => s + x, 0), 0, 1), smellI = clamp(Math.max(smell, im.length ? Math.max(...im.map(x => x[1])) : 0), 0, 1);
+  // ---- the whole package: one weak part drags the rest down more than an average would ----
+  const w = ATT_W[f ? "F" : "M"], parts = {face, body:clamp(body, 0, 1), pres, youth};
+  const arith = Object.entries(w).reduce((s, [k, x]) => s + parts[k]*x, 0), geo = Math.exp(Object.entries(w).reduce((s, [k, x]) => s + x*Math.log(parts[k] + .05), 0));
+  const core = .55*arith + .45*geo;
+  const raw = clamp(100/(1 + Math.exp(-(core - .58)/.075)), 1, 99), v = clamp(raw*(1 - hpen*.8)*(1 - smell*.45), 1, 99);
+  return {day:Math.floor(G.t/1440), v:Math.round(v*10)/10, raw:Math.round(raw), face, body:parts.body, pres, youth, hpen, smell, smellI, intimate, plus:plus.slice(0, 6), minus:minus.slice(0, 6), vis, sm, im};
+}
+function attrUpdate(c){ const a = attrCalc(c); if(a){ a.pct = c.att && c.att.pct !== undefined ? c.att.pct : 50; c.att = a; } else delete c.att; return c.att; }
+const attrOf = c => c && c.att ? c.att.v : 40;
+// how attractive one person finds another: the shared judgement, then this observer's own taste and state
+function attrSeen(o, t, close){
+  const A = t && t.att; if(!A || !o) return 40;
+  let v = A.v;
+  const r = seeded(parseInt(o.cid, 10)*7349 + parseInt(t.cid, 10)*131 + 7), z = Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r());
+  v += z*11;   // about half of any judgement belongs to the person judging
+  const pref = isF(t) ? (isF(o) ? o.age - 2 : Math.min(o.age - 2, 28)) : (isF(o) ? o.age + 3 : o.age);
+  v -= Math.max(0, Math.abs(t.age - pref) - 6)*.6;
+  if(!isF(o) && isF(t)) v += clamp(((o.emo || {}).hunger || 0)/100, 0, 1)*clamp((bmi(t) - 20)/4, -1, 1)*3;   // hunger: a small, contested shift toward heavier bodies
+  if(o.drugFx && o.drugFx.until > G.t && (o.drugFx.k || []).includes("moonshine")) v += 8;   // drink flatters everyone
+  if(o.rp && partnerOf(o) === t) v += (sxQ(o, t) - 50)/4;   // a partner still wanted looks better
+  if(isF(o) && !isF(t) && o.rp && o.rp.cycling && Math.abs((o.rp.cd || 0) - (o.rp.fol || 14)) <= 3) v += (A.face - .5)*6 + (A.body - .5)*4;
+  if(close) v *= (1 - A.smellI*.5)*(1 - A.intimate*.45);
+  return clamp(v, 0, 100);
+}
+// demand for someone selling sex: the most attractive are wanted far more; smell and sores turn clients away
+function swDemand(c){ const A = c && c.att; if(!A) return 1; return clamp(Math.pow(Math.max(5, A.v)/50, 1.7), .15, 2.8)*(1 - A.smellI*.55)*(1 - A.intimate*.4); }
+function wpickBy(arr, fn){ let tot = 0; const ws = arr.map(x => { const w = Math.max(0, fn(x)); tot += w; return w; }); if(!tot) return pick(arr); let r = Math.random()*tot; for(let j = 0; j < arr.length; j++){ r -= ws[j]; if(r <= 0) return arr[j]; } return arr[arr.length - 1]; }
+// once a day: everyone's looks, how they rank, who saw whom, and how people feel about their own reflection
+function attractDaily(){
+  const L = G.citizens.filter(c => c.alive && c.age >= 18 && c.org && !c.conv && (!c.gone || (c.canal && !c.canal.transit)));
+  for(const c of L){ attrUpdate(c); if((c.disab || []).some(d => d.k === "sphincter")) c.hyg = clamp((c.hyg ?? 60) - 3, 0, 100); }
+  const vs = L.filter(c => c.att).map(c => c.att.v).sort((p, q) => p - q);
+  for(const c of L) if(c.att){ let lo = 0, hi = vs.length; while(lo < hi){ const mid = (lo + hi) >> 1; if(vs[mid] < c.att.v) lo = mid + 1; else hi = mid; } c.att.pct = Math.round(lo/Math.max(1, vs.length - 1)*100); }
+  G.attQ = [10, 25, 50, 75, 90].map(p => vs[Math.floor((vs.length - 1)*p/100)] || 0);
+  // seeing someone striking stirs desire for a while: neighbours, workmates, the camp, and for officers the people on their beat
+  const byPlace = {}; for(const c of L){ const k = c.gone ? "c:" + c.canal.camp : c.det ? "cells" : "b:" + c.block; (byPlace[k] = byPlace[k] || []).push(c); }
+  const city = L.filter(c => !c.gone && !c.det);
+  for(const o of L){ if(!o.rp || o.det) continue;
+    const near = (o.gone ? byPlace["c:" + o.canal.camp] : o.cp ? city : (byPlace["b:" + o.block] || []).concat(city.filter(x => x.job === o.job && x.job !== "none"))) || [];
+    let top = 0; for(let j = 0; j < 6 && near.length; j++){ const t = near[Math.floor(Math.random()*near.length)]; if(t !== o && t.rp && sxCompat(o, t)) top = Math.max(top, attrSeen(o, t)); }
+    o.rp.arous = clamp((o.rp.arous || 0)*.6 + clamp((top - 66)/30, 0, 1)*.4, 0, 1); o.rp.arousT = top; }
+  // their own looks: watching them go with hunger and illness hurts
+  for(const c of L){ if(!c.att) continue; const h = c.attH = c.attH || []; h.push(Math.round(c.att.v)); if(h.length > 40) h.shift();
+    if(h.length > 20 && h[h.length - 21] - c.att.v > 12 && chance(.12)){ c.emo.despair = clamp(c.emo.despair + 4, 0, 100); journal(c, isF(c) ? "I caught myself in the window glass and didn't know her." : "There's someone thin and grey in the mirror who wears my face."); } }
+}
+// what happens in an encounter: chosen by kind, by who is paying, and by force; recorded clinically
+function sxActs(a, b, kind, force){
+  const fa = isF(a), fb = isF(b), acts = [], paid = kind === "paid";
+  if(fa !== fb){ const f = fa ? a : b, m = fa ? b : a;
+    if(force ? chance(.85) : chance(paid ? .8 : .93)) acts.push({k:"vaginal", ins:m, rec:f});
+    if(force ? chance(.3) : chance(paid ? .55 : .32)){ const fm = force ? b === f : chance(paid ? .9 : .6); acts.push({k:"oral", mouth:fm ? f : m, gen:fm ? m : f}); }
+    if(force ? chance(.22) : chance(paid ? .12 : .04)) acts.push({k:"anal", ins:m, rec:f});
+  } else if(!fa){ const ins = force ? a : chance(.5) ? a : b, rec = ins === a ? b : a;
+    if(force ? chance(.8) : chance(.6)) acts.push({k:"anal", ins, rec});
+    if(force ? chance(.4) : chance(.7)){ const mo = force ? b : chance(.5) ? a : b; acts.push({k:"oral", mouth:mo, gen:mo === a ? b : a}); }
+  } else { acts.push({k:"oral", mouth:a, gen:b}); if(!force && chance(.6)) acts.push({k:"oral", mouth:b, gen:a}); }
+  if(!acts.length) acts.push(fa !== fb ? {k:"vaginal", ins:fa ? b : a, rec:fa ? a : b} : !fa ? {k:"anal", ins:a, rec:b} : {k:"oral", mouth:a, gen:b});
+  return acts;
+}
+const actLabel = (c, acts) => acts.map(x => x.k === "oral" ? (x.mouth === c ? "oral (gave)" : "oral (received)") : x.k === "anal" ? (x.rec === c ? "anal (receptive)" : "anal (insertive)") : "vaginal");
+// how an infection in one person can reach the other through a given act, and where it settles
+function stiRoute(k, d, x, y, act){
+  const xs = d.site || "genital";
+  if(act.k === "vaginal" || act.k === "anal"){
+    if(![act.ins, act.rec].includes(x) || ![act.ins, act.rec].includes(y)) return null;
+    const yRec = act.rec === y, xSite = act.rec === x && act.k === "anal" ? "rectal" : "genital";
+    return {route:act.k + (yRec ? "R" : "I"), site:yRec && act.k === "anal" ? "rectal" : "genital", f:xs === xSite ? 1 : (xs === "genital" || xs === "rectal") ? .3 : .1};
+  }
+  if(act.k === "oral"){
+    if(y === act.mouth && x === act.gen) return {route:"oralM", site:k === "syph" || k === "hsv" ? "mouth" : "throat", f:xs === "genital" ? 1 : .2};
+    if(y === act.gen && x === act.mouth && (xs === "throat" || xs === "mouth")) return {route:"oralG", site:"genital", f:1};
+  }
+  return null;
+}
+// small injuries from the act itself, likelier when rushed, dry or paid
+function sxActHarm(a, b, acts, kind, oa, ob, sat){
+  for(const act of acts){ if(act.k !== "anal" && act.k !== "vaginal") continue; const r = act.rec, out = r === a ? oa : ob;
+    const lowE = isF(r) && r.rp && (r.rp.E2 ?? 60) < 30 && !r.rp.preg;
+    const p = act.k === "anal" ? .02*(kind === "paid" ? 2 : 1)*(sat < .4 ? 1.5 : 1) : .006*(lowE ? 3 : 1)*(r.age < 20 ? 1.5 : 1)*(kind === "paid" ? 1.5 : 1);
+    if(r.parts && chance(p)){ const i = addInjury(r, "laceration", "torso", .1 + Math.random()*.15, act.k === "anal" ? "Anal fissure after intercourse" : "Small vaginal tear after intercourse", "intimate", act.k === "anal" ? "anus" : "vagina"); i.bleed = .05;
+      out.push(act.k === "anal" ? "A small tear and bleeding afterwards" : "A small tear afterwards"); r.emo.pain = clamp(r.emo.pain + 15, 0, 100); } }
+}
+function appearanceSection(c){
+  if(!c || !c.alive || c.age < 18 || !c.org) return "";
+  if(!c.att || c.att.day !== Math.floor(G.t/1440)) attrUpdate(c);
+  const A = c.att; if(!A) return "";
+  const word = A.v >= 85 ? "Striking" : A.v >= 70 ? "Attractive" : A.v >= 55 ? "Good-looking" : A.v >= 40 ? "Ordinary" : A.v >= 25 ? "Plain" : "Unattractive";
+  const h = c.attH || [], d20 = h.length > 20 ? Math.round(A.v - h[h.length - 21]) : null, bar = x => `${pctB(x*100)} <span class="mono">${Math.round(x*100)}</span>`;
+  const D = c.sw ? swDemand(c) : null, ar = c.rp ? c.rp.arous || 0 : 0;
+  return `<div style="margin-top:14px"><span class="lbl">Appearance</span><div class="cond" style="margin-top:6px">
+    <div><span>Attractiveness</span><span><b>${word}</b> <span class="mono">${Math.round(A.v)}</span> <span class="dim">· ${A.pct >= 50 ? `top ${Math.max(1, 100 - A.pct)}%` : `bottom ${Math.max(1, A.pct)}%`} of adults${d20 !== null && Math.abs(d20) >= 3 ? ` · ${d20 > 0 ? "+" : ""}${d20} in 20 days` : ""}${A.raw - A.v >= 5 ? ` · ${Math.round(A.raw)} when well` : ""}</span></span></div>
+    <div><span>Face</span><span>${bar(A.face)}</span></div><div><span>Body</span><span>${bar(A.body)}</span></div><div><span>Presence</span><span>${bar(A.pres)}</span></div><div><span>Youth</span><span>${bar(A.youth)}</span></div>
+    ${A.plus.length ? `<div><span>Draws the eye</span><span>${esc(A.plus.join(" · "))}</span></div>` : ""}${A.minus.length ? `<div><span>Detracts</span><span class="dim">${esc(A.minus.join(" · "))}</span></div>` : ""}
+    ${A.vis.length ? `<div><span class="warn">Visible illness</span><span class="warn">${esc(A.vis.map(x => x[0]).join(" · "))}</span></div>` : ""}
+    ${A.sm.length ? `<div><span class="warn">Smell</span><span class="warn">${esc(A.sm.map(x => x[0]).join(" · "))}</span></div>` : ""}
+    ${A.im.length ? `<div><span class="warn">Close up</span><span class="warn">${esc(A.im.map(x => x[0]).join(" · "))}</span></div>` : ""}
+    ${A.v >= 75 ? `<div><span>Effect on others</span><span>Turns heads: raises desire in the people who see them</span></div>` : ""}
+    ${c.rp ? `<div><span>Stirred by others</span><span class="mono">${Math.round(ar*100)}%${ar > .3 ? " · someone striking nearby lately" : ""}</span></div>` : ""}
+    ${D !== null ? `<div><span>Demand as a sex worker</span><span class="mono ${D < .6 ? "warn" : ""}">${n1(D)}× the average${D < .6 && (A.smellI > .3 || A.intimate > .2) ? " · clients turned off by smell or sores" : ""}</span></div>` : ""}
+  </div></div>`;
+}
 function sexDaily(){
   const L = G.citizens.filter(sxOk), done = new Set(), cur = {STABLE:1, MARGINAL:.95, UNREST:.85, JW:.7, AJ:.5}[G.alert] || 1;
   for(const c of L){
@@ -10144,14 +10378,17 @@ function sexDaily(){
       const lam = intimacy(c, pr)*tog/7*clamp(Math.min(desire(c), desire(pr))/Math.max(.05, Math.min(c.rp.lib, pr.rp.lib)/100), .2, 1.6)*cur*clamp(q/60, .3, 1.4);
       if(chance(lam)){ sxEncounter(c, pr, "partner"); done.add(c.cid); done.add(pr.cid); continue; }
       // a dissatisfied partner may look elsewhere
-      if(chance((.0006 + .002*clamp((62 - q)/30, 0, 2))*desire(c))){ const o = pick(L.filter(x => x !== c && x !== pr && !done.has(x.cid) && sxCompat(c, x) && Math.abs(x.age - c.age) < 18));
-        if(o && chance(desire(o)*.6)){ sxEncounter(c, o, "affair"); done.add(c.cid); done.add(o.cid); } }
+      if(chance((.0006 + .002*clamp((62 - q)/30, 0, 2))*desire(c)*clamp(1 + (attrSeen(c, pr) < 45 ? .5 : 0), 1, 1.5))){ const cand = L.filter(x => x !== c && x !== pr && !done.has(x.cid) && sxCompat(c, x) && Math.abs(x.age - c.age) < 18);
+        const o = cand.length ? wpickBy(cand, x => Math.pow(attrSeen(c, x)/50, 2.5)) : null;
+        if(o && chance(desire(o)*.6*clamp(attrSeen(o, c)/50, .3, 1.6))){ sxEncounter(c, o, "affair"); done.add(c.cid); done.add(o.cid); } }
       // relationships that have gone cold can end
       if(q < 10 && chance(.01)){ c.rel = (c.rel || []).filter(r => r.cid !== pr.cid); pr.rel = (pr.rel || []).filter(r => r.cid !== c.cid); for(const x of [c, pr]){ x.emo.grief = clamp(x.emo.grief + 15, 0, 100); } rhx(c, `Separated from ${pr.name}.`); rhx(pr, `Separated from ${c.name}.`); }
     } else if(!pr && c.age < 60){
       // single people occasionally find someone
-      if(chance(.012*Math.pow(desire(c)/.5, 2))){ const o = pick(L.filter(x => x !== c && !done.has(x.cid) && sxCompat(c, x) && Math.abs(x.age - c.age) < 15 && (!partnerOf(x) || chance(.15))));
-        if(o && chance(desire(o)*.6)){ sxEncounter(c, o, partnerOf(o) ? "affair" : "casual"); done.add(c.cid); done.add(o.cid); } }
+      if(chance(.012*Math.pow(desire(c)/.5, 2))){ const cand = L.filter(x => x !== c && !done.has(x.cid) && sxCompat(c, x) && Math.abs(x.age - c.age) < 15 && (!partnerOf(x) || chance(.15)));
+        // drawn to the attractive, but people mostly end up with someone about as attractive as themselves
+        const o = cand.length ? wpickBy(cand, x => Math.pow(attrSeen(c, x)/50, 2)*Math.exp(-Math.abs(attrOf(x) - attrOf(c))/25)) : null;
+        if(o && chance(desire(o)*.6*clamp(attrSeen(o, c)/50, .3, 1.6))){ sxEncounter(c, o, partnerOf(o) ? "affair" : "casual"); done.add(c.cid); done.add(o.cid); } }
     }
   }
   // without a partner for a while: the longer it has been and the higher the desire, the likelier
@@ -10183,14 +10420,14 @@ function sxSection(c){
   const L = R.sx || [], l30 = L.filter(e => G.t - e.t < 30*1440), m30 = l30.filter(e => e.kind !== "solo").length, s30 = l30.length - m30, pr = partnerOf(c);
   const lastP = R.sxLast !== undefined ? Math.floor((G.t - R.sxLast)/1440) : null;
   const ori = {het:c.sex === "F" ? "men" : "women", homo:c.sex === "F" ? "women" : "men", bi:"men and women"}[sxOri(c)];
-  const rows = L.slice(0, 25).map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td>${e.kind === "solo" ? `<span>Alone</span>` : `<button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button>`}<div class="dim" style="font-size:11.5px">${e.kind === "solo" ? "solo" : e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : e.kind === "paid" ? "paid" : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("");
+  const rows = L.slice(0, 25).map(e => `<tr><td class="mono dim">${fmtT(e.t)}</td><td>${e.kind === "solo" ? `<span>Alone</span>` : `<button class="linkb" data-goto="${esc(e.w)}">${esc(e.n)}</button>`}<div class="dim" style="font-size:11.5px">${e.kind === "solo" ? "solo" : e.kind === "partner" ? "partner" : e.kind === "affair" ? "affair" : e.kind === "paid" ? "paid" : "casual"} · ${esc(e.where)}</div></td><td class="num mono">${e.dur} min</td><td style="font-size:12px">${esc((e.acts || []).join(", ") || "—")}</td><td>${esc(e.why)}</td><td>${esc(e.prot)}</td><td style="font-size:12px">${e.out.map(o => `<div class="${/Caught|Passed on|bleeding|Bleeding|pain|Pain|cystitis|Found out|patrol|pregnancy/.test(o) ? (/pregnancy/.test(o) ? "ok" : "warn") : ""}">${esc(o)}</div>`).join("")}</td></tr>`).join("");
   return `<div><span class="lbl">Sexual activity</span><div class="cond" style="margin-top:6px">
       <div><span>Desire</span><span class="mono ${desire(c) < .2 ? "warn" : ""}">${Math.round(desire(c)*100)}% now · libido ${Math.round(R.lib)}${isF(c) ? "" : ` · testosterone ${R.T} ng/dL`}</span></div>
       <div><span>Attracted to</span><span>${ori}</span></div>
       <div><span>Activity, last 30 days</span><span class="mono">${m30} with a partner · ${s30} alone</span></div>
       <div><span>On record</span><span class="mono">${R.sxN || 0} with partners (${(R.sxP || []).length} partner${(R.sxP || []).length === 1 ? "" : "s"}) · ${R.sxS || 0} alone${lastP !== null ? ` · last with a partner ${lastP} day${lastP === 1 ? "" : "s"} ago` : " · no partner on record"}</span></div>
       ${pr ? `<div><span>Relationship</span><span>${esc(pr.name)} · ${Math.round(sxQ(c, pr))}% satisfied</span></div>` : ""}
-    </div>${rows ? `<div class="tbl-wrap" style="margin-top:6px"><table class="otab"><thead><tr><th>When</th><th>With</th><th class="num">Length</th><th>Reason</th><th>Protection</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="dim" style="font-size:12.5px;margin-top:6px">No recorded encounters.</p>`}</div>`;
+    </div>${rows ? `<div class="tbl-wrap" style="margin-top:6px"><table class="otab"><thead><tr><th>When</th><th>With</th><th class="num">Length</th><th>Acts</th><th>Reason</th><th>Protection</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="dim" style="font-size:12.5px;margin-top:6px">No recorded encounters.</p>`}</div>`;
 }
 CASE_DX.push({k:"uti", n:"Urinary tract infection (cystitis)", sys:"Gynaecology", p:c => rdx(c, "uti"), ex:(c, s) => [["Abdomen", "Tender above the pubic bone"], ...(s > .7 ? [["General", "Fever, rigors and loin pain (spread to the kidney)"]] : [])], t:["urine", "cult"], conf:"Urine dipstick nitrites and leucocytes; urine culture", key:"Often follows intercourse. Fever with loin pain means pyelonephritis."});
 CDX.uti = CASE_DX[CASE_DX.length - 1];
@@ -10608,8 +10845,8 @@ function canalSexWork(){
     if(!c.sw){
       if(c.age > 50) continue;
       const kin = (c.rel || []).filter(r => { const x = byCid(r.cid); return x && x.alive && x.gone && x.canal && x.canal.camp === c.canal.camp && (x.health < 40 || x.age < 18); }).length;
-      const p = .005*(E.hunger/50 + E.despair/90 + kin*.5 + (c.canal.role === "refugee" ? .4 : 0))*(isF(c) ? 1.5 : .5)*(1.4 - (c.traits.conformity ?? .5))*(k ? 1.3 - k.cohesion*.6 : 1);
-      const coerced = enfOn && c !== enf && chance(.006*(E.hunger/40)*(isF(c) ? 1.4 : .5));
+      const p = .005*(E.hunger/50 + E.despair/90 + kin*.5 + (c.canal.role === "refugee" ? .4 : 0))*(isF(c) ? 1.5 : .5)*(1.4 - (c.traits.conformity ?? .5))*(k ? 1.3 - k.cohesion*.6 : 1)*(.7 + .3*Math.min(2, swDemand(c)));
+      const coerced = enfOn && c !== enf && chance(.006*(E.hunger/40)*(isF(c) ? 1.4 : .5)*(.5 + .5*Math.min(2, swDemand(c))));   // enforcers push the ones who will earn
       if(chance(p) || coerced){ c.sw = {since:G.t, n:0, canal:true, coerced:!!coerced, earn:0, city:0, cp:0, camp:0, hurt:0};
         hist(c, coerced ? `Forced into selling sex by ${enf.name}, who runs the trade at ${k.n}.` : "Began trading sex for food in the canals.");
         journal(c, coerced ? `${enf.name.split(" ")[0]} says I owe him. He says this is how I pay.` : "I told myself it would be once. The bread was still warm.", true);
@@ -10619,11 +10856,13 @@ function canalSexWork(){
     // leaving it: when food is not the problem any more and nobody holds them to it
     if(!c.sw.coerced && E.hunger < 25 && E.hope > 50 && chance(.03)){ hist(c, "Stopped selling sex."); c.sw = null; continue; }
     if(c.sw.coerced && (!enfOn) && chance(.1)){ c.sw.coerced = false; }
-    const n = (chance(.6) ? 1 : 0) + (chance(.3) ? 1 : 0) + (chance(.1) ? 1 : 0);
+    const Dm = swDemand(c), n = (chance(.6*Math.min(Dm, 1.5)) ? 1 : 0) + (chance(.3*Dm) ? 1 : 0) + (chance(.1*Dm*Dm) ? 1 : 0);
     for(let j = 0; j < n && c.alive; j++){
-      const roll = Math.random(), cp = offs.length && roll < .14, city = !cp && cityC.length && roll < .5;
+      const roll = Math.random(), cp = offs.length && roll < .14*Math.min(2, Dm), city = !cp && cityC.length && roll < .5;
       const pool = cp ? offs : city ? cityC : canalPeople().filter(x => x !== c && cOk(x) && x.rp && desire(x) > .3 && x.canal.camp === c.canal.camp);
-      const o = pick(pool.filter(x => sxCompat(x, c))); if(!o) continue;
+      const pl = pool.filter(x => sxCompat(x, c)), o = pl.length ? wpickBy(pl, x => Math.pow(attrSeen(x, c)/50, 1.5)) : null; if(!o) continue;
+      // up close, sores and smell turn some clients away
+      if(c.att && chance(clamp(c.att.smellI*.4 + c.att.intimate*.5 - .1, 0, .7))){ c.sw.refused = (c.sw.refused || 0) + 1; if(chance(.3)) journal(c, "He took one look, or one breath, and walked off. No bread tonight.", true); continue; }
       const u = cp ? unitOf(o) : null, pre = carried(o); if(city){ o.canalV = G.t; cityC.splice(cityC.indexOf(o), 1); }
       sxEncounter(c, o, "paid"); if(!c.alive) break;
       // a cough, mites, lice: what else passes between two bodies in a tunnel
@@ -10632,7 +10871,7 @@ function canalSexWork(){
       if(!o.gone && carried(o) > pre){ R.stats.carried = (R.stats.carried || 0) + 1; if(G.sandbox) rlog(`${o.name}${cp ? ` (${u ? u.des : "Civil Protection"})` : ""} took an infection back into the city from ${c.name}.`, "", {cid:c.cid}); }
       c.sw.n++; R.stats.swN++;
       // payment: ration bars and tokens from the city, more from an officer, scraps from the camp; sometimes nothing at all
-      let pay = cp ? rnd(800, 2000) : city ? rnd(500, 1400) : rnd(150, 600);
+      let pay = Math.round((cp ? rnd(800, 2000) : city ? rnd(500, 1400) : rnd(150, 600))*(.6 + .4*Math.min(2.2, Dm)));
       if(chance(.1)){ pay = 0; c.sw.hurt++; journal(c, "He left without paying. What was I going to do, call Civil Protection?", true); }
       c.sw[cp ? "cp" : city ? "city" : "camp"]++;
       if(cp && chance(.15)){ pay *= .5; if(k) k.med += 1; }   // a ration of stolen medicine as part of the price
@@ -10944,12 +11183,12 @@ function resDossier(c){
       <div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 24px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div></div>
     ${roleK ? `<p class="dim" style="font-size:12.5px;margin:6px 0">${esc(CROLE[c.canal.role].d)}</p>` : ""}
     ${c.sw ? `<div class="cond" style="margin:6px 0"><div><span class="warn">Survival sex work</span><span class="mono">since ${fmtT(c.sw.since)} · ${c.sw.n} clients (${c.sw.city || 0} from the city, ${c.sw.cp || 0} Civil Protection, ${c.sw.camp || 0} from the camps) · hurt ${c.sw.hurt || 0} times${c.sw.coerced ? " · forced" : ""}</span></div></div>` : ""}
-    ${(() => { const inf = c.rp ? STI_K.filter(k => c.rp.dx[k]).map(k => `${RDX[k].n}${k === "hiv" ? ` (CD4 ${Math.round(c.rp.dx.hiv.cd4)})` : ""}${c.rp.dx[k].known ? "" : " · does not know"}`) : [], fv = ["typhus", "lepto"].filter(k => c.dx && c.dx[k]).map(k => DX[k].n), X = c.org ? bodyX(c) : {};
+    ${(() => { const inf = c.rp ? STI_K.filter(k => c.rp.dx[k]).map(k => `${RDX[k].n}${k === "hiv" ? ` (CD4 ${Math.round(c.rp.dx.hiv.cd4)})` : c.rp.dx[k].site && c.rp.dx[k].site !== "genital" ? ` (${c.rp.dx[k].site})` : ""}${c.rp.dx[k].known ? "" : " · does not know"}`) : [], fv = ["typhus", "lepto"].filter(k => c.dx && c.dx[k]).map(k => DX[k].n), X = c.org ? bodyX(c) : {};
       const RP = c.rp, preg = RP && isF(c) && (RP.preg || RP.abN || RP.loss) ? `<div><span class="warn">Pregnancies</span><span>${RP.preg ? `pregnant, ${Math.floor(gaW(RP.preg))} weeks${RP.preg.abFail ? ` · ${RP.preg.abFail} failed attempt${RP.preg.abFail > 1 ? "s" : ""} to end it` : ""} · ` : ""}${RP.loss || 0} lost or ended${RP.abN ? ` · ${RP.abN} unsafe abortion${RP.abN > 1 ? "s" : ""}` : ""}${RP.dx.asherman ? " · scarred womb" : ""}${RP.uterus === false ? " · womb removed" : ""}</span></div>` : "";
       const all = inf.concat(fv, X.lice ? ["Body lice"] : [], X.scab ? ["Scabies"] : []); return all.length || preg ? `<div class="cond" style="margin:6px 0">${all.length ? `<div><span class="warn">Infections</span><span>${esc(all.join(" · "))}</span></div>` : ""}${preg}</div>` : ""; })()}
     <div class="row"><button class="btn sm" data-rbody="${c.cid}">Full body</button></div>
     <div class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" aria-selected="${CTAB === t}" class="${CTAB === t ? "on" : ""}" data-rtab="${t}">${l}</button>`).join("")}</div>
-    ${dossierTab(c)}${CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}</div>`;
+    ${dossierTab(c)}${CTAB === "body" ? appearanceSection(c) : CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}</div>`;
 }
 function vRes(full){
   if(!G.res) resInit();
@@ -11024,9 +11263,9 @@ function swDaily(){
     if(!c.sw){ if(c.age <= 50 && chance(.0012*(c.emo.hunger/50 + c.emo.despair/80)*bmF*(c.job === "none" ? 1.6 : 1)*(1.5 - (c.traits.conformity ?? .5))*(isF(c) ? 1.4 : .6))){ c.sw = {since:G.t, n:0}; hist(c, "Began trading sex for ration bars in the canals."); } continue; }
     if(chance(c.emo.hunger < 20 && c.emo.hope > 55 ? .02 : .004)){ hist(c, "Stopped sex work."); c.sw = null; continue; }
     // clients: adults with strong desire, most often without a partner or unhappy with one
-    const n = (chance(.55*bmF) ? 1 : 0) + (chance(.2*bmF) ? 1 : 0);
+    const Dm = swDemand(c), n = (chance(.55*bmF*Math.min(Dm, 1.6)) ? 1 : 0) + (chance(.2*bmF*Dm) ? 1 : 0) + (chance(.07*bmF*Dm*Dm) ? 1 : 0);
     for(let k = 0; k < n; k++){
-      const o = pick(L.filter(x => x !== c && !x.sw && sxCompat(x, c) && desire(x) > .35 && (!partnerOf(x) || sxQ(x, partnerOf(x)) < 55 || chance(.2))));
+      const cl = L.filter(x => x !== c && !x.sw && sxCompat(x, c) && desire(x) > .35 && (!partnerOf(x) || sxQ(x, partnerOf(x)) < 55 || chance(.2))), o = cl.length ? wpickBy(cl, x => desire(x)*Math.pow(attrSeen(x, c)/50, 1.5)) : null;
       if(!o) break;
       sxEncounter(c, o, "paid"); if(!c.alive) break;
     }
@@ -11037,7 +11276,7 @@ function swDaily(){
 function saRisk(c){
   if(!drugOk(c) && !(c.cp && c.alive)) return 0;
   const T = c.traits, fx = c.drugFx && c.drugFx.until > G.t ? c.drugFx : null, u = c.cp ? unitOf(c) : null;
-  let r = 3e-4*Math.pow(1.4 - (T.empathy ?? .5), 3)*(.5 + (T.temper ?? .5))*(c.rp ? clamp(desire(c)/.4, .3, 2.5) : 1)*(fx ? fx.temper : 1)*(partnerOf(c) ? .6 : 1.3)*(isF(c) ? .08 : 1)*((c.crimes || []).length ? 2.5 : 1);
+  let r = 3e-4*Math.pow(1.4 - (T.empathy ?? .5), 3)*(.5 + (T.temper ?? .5))*(c.rp ? clamp(desire(c)/(1 + (c.rp.arous || 0)*.35)/.4, .3, 2.5) : 1)*(fx ? fx.temper : 1)*(partnerOf(c) ? .6 : 1.3)*(isF(c) ? .08 : 1)*((c.crimes || []).length ? 2.5 : 1);
   if(u){ const al = {STABLE:1, MARGINAL:1.2, UNREST:1.5, JW:2.2, AJ:3}[G.alert] || 1; r *= 1.6*al*(u.empathyBlock ? 1.5 : 1)*((u.aug && u.aug.empathy_block) ? 1.8 : 1)*((u.aug && u.aug.aggression_mod) ? 1.4 : 1); }
   return r;
 }
@@ -11062,10 +11301,16 @@ function saEvent(p, v, where){
   // resistance: the victim may fight back; both can be hurt
   const fought = chance(.35 + (v.traits.courage ?? .5)*.4 - (v.drugFx && v.drugFx.until > G.t ? .2 : 0) - (v.det ? .15 : 0));
   addInjury(v, "contusion", pick(["larm", "rarm", "head", "torso"]), .25 + Math.random()*.35, "Sexual assault", "violence");
-  addInjury(v, chance(.4) ? "laceration" : "contusion", "torso", .2 + Math.random()*.3, "Sexual assault", "violence", "pelvis");
+  const acts = sxActs(p, v, "assault", true); out.push(`Acts: ${actLabel(v, acts).join(", ")}`);
+  for(const act of acts){
+    if(act.k === "vaginal" && act.rec === v) addInjury(v, chance(.5) ? "laceration" : "contusion", "torso", .2 + Math.random()*.35, "Sexual assault", "violence", "vagina");
+    if(act.k === "anal" && act.rec === v){ const i = addInjury(v, "laceration", "torso", .25 + Math.random()*.4, "Sexual assault", "violence", "anus"); i.bleed = Math.max(i.bleed, .2);
+      if(i.sev > .55 && chance(.25)){ addDisab(v, "sphincter", "torso", "Sexual assault"); out.push("Lasting injury to the anal sphincter"); } }
+    if(act.k === "oral" && act.mouth === v) addInjury(v, "contusion", "head", .15 + Math.random()*.2, "Sexual assault", "violence", "mouth and jaw"); }
   if(fought){ out.push("Fought back"); addInjury(v, "contusion", pick(["head", "torso"]), .3 + Math.random()*.3, "Struck while resisting", "violence"); if(chance(.6)) addInjury(p, pick(["laceration", "contusion"]), pick(["head", "larm", "rarm"]), .15 + Math.random()*.3, "Injured by the person they attacked", "violence"); }
   // infection: no protection, and injured tissue raises the odds
-  for(const [x, y] of [[p, v], [v, p]]) if(x.rp && y.rp) for(const k of STI_K){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue; if(chance(stiP(k, d, x, y, "force"))){ stiCatch(y, k, x); if(y === v) out.push(`Infected with ${RDX[k].n.toLowerCase()}`); } }
+  for(const [x, y] of [[p, v], [v, p]]) if(x.rp && y.rp) for(const k of STI_K){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue;
+    for(const act of acts){ const r = stiRoute(k, d, x, y, act); if(r && chance(stiP(k, d, x, y, "force", r))){ stiCatch(y, k, x, r.site); if(y === v) out.push(`Infected with ${RDX[k].n.toLowerCase()}${r.site !== "genital" ? ` (${r.site})` : ""}`); break; } } }
   // pregnancy, through the same fertile-window biology
   if(isF(v) && !isF(p) && R && R.uterus && !R.preg && R.cycling && !R.anov && p.rp){ const dd = (R.cd || 0) - (R.fol || 14); if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd], fec = v.age < 30 ? .32 : v.age < 35 ? .26 : v.age < 40 ? .15 : .04;
     if(chance(fec*dw*3.8*spermFactor(p)) && !R.concept) R.concept = {m:p.cid, t:G.t, eid, want:-1}; } }
@@ -11489,6 +11734,15 @@ function vManual(full){
       <li>Hallucinogens make subjects incoherent and make them describe things that never happened. Lethe-3 erases memory: it softens trauma but can destroy the intelligence you came for. Vortessence is the one compound that makes subjects calmer and clearer.</li>
       <li>Morphium-C, Wake-7, Lullium, the OTA stimulant and moonshine are habit-forming. Dependent citizens go through withdrawal after a day without a dose: pain, anxiety, insomnia and fatigue, shown in their file.</li>
       <li>Coercion leaves lasting trauma: worse sleep, more fear and despair for weeks. Relatives hear when someone comes back beaten.</li></ul>
+    <h3>Attractiveness</h3><ul>
+      <li>Every adult has an attractiveness score from 1 to 100, read from the same face and body the game draws and recomputed daily. Nobody under 18 is scored. Most people are ordinary; a few are striking, usually the young.</li>
+      <li>The face: averageness of the features, symmetry, sex-typical features (large eyes, full lips and high cheekbones in women; a strong jaw, heavy brow and high cheekbones in men), clear skin, youth, a little facial fat, teeth and hair. Skin colour counts for little.</li>
+      <li>Women's bodies: BMI is the strongest single cue, low-normal rated highest; then a waist-to-hip ratio near 0.7, the breasts (size and firmness), the buttocks and lower-back curve, leg length and posture. Men's bodies: visible upper-body strength explains most of it, the strongest rated highest, then a V-shaped torso, leanness, height and posture.</li>
+      <li>Presence: charisma, confidence, humour, warmth, voice (a deeper voice in men) and standing. It weighs more when women judge men.</li>
+      <li>The parts combine as a whole package: one weak part drags the rest down more than an average would. Visible illness (jaundice, rashes, sores on the lips, wasting, scabies, lice, a bruised face, fever, track marks, grime) and smell (unwashed bodies, infected wounds, gangrene, incontinence, diarrhoea, trench foot, starvation breath, drink, kidney or liver failure, bad gums) outweigh beauty. Close up, discharges and genital sores count too. Hunger, illness and age wear looks down, and people notice and grieve their own decline.</li>
+      <li>Judgements differ: about half of how attractive one person finds another is their own taste. Age preferences, drink (moonshine flatters everyone), love (a partner still wanted looks better), hunger (a small shift toward heavier bodies) and the cycle shift it a little.</li>
+      <li>Effects: seeing someone striking raises desire for a while. People are drawn to the attractive but mostly pair with someone about as attractive as themselves; finding each other attractive makes sex more satisfying, and an unattractive partner makes affairs likelier. Attractive sex workers get far more clients, from officers too, and are paid more; smell and visible sores turn clients away. Enforcers in the camps push the ones who will earn.</li>
+      <li>Sexual acts are recorded clinically: vaginal, oral and anal, often more than one in a session, chosen by the kind of encounter (paid encounters involve more). Infections follow the act and settle where it happened: the throat (mostly silent) or the rectum as well as the genitals; HIV passes far more easily through receptive anal sex (per act about 138 in 10,000 against 8 for receptive vaginal sex), and hardly at all through oral sex. Urine tests miss throat and rectal infections; swabs find them. Rough or paid sex can tear; assault injures according to what was done, and can leave a lasting sphincter injury with incontinence.</li></ul>
     <h3>The graveyard</h3><ul>
       <li>Every death is recorded the moment it happens: the immediate cause, the chain of conditions and events that led to it (the wound and how it was got, the infection, the hunger, the pregnancy or abortion, the failing organs), other contributing conditions, the injuries and organ function found on the body, the last vital signs and final hours, the history before it, the last journal entry, who was left behind and what became of the remains.</li>
       <li>Each death is classed by manner: natural causes, deprivation, accident, Xen wildlife, overdose, pregnancy and childbirth, unsafe abortion, suicide, homicide, killed in action or killed by the state. The Graveyard tab lists the dead with filters, counts by manner and leading causes, and opens each person's file as usual alongside the death record.</li>
