@@ -4292,14 +4292,14 @@ function castrateDetainee(c){
   if(c.castr || (c.conv && c.conv.done.includes("sterile"))){ toast("Already castrated.", true); return; }
   if(c.age < 18){ toast("Overwatch does not permit this for a minor.", true); return; }
   if(G.med < 1){ toast("Not enough medical supplies (1 needed).", true); return; }
-  openModal(`Castrate #${c.cid}`, `<div class="critbox">Surgical castration of <b>${esc(c.name)}</b> (${isF(c) ? "both ovaries removed" : "both testes removed"}) as a punishment. Irreversible. The detainee returns to the cell to heal. Their block will hear of it: fear rises${c.revealed ? "" : ", and resentment sharply, since they are not a confirmed anti-citizen"}.</div>
+  openModal(`Castrate #${c.cid}`, `<div class="critbox">Surgical castration of <b>${esc(c.name)}</b> (${isF(c) ? "both ovaries removed" : "penis and testes cut away, leaving a scar"}) as a punishment. Irreversible. The detainee returns to the cell to heal. Their block will hear of it: fear rises${c.revealed ? "" : ", and resentment sharply, since they are not a confirmed anti-citizen"}.</div>
     <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="cx-c">Cancel</button><button class="btn bad" id="cx-g">Carry out</button></div>`,
     () => { $("#cx-c").onclick = closeModal; $("#cx-g").onclick = () => { closeModal();
       G.med -= 1; castrate(c, "cell", c.revealed ? "Anti-citizen activity" : "Detention punishment");
       c.trauma = clamp((c.trauma || 0) + 35, 0, 100); c.emo.despair = clamp(c.emo.despair + 30, 0, 100); c.emo.pain = clamp(c.emo.pain + 45, 0, 100); c.fear = clamp((c.fear || 0) + 25, 0, 100); c.resent = clamp((c.resent || 0) + 30, 0, 100);
       blockFx(c.block, 8, c.revealed ? 5 : 10); G.conf += c.revealed ? .4 : -.5;
       violation(c, "AC", "Castrated in detention");
-      hist(c, `Castrated in the holding cells as a punishment (${isF(c) ? "ovaries removed" : "testes removed"}).`);
+      hist(c, `Castrated in the holding cells as a punishment (${isF(c) ? "ovaries removed" : "penis and testes removed"}).`);
       journal(c, "They held me down and the doctor did it without a word. They brought me back to the same cell. The others won't look at me.", true);
       for(const r of c.rel || []){ const k = byCid(r.cid); if(k && k.alive && !k.gone){ k.resent = clamp((k.resent || 0) + 12, 0, 100); k.emo.despair = clamp(k.emo.despair + 8, 0, 100); } }
       logLine("NEXUS", `#${c.cid} castrated in detention as a punishment.`, "x"); say(`Individual #${c.cid}: corrective procedure administered.`);
@@ -6000,7 +6000,7 @@ function bodyFigureSvg(c, exam){
       s += `<path d="M${F1(sx)} ${F1(sy)} q${F1(sd*.08*u)} ${F1(.04*u)} ${F1(sd*.14*u)} ${F1(.14*u)}" style="fill:none;stroke:${mixC(skin, M.bump > .2 ? "#b06a7a" : "#e8e0e0", .45)};stroke-width:.7;opacity:${F1(.55*M.stretch)}"/>`; }
     const Gn = genGenes(c), P2 = c.ph, ageL = clamp((c.age - 30)/50, 0, 1);
     // the mons: fullness from fat and the person's own build, lit under the hair
-    if(f && !done("sterile")){ const mf = Gn.mons*(.75 + clamp((M.fatP - .15)/.2, 0, 1)*.45 - M.starve*.25);
+    if(f && !excised(c)){ const mf = Gn.mons*(.75 + clamp((M.fatP - .15)/.2, 0, 1)*.45 - M.starve*.25);
       s += `<ellipse cx="${X}" cy="${F1(yh + (yk - yh)*.4)}" rx="${F1(.26*u*mf)}" ry="${F1(.17*u*mf)}" style="fill:${mixC(skin, "#ffffff", .25)};opacity:${F1(.18 + mf*.12)}" filter="url(#${id}b)"/>`; }
     // pubic hair: seeded follicles in the person's own pattern; androgens, menopause, starvation, age and the months after a birth set how many grow
     const HG = hairGenes(c), HD = hairDrive(c, M), HC = hairCol(c, 8);
@@ -6028,7 +6028,7 @@ function bodyFigureSvg(c, exam){
     const pelvInj = activeInj(c).find(i => i.part === "torso" && /pelvis|hip/.test(i.site) && i.sev > .35 && ["contusion","crush","fracture","gsw","stab"].includes(i.k));
     const gc = mixC(skin, "#6a4034", .2), gd = mixC(skin, "#3a2018", .4), RD = (c.rp && c.rp.dx) || {};
     const syphSore = RD.syph && (RD.syph.days ?? 0) < 60;   // primary chancre: a firm painless ulcer for the first weeks
-    if(!done("sterile") && !f){
+    if(!excised(c) && !f){
       // scrotum: testis size and the lower side vary; age loosens it, cold draws it up, fluid swells it, low testosterone or hormone implants shrink the testes
       const cold = P2 && P2.temp < 35.5 ? clamp((35.5 - P2.temp)/3, 0, 1) : 0, fatHide = clamp((M.fatP - .22)/.15, 0, 1);
       const lowT = c.rp && c.rp.T !== undefined ? clamp((350 - c.rp.T)/300, 0, .6) : 0, atro = Math.max(aug("gonadal") || aug("androgen") ? .35 : 0, lowT*.5);
@@ -6052,7 +6052,7 @@ function bodyFigureSvg(c, exam){
       if(!hairless) s += `<ellipse cx="${X}" cy="${F1(ry0 - .01*u)}" rx="${F1(Wd*1.1)}" ry="${F1(.05*u)}" style="fill:${hc};opacity:${F1(hDen*.6)}" filter="url(#${id}b)"/>`;
       if(pelvInj) s += `<ellipse cx="${X}" cy="${F1(ry0 + drop)}" rx="${F1(tw*2)}" ry="${F1(tw*1.5)}" style="fill:#5a2f6a;opacity:${F1(.25 + pelvInj.sev*.3*(1 - pelvInj.heal))}" filter="url(#${id}b)"/>`;
     }
-    if(!done("sterile") && f){
+    if(!excised(c) && f){
       // What shows from the front when standing: the mons and the outer labia with the cleft between them.
       // Fullness follows fat and estrogen; menopause thins and pales the tissue; pregnancy darkens and, late on, swells it;
       // a birth leaves swelling and sometimes a stitched tear; each person's labial shape is her own.
@@ -6258,11 +6258,16 @@ function bodyFigureSvg(c, exam){
     if(aug("metabolic_regulator") || aug("thermo_reg") || aug("hepatic_filter")) s += dev(X + W*.75, yw - .3*u, .16*u, .22*u, "#6fd0f0");
     if(aug("myostatin") || aug("tendon_cables") || aug("grafts")) for(const P of parts.filter(p => p.isArm && p.cut > 1.5)){ const a = lerpN(P.N, 1.1), b = lerpN(P.N, 1.9); s += `<path d="M${F1(a.x)} ${F1(a.y)} L${F1(b.x)} ${F1(b.y)}" style="stroke:#8a9399;stroke-width:.8;stroke-dasharray:2 1"/>`; }
     if(done("gut") || aug("nutrient_port")) s += `<path d="M${X} ${F1(yc + .45*u)} V${F1(yw + .4*u)}" style="stroke:#8a4a4a;stroke-width:1.2"/>${[...Array(7)].map((_, n) => `<path d="M${F1(X - .05*u)} ${F1(yc + .5*u + n*.18*u)} h${F1(.1*u)}" style="stroke:#9aa3a8;stroke-width:.7"/>`).join("")}`;
-    if(done("sterile")){ const sy = f ? yh - .1*u : yk - .03*u, sw = f ? .4*u : .22*u, sag = f ? .08*u : .1*u;
-      s += `<ellipse cx="${X}" cy="${F1(sy + sag*.4)}" rx="${F1(sw*1.15)}" ry="${F1(f ? .1*u : .16*u)}" style="fill:#a05a4c;opacity:.5" filter="url(#${id}b)"/>`;
+    if(excised(c)){ const sy = f ? yh - .1*u : yk - .03*u, sw = f ? .4*u : .22*u, sag = f ? .08*u : .1*u, old = c.castr && G.t - c.castr.t > 30*1440 && !done("sterile");
+      // an old castration scar has lost its stitches and faded; conversion keeps its crude stitching
+      if(old){ s += `<ellipse cx="${X}" cy="${F1(sy + sag*.4)}" rx="${F1(sw*1.1)}" ry="${F1(f ? .08*u : .13*u)}" style="fill:${mixC(skin, "#8a4a40", .35)};opacity:.4" filter="url(#${id}b)"/>`
+        + (!f ? `<path d="M${F1(X - sw*.7)} ${F1(sy - .08*u)} q${F1(sw*.3)} ${F1(.06*u)} ${F1(sw*.5)} ${F1(.08*u)}M${F1(X + sw*.7)} ${F1(sy - .08*u)} q${F1(-sw*.3)} ${F1(.06*u)} ${F1(-sw*.5)} ${F1(.08*u)}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.5"/>` : "")
+        + `<path d="M${F1(X - sw)} ${F1(sy)} Q${X} ${F1(sy + sag)} ${F1(X + sw)} ${F1(sy)}" style="fill:none;stroke:${mixC(skin, "#ffffff", .25)};stroke-width:1.4"/><path d="M${F1(X - sw)} ${F1(sy + .5)} Q${X} ${F1(sy + sag + .5)} ${F1(X + sw)} ${F1(sy + .5)}" style="fill:none;stroke:${dk};stroke-width:.5;opacity:.5"/>`
+        + (!f ? `<circle cx="${X}" cy="${F1(sy + sag*.5 + .02*u)}" r="${F1(.014*u)}" style="fill:#5a2a26;opacity:.7"/>` : ""); }
+      else { s += `<ellipse cx="${X}" cy="${F1(sy + sag*.4)}" rx="${F1(sw*1.15)}" ry="${F1(f ? .1*u : .16*u)}" style="fill:#a05a4c;opacity:.5" filter="url(#${id}b)"/>`;
       if(!f) s += `<path d="M${F1(X - sw*.8)} ${F1(sy - .1*u)} q${F1(sw*.3)} ${F1(.08*u)} ${F1(sw*.5)} ${F1(.1*u)}M${F1(X + sw*.8)} ${F1(sy - .1*u)} q${F1(-sw*.3)} ${F1(.08*u)} ${F1(-sw*.5)} ${F1(.1*u)}M${F1(X - sw*.5)} ${F1(sy + .16*u)} q${F1(sw*.25)} ${F1(-.06*u)} ${F1(sw*.4)} ${F1(-.12*u)}M${F1(X + sw*.5)} ${F1(sy + .16*u)} q${F1(-sw*.25)} ${F1(-.06*u)} ${F1(-sw*.4)} ${F1(-.12*u)}" style="fill:none;stroke:#7a3a32;stroke-width:.6;opacity:.6"/>`;
       s += `<path d="M${F1(X - sw)} ${F1(sy)} Q${X} ${F1(sy + sag)} ${F1(X + sw)} ${F1(sy)}" style="fill:none;stroke:#5a1e1a;stroke-width:1.5"/>`;
-      for(let k = 0; k < 7; k++){ const t = (k + .5)/7, x = X - sw + 2*sw*t, y = sy + sag*4*t*(1 - t); s += `<path d="M${F1(x - .5)} ${F1(y - .07*u)} l1 ${F1(.14*u)}" style="stroke:#1e1e1e;stroke-width:.6"/>`; } }
+      for(let k = 0; k < 7; k++){ const t = (k + .5)/7, x = X - sw + 2*sw*t, y = sy + sag*4*t*(1 - t); s += `<path d="M${F1(x - .5)} ${F1(y - .07*u)} l1 ${F1(.14*u)}" style="stroke:#1e1e1e;stroke-width:.6"/>`; } } }
   }
   if(done("gut") || aug("nutrient_port")) s += dev(X - .25*u, yw - .05*u, .2*u, .16*u, "#e6c35c") + `<path d="M${F1(X - .35*u)} ${F1(yw - .05*u)} Q${F1(X - W*1.3)} ${F1(yw + .2*u)} ${F1(X - S*1.05)} ${F1(ys + .5*u)}" style="fill:none;stroke:#7d6a4a;stroke-width:1.4"/>`;
   if(aug("joint_servos")) for(const P of parts) for(const j of (P.isArm ? [0, 1] : [1])) if(P.cut > j + .1) s += `<circle cx="${F1(P.N[j].x)}" cy="${F1(P.N[j].y)}" r="${F1(P.N[j].w*(clothed ? .28 : .36))}" style="fill:#3c4247;stroke:#8a9399;stroke-width:.6"/>`;
@@ -6659,8 +6664,9 @@ function bodySideSvg(c, exam){
     { const y = yk + .07*u + sag*.08*u, x0 = X + Py(y) + cm(.4); s += `<path d="M${F1(x0)} ${F1(y)} q${F1(cm(2.5))} ${F1(cm(.5 + sag*1.2))} ${F1(cm(4.5 + sag*2))} ${F1(cm(-.2))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:${F1(.22 + sag*.3)}"/>`; }
     s += `<path d="M${F1(X + Ay(yw + .12*u) - cm(.8))} ${F1(yw + .1*u)} l${F1(cm(.8))} ${F1(cm(.8))}" style="stroke:${dk};stroke-width:1;opacity:.5"/>`;
     if(!f) s += `<circle cx="${F1(X + Ay(yc + .05*u) - cm(.3))}" cy="${F1(yc + .05*u)}" r="1" style="fill:${dk};opacity:.55"/>`;
-    if(!minor && !(done("dermal") || done("intake"))){ const HC2 = hairCol(c, 8), gx = X + Ay(yk - .12*u); s += `<ellipse cx="${F1(gx - cm(1))}" cy="${F1(yk - .12*u)}" rx="${F1(cm(1.8))}" ry="${F1(cm(3.2))}" style="fill:${HC2.base};opacity:.4" filter="url(#${id}b)"/>`; }
-    if(!minor && !f && !done("sterile")){ const gx = X + Ay(yk - .04*u), Gn = genGenes ? genGenes(c) : {len:1}; s += `<path d="M${F1(gx - cm(2))} ${F1(yk - .1*u)} q${F1(cm(3.5))} ${F1(cm(1))} ${F1(cm(2.6))} ${F1(cm(7 + (Gn.len || 1)*2))} q${F1(-cm(1.4))} ${F1(cm(1.4))} ${F1(-cm(2.6))} ${F1(-cm(1))} q${F1(-cm(1.5))} ${F1(cm(1.5))} ${F1(-cm(3.4))} ${F1(-cm(2))}Z" style="fill:${mixC(skin, "#6a4034", .22)};opacity:.95"/>`; }
+    if(!minor && !(done("dermal") || done("intake")) && !(excised(c) && !f && done("sterile"))){ const HC2 = hairCol(c, 8), gx = X + Ay(yk - .12*u); s += `<ellipse cx="${F1(gx - cm(1))}" cy="${F1(yk - .12*u)}" rx="${F1(cm(1.8))}" ry="${F1(cm(3.2))}" style="fill:${HC2.base};opacity:.4" filter="url(#${id}b)"/>`; }
+    if(!minor && !f && excised(c)){ const gx = X + Ay(yk - .05*u); s += `<path d="M${F1(gx - cm(2.5))} ${F1(yk - .08*u)} q${F1(cm(1.5))} ${F1(cm(1.5))} ${F1(cm(1))} ${F1(cm(4))}" style="fill:none;stroke:${mixC(skin, c.castr && G.t - c.castr.t > 30*1440 ? "#ffffff" : "#7a2a24", .3)};stroke-width:1.2;opacity:.7"/>`; }
+    if(!minor && !f && !excised(c)){ const gx = X + Ay(yk - .04*u), Gn = genGenes ? genGenes(c) : {len:1}; s += `<path d="M${F1(gx - cm(2))} ${F1(yk - .1*u)} q${F1(cm(3.5))} ${F1(cm(1))} ${F1(cm(2.6))} ${F1(cm(7 + (Gn.len || 1)*2))} q${F1(-cm(1.4))} ${F1(cm(1.4))} ${F1(-cm(2.6))} ${F1(-cm(1))} q${F1(-cm(1.5))} ${F1(cm(1.5))} ${F1(-cm(3.4))} ${F1(-cm(2))}Z" style="fill:${mixC(skin, "#6a4034", .22)};opacity:.95"/>`; }
     if(minor || (cl.k !== "none" && c.age < 18)){ const y1 = yh - .05*u, y2 = yk + .1*u, pts = []; for(let k = 0; k <= 6; k++){ const y = y1 + (y2 - y1)*k/6; pts.push([X + Ay(y) + cm(.3), y]); } for(let k = 6; k >= 0; k--){ const y = y1 + (y2 - y1)*k/6; pts.push([X + Py(y) - cm(.3), y]); } s += `<path d="M${ptS(pts[0])}${cmrSeg(pts, true)}Z" style="fill:#c9c4b8;stroke:#8e8a80;stroke-width:.6"/>`; } }
   else { s += `<path d="${edgeD(post.slice(2, -2).map(([x, y]) => [x + cm(2.5), y]))}" style="fill:none;stroke:#000;stroke-width:${F1(cm(3))};opacity:.15" filter="url(#${id}v)"/>`; }
   // the sternomastoid running from behind the ear down to the notch above the breastbone
@@ -7582,7 +7588,7 @@ function femAnat(c){
 }
 function maleAnat(c){
   const R = c.rp, D = R.dx || {}, F = [], id = "ra" + c.cid, Gn = genGenes(c);
-  const ster = !!(c.conv && c.conv.done.includes("sterile")), nT = ster ? 0 : R.testes ?? 2, inj = activeInj(c), pelvFx = inj.find(i => i.k === "fracture" && /pelvis|hip/.test(i.site));
+  const ster = excised(c), nT = ster ? 0 : R.testes ?? 2, inj = activeInj(c), pelvFx = inj.find(i => i.k === "fracture" && /pelvis|hip/.test(i.site));
   const lowT = clamp((350 - (R.T ?? 550))/300, 0, .6), fn = (R.org ? R.org.gon : 100)/100;
   const bph = D.bph ? D.bph.sev : 0, prca = D.prca ? D.prca.sev : 0, uri = !!(D.gon || D.chl), cx = 180;
   const pv = 20 + bph*60 + (c.age > 45 ? (c.age - 45)*.25 : 0), ps = Math.sqrt(pv/20), pvr = bph > .4 ? (bph - .4)*600 : 20;
@@ -7632,7 +7638,7 @@ function maleAnat(c){
     if(orch) F.push(["Epididymo-orchitis", `${sd < 0 ? "Right" : "Left"} testis and epididymis swollen and inflamed`, "crit"]);
   }
   if(D.syph) for(const sd of [-1, 1]) s += `<ellipse cx="${cx + sd*96}" cy="186" rx="7" ry="5" style="fill:#d8b0a0;stroke:#9a6a5a"/>`;
-  F.push(["Testes", ster ? "Both removed in conversion; the cords are closed with clips" : c.castr ? `Both removed by ${castrN(c)}; the cords are closed with clips` : nT === 0 ? "None" : `${vols[-1] ? mlOz(vols[-1]) : "absent"} right · ${vols[1] ? mlOz(vols[1]) : "absent"} left${lowT > .2 ? " · small and soft from low testosterone" : ""}`, ster || lowT > .2 ? "warn" : ""]);
+  F.push(["Testes", ster ? `Both removed by ${exWhy(c)}; the cords are closed with clips` : c.castr ? `Both removed by ${castrN(c)}; the cords are closed with clips` : nT === 0 ? "None" : `${vols[-1] ? mlOz(vols[-1]) : "absent"} right · ${vols[1] ? mlOz(vols[1]) : "absent"} left${lowT > .2 ? " · small and soft from low testosterone" : ""}`, ster || lowT > .2 ? "warn" : ""]);
   F.push(["Sperm", ster || nT === 0 ? "None" : `${r1(R.sc || 0)} million/mL, ${Math.round(R.mot || 0)}% moving${R.obstruct ? " · ducts scarred shut" : ""}`, (R.sc || 0) < 15 ? "warn" : ""]);
   F.push(["Prostate", `${mlOz(pv)}${bph > .2 ? " · enlarged centrally, squeezing the urethra" : ""}`, bph > .5 ? "warn" : ""]);
   F.push(["Bladder", `${mlOz(pvr)} left after voiding${bph > .5 ? "; wall thickened and ridged from straining" : ""}`, pvr > 200 ? "crit" : ""]);
@@ -8581,7 +8587,7 @@ const AUGS = {
   hepatic_filter:{n:"Hepatic detoxification implant", cat:"metabolic", proc:"major", min:"i1", cost:520, maint:1, decay:.8, imm:.15, nl:0, fp:.003, fail:["leak"], fx:{tox:.25, sedres:.5}, org:{liver:.08}, d:"Synthetic hepatocyte bed; clears drugs and poisons.", se:"Sedatives and painkillers barely work."},
   // endocrine
   castration:{n:"Surgical castration", cat:"endocrine", proc:"minor", min:"i3", cost:60, maint:0, decay:0, imm:0, nl:0, fp:0, fail:[], fx:{gonad:1, emo:.08, agg:-.1, fear:.04}, org:{bones:-.03}, castr:true,
-    d:"Bilateral orchiectomy (oophorectomy in women) under local anaesthetic. Unlike the suppression implant it cannot fail, drift or be removed: reproduction and its hormones end for good. Expected of senior officers.", se:"No libido; hot flushes; fat gain and muscle and bone loss without androgen support; mood flattens; irreversible."},
+    d:"The penis and testes are cut away as in conversion, leaving a scar (in women the ovaries are removed through the lower abdomen). Unlike the suppression implant it cannot fail, drift or be removed: reproduction and its hormones end for good. Expected of senior officers.", se:"No libido; hot flushes; fat gain and muscle and bone loss without androgen support; mood flattens; irreversible."},
   gonadal:{n:"Gonadal suppression implant", cat:"endocrine", proc:"minor", min:"i4", cost:90, maint:.2, decay:.3, imm:.05, nl:0, fp:.001, fail:["glitch"], fx:{gonad:.97, emo:.05, agg:-.05}, org:{bones:-.02}, d:"Standard for Overwatch: reproduction is not a soldier's concern.", se:"No libido; bone thinning; mood flattens."},
   androgen:{n:"Synthetic androgen depot", cat:"endocrine", proc:"injection", min:"i3", cost:160, maint:.4, decay:1.2, imm:.05, nl:0, fp:.002, fail:["leak"], fx:{force:.08, musF:70, agg:.15, gonad:.85, andro:1}, org:{liver:-.05, heart:-.03}, rev:true, d:"Long-acting synthetic androgens.", se:"Aggression, liver strain, infertility, heart thickening."},
   cortisol_block:{n:"Cortisol blocker", cat:"endocrine", proc:"injection", min:"i2", cost:180, maint:.4, decay:1, imm:.05, nl:0, fp:.002, fail:["crash"], fx:{fear:.1, regen:.05, imm:-.5}, rev:true, d:"Blunts the stress response.", se:"Weakened immunity; collapse under severe illness."},
@@ -9763,13 +9769,13 @@ function reproInspection(c){
   if(R.pp && R.pp.cs) ab.push("low transverse caesarean scar");
   if(ppd < 42) ab.push("lax, with the uterus still palpable above the pubis");
   if(done("gut")) ab.push("long midline scar with staples and a nutrient line (conversion)");
-  if(done("sterile") && f) ab.push("transverse lower abdominal scar with stitch marks (ovaries removed in conversion)");
+  if(excised(c) && f) ab.push(`transverse lower abdominal scar${c.castr && G.t - c.castr.t > 30*1440 && !done("sterile") ? ", healed and pale" : " with stitch marks"} (ovaries removed by ${exWhy(c)})`);
   add("Abdomen", (ab.join("; ") || "Flat, unremarkable skin") + ".", false);
   add("Pubic hair", hairT + ".", !!D.pcos);
   if(c.age < 18){ add("Genitalia", "Not examined."); return out.join(""); }
   const pelvInj = activeInj(c).find(i => i.part === "torso" && /pelvis|hip/.test(i.site) && i.sev > .35);
   if(f){
-    if(done("sterile")) add("Note", "Internal excision only; the external anatomy is intact.");
+    if(excised(c)) add("Note", "Internal excision only; the external anatomy is intact.");
     const atro = D.meno ? clamp((c.age - (R.menoAge || 50))/15 + .3, .3, 1) : 0, full = Gn.mons*(.75 + clamp((M.fatP - .15)/.2, 0, 1)*.45 - M.starve*.25)*(1 - atro*.3);
     const pig = clamp(.15 + Math.min(R.p || 0, 3)*.08 + clamp(M.pw/30, 0, 1)*.3 - atro*.15, 0, .7);
     add("Mons pubis", `${full > 1.05 ? "Full" : full > .8 ? "Average fullness" : "Flat"}${M.starve > .3 ? ", fat pad diminished" : ""}.`);
@@ -9791,7 +9797,7 @@ function reproInspection(c){
     if(ppd < 42) les.push("swelling from the birth"); if(pelvInj) les.push("bruising from the pelvic injury"); if(M.ed > .3) les.push("oedema");
     add("Lesions", (les.join("; ") || "None").replace(/^\w/, x => x.toUpperCase()) + ".", les.length > 0);
   } else {
-    if(done("sterile")){ add("Genitalia", "Penis and testes removed at conversion; a healed transverse scar with stitch marks and puckered skin where they were cut away; a small urethral opening sits in the scar.", true); return out.join(""); }
+    if(excised(c)){ const oldS = c.castr && G.t - c.castr.t > 30*1440 && !done("sterile"); add("Genitalia", `Penis and testes removed by ${exWhy(c)}; a ${oldS ? "pale, flat transverse scar, long healed," : "healed transverse scar with stitch marks and puckered skin"} where they were cut away; a small urethral opening sits in the scar.`, true); return out.join(""); }
     const cold = P && P.temp < 35.5 ? clamp((35.5 - P.temp)/3, 0, 1) : 0, fatHide = clamp((M.fatP - .22)/.15, 0, 1), lowT = clamp((350 - (R.T ?? 550))/300, 0, .6), ageL = clamp((c.age - 30)/50, 0, 1);
     const sz = Gn.len*(1 - cold*.45) - fatHide*.3, nT = R.testes ?? 2;
     add("Penis", `${Gn.circ ? "Circumcised; glans exposed" : "Uncircumcised; foreskin retracts easily over the glans"}; ${sz < .75 ? "small" : sz > 1.25 ? "large" : "average"} flaccid length${cold > .2 ? " (retracted from cold)" : ""}${fatHide > .3 ? ", partly buried in the suprapubic fat pad" : ""}${Math.abs(Gn.curve) > .1 ? `; slight curve to the ${Gn.curve > 0 ? "left" : "right"}` : ""}${D.syph && (D.syph.days ?? 0) < 60 ? "; a single painless, firm ulcer on the shaft" : ""}.`, D.syph && (D.syph.days ?? 0) < 60);
@@ -10167,18 +10173,22 @@ function saEvent(p, v, where){
 // kind: "court" (sentence), "aug" (Civil Protection augmentation), "cell" (punishment in the holding cells)
 function castrate(c, kind, why, o = {}){
   const R = c.rp;
-  if(R){ R.org.gon = 0; if(isF(c)) R.ovx = true; else { R.testes = 0; R.sc = 0; } }
+  if(R){ R.org.gon = 0; if(isF(c)) R.ovx = true; else { R.testes = 0; R.sc = 0; R.penect = true; } }
   if(!o.healed) addInjury(c, "laceration", "torso", .3, `Surgical castration (${kind === "court" ? "court sentence" : kind === "aug" ? "Civil Protection augmentation" : "punishment"})`, kind === "aug" ? "cp" : "medical", "pelvis").tx.surg = true;
   c.castr = {t:o.t ?? G.t, why, kind};
-  if(R) rhx(c, `${kind === "court" ? "Court-ordered" : kind === "aug" ? "Civil Protection" : "Punitive"} castration (${isF(c) ? "bilateral oophorectomy" : "bilateral orchiectomy"}).`);
+  if(R) rhx(c, `${kind === "court" ? "Court-ordered" : kind === "aug" ? "Civil Protection" : "Punitive"} castration (${isF(c) ? "bilateral oophorectomy" : "penectomy and bilateral orchiectomy"}).`);
 }
+// gonads excised: by conversion's sterilisation or by any castration. In men the penis and testes are cut away and a scar is left
+// (as in conversion); in women the ovaries are removed through the lower abdomen and the external anatomy is intact
+const excised = c => !!((c.conv && c.conv.done.includes("sterile")) || c.castr);
+const exWhy = c => c.castr ? castrN(c) : "conversion";
 const castrN = c => !c.castr ? "castration" : c.castr.kind === "aug" ? "castration as a Civil Protection augmentation" : c.castr.kind === "cell" ? "castration as a punishment in the holding cells" : "court-ordered castration";
 // sentence on conviction: surgical castration at the CMU
 function sentenceCastration(c){
   c.case.done = true;
   castrate(c, "court", "Sexual assault"); c.trauma = clamp((c.trauma || 0) + 30, 0, 100); c.emo.despair = clamp(c.emo.despair + 25, 0, 100); c.status = "ANTI-CITIZEN";
   for(const x of c.crimes || []) if(x.k === "Sexual assault") x.found = true;
-  hist(c, `Sentenced for sexual assault: surgical castration (${isF(c) ? "ovaries removed" : "testes removed"}) at the CMU.`);
+  hist(c, `Sentenced for sexual assault: surgical castration (${isF(c) ? "ovaries removed" : "penis and testes removed"}) at the CMU.`);
   journal(c, "They did it this morning. The doctor never once looked at my face.", true);
   logLine("OVERWATCH", `#${c.cid} sentenced for sexual assault: surgical castration carried out at the CMU.`, "ow");
   if(c.det && !c.conv) release(c);
