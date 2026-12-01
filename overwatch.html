@@ -1286,6 +1286,8 @@ const DX = {
   chilblains:{n:"Chilblains (pernio)", k:"phys", sx:["itchy, burning swellings on fingers and toes","purple-red patches","cracked skin over the knuckles"]},
   scabies:{n:"Scabies", k:"phys", sx:["intense itching, worst at night","burrows in the finger webs and wrists","scratched, crusted spots"]},
   lice:{n:"Body lice", k:"phys", sx:["itching under the clothes","bites and scratch marks on the back and waist","lice and eggs in the seams"]},
+  typhus:{n:"Epidemic typhus", k:"phys", sx:["sudden high fever and a crushing headache","a dusky rash spreading out from the trunk","stupor and delirium"]},
+  lepto:{n:"Leptospirosis", k:"phys", sx:["fever, headache and aching calves","red eyes","yellow skin, dark scanty urine, bleeding (Weil's disease)"]},
   frailty:{n:"Frailty", k:"phys", sx:["weak grip","slow, careful walking","exhausted by small tasks"]}
 };
 const nv = (c, k) => c.nut ? c.nut[k] : (c.micro ?? 60);
@@ -1564,25 +1566,28 @@ function bodyDaily(c){
 }
 // city-wide pass: birthdays, and scabies and body lice spreading through blocks and the holding cells
 function bodyCityDaily(){
-  const L = living(), day = Math.floor(G.t/1440), byB = {};
-  for(const c of L){ if(!c.org) continue; const X = bodyX(c), k = c.det ? "cells" : c.block, B = byB[k] = byB[k] || {n:0, sc:0, li:0}; B.n++; if(X.scab > 0) B.sc++; if(X.lice > 0) B.li++;
+  const L = living().concat(G.res ? canalPeople() : []), day = Math.floor(G.t/1440), byB = {}, gk = c => c.gone ? "camp:" + c.canal.camp : c.det ? "cells" : c.block;
+  for(const c of L){ if(!c.org) continue; const X = bodyX(c), k = gk(c), B = byB[k] = byB[k] || {n:0, sc:0, li:0, ty:0}; B.n++; if(X.scab > 0) B.sc++; if(X.lice > 0) B.li++; if(c.dx && c.dx.typhus) B.ty++;
     if(c.bdoy === undefined) c.bdoy = Math.floor(Math.random()*365);
     if(day % 365 === c.bdoy){ c.age++; } }
   const del = G.policy.delouse && day % 7 === 0;
   let treated = 0;
-  for(const c of L){ if(!c.org) continue; const X = bodyX(c), B = byB[c.det ? "cells" : c.block], hy = c.hyg ?? 60, crowd = c.det ? 2.5 : 1, E = c.emo;
+  for(const c of L){ if(!c.org) continue; const X = bodyX(c), B = byB[gk(c)], hy = c.hyg ?? 60, crowd = c.gone ? 2.2 : c.det ? 2.5 : 1, E = c.emo;
     // scabies: skin-to-skin contact; mites multiply for weeks; only a scabicide clears them
     if(!X.scab && chance((.0004 + .02*B.sc/B.n)*crowd*(hy < 40 ? 1.5 : 1))) X.scab = .05;
     if(X.scab) X.scab = clamp(X.scab + .025, 0, 1);
     // body lice live in the seams of unwashed clothes: hot washing starves them
     if(!X.lice && chance((.0003 + .025*B.li/B.n)*crowd*clamp((60 - hy)/30, .1, 2))) X.lice = .05;
     if(X.lice){ X.lice = clamp(X.lice + (hy > 70 ? -.08 : hy > 50 ? -.01 : .03), 0, 1); if(X.lice < .02) X.lice = 0; }
-    if(del && (X.scab || X.lice) && G.med >= .15){ G.med -= .15; X.scab = 0; X.lice = 0; treated++; }
+    // louse-borne typhus: a louse that fed on a typhus patient carries it on; a few old cases relapse years later and start it again
+    if(X.lice > .1 && chance((B.ty ? .025*B.ty/B.n : 0) + (c.gone ? .0012 : .00003)*X.lice)) typhusCatch(c);
+    if(c.gone){ if((X.scab || X.lice) && careOK(c, .3, .25)){ X.scab = 0; X.lice = 0; } }
+    else if(del && (X.scab || X.lice) && G.med >= .15){ G.med -= .15; X.scab = 0; X.lice = 0; treated++; }
     setDx(c, "scabies", X.scab > .1 ? X.scab : 0); setDx(c, "lice", X.lice > .1 ? X.lice : 0);
     const itch = Math.max(X.scab, X.lice*.8);
     if(itch > .1){ c.sleep = clamp((c.sleep ?? 7) - itch*1.5, 1, 9); E.fatigue = clamp(E.fatigue + itch*5, 0, 100); E.pain = clamp(E.pain + itch*4, 0, 100); c.resent = clamp(c.resent + itch*.3, 0, 100);
       // scratched skin can become infected (impetigo)
-      if(chance(.006*itch*(hy < 40 ? 2 : 1))){ const a = addInjury(c, "abrasion", chance(.5) ? "larm" : "torso", .15, "Infected scratches (scabies or lice)", "skin"); a.inf = .2; } } }
+      if(chance(.006*itch*(hy < 40 ? 2 : 1)*(c.gone ? .5 : 1))){ const a = addInjury(c, "abrasion", chance(.5) ? "larm" : "torso", .15, "Infected scratches (scabies or lice)", "skin"); a.inf = .2; } } }
   if(treated) logLine("CMU", `Delousing round: ${treated} resident${treated > 1 ? "s" : ""} treated for scabies or lice.`);
 }
 function hist(c, x){ c.mh = c.mh || []; c.mh.push({t:G.t, x}); if(c.mh.length > 30) c.mh.shift(); }
@@ -1621,8 +1626,12 @@ const RDX = {
   infertile:{n:"Infertility", sx:"no conception after many cycles of trying"},
   chl:{n:"Chlamydia", sx:"usually silent; damages tubes and testes", sti:true},
   gon:{n:"Gonorrhoea", sx:"discharge and pain, sometimes silent", sti:true},
-  syph:{n:"Syphilis", sx:"painless sore, then rash and fever; crosses the placenta", sti:true}
+  syph:{n:"Syphilis", sx:"painless sore, then rash and fever; crosses the placenta", sti:true},
+  trich:{n:"Trichomoniasis", sx:"frothy, foul discharge, itching and burning; often silent in men", sti:true},
+  hsv:{n:"Genital herpes", sx:"painful blistering sores that keep coming back; lifelong", sti:true},
+  hiv:{n:"HIV infection", sx:"silent for years while the immune system fails; then wasting and infections", sti:true}
 };
+const STI_K = ["chl", "gon", "syph", "trich", "hsv", "hiv"], STI_CURE = {chl:1, gon:1, syph:1, trich:1};
 const isF = c => c.sex === "F";
 const r1 = v => Math.round(v*10)/10;
 const fieldS = () => (G && G.fieldLvl !== undefined) ? G.fieldLvl : .93;
@@ -1665,7 +1674,9 @@ function initRepro(c){
     if(c.age > 50 && chance((c.age - 45)*.02)) R.dx.bph = {sev:clamp((c.age - 45)/60 + gauss(0, .08), .05, .7), since:0, known:chance(.5)};
     if(c.age > 58 && chance(.025)) R.dx.prca = {sev:.1, since:0, known:false};
   }
-  if(c.age < 55){ if(chance(.04)) R.dx.chl = {sev:.3, since:0, known:false, days:rnd(0, 200)}; if(chance(.015)) R.dx.gon = {sev:.3, since:0, known:false, days:rnd(0, 60)}; if(chance(.008)) R.dx.syph = {sev:.3, since:0, known:false, days:rnd(0, 200)}; }
+  if(c.age < 55){ if(chance(.04)) R.dx.chl = {sev:.3, since:0, known:false, days:rnd(0, 200)}; if(chance(.015)) R.dx.gon = {sev:.3, since:0, known:false, days:rnd(0, 60)}; if(chance(.008)) R.dx.syph = {sev:.3, since:0, known:false, days:rnd(0, 200)};
+    if(chance(f ? .02 : .008)) R.dx.trich = {sev:.3, since:0, known:false, days:rnd(0, 200)}; if(chance(.1)) R.dx.hsv = {sev:.2, since:0, known:chance(.4), days:rnd(100, 4000), ob:0};
+    if(chance(.002)) R.dx.hiv = {sev:.1, since:0, known:false, days:rnd(200, 2500), cd4:rnd(350, 800)}; }
   if(f) cycleSetup(c, true);
 }
 // hypothalamic–pituitary drive, 0 (shut down) to 1 (normal), and what is suppressing it
@@ -1994,36 +2005,90 @@ function reproM(c){
   // prostate
   if(R.dx.bph){ const B = R.dx.bph; B.sev = clamp(B.sev + .0007, 0, 1);
     if(B.sev > .7 && chance(.015*B.sev)){ B.known = true; E.pain = clamp(E.pain + 45, 0, 100);
-      if(!c.det && G.med >= .5){ G.med -= .5; rhx(c, "Acute urinary retention; catheterised at the CMU."); } else { c.org.kidneys = clamp(c.org.kidneys - 18, 0, 100); rhx(c, "Acute urinary retention with no catheter: kidneys strained."); } } }
+      if(careOK(c, .5, 1)){ rhx(c, "Acute urinary retention; catheterised" + (c.gone ? " by the camp medic." : " at the CMU.")); } else { c.org.kidneys = clamp(c.org.kidneys - 18, 0, 100); rhx(c, "Acute urinary retention with no catheter: kidneys strained."); } } }
   else if(c.age > 50 && chance(.0002*(c.age - 45))) rset(c, "bph", .1);
   if(R.dx.prca){ const P = R.dx.prca; P.sev = clamp(P.sev + .0015, 0, 1); if(P.sev > .45){ P.known = true; E.pain = clamp(E.pain + P.sev*15, 0, 100); c.lean = Math.max(15, c.lean - .01); } }
   // testicular torsion: a six-hour window
   if(c.age < 35 && R.testes > 0 && chance(.00012)){ E.pain = clamp(E.pain + 70, 0, 100);
-    const saved = !c.det && G.med >= 2 && chance(.6); if(saved){ G.med -= 2; rhx(c, "Testicular torsion, untwisted in surgery within hours."); } else { R.testes--; R.org.gon = clamp(R.org.gon - 30, 0, 100); rhx(c, "Testicular torsion: the testis was lost before surgery."); } }
+    const saved = !c.gone && !c.det && G.med >= 2 && chance(.6); if(saved){ G.med -= 2; rhx(c, "Testicular torsion, untwisted in surgery within hours."); } else { R.testes--; R.org.gon = clamp(R.org.gon - 30, 0, 100); rhx(c, "Testicular torsion: the testis was lost before surgery."); } }
 }
 // ---- sexually transmitted infections ----
+// who can treat: the CMU for citizens and officers; for people in the canals only a camp medic with medicine to spare, and rarely
+function careOK(c, amt, p){
+  if(c.det) return false;
+  if(c.gone){ const k = campOf(c); if(!k || k.med < amt || !(campMedic(c) || (c.canal && c.canal.role === "medic")) || !chance(p*.12)) return false; k.med -= amt; return true; }
+  if(G.med < amt || !chance(p)) return false; G.med -= amt; return true;
+}
+// cured at the CMU: the rest of the screen, partner notification, and the question every clinician asks: where did you get it?
+function stiCured(c, k, pr){
+  const d = c.rp.dx[k]; delete c.rp.dx[k]; rhx(c, `Treated: ${RDX[k].n}${c.gone ? " (by the camp medic)" : ""}.`);
+  if(pr && pr.rp && pr.rp.dx[k] && !pr.rp.dx[k].known){ pr.rp.dx[k].known = true; pr.rp.dx[k].called = !pr.gone; rhx(pr, `Partner notification: ${RDX[k].n}.`); }
+  if(c.gone) return;
+  for(const j of STI_K){ const o = c.rp.dx[j]; if(o && !o.known && (j !== "hiv" || o.days > 21)){ o.known = true; o.called = true; rhx(c, `Found on the CMU screen: ${RDX[j].n}.`); } }
+  if(!G.today) return; G.today.sti = (G.today.sti || 0) + 1;
+  const src = d && d.from && byCid(d.from);
+  if(src && src.canal && G.res){ G.today.stiC = (G.today.stiC || 0) + 1; hist(c, "Told the CMU the infection came from the canals.");
+    if(chance(.6)) intelAdd("people", src.cid, .3, "CMU contact tracing"); if(chance(.35)) intelAdd("camps", src.canal.camp, .15, "CMU contact tracing"); }
+}
+// HIV: a silent fall in CD4 cells over years, faster with hunger and other infections. City 15 has no antiretrovirals.
+function hivDaily(c, d){
+  const E = c.emo, b = bmi(c), R = c.rp;
+  if(d.days === 16){ rhx(c, "A flu-like illness with a rash and swollen glands: HIV seroconversion, taken for a cold."); }
+  if(d.days >= 14 && d.days < 30) E.fatigue = clamp(E.fatigue + 5, 0, 100);
+  const rate = d.days < 30 ? 9 : d.days < 90 ? -3 : .2*(1 + (b < 18.5 ? .6 : 0) + (c.sick ? .6 : 0) + (c.dx.sepsis ? .8 : 0) + (STI_K.some(j => j !== "hiv" && R.dx[j]) ? .25 : 0) + ((c.drug || {}).morphium ? .2 : 0));
+  d.cd4 = clamp((d.cd4 ?? 700) - rate*(.6 + Math.random()*.8), 5, 1200);
+  const cap = 28 + d.cd4/11; if(c.org.immune > cap) c.org.immune = cap;
+  d.sev = clamp((650 - d.cd4)/600, .05, 1);
+  if(d.cd4 < 350){
+    if(!c.sick && !(c.immune && c.immune.tb > Math.floor(G.t/1440)) && chance(.0015*(350 - d.cd4)/100)){ infect(c, "tb"); rhx(c, "Tuberculosis woke in the lungs as the immune system failed."); }
+    if(!d.shing && chance(.002)){ d.shing = G.t; E.pain = clamp(E.pain + 30, 0, 100); rhx(c, "Shingles: a burning band of blisters around the ribs."); } }
+  if(d.cd4 < 200){
+    d.sym = true; if(!d.aids){ d.aids = G.t; }
+    E.fatigue = clamp(E.fatigue + 5, 0, 100);   // thrush, a sore mouth, diarrhoea and night sweats cut what gets eaten: see dayPhys
+    if(!(d.pcp > G.t) && chance(.003*(200 - d.cd4)/100*(d.ctx ? .25 : 1))){ d.pcp = G.t + rnd(10, 20)*1440; rhx(c, "Pneumocystis pneumonia: a dry cough, breathlessness on a few steps, fever."); }
+    if(!d.known && chance(c.gone ? .04 : .06)){ d.known = true; rhx(c, c.gone ? "The wasting, the sores in the mouth, the soaked bedding: everyone in the camp can see what it is." : "AIDS diagnosed at the CMU after weight loss, thrush and fevers."); }
+    if(d.known && !c.gone && !c.det && !d.ctx && G.med >= .3){ G.med -= .3; d.ctx = true; rhx(c, "Started on co-trimoxazole to hold off pneumonia. There are no antiretrovirals in City 15."); } }
+  if(d.pcp > G.t){ c.org.lungs = clamp(c.org.lungs - (d.ctx ? 1.5 : 4), 0, 100); E.fatigue = clamp(E.fatigue + 8, 0, 100); }
+}
 function stiDaily(c){
-  const R = c.rp, pr = partnerOf(c), tog = together(c, pr), E = c.emo, day = Math.floor(G.t/1440);
-  for(const k of ["chl","gon","syph"]){
+  const R = c.rp, pr = partnerOf(c), E = c.emo, day = Math.floor(G.t/1440), out = !!c.gone, hy = c.hyg ?? 60;
+  for(const k of STI_K){
     const d = R.dx[k]; if(!d) continue; d.days = (d.days || 0) + 1;
-    if(k === "syph"){ d.stage = d.days < 45 ? 1 : d.days < 130 ? 2 : 3; if(!d.sym && d.stage < 3 && chance(d.stage === 1 ? .04 : .05)) d.sym = true; if(d.stage === 2 && d.sym) E.fatigue = clamp(E.fatigue + 3, 0, 100); }
-    else if(!d.sym && chance(k === "chl" ? (isF(c) ? .003 : .008) : (isF(c) ? .01 : .05))) d.sym = true;
-    if(d.sym && !d.known){ d.known = true; rhx(c, `${RDX[k].n} diagnosed.`); }
-    if(R.preg && R.preg.known && G.policy.anc) d.known = true;
-    if(isF(c) && k !== "syph" && !R.dx.pid && chance(k === "chl" ? .002 : .004)){ rset(c, "pid", .2); }
-    if(!isF(c) && k !== "syph" && !R.dx.orchitis && chance(.0015)){ rset(c, "orchitis", .4); R.dx.orchitis.known = true; }
-    if(d.known && !c.det && G.med >= .5 && chance(.4)){ G.med -= .5; delete R.dx[k]; rhx(c, `Treated: ${RDX[k].n}.`);
-      if(pr && pr.rp && pr.rp.dx[k] && !pr.rp.dx[k].known){ pr.rp.dx[k].known = true; rhx(pr, `Partner notification: ${RDX[k].n}.`); } }
+    if(k === "syph"){ d.stage = d.days < 45 ? 1 : d.days < 130 ? 2 : d.days < 700 ? 3 : 4; if(!d.sym && d.stage < 3 && chance(d.stage === 1 ? .04 : .05)) d.sym = true; if(d.stage === 2 && d.sym) E.fatigue = clamp(E.fatigue + 3, 0, 100);
+      // years on, untreated syphilis can reach the brain
+      if(d.stage === 4 && !d.neuro && chance(.0006)){ d.neuro = true; d.sym = true; rhx(c, "Neurosyphilis: confusion, a changed personality and an unsteady, stamping walk."); }
+      if(d.neuro){ c.org.brain = clamp(c.org.brain - .12, 0, 100); if(chance(.01) && !c.dx.psychosis) setDx(c, "psychosis", .4); }
+      d.sev = d.neuro ? .9 : d.stage === 1 ? .4 : d.stage === 2 ? .55 : .3; }
+    else if(k === "hsv"){   // lifelong: outbreaks come back with stress, cold, hunger and a failing immune system
+      if(!(d.ob > G.t) && chance(.008*(1 + E.despair/80 + (c.org.immune < 50 ? 1.5 : 0) + (R.dx.hiv && R.dx.hiv.cd4 < 350 ? 2 : 0) + (bmi(c) < 17.5 ? .5 : 0)))) d.ob = G.t + rnd(5, 10)*1440;
+      if(d.ob > G.t && d.days >= 4){ d.sym = true; d.sev = d.days < 30 ? .7 : .45; E.pain = clamp(E.pain + (d.days < 30 ? 22 : 12), 0, 100); if(d.days < 30) E.fatigue = clamp(E.fatigue + 6, 0, 100); } else d.sev = .2; }
+    else if(k === "hiv") hivDaily(c, d);
+    else {
+      if(!d.sym && chance(k === "chl" ? (isF(c) ? .003 : .008) : k === "gon" ? (isF(c) ? .01 : .05) : (isF(c) ? .02 : .005))) d.sym = true;
+      // left alone, it gets worse: more discharge, burning, pelvic or testicular pain
+      if(d.sym){ d.sev = clamp(d.sev + (k === "gon" ? .009 : .005)*(hy < 40 ? 1.4 : 1), 0, 1); E.pain = clamp(E.pain + d.sev*(k === "trich" ? 6 : 9), 0, 100); }
+      // disseminated gonorrhoea: fever, scattered pustules and a hot, swollen joint
+      if(k === "gon" && d.sev > .7 && !d.dgi && chance(.004)){ d.dgi = true; rhx(c, "Disseminated gonorrhoea: fever, scattered pustules and a hot, swollen knee."); if(!c.dx.sepsis) setDx(c, "sepsis", .2); }
+    }
+    if(d.sym && !d.known && (k !== "hsv" || d.ob > G.t) && k !== "hiv"){ d.known = true; rhx(c, `${RDX[k].n}: the symptoms can't be ignored.`); }
+    if(R.preg && R.preg.known && G.policy.anc && !out && (k !== "hiv" || d.days > 21)) d.known = true;
+    if(isF(c) && (k === "chl" || k === "gon") && !R.dx.pid && chance((k === "chl" ? .002 : .004)*(.5 + d.sev*1.5))) rset(c, "pid", .2);
+    if(!isF(c) && (k === "chl" || k === "gon") && !R.dx.orchitis && chance(.0015*(.5 + d.sev*1.5))){ rset(c, "orchitis", .4); R.dx.orchitis.known = true; }
+    // citizens put off the CMU until it hurts too much to hide it; people in the canals mostly go without
+    if(d.known && STI_CURE[k]){ const urge = d.called ? .35 : k === "syph" ? (d.neuro ? .3 : d.sym && d.stage <= 2 ? .1 : .02) : d.sev < .45 ? .015 : .12 + (d.sev - .45)*.9;
+      if(careOK(c, .5, urge)) stiCured(c, k, pr); }
+    // aciclovir from the CMU shortens a bad herpes outbreak
+    if(k === "hsv" && d.ob > G.t && d.sev >= .7 && !out && careOK(c, .2, .25)){ d.ob = Math.min(d.ob, G.t + 2*1440); rhx(c, "Aciclovir from the CMU for a herpes outbreak."); }
   }
   if(R.dx.uti){ const U = R.dx.uti; U.days = (U.days || 0) + 1; E.pain = clamp(E.pain + 10*U.sev, 0, 100); if(!U.known){ U.known = true; rhx(c, "Cystitis: burning and frequent urination."); }
-    if(!c.det && G.med >= .3 && chance(.45)){ G.med -= .3; rset(c, "uti", 0, true); rhx(c, "Treated: cystitis."); }
+    if(careOK(c, .3, .45)){ rset(c, "uti", 0, true); rhx(c, "Treated: cystitis."); }
     else { U.sev = clamp(U.sev + (chance(.25) ? -.15 : .06), 0, 1); if(U.sev <= .02) rset(c, "uti", 0, true); else if(U.sev > .7){ c.org.kidneys = clamp(c.org.kidneys - 3, 0, 100); E.pain = clamp(E.pain + 15, 0, 100); if(chance(.05) && !c.dx.sepsis) setDx(c, "sepsis", .25); } } }
   if(R.dx.pid){ const P = R.dx.pid; P.sev = clamp(P.sev + (P.tx === day ? -.12 : .03), 0, 1); R.tubal = clamp(R.tubal + .004*P.sev, 0, 1); E.pain = clamp(E.pain + 25*P.sev, 0, 100);
-    if(P.sev > .3){ P.known = true; if(!c.det && G.med >= 1 && chance(.6)){ G.med -= 1; P.tx = day; } }
+    if(P.sev > .3){ P.known = true; if(careOK(c, 1, .6)) P.tx = day; }
     if(P.sev <= .02) rset(c, "pid", 0); if(P.sev > .85 && !c.dx.sepsis) setDx(c, "sepsis", .3); }
-  if(R.dx.orchitis){ const O = R.dx.orchitis; O.sev = clamp(O.sev + (G.med >= .5 && !c.det && chance(.5) ? -.25 : .04), 0, 1); E.pain = clamp(E.pain + 20*O.sev, 0, 100);
+  if(R.dx.orchitis){ const O = R.dx.orchitis; O.sev = clamp(O.sev + (careOK(c, .5, .5) ? -.25 : .04), 0, 1); E.pain = clamp(E.pain + 20*O.sev, 0, 100);
     if(O.sev > .8){ R.org.gon = clamp(R.org.gon - 2, 0, 100); if(chance(.1)) R.obstruct = true; } if(O.sev <= .02) rset(c, "orchitis", 0); }
-  if(!c.det && c.age < 55 && chance(.00002*(1 + (G.bm || 0)/50)*(R.lib/50)*(pr ? .5 : 1.5))){ const k = wpick({chl:5, gon:2, syph:1}); if(!R.dx[k]) R.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
+  if(!c.det && !out && c.age < 55 && chance(.00002*(1 + (G.bm || 0)/50)*(R.lib/50)*(pr ? .5 : 1.5))){ const k = wpick({chl:5, gon:2, syph:1}); if(!R.dx[k]) R.dx[k] = {sev:.3, since:G.t, known:false, days:0}; }
 }
 function reproDaily(c){
   if(!c.rp) initRepro(c);
@@ -2057,6 +2122,8 @@ function reproDeaths(c, add){
   if(R.dx.cxca && R.dx.cxca.sev > .85) add(.02*R.dx.cxca.sev, "Cervical cancer");
   if(R.dx.prca && R.dx.prca.sev > .85) add(.015*R.dx.prca.sev, "Prostate cancer");
   if(R.dx.pid && R.dx.pid.sev > .9) add(.03, "Pelvic abscess and sepsis");
+  const H = R.dx.hiv; if(H && H.cd4 < 200) add(.0012*(200 - H.cd4)/50*(H.pcp > G.t ? (H.ctx ? 2 : 4) : 1)*(bmi(c) < 17 ? 1.5 : 1), H.pcp > G.t ? "AIDS: pneumocystis pneumonia" : "AIDS (HIV infection)");
+  if(R.dx.syph && R.dx.syph.neuro && c.org.brain < 40) add(.004, "Neurosyphilis");
 }
 function reproKcal(c){
   const R = c.rp; if(!R) return 0; let e = 0;
@@ -2707,6 +2774,7 @@ function dailyHealth(c){
   if(c.dx.scurvy) E.pain = clamp(E.pain + c.dx.scurvy.sev*12, 0, 100);
   if(c.dx.osteomalacia) E.pain = clamp(E.pain + c.dx.osteomalacia.sev*10, 0, 100);
   if(c.dx.beriberi) E.pain = clamp(E.pain + c.dx.beriberi.sev*6, 0, 100);
+  feverDaily(c);
   // injuries: infection, gangrene, tetanus, sepsis, blood loss, disability pain
   injuryDaily(c);
   if(c.dx.sepsis){ const v = c.dx.sepsis.sev; c.org.kidneys -= v*8; c.org.heart -= v*5; c.org.brain -= v*4; c.org.lungs -= v*3; }
@@ -2717,6 +2785,25 @@ function dailyHealth(c){
   if(c.alive) reproDaily(c);
   if(c.alive) bodyDaily(c);
 }
+// typhus (carried by body lice) and leptospirosis (rat urine in canal water): fevers of the camps, which reach the city
+// through clients, couriers and canal workers. Doxycycline cures both; untreated, typhus kills one in five of the starving.
+function feverDaily(c){
+  const I = c.xinf, day = Math.floor(G.t/1440), E = c.emo;
+  if(!c.gone && c.job === "canal" && !c.det && !c.dx.lepto && !(I && I.lepto) && !(c.immune && c.immune.lepto > day) && chance(.0004*(G.wx && G.wx.out > 10 ? 1.5 : .7))) (c.xinf = c.xinf || {}).lepto = G.t + rnd(5, 12)*1440;
+  if(I) for(const k of Object.keys(I)) if(G.t >= I[k]){ delete I[k]; setDx(c, k, k === "typhus" ? .3 : .25); const x = c.dx[k]; x.d = 0; x.weil = k === "lepto" && chance(.12 + (bmi(c) < 17 ? .08 : 0)); }
+  for(const k of ["typhus", "lepto"]){ const x = c.dx[k]; if(!x) continue; x.d = (x.d || 0) + 1;
+    if(!x.tx && careOK(c, .5, c.gone ? .6 : x.sev > .5 ? .55 : .06)){ x.tx = true; hist(c, `Given doxycycline for ${DX[k].n.toLowerCase()}${c.gone ? " by the camp medic" : " at the CMU"}.`); if(!c.gone && G.today) G.today.fever = (G.today.fever || 0) + 1; }
+    const peak = k === "typhus" ? 9 : x.weil ? 11 : 5;
+    if(x.tx) x.sev = clamp(x.sev - .12, 0, 1);
+    else if(x.d < peak) x.sev = clamp(x.sev + (k === "typhus" ? .075 : x.weil ? .07 : .03)*(bmi(c) < 17 ? 1.3 : 1)*(c.age > 50 ? 1.2 : 1), 0, 1);
+    else x.sev = clamp(x.sev - .06, 0, 1);
+    E.fatigue = clamp(E.fatigue + x.sev*25, 0, 100); E.pain = clamp(E.pain + x.sev*18, 0, 100); c.hyd += x.sev*.15;
+    if(k === "typhus" && x.sev > .6){ c.org.brain = clamp(c.org.brain - x.sev*1.5, 0, 100); c.org.heart = clamp(c.org.heart - x.sev*1.5, 0, 100); }
+    if(k === "lepto" && x.weil && x.sev > .45){ c.org.kidneys = clamp(c.org.kidneys - x.sev*5, 0, 100); c.org.liver = clamp(c.org.liver - x.sev*3, 0, 100); c.org.lungs = clamp(c.org.lungs - x.sev*1.5, 0, 100); }
+    if(x.sev <= .02 && x.d > 3){ setDx(c, k, 0); (c.immune = c.immune || {})[k] = day + 365; }
+  }
+}
+function typhusCatch(c){ const day = Math.floor(G.t/1440); if(c.dx.typhus || (c.xinf && c.xinf.typhus) || (c.immune && c.immune.typhus > day)) return; (c.xinf = c.xinf || {}).typhus = G.t + rnd(8, 14)*1440; }
 function chronicDay(c){
   const ch = c.chronic || {}, b = bmi(c), stress = (c.fear + c.emo.pain + c.emo.hunger)/3, cold = Math.max(0, 16 - indoorTemp(c));
   for(const [k,st] of Object.entries(ch)){
@@ -4073,6 +4160,7 @@ function dayPhys(c, day, supp){
     const need = tdee(c);
     if(c.dx && c.dx.depression){ const f = 1 - .2*c.dx.depression.sev; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
     if(c.rp && c.rp.nau){ const f = 1 - c.rp.nau; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
+    if(c.rp && c.rp.dx.hiv && c.rp.dx.hiv.cd4 < 200){ const f = .75; c.ate *= f; c.ateR = (c.ateR || 0)*f; }
     if(c.habit === "shares rations with neighbours" && c.ate > 900){ c.ate *= .92; c.ateR = (c.ateR || 0)*.92; }
     const prevI3 = c.i3;
     c.lastAte = c.ate; c.i3 = (c.i3*2 + c.ate)/3;
@@ -4110,6 +4198,8 @@ function mortalityOf(c){
   add(O.lungs < 15 ? .3 : O.lungs < 28 ? .05 : 0, c.dis === "tb" ? "Respiratory failure (tuberculosis)" : "Respiratory failure (pneumonia)");
   add(O.brain < 15 ? .25 : 0, c.parts.head.hp < 40 ? "Traumatic brain injury" : "Cerebral failure");
   add(O.blood < 15 ? .2 : 0, "Severe anaemia");
+  const ty = c.dx && c.dx.typhus; if(ty && ty.sev > .6) add(.04*(ty.sev - .5)*(ty.tx ? .2 : 1)*(b < 17 ? 1.5 : 1)*(c.age > 50 ? 1.8 : 1), "Epidemic typhus");
+  const lp = c.dx && c.dx.lepto; if(lp && lp.weil && lp.sev > .6) add(.03*(lp.sev - .5)*(lp.tx ? .3 : 1), "Leptospirosis (Weil's disease)");
   if(c.nut) healthDeaths(c, add);
   if(c.inj) injuryDeaths(c, add);
   if(c.rp) reproDeaths(c, add);
@@ -4159,6 +4249,7 @@ function daily(){
   // outside the city: the canals, the slums, the railroad, the resistance
   if(!G.res){ resInit(); resContactsInit(); } else if(!G.res.cinit){ resContactsInit(); G.res.cinit = true; }
   resDaily(day);
+  if(G.today.sti || G.today.fever) logLine("CMU", [G.today.sti ? `${G.today.sti} citizen${G.today.sti > 1 ? "s" : ""} treated for sexually transmitted infections${G.today.stiC ? ` (${G.today.stiC} traced to the canals)` : ""}` : "", G.today.fever ? `${G.today.fever} treated for typhus or leptospirosis` : ""].filter(Boolean).join("; ") + ".");
   // social dynamics
   const A = AL[G.alert];
   const tipBoost = G.paFx.inaction > G.t ? 2 : 1;
@@ -7613,7 +7704,7 @@ function femAnat(c){
     F.push(["Uterus", preg ? `Enlarged by the pregnancy` : `${mmIn(75*k)} long${meno ? ", shrunk after the menopause" : ""}${ppd < 42 ? `, shrinking back after the birth (${Math.round((1 - ppd/42)*100)}% left to go)` : ""}`, ""]);
   }
   // blood, lochia, mucus and discharge in the vagina
-  const disch = D.gon ? ["#b8c040", "Yellow-green purulent discharge from the cervix (gonorrhoea)"] : D.chl ? ["#e8e2c4", "Cloudy mucopurulent discharge (chlamydia)"] : D.pid ? ["#d8c86a", "Purulent discharge"] : null;
+  const disch = D.gon ? ["#b8c040", "Yellow-green purulent discharge from the cervix (gonorrhoea)"] : D.trich ? ["#c8c870", "Frothy, foul-smelling yellow-green discharge; a strawberry-spotted cervix (trichomoniasis)"] : D.chl ? ["#e8e2c4", "Cloudy mucopurulent discharge (chlamydia)"] : D.pid ? ["#d8c86a", "Purulent discharge"] : null;
   if(flowDay){ const heavy = (D.fibroids ? 1 + D.fibroids.sev*2 : 1)*(R.vtr || 1), vol = (flowDay <= 2 ? 14 : 6)*heavy;
     s += `<path d="M${cx - 2} ${cy0 + 26} q-3 30 0 60 q2 20 -1 30" style="fill:none;stroke:#8a1414;stroke-width:${F1(2 + heavy)};opacity:.9"/><ellipse cx="${cx - 1}" cy="${cy0 + 114}" rx="${F1(6 + heavy*2)}" ry="3" style="fill:#7a1010"/>${heavy > 2 ? `<circle cx="${cx - 3}" cy="${cy0 + 70}" r="3" style="fill:#4a0606"/>` : ""}`;
     F.push(["Menstruation", `Day ${flowDay} of ${R.bleed}; about ${mlOz(vol)} today${heavy > 2 ? ", heavy, with clots" : ""}`, heavy > 2 ? "warn" : ""]); }
@@ -7621,6 +7712,7 @@ function femAnat(c){
     F.push(["Lochia", ppd < 4 ? "Red (rubra), heavy" : ppd < 10 ? "Pink-brown (serosa)" : "Yellow-white (alba)", pph ? "crit" : ""]); }
   if(disch) { s += `<path d="M${cx + 3} ${cy0 + 28} q3 25 0 50" style="fill:none;stroke:${disch[0]};stroke-width:3;opacity:.85"/>`; F.push(["Discharge", disch[1], "crit"]); }
   if(R.cycling && !p && !ster && R.cd >= (R.fol || 14) - 3 && R.cd <= (R.fol || 14)) s += `<path d="M${cx + 1} ${cy0 + 28} q2 16 -1 30" style="fill:none;stroke:#e8f2f6;stroke-width:2;opacity:.8"/>`;
+  if(D.hsv && D.hsv.ob > G.t && (D.hsv.days ?? 0) >= 4){ s += [[-8, 96], [-5, 100], [6, 98], [9, 103]].map(([dx, dy]) => `<circle cx="${cx + dx}" cy="${cy0 + dy}" r="1.6" style="fill:#f0d0c0;stroke:#b04a40;stroke-width:.5"/>`).join(""); F.push(["Herpes", `Clusters of small, painful blisters and shallow ulcers on the vulva${(D.hsv.days ?? 0) < 30 ? "; fever and tender groin nodes (first outbreak)" : " (recurrence)"}`, "crit"]); }
   if(D.syph && (D.syph.days ?? 0) < 60) { s += `<ellipse cx="${cx + 6}" cy="${cy0 + 24}" rx="2.6" ry="2" style="fill:#9a3a32;stroke:#c86a5a;stroke-width:.4"/>`; F.push(["Chancre", "Painless ulcer on the cervix: primary syphilis", "crit"]); }
   if(tear && tear.heal < 1){ s += [0, 1, 2].map(n => `<path d="M${cx - 5} ${cy0 + 104 + n*4} h10" style="stroke:#222;stroke-width:.6"/>`).join("") + `<path d="M${cx} ${cy0 + 100} v16" style="stroke:#8a2a2a;stroke-width:1.2"/>`; F.push(["Birth tear", `Sutured, ${Math.round(tear.heal*100)}% healed`, "warn"]); }
   if(pph) F.push(["Postpartum haemorrhage", "The uterus is soft and not contracting; blood fills the cavity", "crit"]);
@@ -7631,7 +7723,7 @@ function maleAnat(c){
   const R = c.rp, D = R.dx || {}, F = [], id = "ra" + c.cid, Gn = genGenes(c);
   const ster = excised(c), nT = ster ? 0 : R.testes ?? 2, inj = activeInj(c), pelvFx = inj.find(i => i.k === "fracture" && /pelvis|hip/.test(i.site));
   const lowT = clamp((350 - (R.T ?? 550))/300, 0, .6), fn = (R.org ? R.org.gon : 100)/100;
-  const bph = D.bph ? D.bph.sev : 0, prca = D.prca ? D.prca.sev : 0, uri = !!(D.gon || D.chl), cx = 180;
+  const bph = D.bph ? D.bph.sev : 0, prca = D.prca ? D.prca.sev : 0, uri = !!(D.gon || D.chl || (D.trich && D.trich.sym)), cx = 180;
   const pv = 20 + bph*60 + (c.age > 45 ? (c.age - 45)*.25 : 0), ps = Math.sqrt(pv/20), pvr = bph > .4 ? (bph - .4)*600 : 20;
   let s = `<svg class="ranat" viewBox="0 0 360 320" role="img" aria-label="Internal reproductive anatomy"><defs>
     <radialGradient id="${id}t" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#f2dcd2"/><stop offset="1" stop-color="#c8a094"/></radialGradient>
@@ -7683,7 +7775,8 @@ function maleAnat(c){
   F.push(["Sperm", ster || nT === 0 ? "None" : `${r1(R.sc || 0)} million/mL, ${Math.round(R.mot || 0)}% moving${R.obstruct ? " · ducts scarred shut" : ""}`, (R.sc || 0) < 15 ? "warn" : ""]);
   F.push(["Prostate", `${mlOz(pv)}${bph > .2 ? " · enlarged centrally, squeezing the urethra" : ""}`, bph > .5 ? "warn" : ""]);
   F.push(["Bladder", `${mlOz(pvr)} left after voiding${bph > .5 ? "; wall thickened and ridged from straining" : ""}`, pvr > 200 ? "crit" : ""]);
-  if(uri) F.push(["Urethritis", D.gon ? "Inflamed urethra with yellow-green pus (gonorrhoea)" : "Inflamed urethra with a thin cloudy discharge (chlamydia)", "crit"]);
+  if(uri) F.push(["Urethritis", D.gon ? "Inflamed urethra with yellow-green pus (gonorrhoea)" : D.chl ? "Inflamed urethra with a thin cloudy discharge (chlamydia)" : "Mild urethral irritation with a scant discharge (trichomoniasis)", "crit"]);
+  if(D.hsv && D.hsv.ob > G.t && (D.hsv.days ?? 0) >= 4) F.push(["Herpes", `Clusters of small, painful blisters and shallow ulcers on the penis${(D.hsv.days ?? 0) < 30 ? "; fever and tender groin nodes (first outbreak)" : " (recurrence)"}`, "crit"]);
   if(D.syph) F.push(["Lymph nodes", "Both groins: enlarged, rubbery and painless (syphilis)", "crit"]);
   return {svg:s + `</svg>`, F};
 }
@@ -9555,6 +9648,8 @@ const CASE_DX = [
   {k:"tetanus", n:"Tetanus", sys:"Infection", p:c => dxv(c, "tetanus"), ex:() => [["Neurological", "Trismus, fixed grimace (risus sardonicus), spasms triggered by touch or noise; arched back (opisthotonus)"]], t:[], conf:"Clinical diagnosis, with a contaminated wound in the history", key:"No laboratory test confirms tetanus; puncture wounds and bites are the usual source."},
   {k:"flu", n:"Influenza-like illness", sys:"Infection", p:c => c.sick && c.dis === "flu" ? c.sev || .4 : 0, ex:() => [["General", "Febrile and flushed; aching muscles"], ["Respiratory", "Dry cough; coryza; clear chest"]], t:["flu"], conf:"Influenza PCR swab", key:"Spreads fast in crowded blocks; watch for secondary bacterial pneumonia."},
   {k:"dys", n:"Dysentery (shigellosis)", sys:"Infection", p:c => c.sick && c.dis === "dys" ? c.sev || .4 : 0, ex:() => [["Abdomen", "Cramping lower abdominal tenderness; bloody, mucoid diarrhoea"], ["General", "Dehydrated"]], t:["stool", "renal"], conf:"Stool culture grows Shigella", key:"Contaminated water: rationing and shutoffs make it worse."},
+  {k:"typhus", n:"Epidemic typhus", sys:"Infection", p:c => dxv(c, "typhus"), ex:(c, s) => [["General", "High fever, prostrate, with a crushing headache; body lice in the clothing seams"], ["Skin", "A dusky rash spreading from the trunk to the limbs, sparing the face, palms and soles"], ...(s > .6 ? [["Neurological", "Stupor and muttering delirium"]] : [])], t:["sero", "fbc", "renal"], conf:"Rising Weil-Felix or rickettsial antibodies; lice on the patient", key:"Lice carry it: delouse everyone around the patient. Doxycycline cures it."},
+  {k:"lepto", n:"Leptospirosis", sys:"Infection", p:c => dxv(c, "lepto"), ex:c => [["General", "Fever, red eyes, very tender calves"], ...(c.dx.lepto.weil ? [["Abdomen", "Deep jaundice; scanty, dark urine"], ["Skin", "Bruising and nosebleeds"]] : [])], t:["sero", "renal", "lft"], conf:"Leptospira MAT serology", key:"Ask about canal water and rats. Weil's disease shuts down the kidneys."},
   {k:"tb", n:"Pulmonary tuberculosis", sys:"Infection", p:c => c.sick && c.dis === "tb" ? c.sev || .4 : 0, ex:() => [["General", "Weight loss and night sweats"], ["Respiratory", "Chronic cough, sometimes with blood; crackles at the lung apex"]], t:["cxr", "sputum"], conf:"Acid-fast bacilli on sputum smear; upper-lobe cavities on chest X-ray", key:"Detention and crowding drive transmission. Isolate until sputum is negative."},
   {k:"woundinf", n:"Wound infection or cellulitis", sys:"Infection", p:c => Math.max(0, ...injOf(c, i => i.inf > .3).map(i => i.inf)), ex:c => injOf(c, i => i.inf > .3).map(i => ["Skin", `Spreading redness, warmth and pus around the ${i.site} wound`]), t:["cult", "crp"], conf:"Wound swab culture", key:"Mark the edge of the redness to track spread."},
   {k:"gangrene", n:"Gangrene", sys:"Trauma & surgery", p:c => injOf(c, i => i.gang).length ? .8 : 0, ex:c => injOf(c, i => i.gang).map(i => ["Skin", `Black, cold, foul-smelling tissue at the ${i.site}, with a line of demarcation`]), t:[], conf:"Clinical; X-ray may show gas in the tissues", key:"Wet gangrene with gas is a surgical emergency."},
@@ -9628,6 +9723,9 @@ const CASE_DX = [
   {k:"chl", n:"Chlamydia", sys:"Sexually transmitted infection", p:c => rdx(c, "chl"), ex:c => [[isF(c) ? "Pelvic" : "Genital", isF(c) ? "Mucopurulent cervicitis; the cervix bleeds on contact" : "Scant clear urethral discharge; stinging on passing urine"]], t:["sti"], conf:"NAAT on urine or swab", key:"Usually silent: screen sexually active young adults."},
   {k:"gon", n:"Gonorrhoea", sys:"Sexually transmitted infection", p:c => rdx(c, "gon"), ex:c => [[isF(c) ? "Pelvic" : "Genital", isF(c) ? "Purulent yellow-green cervical discharge" : "Thick yellow-green urethral discharge"]], t:["sti"], conf:"NAAT or culture; Gram stain shows intracellular diplococci", key:"Rising antibiotic resistance: culture before treatment where possible."},
   {k:"syph", n:"Syphilis", sys:"Sexually transmitted infection", p:c => rdx(c, "syph"), ex:c => { const d = c.rp.dx.syph.days ?? 0; return d < 60 ? [[isF(c) ? "Pelvic" : "Genital", "A single painless, firm ulcer with a clean base"], ["General", "Rubbery, painless swollen nodes in both groins"]] : d < 200 ? [["Skin", "A non-itchy, copper-coloured rash on the palms and soles; mouth ulcers"], ["General", "Generalised lymph node swelling"]] : [["General", "No signs (latent stage)"]]; }, t:["sti"], conf:"RPR/VDRL reactive, confirmed by TPPA", key:"The 'great imitator': test for it whenever a rash or ulcer does not fit."},
+  {k:"trich", n:"Trichomoniasis", sys:"Sexually transmitted infection", p:c => rdx(c, "trich"), ex:c => [[isF(c) ? "Pelvic" : "Genital", isF(c) ? "Frothy yellow-green discharge with a fishy smell; a red, strawberry-spotted cervix" : "Often nothing; sometimes a scant urethral discharge"]], t:["sti"], conf:"NAAT; motile trichomonads on a wet mount", key:"Treat partners too, or it comes straight back."},
+  {k:"hsv", n:"Genital herpes", sys:"Sexually transmitted infection", p:c => c.rp && c.rp.dx && c.rp.dx.hsv && c.rp.dx.hsv.ob > G.t && (c.rp.dx.hsv.days ?? 0) >= 4 ? c.rp.dx.hsv.sev : 0, ex:() => [["Genital", "Clusters of small painful blisters and shallow ulcers"], ["General", "Tender swollen groin nodes"]], t:["sti"], conf:"HSV PCR from a blister swab", key:"Lifelong: aciclovir shortens outbreaks but does not cure. Open sores multiply the risk of catching HIV."},
+  {k:"hiv", n:"HIV infection", sys:"Sexually transmitted infection", p:c => c.rp && c.rp.dx && c.rp.dx.hiv && (c.rp.dx.hiv.days ?? 0) > 21 ? c.rp.dx.hiv.sev : 0, ex:c => (c.rp.dx.hiv.cd4 ?? 600) < 200 ? [["General", "Wasted; white plaques of thrush in the mouth; small nodes in the neck, armpits and groins"], ["Respiratory", c.rp.dx.hiv.pcp > G.t ? "Breathless on a few steps; clear chest on listening (pneumocystis)" : "Unremarkable"]] : [["General", "Small, painless nodes in the neck and armpits, or no signs"]], t:["sti", "fbc"], conf:"HIV antigen/antibody test, confirmed; the CD4 count stages it", key:"There are no antiretrovirals in City 15. Co-trimoxazole prevents pneumocystis; screen for tuberculosis."},
   // officers' implants
   {k:"implant", n:"Implant malfunction or rejection", sys:"Combine implants", p:c => { const u = unitAug(c); if(!u) return 0; return Math.max(0, ...Object.values(u.aug).filter(a => !a.dead).map(a => a.fault ? .7 : (a.rej || 0) > .5 ? a.rej : 0)); }, ex:c => { const u = unitAug(c); return Object.entries(u.aug).filter(([, a]) => !a.dead && (a.fault || (a.rej || 0) > .5)).map(([k, a]) => ["Implants", `${AUGS[k] ? AUGS[k].n : k}: ${a.fault ? `malfunction (${a.fault})` : "red, swollen, warm port site with serous discharge"}`]); }, t:["implant", "crp"], conf:"Implant diagnostic readout", key:""}
 ];
@@ -9642,7 +9740,7 @@ const CTESTS = [
   ["abg", "Arterial blood gas and lactate", 5], ["micro", "Vitamin panel (C, thiamine, D)", 8], ["hba1c", "HbA1c", 3], ["trop", "ECG and troponin", 6], ["bp", "Repeated blood pressure readings", 1],
   ["urine", "Urinalysis", 1], ["cxr", "Chest X-ray", 10], ["xray", "Skeletal X-rays", 12], ["ct", "CT head and spine", 40], ["usAbd", "Bedside abdominal ultrasound (FAST)", 8],
   ["usPelvis", "Pelvic, obstetric or scrotal ultrasound", 15], ["hcg", "Pregnancy test (hCG)", 1], ["hormones", "Reproductive hormone panel", 10], ["semen", "Semen analysis", 6], ["psa", "PSA", 4],
-  ["sti", "STI screen (NAAT, syphilis serology)", 8], ["cult", "Blood and wound cultures", 8], ["stool", "Stool microscopy and culture", 5], ["sputum", "Sputum microscopy (incl. acid-fast)", 5], ["flu", "Influenza PCR swab", 4],
+  ["sti", "STI screen (NAAT, syphilis serology, HIV)", 8], ["sero", "Typhus and leptospira serology", 6], ["cult", "Blood and wound cultures", 8], ["stool", "Stool microscopy and culture", 5], ["sputum", "Sputum microscopy (incl. acid-fast)", 5], ["flu", "Influenza PCR swab", 4],
   ["spiro", "Spirometry", 4], ["tox", "Urine toxicology", 4], ["psych", "Psychiatric screening scales", 1], ["implant", "Implant diagnostics (officers)", 6]
 ];
 const CTEST = Object.fromEntries(CTESTS.map(([k, n, cr]) => [k, {k, n, cr}]));
@@ -9686,7 +9784,10 @@ function testResult(c, cs, k){
     case "semen": return f ? `<p class="dim">Not applicable.</p>` : `<div class="cond">${line("Concentration", `${r1(R.sc || 0)} million/mL (normal 16 or more)`, (R.sc || 0) < 16)}${line("Motility", `${Math.round(R.mot || 0)}% (normal 42% or more)`, (R.mot || 0) < 42)}${line("Volume", `${(R.obstruct ? .6 : 2.5 + r()).toFixed(1)} mL`, R.obstruct)}</div>`;
     case "psa": { if(f) return `<p class="dim">Not applicable.</p>`; const v = .8 + (c.age > 50 ? (c.age - 50)*.05 : 0) + tsev(cs, "bph")*5 + tsev(cs, "prca")*120 + r()*.5; return `<div class="cond">${line("PSA", `${v.toFixed(1)} ng/mL`, v > 4)}</div>`; }
     case "sti": { const ch = has(cs, "chl") && sens(.95), go = has(cs, "gon") && sens(.95), sd = c.rp && c.rp.dx && c.rp.dx.syph ? c.rp.dx.syph.days ?? 0 : -1, sy = has(cs, "syph") && sens(sd < 30 ? .78 : .98);
-      return `<div class="cond">${line("Chlamydia NAAT", ch ? "Detected" : "Not detected", ch)}${line("Gonorrhoea NAAT", go ? "Detected" : "Not detected", go)}${line("RPR / TPPA", sy ? `Reactive 1:${sd < 60 ? 16 : 64} / positive` : "Non-reactive", sy)}${line("HIV antigen/antibody", "Negative", false)}</div><p class="dim" style="font-size:11.5px">NAAT sensitivity ~95%; RPR can still be negative in the first weeks of a chancre.</p>`; }
+      const RD = (c.rp && c.rp.dx) || {}, tr = !!RD.trich && sens(.95), hs = !!(RD.hsv && RD.hsv.ob > G.t) && sens(.95), hv = RD.hiv, hp = !!hv && (hv.days ?? 0) > 21 && sens(.99);
+      return `<div class="cond">${line("Chlamydia NAAT", ch ? "Detected" : "Not detected", ch)}${line("Gonorrhoea NAAT", go ? "Detected" : "Not detected", go)}${line("Trichomonas NAAT", tr ? "Detected" : "Not detected", tr)}${line("RPR / TPPA", sy ? `Reactive 1:${sd < 60 ? 16 : 64} / positive` : "Non-reactive", sy)}${line("HSV PCR (lesion swab)", RD.hsv && RD.hsv.ob > G.t ? (hs ? "HSV-2 detected" : "Not detected") : "No lesion to swab", hs)}${line("HIV antigen/antibody", hp ? "Reactive; confirmed" : "Negative", hp)}${hp ? line("CD4 count", `${Math.round(hv.cd4)} cells/µL${hv.cd4 < 200 ? " (AIDS)" : ""}`, hv.cd4 < 350) : ""}</div><p class="dim" style="font-size:11.5px">NAAT sensitivity ~95%; RPR can still be negative in the first weeks of a chancre; the HIV test misses the first three weeks of infection. There are no antiretrovirals in City 15.</p>`; }
+    case "sero": { const ty = has(cs, "typhus"), lp = has(cs, "lepto");
+      return `<div class="cond">${line("Rickettsial serology (Weil-Felix OX-19)", ty ? "1:640, rising" : "1:20", ty)}${line("Leptospira MAT", lp ? "1:800 (L. icterohaemorrhagiae)" : "Negative", lp)}</div><p class="dim" style="font-size:11.5px">Antibodies rise only in the second week: an early negative does not exclude either.</p>`; }
     case "cult": { const org = ["Escherichia coli", "Staphylococcus aureus", "Streptococcus pneumoniae", "Klebsiella pneumoniae"][Math.floor(r()*4)], pos = has(cs, "sepsis") && sens(.7), w = has(cs, "woundinf");
       return `<div class="cond">${line("Blood cultures", pos ? `${org} grown at 18 hours` : "No growth at 48 hours", pos)}${w ? line("Wound swab", "Staphylococcus aureus, heavy growth", true) : ""}</div>`; }
     case "stool": return `<div class="cond">${line("Stool", has(cs, "dys") ? "Red and white cells; Shigella flexneri grown" : "No pathogens", has(cs, "dys"))}</div>`;
@@ -9713,7 +9814,7 @@ CASE_DX.push(
 ["twins","obstructed","breech","hg","rhsens","tear"].forEach(k => CDX[k] = CASE_DX.find(d => d.k === k));
 CTESTS.push(["progD21", "Day-21 progesterone (ovulation)", 4], ["hvs", "Vaginal swab: pH and microscopy", 3], ["smear", "Cervical smear and HPV typing", 6], ["ctg", "CTG (fetal heart trace)", 4]);
 ["progD21","hvs","smear","ctg"].forEach(k => CTEST[k] = {k, n:CTESTS.find(t => t[0] === k)[1], cr:CTESTS.find(t => t[0] === k)[2]});
-CDX.cxca.t.push("smear"); CDX.chl.t.push("hvs"); CDX.gon.t.push("hvs"); CDX.pid.t.push("hvs"); CDX.meno.t.push("hvs"); CDX.irregular.t.push("progD21"); CDX.pcos.t.push("progD21"); CDX.infertile.t.push("progD21");
+CDX.cxca.t.push("smear"); CDX.trich.t.push("hvs"); CDX.chl.t.push("hvs"); CDX.gon.t.push("hvs"); CDX.pid.t.push("hvs"); CDX.meno.t.push("hvs"); CDX.irregular.t.push("progD21"); CDX.pcos.t.push("progD21"); CDX.infertile.t.push("progD21");
 ["abruption","fetaldeath","preeclampsia","iugr"].forEach(k => CDX[k].t.push("ctg"));
 const RSYS = new Set(["Obstetrics", "Gynaecology", "Andrology & urology", "Sexually transmitted infection"]);
 const isRepro = d => RSYS.has(d.sys) || d.k === "ppd";
@@ -9725,7 +9826,8 @@ function reproTestResult(c, cs, k){
   if(k === "hvs"){ if(!f) return `<p class="dim">Not applicable.</p>`; const out = [];
     let ph = 4.2; if(D.meno) ph = 6.5; if(R.pp && (G.t - R.pp.t)/1440 < 42) ph = 7; if(D.gon || D.pid) ph = 5.2;
     out.push(line("pH", ph.toFixed(1), ph > 4.5));
-    out.push(line("Microscopy", D.gon ? "Many pus cells; Gram-negative intracellular diplococci" : D.chl || D.pid ? "Many pus cells; no organisms seen (suggests chlamydia)" : D.meno ? "Parabasal cells, few lactobacilli (atrophy)" : R.pp && (G.t - R.pp.t)/1440 < 42 ? "Red cells and decidual debris (lochia)" : "Lactobacilli; no pus cells", D.gon || D.chl || D.pid || D.meno));
+    if(D.trich){ ph = Math.max(ph, 5.5); out[0] = line("pH", ph.toFixed(1), true); }
+    out.push(line("Microscopy", D.trich && !D.gon ? "Pus cells and motile, pear-shaped flagellated trichomonads" : D.gon ? "Many pus cells; Gram-negative intracellular diplococci" : D.chl || D.pid ? "Many pus cells; no organisms seen (suggests chlamydia)" : D.meno ? "Parabasal cells, few lactobacilli (atrophy)" : R.pp && (G.t - R.pp.t)/1440 < 42 ? "Red cells and decidual debris (lochia)" : "Lactobacilli; no pus cells", D.gon || D.chl || D.pid || D.meno));
     if(R.cycling && !R.preg && R.cd <= (R.bleed || 0)) out.push(line("Note", "Menstrual blood present", false));
     return `<div class="cond">${out.join("")}</div>`; }
   if(k === "smear"){ if(!f) return `<p class="dim">Not applicable.</p>`; if(R.uterus === false) return `<p class="dim">No cervix (hysterectomy).</p>`; const ca = D.cxca ? D.cxca.sev : 0;
@@ -9913,13 +10015,27 @@ function sxReason(c, o, kind){
   else { w.lonely = 3; w.attraction = 3; w.escape = 2; w.stress = 1; if(E.grief > 50) w.grief = 1; }
   return SX_WHY[wpick(w)];
 }
-// per-act transmission: chlamydia ~10%; gonorrhoea ~50% to a woman, ~20% to a man; syphilis ~30% while sores or rash are present
+// per-act transmission: chlamydia ~10%; gonorrhoea ~50% to a woman, ~20% to a man; syphilis ~30% while sores or rash are present;
+// trichomonas ~15%/6%; herpes ~10% in an outbreak, ~1% from silent shedding; HIV ~0.2%, many times higher through sores and inflammation,
+// in the first weeks after infection and late in AIDS, when the virus load is highest
+function stiP(k, d, x, y, prot){
+  const Y = y.rp.dx, ulcer = (Y.syph && (Y.syph.days ?? 0) < 45) || (Y.hsv && Y.hsv.ob > G.t), infl = Y.gon || Y.chl || Y.trich;
+  let p = k === "chl" ? .1 : k === "gon" ? (isF(y) ? .5 : .2) : k === "syph" ? ((d.days ?? 0) < 130 ? .3 : .02) : k === "trich" ? (isF(y) ? .15 : .06)
+    : k === "hsv" ? (d.ob > G.t ? .1 : .012) : .002*(isF(y) ? 2 : 1)*(ulcer ? 4 : infl ? 2.5 : 1)*((d.days ?? 0) < 60 ? 6 : (d.cd4 ?? 600) < 200 ? 3 : 1);
+  if(prot === "condom") p *= k === "hsv" ? .5 : .1;
+  if(prot === "force") p = Math.min(.95, p*1.3);
+  return p;
+}
+function stiCatch(y, k, from){
+  const d = y.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0, from:from ? from.cid : null};
+  if(k === "hiv"){ d.cd4 = rnd(750, 1050); d.sev = .05; }
+  if(k === "hsv") d.ob = G.t + rnd(14, 24)*1440;   // the first outbreak, after a few days' incubation, is the worst
+  return d;
+}
 function sxSti(a, b, prot, oa, ob){
   for(const [x, y, ox, oy] of [[a, b, oa, ob], [b, a, ob, oa]]){
-    for(const k of ["chl", "gon", "syph"]){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue;
-      let p = k === "chl" ? .1 : k === "gon" ? (isF(y) ? .5 : .2) : ((d.days ?? 0) < 130 ? .3 : .02);
-      if(prot === "condom") p *= .1;
-      if(chance(p)){ y.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0}; ox.push(`Passed on ${RDX[k].n.toLowerCase()} (neither knew)`); oy.push(`Caught ${RDX[k].n.toLowerCase()}`); }
+    for(const k of STI_K){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue;
+      if(chance(stiP(k, d, x, y, prot))){ stiCatch(y, k, x); ox.push(`Passed on ${RDX[k].n.toLowerCase()}${d.known ? "" : " (neither knew)"}`); oy.push(`Caught ${RDX[k].n.toLowerCase()}`); }
     }
   }
 }
@@ -9931,8 +10047,8 @@ function sxEncounter(a, b, kind){
   const oa = [], ob = [];
   // protection
   let prot = "none";
-  if(f && m){ const want = kind === "partner" ? coupleWant(f, m) : -1; if(want > .1) prot = "none (trying for a child)"; else if(kind === "partner"){ contraFactor(f, m); prot = f.rp.method || "none"; } else prot = (G.bm || 0) > 25 && chance(.5) ? "condom" : "none"; }
-  else prot = (G.bm || 0) > 25 && kind !== "partner" && chance(.4) ? "condom" : "none";
+  if(f && m){ const want = kind === "partner" ? coupleWant(f, m) : -1; if(want > .1) prot = "none (trying for a child)"; else if(kind === "partner"){ contraFactor(f, m); prot = f.rp.method || "none"; } else prot = (a.gone || b.gone) ? (chance(.07) ? "condom" : "none") : (G.bm || 0) > 25 && chance(.5) ? "condom" : "none"; }
+  else prot = kind !== "partner" && ((a.gone || b.gone) ? chance(.05) : (G.bm || 0) > 25 && chance(.4)) ? "condom" : "none";
   const pk = prot.startsWith("none") ? "none" : prot;
   // how it goes
   const E1 = a.emo, E2 = b.emo, fat = (E1.fatigue + E2.fatigue)/200;
@@ -10085,7 +10201,10 @@ function useDrug(c, k, why){
   u.uses++; u.last = G.t; u.dep = clamp(u.dep + S.dep*(1 + u.dep), 0, 1); u.tol = clamp(u.tol + S.tol, 0, 2.5);
   // dependent morphium users move on to injecting: track marks along the arm veins, and abscesses from dirty needles
   if(k === "morphium" && u.dep > .35 && c.org){ const X = bodyX(c); X.ij = (X.ij || 0) + 1; X.ijT = G.t; X.ijS = X.ijS || (chance(.8) ? "larm" : "rarm");
-    if(chance(.015*((c.hyg ?? 60) < 40 ? 2.5 : 1))){ const a = addInjury(c, "puncture", X.ijS, .25 + Math.random()*.2, "Injection-site abscess", "self", `${X.ijS === "larm" ? "left" : "right"} elbow`); a.inf = .35; } }
+    if(chance(.015*((c.hyg ?? 60) < 40 ? 2.5 : 1))){ const a = addInjury(c, "puncture", X.ijS, .25 + Math.random()*.2, "Injection-site abscess", "self", `${X.ijS === "larm" ? "left" : "right"} elbow`); a.inf = .35; }
+    // needles are scarce and shared: HIV passes through them, about one in 150 shared injections
+    if(c.rp && !c.rp.dx.hiv){ const pool = c.gone && c.canal ? campPeople(campOf(c) || {}) : G.citizens.filter(x => x.alive && !x.gone && x.block === c.block);
+      const src = pool.find(x => x !== c && x.rp && x.rp.dx.hiv && ((x.drug || {}).morphium || {}).dep > .35); if(src && chance(c.gone ? .007 : .003)){ stiCatch(c, "hiv", src); hist(c, "Shared a needle with someone who had HIV."); } } }
   const eff = 1/(1 + u.tol*.6);
   for(const [x, v] of Object.entries(S.fx)){ if(x === "hunger") E.hunger = clamp(E.hunger + v*eff, 0, 100); else if(x === "fear") c.fear = clamp((c.fear || 0) + v*eff, 0, 100); else if(E[x] !== undefined) E[x] = clamp(E[x] + v*eff, 0, 100); }
   for(const [o, v] of Object.entries(S.org || {})) c.org[o] = clamp(c.org[o] + v*dose, 0, 100);
@@ -10185,10 +10304,20 @@ function toCanals(c, camp, from, why){
   hist(c, `${from === "born" ? "Living in" : "Reached"} ${camp.n} (${camp.kind === "canal" ? "the canals" : "the slums"}).`);
   return c;
 }
+// the camps carry what the CMU keeps down in the city: most adults there have had something, and those selling sex carry most of it
+function canalSti(c, m = 1){
+  if(!c.rp || c.age < 16 || c.age > 62) return;
+  const D = c.rp.dx, t = (k, pr, days) => { if(D[k] || !chance(Math.min(.9, pr*m))) return; const d = stiCatch(c, k, null); d.days = days; d.since = G.t - days*1440; d.sym = days > 20 && chance(.5); d.known = d.sym && chance(.6); if(k === "hsv"){ d.ob = 0; d.sym = true; d.known = chance(.7); } };
+  t("chl", .18, rnd(10, 300)); t("gon", .1, rnd(5, 120)); t("syph", .07, rnd(10, 1400)); t("trich", isF(c) ? .16 : .07, rnd(10, 300)); t("hsv", .3, rnd(30, 3000)); t("hiv", .035*(((c.drug || {}).morphium || {}).dep > .35 ? 3 : 1), rnd(120, 3000));
+  if(D.hiv && D.hiv.days > 90){ D.hiv.cd4 = clamp(880 - D.hiv.days*(.15 + Math.random()*.2) + gauss(0, 80), 20, 1000); D.hiv.sev = clamp((650 - D.hiv.cd4)/600, .05, 1); }
+  for(const k of ["chl", "gon", "trich"]) if(D[k] && D[k].sym) D[k].sev = clamp(.3 + D[k].days*.004, .3, .85);
+}
 function makeCanal(camp, o = {}){
   const c = genCit({status:"ANTI-CITIZEN", bmi:o.bmi ?? 19.4, origin:o.origin || pick(CORIGIN), age:o.age});
   c.resent = rnd(45, 85); c.fear = rnd(30, 65); c.emo.despair = rnd(30, 70); c.emo.hope = rnd(10, 45); c.hyg = rnd(15, 40); c.micro = clamp(gauss(45, 10), 20, 80);
   toCanals(c, camp, "born"); c.canal.since = G.t - rnd(20, 900)*1440; c.i3 = tdee(c)*.8;
+  if(!c.rp && c.org) initRepro(c); canalSti(c);
+  if(c.org && chance(.3)) bodyX(c).lice = .2; if(c.org && chance(.15)) bodyX(c).scab = .15;
   return c;
 }
 function resInit(){
@@ -10213,7 +10342,9 @@ function resInit(){
   ["courier","courier","forger","radio","saboteur"].forEach(spec);
   // some already sell sex, some already use; pre-existing relationships inside camps
   for(const c of all){ if(c.age < 45 && chance(isF(c) ? .22 : .07)){ c.sw = {since:G.t - rnd(10, 400)*1440, n:rnd(5, 80), canal:true}; }
-    if(chance(.3)){ const k = pick(["moonshine","canalweed","morphium","redline"]); (c.drug = c.drug || {})[k] = {dep:clamp(gauss(.35, .2), .05, .9), tol:.3, uses:rnd(5, 60), last:G.t - rnd(1, 4)*1440, od:0}; } }
+    if(chance(.3)){ const k = pick(["moonshine","canalweed","morphium","redline"]); (c.drug = c.drug || {})[k] = {dep:clamp(gauss(.35, .2), .05, .9), tol:.3, uses:rnd(5, 60), last:G.t - rnd(1, 4)*1440, od:0}; }
+    if(c.sw) canalSti(c, 1.2); }
+  G.res.sti2 = true;
   for(const k of G.res.camps){ const P = campPeople(k); for(let j = 0; j < Math.floor(P.length/3); j++){ const a = pick(P), b = pick(P.filter(x => x !== a && x.sex !== a.sex && Math.abs(x.age - a.age) < 14)); if(a && b && !partnerOf(a) && !partnerOf(b)) linkRel(a, b, "partner"); } }
   resRailInit();
   rlog("The canal camps and condemned blocks hold about " + canalPeople().length + " people living outside the city.", "");
@@ -10225,6 +10356,7 @@ const campMedic = c => { const k = campOf(c); return k ? campPeople(k).some(x =>
 
 // ---- a day in the canals ----
 function resDaily(day){
+  if(G.res && !G.res.sti2){ G.res.sti2 = true; canalPeople().forEach(c => { if(!c.rp && c.org) initRepro(c); canalSti(c, c.sw ? 2 : 1); }); }
   if(!G.res) resInit();
   const R = G.res, out = G.wx ? G.wx.out : 5, winter = clamp((8 - out)/20, 0, 1);
   // contacts, sympathisers, extraction and the railroad (they decide who comes out tonight)
@@ -10261,9 +10393,11 @@ function resDaily(day){
     if(chance(.05*crowd*dirty)){ const t = pick(P.filter(c => !c.sick && !(c.immune && c.immune.dys > day))); if(t) infect(t, "dys"); }
     if(winter > .3 && chance(.03*crowd*winter)){ const t = pick(P.filter(c => !c.sick)); if(t) infect(t, chance(.15 + crowd*.1) ? "tb" : "flu"); }
     for(const s of P.filter(c => c.sick)) for(const o of P) if(o !== s && !o.sick && !(o.immune && o.immune[s.dis] > day) && chance(.025*crowd*(s.dis === "dys" ? dirty : 1))) infect(o, s.dis);
+    // leptospirosis: rat urine in the water the scavengers wade through
+    for(const c of P) if(c.dx && !c.dx.lepto && !(c.xinf && c.xinf.lepto) && !(c.immune && c.immune.lepto > day) && chance(.0015*({scav:3, fighter:1.3, saboteur:1.5, courier:1.5}[c.canal.role] || .6)*(k.kind === "canal" ? 1.5 : .6)*(G.wx && G.wx.out > 10 ? 1.4 : .8))) (c.xinf = c.xinf || {}).lepto = G.t + rnd(5, 12)*1440;
     // the medic treats what they can
     const med = P.find(c => c.canal.role === "medic" && c.alive && c.health > 35);
-    if(med){ for(const s of P.filter(c => c.sick && !c.treated).slice(0, 2)) if(k.med >= 1 || chance(.3)){ s.treated = true; if(k.med >= 1) k.med -= .5; }
+    if(med){ for(const s of P.filter(c => c.sick && !c.treated).slice(0, 2)) if(k.med >= 1 ? chance(.6) : chance(.08)){ s.treated = true; if(k.med >= 1) k.med -= .5; }
       for(const w of P.filter(c => (c.inj || []).some(i => i.heal < .6)).slice(0, 3)) firstAid(w, 1); }
     // freed Vortigaunts heal
     if(R.vort.freed > 0 && k.id === (R.vort.camp || "slum")) for(const w of P.filter(c => c.health < 60).slice(0, R.vort.freed)){ firstAid(w, 2); if(w.sick && chance(.3)) w.treated = true; }
@@ -10366,9 +10500,10 @@ function canalPsyche(c){
 }
 
 // ---- survival sex work: hunger, debt and dependants drive it; clients come from the city, from Civil Protection and from the camps ----
+const carried = c => (c.rp ? STI_K.filter(k => c.rp.dx[k]).length : 0) + (c.sick ? 1 : 0) + (c.org && bodyX(c).scab ? 1 : 0) + (c.org && bodyX(c).lice ? 1 : 0);
 function canalSexWork(){
   const R = G.res, P = canalPeople().filter(c => cOk(c) && c.rp && !c.canal.transit);
-  const cityC = free().filter(x => sxOk(x) && x.age >= 18 && desire(x) > .3 && !x.cp);
+  const cityC = free().filter(x => sxOk(x) && x.age >= 18 && desire(x) > .3 && !x.cp && !(x.canalV > G.t - 4*1440));   // slipping out past the wall takes nerve: not every night
   const offs = G.units.filter(u => u.alive && !u.gone && u.rank !== "OTA" && !(u.aug && u.aug.castration)).map(person).filter(x => x && x.alive && x.rp && desire(x) > .3);
   for(const c of P){
     const k = campOf(c), E = c.emo, enf = k && k.enforcer ? byCid(k.enforcer) : null, enfOn = enf && enf.alive && enf.gone;
@@ -10388,11 +10523,15 @@ function canalSexWork(){
     if(c.sw.coerced && (!enfOn) && chance(.1)){ c.sw.coerced = false; }
     const n = (chance(.6) ? 1 : 0) + (chance(.3) ? 1 : 0) + (chance(.1) ? 1 : 0);
     for(let j = 0; j < n && c.alive; j++){
-      const roll = Math.random(), cp = offs.length && roll < .16, city = !cp && cityC.length && roll < .7;
+      const roll = Math.random(), cp = offs.length && roll < .14, city = !cp && cityC.length && roll < .5;
       const pool = cp ? offs : city ? cityC : canalPeople().filter(x => x !== c && cOk(x) && x.rp && desire(x) > .3 && x.canal.camp === c.canal.camp);
       const o = pick(pool.filter(x => sxCompat(x, c))); if(!o) continue;
-      const u = cp ? unitOf(o) : null;
+      const u = cp ? unitOf(o) : null, pre = carried(o); if(city){ o.canalV = G.t; cityC.splice(cityC.indexOf(o), 1); }
       sxEncounter(c, o, "paid"); if(!c.alive) break;
+      // a cough, mites, lice: what else passes between two bodies in a tunnel
+      for(const [x, y] of [[c, o], [o, c]]){ if(x.sick && !y.sick && !(y.immune && y.immune[x.dis] > Math.floor(G.t/1440)) && chance(x.dis === "dys" ? .06 : x.dis === "tb" ? .05 : .2)) infect(y, x.dis);
+        if(x.org && y.org){ const X = bodyX(x), Y = bodyX(y); if(X.scab > .1 && !Y.scab && chance(.25)) Y.scab = .05; if(X.lice > .1 && !Y.lice && chance(.15)) Y.lice = .05; } }
+      if(!o.gone && carried(o) > pre){ R.stats.carried = (R.stats.carried || 0) + 1; if(G.sandbox) rlog(`${o.name}${cp ? ` (${u ? u.des : "Civil Protection"})` : ""} took an infection back into the city from ${c.name}.`, "", {cid:c.cid}); }
       c.sw.n++; R.stats.swN++;
       // payment: ration bars and tokens from the city, more from an officer, scraps from the camp; sometimes nothing at all
       let pay = cp ? rnd(800, 2000) : city ? rnd(500, 1400) : rnd(150, 600);
@@ -10581,13 +10720,14 @@ function resOpsDaily(day){
   const fighters = canalPeople().filter(c => c.canal.role === "fighter" && c.health > 45), sab = canalPeople().find(c => c.canal.role === "saboteur" && c.health > 40);
   const arms = R.camps.reduce((t, k) => t + k.arms, 0), dets = G.citizens.filter(c => c.alive && c.det && c.canal);
   const opts = {
-    depot:(G.resPlan >= 30 && lc.length ? 1.5 : 0) + (R.camps.some(k => k.food < 3000) ? 1.5 : 0),
-    sabotage:G.resPlan >= 45 && sab ? 1 : 0,
-    ambush:G.resPlan >= 55 && fighters.length >= 3 && arms >= 3 ? .8 : 0,
+    depot:(G.resPlan >= 30 && lc.length ? 1.5 : 0) + (R.camps.some(k => k.food < 3000) ? 2.5 : 0),
+    sabotage:G.resPlan >= 45 && sab ? (R.ready ?? .5) : 0,
+    ambush:G.resPlan >= 55 && fighters.length >= 3 && arms >= 3 ? .8*(R.ready ?? .5) : 0,
     rescue:G.resPlan >= 70 && fighters.length >= 4 && arms >= 4 && dets.length ? 1.2 : 0,
     vorts:G.resPlan >= 60 && R.vort.enslaved > 0 && fighters.length >= 2 ? .5 : 0,
     collab:G.resPlan >= 40 && lc.length && free().some(c => (c.informer || 0) > 0) ? .6 : 0};
-  if(!chance(.15 + s/700) || Object.values(opts).reduce((a, b) => a + b, 0) <= 0) return;
+  // most days go on staying alive; desperation for food, not politics, drives most of what they do
+  if(!chance((.07 + s/1400)*(.35 + .65*(R.ready ?? .5))) || Object.values(opts).reduce((a, b) => a + b, 0) <= 0) return;
   const k = wpick(opts); if(!k || !opts[k]) return;
   R.stats.ops++;
   if(k === "depot"){ G.resPlan -= 30; const i = addInc("depot", {sec:"S2", hidden:lc.map(c => c.cid), note:"Ration depot breached at night. Crates missing; a lambda chalked on the shutter."}); i.loot = rnd(6000, 14000); rlog("Raid on the ration depot.", "", {pub:true}); }
@@ -10602,7 +10742,12 @@ function resOpsDaily(day){
 function uprisingDaily(day){
   const R = G.res, F = free(); if(!F.length) return;
   const ang = F.reduce((s, c) => s + c.resent, 0)/F.length, fear = F.reduce((s, c) => s + c.fear, 0)/F.length;
-  R.uprising = clamp(R.uprising + (ang - 52)/18 + (resStrength() - 60)/90 + (G.conf < 35 ? .8 : 0) + (G.today.lethal || 0)*.6 - (fear - 45)/40 - .4, 0, 120);
+  // people who spend every day finding food, nursing fevers and fighting each other do not rise: it takes fed, fairly healthy camps
+  const live = R.camps.filter(k => campPeople(k).length), mor = live.length ? live.reduce((t, k) => t + k.morale, 0)/live.length : 0, CP = canalPeople();
+  const ill = CP.length ? CP.filter(c => c.sick || c.health < 45 || (c.dx && (c.dx.typhus || c.dx.lepto)) || (c.rp && c.rp.dx.hiv && c.rp.dx.hiv.cd4 < 200)).length/CP.length : 1;
+  const ready = R.ready = clamp((mor - 40)/30, 0, 1)*clamp(1 - ill*2, 0, 1);
+  const push = Math.max(0, (ang - 55)/25 + (resStrength() - 70)/100 + (G.conf < 25 ? .4 : 0))*ready + (G.today.lethal || 0)*.4;
+  R.uprising = clamp(R.uprising + push - (fear - 45)/40 - .7, 0, 120);
   if(R.rising){
     const riots = G.inc.filter(i => i.type === "riot").length;
     if(riots < 2 && chance(.5)) spawnRiot();
@@ -10669,6 +10814,9 @@ function campCard(k){
       <div><span>Morale</span><span>${pctB(k.morale)} <span class="mono">${Math.round(k.morale)}</span></span></div>
       <div><span>Cohesion</span><span>${pctB(k.cohesion*100)} <span class="mono">${Math.round(k.cohesion*100)}</span></span></div>
       <div><span>Sick · selling sex · deaths</span><span class="mono">${P.filter(c => c.sick).length} · ${P.filter(c => c.sw).length} · ${k.deaths}</span></div>
+      ${sb || known("camps", k.id, .8) ? (() => { const n = j => P.filter(c => c.rp && c.rp.dx[j]).length, X = c => c.org ? bodyX(c) : {};
+        return `<div><span>STIs</span><span class="mono ${n("syph") + n("gon") + n("hiv") > 2 ? "warn" : ""}">chlamydia ${n("chl")} · gonorrhoea ${n("gon")} · syphilis ${n("syph")} · trich ${n("trich")} · herpes ${n("hsv")} · HIV ${n("hiv")}</span></div>
+        <div><span>Lice · scabies · fevers</span><span class="mono">${P.filter(c => X(c).lice).length} · ${P.filter(c => X(c).scab).length} · ${P.filter(c => c.dx && (c.dx.typhus || c.dx.lepto)).length}${P.some(c => c.dx && c.dx.typhus) ? ` <span class="bad">typhus</span>` : ""}</span></div>`; })() : ""}
       <div><span>Overwatch attention</span><span>${pctB(k.heat)} <span class="mono">${Math.round(k.heat)}</span></span></div>
       ${ld ? `<div><span>Leader</span><span><button class="linkb" data-rsel="${ld.cid}">${esc(ld.name)}</button></span></div>` : ""}
       ${en && en.alive ? `<div><span class="warn">Runs the trade</span><span><button class="linkb" data-rsel="${en.cid}">${esc(en.name)}</button></span></div>` : ""}
@@ -10695,6 +10843,8 @@ function resDossier(c){
       <div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 24px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div></div>
     ${roleK ? `<p class="dim" style="font-size:12.5px;margin:6px 0">${esc(CROLE[c.canal.role].d)}</p>` : ""}
     ${c.sw ? `<div class="cond" style="margin:6px 0"><div><span class="warn">Survival sex work</span><span class="mono">since ${fmtT(c.sw.since)} · ${c.sw.n} clients (${c.sw.city || 0} from the city, ${c.sw.cp || 0} Civil Protection, ${c.sw.camp || 0} from the camps) · hurt ${c.sw.hurt || 0} times${c.sw.coerced ? " · forced" : ""}</span></div></div>` : ""}
+    ${(() => { const inf = c.rp ? STI_K.filter(k => c.rp.dx[k]).map(k => `${RDX[k].n}${k === "hiv" ? ` (CD4 ${Math.round(c.rp.dx.hiv.cd4)})` : ""}${c.rp.dx[k].known ? "" : " · does not know"}`) : [], fv = ["typhus", "lepto"].filter(k => c.dx && c.dx[k]).map(k => DX[k].n), X = c.org ? bodyX(c) : {};
+      const all = inf.concat(fv, X.lice ? ["Body lice"] : [], X.scab ? ["Scabies"] : []); return all.length ? `<div class="cond" style="margin:6px 0"><div><span class="warn">Infections</span><span>${esc(all.join(" · "))}</span></div></div>` : ""; })()}
     <div class="row"><button class="btn sm" data-rbody="${c.cid}">Full body</button></div>
     <div class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" aria-selected="${CTAB === t}" class="${CTAB === t ? "on" : ""}" data-rtab="${t}">${l}</button>`).join("")}</div>
     ${dossierTab(c)}${CTAB === "mind" ? drugSection(c) : CTAB === "record" ? crimeSection(c) : ""}</div>`;
@@ -10813,7 +10963,7 @@ function saEvent(p, v, where){
   addInjury(v, chance(.4) ? "laceration" : "contusion", "torso", .2 + Math.random()*.3, "Sexual assault", "violence", "pelvis");
   if(fought){ out.push("Fought back"); addInjury(v, "contusion", pick(["head", "torso"]), .3 + Math.random()*.3, "Struck while resisting", "violence"); if(chance(.6)) addInjury(p, pick(["laceration", "contusion"]), pick(["head", "larm", "rarm"]), .15 + Math.random()*.3, "Injured by the person they attacked", "violence"); }
   // infection: no protection, and injured tissue raises the odds
-  for(const [x, y] of [[p, v], [v, p]]) if(x.rp && y.rp) for(const k of ["chl", "gon", "syph"]){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue; const pp = (k === "chl" ? .15 : k === "gon" ? (isF(y) ? .6 : .25) : ((d.days ?? 0) < 130 ? .4 : .03)); if(chance(pp)){ y.rp.dx[k] = {sev:.3, since:G.t, known:false, days:0}; if(y === v) out.push(`Infected with ${RDX[k].n.toLowerCase()}`); } }
+  for(const [x, y] of [[p, v], [v, p]]) if(x.rp && y.rp) for(const k of STI_K){ const d = x.rp.dx[k]; if(!d || y.rp.dx[k]) continue; if(chance(stiP(k, d, x, y, "force"))){ stiCatch(y, k, x); if(y === v) out.push(`Infected with ${RDX[k].n.toLowerCase()}`); } }
   // pregnancy, through the same fertile-window biology
   if(isF(v) && !isF(p) && R && R.uterus && !R.preg && R.cycling && !R.anov && p.rp){ const dd = (R.cd || 0) - (R.fol || 14); if(dd >= -5 && dd <= 0){ const dw = {"-5":.1, "-4":.16, "-3":.14, "-2":.27, "-1":.31, "0":.12}[dd], fec = v.age < 30 ? .32 : v.age < 35 ? .26 : v.age < 40 ? .15 : .04;
     if(chance(fec*dw*3.8*spermFactor(p)) && !R.concept) R.concept = {m:p.cid, t:G.t, eid, want:-1}; } }
@@ -11052,7 +11202,7 @@ function vManual(full){
       <li>Pregnancy runs week by week. The fetus grows on the mother's food, iron and placental health, and she needs more energy, water, iron and protein. Complications include miscarriage, ectopic rupture, hyperemesis, gestational diabetes, pre-eclampsia and eclamptic seizures, placental abruption and praevia, rhesus disease, growth restriction, preterm labour, abdominal trauma from violence, and stillbirth. Antenatal care catches many of them early.</li>
       <li>Labour can be at home or at the CMU, which a "Citizen in labour" call arranges. Obstructed labour (short stature, an old pelvic fracture, a large baby, twins, a breech) needs a caesarean; without one it brings stillbirth, uterine rupture or obstetric fistula. Postpartum haemorrhage bleeds hour by hour like any other wound. The birth wound can become infected, and tears and caesarean scars heal like other injuries. Obstetric emergencies pause the game.</li>
       <li>Infants are registered with their own CID. They need milk from a mother who is fed, watered and not detained, a wet nurse, or CMU formula, which is only as safe as the tap water. They die of prematurity, birth asphyxia, cold homes, sepsis, diarrhoea, rhesus disease and starvation. Mothers can develop mastitis and postpartum depression. Births raise hope in the block, and every death leaves deep grief.</li>
-      <li>Diseases include PCOS, endometriosis, fibroids, pelvic inflammatory disease and tubal scarring, cervical and prostate cancer, enlarged prostate with urinary retention, hypogonadism, erectile dysfunction, varicocele, epididymo-orchitis, testicular torsion and infertility. Chlamydia, gonorrhoea and syphilis pass between partners and are found by symptoms or antenatal screening.</li>
+      <li>Diseases include PCOS, endometriosis, fibroids, pelvic inflammatory disease and tubal scarring, cervical and prostate cancer, enlarged prostate with urinary retention, hypogonadism, erectile dysfunction, varicocele, epididymo-orchitis, testicular torsion and infertility. Six sexually transmitted infections pass between partners, clients and through force: chlamydia, gonorrhoea, syphilis, trichomoniasis, genital herpes and HIV. They are found by symptoms, partner notification, the CMU screen or antenatal screening.</li>
     </ul>
     <h3>Limb loss and mobility</h3><ul>
       <li>Limbs are lost at four levels: fingers or toes, hand or foot, below the elbow or knee, and above the elbow or knee. Causes include factory presses, explosions, crushed or shot limbs too badly damaged to save, deep frostbite, and gangrene. Each lost limb removes its share of body weight and can leave phantom limb pain.</li>
@@ -11086,7 +11236,10 @@ function vManual(full){
       <li>The underground railroad: couriers and the city contact pick citizens to extract (revealed, sympathetic, desperate, pregnant or wanted). They move one station a night. Patrols, the checkpoint, station heat and Xen can catch or kill them on the way. Refugees arrive off the railroad, and some go on into the Outlands.</li>
       <li>Fog of war: Overwatch only sees what it has learned. Intelligence on camps, people, stations and the city contact has a confidence level and its sources: interrogation, paid slum informants (150 credits; they can be found out and executed), captured outsiders turned and sent back as double agents (who may switch sides), and canal sweeps. A camp is located at 60% confidence; the city contact is identified at 70%. Sandbox mode shows the whole network.</li>
       <li>Operations: canal and perimeter sweeps find camps and take people at a risk to the units; raids hit a located camp; the perimeter checkpoint costs 40 credits a day and catches more travellers. Lethal posture kills more and feeds the uprising. The resistance runs its own operations as its strength grows: depot raids, prisoner rescues, ambushes, sabotage and freeing enslaved Vortigaunts, who then heal and strengthen a camp.</li>
-      <li>Uprising pressure rises with city resentment, resistance strength, low Overwatch confidence and lethal force, and falls with fear. At 100 the resistance calls the city out: riots in several sectors, sabotage at Factory 3 and a loss of 8 confidence. It ends when the riots are put down or after a few days, and pressure resets to 40.</li></ul>
+      <li>Disease is everywhere in the camps and rarely treated. Most adults there carry at least one sexually transmitted infection, those selling sex most of all, and condoms are almost unknown. Untreated chlamydia, gonorrhoea and trichomoniasis worsen into pelvic infection, orchitis and disseminated gonorrhoea; syphilis moves from chancre to rash to a latent stage and, years on, to the brain. Herpes is lifelong, with outbreaks brought on by hunger, stress and a failing immune system. HIV (per act about 0.2%, many times higher through sores and inflammation, and through shared morphium needles) erodes the CD4 count over years into AIDS: tuberculosis, shingles, wasting and pneumocystis pneumonia. City 15 has no antiretrovirals.</li>
+      <li>Camps also suffer scabies and body lice in shared bedding, louse-borne epidemic typhus (rare, deadly to the starving), leptospirosis caught wading through rat-fouled canal water (some cases become Weil's disease, with jaundice and kidney failure), dysentery, tuberculosis and influenza. A camp medic treats only with medicine the camp has, and seldom.</li>
+      <li>Infections cross into the city with the clients who slip out past the wall (at most every few nights) and the officers who visit, together with coughs, mites and lice. Citizens put off the CMU until the symptoms are too bad to hide; partners notified and people found on screening come in promptly. Each treated case is asked where it came from: cases traced to the canals feed intelligence on the people and camps there. Canal workers in the city can catch leptospirosis too.</li>
+      <li>The canals mostly try to survive. Operations are rare and are driven far more by hunger (depot raids) than by politics. Uprising pressure rises with city resentment, resistance strength, low Overwatch confidence and lethal force, but only to the extent that the camps are fed, in good heart and mostly healthy; it falls with fear and decays on its own. Uprisings are rare. At 100 the resistance calls the city out: riots in several sectors, sabotage at Factory 3 and a loss of 8 confidence. It ends when the riots are put down or after a few days, and pressure resets to 40.</li></ul>
     <h3>Society</h3><ul>
       <li>Every day hunger, thirst, missed rations, injuries and the alert level add resentment. Fear rises with force and the alert level, then decays by 15% a day.</li>
       <li>Citizens with resentment above 50 can join the resistance, less often when they are afraid. Members paint graffiti, sabotage Factory 3, ambush patrols and try to escape.</li>
