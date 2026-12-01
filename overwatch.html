@@ -5900,15 +5900,15 @@ function bodyFigureSvg(c, exam){
   // head geometry from the portrait, to fit the neck to it
   // the neck is drawn inside the head's frame (over the hair behind it, under the face) in the body's own shading, and flows into the torso
   const sc = u/57, geo = {}, ysP = (ys - top)/sc + 27;
-  const neckFn = (nw, ch) => { const yJp = ch - 11.4, d = `M${F1(60 - nw)} ${F1(yJp)} C${F1(60 - nw)} ${F1((yJp + ysP)/2)} ${F1(60 - nw*1.03)} ${F1(ysP - 17)} ${F1(60 - nw*1.12)} ${F1(ysP - 10)} L${F1(60 - nw*1.2)} ${F1(ysP + 7)} L${F1(60 + nw*1.2)} ${F1(ysP + 7)} L${F1(60 + nw*1.12)} ${F1(ysP - 10)} C${F1(60 + nw*1.03)} ${F1(ysP - 17)} ${F1(60 + nw)} ${F1((yJp + ysP)/2)} ${F1(60 + nw)} ${F1(yJp)}Z`;
+  const neckFn = (nw, ch) => { const yJp = ch - 16, d = `M${F1(60 - nw*.96)} ${F1(yJp)} C${F1(60 - nw)} ${F1((yJp + ysP)/2)} ${F1(60 - nw*1.02)} ${F1(ysP - 17)} ${F1(60 - nw*1.08)} ${F1(ysP - 10)} L${F1(60 - nw*1.1)} ${F1(ysP + 7)} L${F1(60 + nw*1.1)} ${F1(ysP + 7)} L${F1(60 + nw*1.08)} ${F1(ysP - 10)} C${F1(60 + nw*1.02)} ${F1(ysP - 17)} ${F1(60 + nw)} ${F1((yJp + ysP)/2)} ${F1(60 + nw*.96)} ${F1(yJp)}Z`;
     return `<path d="${d}" style="fill:url(#${id}sn)"/><clipPath id="${id}nek"><path d="${d}"/></clipPath><g clip-path="url(#${id}nek)"><ellipse cx="61" cy="${F1(ch + 2.3)}" rx="${F1(nw*1.2)}" ry="5.7" style="fill:${dk};opacity:.55" filter="url(#${id}b)"/><path d="M${F1(60 + nw*.9)} ${F1(yJp)} V${F1(ysP)}" style="stroke:${dk};stroke-width:${F1(nw*.3)};opacity:.22" filter="url(#${id}b)"/></g>`; };
   const headS = portraitSvg(c, {headOnly:true, bodyNeck:true, neckFn, geo, k:"fb", x:F1(X - 60*sc), y:F1(top - 27*sc), w:F1(120*sc)});
   const nh = geo.neckW*sc, yCh = top + (geo.chin - 27)*sc, yJ = yCh - .2*u, yAd = top + (89 - 27)*sc;
-  const neckD = `M${F1(X - nh)} ${F1(yJ)} C${F1(X - nh)} ${F1((yJ + ys)/2)} ${F1(X - nh*1.03)} ${F1(ys - .3*u)} ${F1(X - nh*1.12)} ${F1(ys - .18*u)} L${F1(X - nh*1.2)} ${F1(ys + .12*u)} L${F1(X + nh*1.2)} ${F1(ys + .12*u)} L${F1(X + nh*1.12)} ${F1(ys - .18*u)} C${F1(X + nh*1.03)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1((yJ + ys)/2)} ${F1(X + nh)} ${F1(yJ)}Z`;
+  const neckD = `M${F1(X - nh)} ${F1(yJ)} C${F1(X - nh)} ${F1((yJ + ys)/2)} ${F1(X - nh*1.03)} ${F1(ys - .3*u)} ${F1(X - nh*1.08)} ${F1(ys - .18*u)} L${F1(X - nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.08)} ${F1(ys - .18*u)} C${F1(X + nh*1.03)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1((yJ + ys)/2)} ${F1(X + nh)} ${F1(yJ)}Z`;
   // torso
   const LN = M.leg(-1), legOut = [yk + .02*u, yk + .26*u, yk + .48*u].map(y => { const t = clamp((y - LN[0].y)/(LN[1].y - LN[0].y), 0, 1), q = lerpN(LN, t); return [y, X - q.x + q.w*LN.shape(t)/2 - .04*u]; });
   // bare: the trapezius rises up the side of the neck; clothed: a collar around it
-  const torsoD = (wm = 1, collar = false) => { const L = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : [[0, ys], [nh*.6, ys - .05*u], [nh*.98, ys - .27*u], [nh*1.4, ys - .15*u]]), [S*.55, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw, ys + .75*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .06*u]];
+  const torsoD = (wm = 1, collar = false) => { const L = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : [[0, ys], [nh*.6, ys - .05*u], [nh*1.05, ys - .3*u], [nh*1.24, ys - .19*u], [nh*1.65, ys - .115*u]]), [S*.58, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw, ys + .75*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .06*u]];
     // shoulders and hips at the heights the posture puts them
     const off = (sd, y) => (y < yc ? (PS.sh[sd] || 0)*clamp((yc - y)/(yc - ys + .3*u), 0, 1) : 0) + (y > yw ? (PS.hip[sd] || 0)*clamp((y - yw)/(yh - yw), 0, 1) : 0);
     const P = L.map(([dx, y]) => [X - dx*wm, y + off(-1, y)]).concat(L.slice(1, -1).reverse().map(([dx, y]) => [X + dx*wm, y + off(1, y)]));
@@ -6332,9 +6332,9 @@ function bodyBackSvg(c, exam){
   const rx = (f ? 17.8 : 19)*skw + tis*.45, ry = (f ? 24 : 25.5)*FG.len, chin = 58 + ry + heavy*3, nwP = rx*(f ? .5 : .56) + heavy*2 - starve*1.2 + (O.muscle ? clamp((O.muscle - 70)*.03, -.8, 1.2) : 0);
   const pX = px => X + (px - 60)*sc, pY = py => top + (py - 27)*sc, nh = nwP*sc;
   const hT = `translate(${F1(PS.head[0])} ${F1(PS.head[1]*.7)}) rotate(${F1(-PS.head[2])} ${X} ${F1(ys)})`;
-  s += `<g transform="${hT}"><path d="M${F1(X - nh)} ${F1(pY(chin - 14))} C${F1(X - nh)} ${F1(ys - .3*u)} ${F1(X - nh*1.05)} ${F1(ys - .25*u)} ${F1(X - nh*1.15)} ${F1(ys - .1*u)} L${F1(X - nh*1.2)} ${F1(ys + .12*u)} L${F1(X + nh*1.2)} ${F1(ys + .12*u)} L${F1(X + nh*1.15)} ${F1(ys - .1*u)} C${F1(X + nh*1.05)} ${F1(ys - .25*u)} ${F1(X + nh)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1(pY(chin - 14))}Z" style="fill:url(#${id}s)"/></g>`;
+  s += `<g transform="${hT}"><path d="M${F1(X - nh)} ${F1(pY(chin - 14))} C${F1(X - nh)} ${F1(ys - .3*u)} ${F1(X - nh*1.05)} ${F1(ys - .25*u)} ${F1(X - nh*1.08)} ${F1(ys - .15*u)} L${F1(X - nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.08)} ${F1(ys - .15*u)} C${F1(X + nh*1.05)} ${F1(ys - .25*u)} ${F1(X + nh)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1(pY(chin - 14))}Z" style="fill:url(#${id}s)"/></g>`;
   const LN = M.leg(-1), legOut = [yk + .02*u, yk + .26*u, yk + .48*u].map(y => { const t = clamp((y - LN[0].y)/(LN[1].y - LN[0].y), 0, 1), q = lerpN(LN, t); return [y, X - q.x + q.w*LN.shape(t)/2 - .04*u]; });
-  const torsoD = (wm = 1, collar = false) => { const Lp = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : [[0, ys - .05*u], [nh*.6, ys - .08*u], [nh*.98, ys - .27*u], [nh*1.4, ys - .15*u]]), [S*.55, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw*.97, ys + .75*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .1*u]];
+  const torsoD = (wm = 1, collar = false) => { const Lp = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : [[0, ys - .05*u], [nh*.6, ys - .08*u], [nh*1.05, ys - .3*u], [nh*1.24, ys - .19*u], [nh*1.65, ys - .115*u]]), [S*.58, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw*.97, ys + .75*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .1*u]];
     const off = (sd, y) => (y < yc ? (PS.sh[sd] || 0)*clamp((yc - y)/(yc - ys + .3*u), 0, 1) : 0) + (y > yw ? (PS.hip[sd] || 0)*clamp((y - yw)/(yh - yw), 0, 1) : 0);
     const P = Lp.map(([dx, y]) => [X - dx*wm, y + off(1, y)]).concat(Lp.slice(1, -1).reverse().map(([dx, y]) => [X + dx*wm, y + off(-1, y)]));
     return `M${ptS(P[0])}${cmrSeg(P, true)}Z`; };
@@ -6520,28 +6520,36 @@ function bodySideSvg(c, exam){
   s += `<g filter="url(#${id}g)">` + (swA ? `<animateTransform attributeName="transform" type="rotate" values="${-swA*.6} ${X} ${GY};${swA*.6} ${X} ${GY};${-swA*.6} ${X} ${GY}" dur="${(4.5 - swA).toFixed(1)}s" repeatCount="indefinite"/>` : "");
   const {chestD, abdD, buttD, lord, fh, kyE, sl, sag, kb} = SM, br = M.br;
   const roll = cm(kyE*3 + sl*2);   // shoulders rolled forward
-  // the torso's front (A) and back (P) outlines as distances from the plumb line, top to bottom
-  const neckD = (f ? 10.5 : 12) + SM.fmi*.18, hd = cm(fh);
-  const Ak = [[ys - .12*u, hd*.45 + cm(neckD*.36)], [ys + .02*u, cm(neckD*.5) + roll*.6], [yc - .32*u, cm(chestD*.47) + roll*.4 + (f ? 0 : cm((X2.mu.arm - 1)*2 + SM.fmi*.12))], [yc + .05*u, cm(chestD*.5) + roll*.2 - cm(kyE*1.2)],
-    [yc + .45*u, cm(chestD*.44) + cm(Math.max(0, abdD - chestD)*.25)], [yw - .2*u, cm(abdD*.5) + cm(M.bump*8)], [yw + .15*u, cm(abdD*.56 + lord*1.2) + cm(M.bump*13.5)], [yh - .05*u, cm(abdD*.46 + lord*1.5 + M.belly*3 + M.loose*1.5) + cm(M.bump*9)],
-    [yh + .25*u, cm(buttD*.3 + M.belly*2) + cm(M.bump*3)], [yk - .04*u, cm(buttD*.26)]];
-  const Pk = [[ys - .12*u, -cm(neckD*.42) + hd*.4], [ys + .02*u, -cm(neckD*.62) + hd*.3 - cm(kyE*1.5)], [ys + .38*u, -cm(chestD*.55) - cm(kyE*6)], [yc + .25*u, -cm(chestD*.52) - cm(kyE*2.5)],
-    [yc + .72*u, -cm(chestD*.45)], [yw + .05*u, -cm(abdD*.36) + cm(lord*2.6)], [yh - .12*u, -cm(buttD*.44)], [yh + .12*u + sag*.1*u, -cm(buttD*.56) + cm(sag*1.5)],
-    [yk + .02*u + sag*.12*u, -cm(buttD*.46) + cm(sag*2)], [yk + .14*u, -cm(buttD*.34)]];
-  const Ay = y => pchipAt(Ak, y), Py = y => pchipAt(Pk, y);
   // legs: one width curve from the front-view model, split into front and back by anatomy: the quadriceps forward, the hamstrings
   // and the deep calf behind, the shin bone straight in front, the Achilles behind the ankle
   const legN = sd => { const Nf = M.leg(sd), Wf = t => lerpN(Nf, t).w*Nf.shape(t), k = PS.knee[sd < 0 ? "rleg" : "lleg"] || 0, calf = clamp(.9 + (X2.mu.leg - 1)*.5 + M.mus*.1 - M.wast*.25, .6, 1.25);
     const ra = [[0, .48], [.3, .52], [.6, .54], [.86, .5], [.97, .56], [1.06, .48], [1.16, .4], [1.35, .34], [1.6, .36], [1.82, .42], [1.95, .5], [2, .5]];
     const rp = [[0, .64], [.3, .52], [.6, .46], [.86, .42], [.97, .44], [1.06, .44], [1.16, .55*calf], [1.32, .7*calf], [1.55, .58*calf], [1.75, .46], [1.9, .48], [2, .56]];
-    const off = (sd > 0 ? 0 : -cm(2));
+    const off = (sd > 0 ? 0 : -cm(.7));
     const N = [{x:X + cm(1) + off, y:yk - .55*u, w:1}, {x:X + cm(1.8) + off + cm(7)*k, y:yn + cm(1)*k, w:1}, {x:X - cm(.6) + off, y:ya, w:1}, {x:X + cm(8) + off, y:GY, w:1}];
     const Wd = t => Wf(Math.max(t, .32))*(t < .32 ? 1 + (.32 - t)*.3 : 1);
     N.shape = t => Wd(t)*(pchipAt(ra, t) + pchipAt(rp, t)); N.off = t => Wd(t)*(pchipAt(ra, t) - pchipAt(rp, t))/2; N.lat = -1;
     N.Wd = Wd; N.ra = ra; N.rp = rp; return N; };
-  const footD = (N, fill, extra = "") => { const a = N[2], Wd = N.Wd(2), A = Wd*.5, P = Wd*.56, L = cm(c.h*.152), hx = a.x - P - cm(1.2);
-    const pts = [[a.x + A, a.y - cm(2)], [a.x + A + L*.12, a.y + cm(3.5)], [a.x + L*.42, GY - cm(5)], [a.x + L*.62, GY - cm(3.2)], [a.x + L*.71, GY - cm(1.8)], [a.x + L*.73, GY - cm(.4)], [a.x + L*.55, GY], [a.x, GY + cm(.2)], [hx + cm(1), GY - cm(.2)], [hx - cm(.4), GY - cm(2.8)], [hx + cm(.3), a.y + cm(4)], [a.x - P, a.y - cm(2)]];
+  // the near thigh's own front and back edges, so the buttock and groin run into it without a step
+  const NL0 = legN(1), legAt = y => { const t = clamp((y - NL0[0].y)/(NL0[1].y - NL0[0].y), 0, 1), q = lerpN(NL0, t), w = NL0.shape(t), of = NL0.off(t); return {a:q.x + of + w/2 - X, p:q.x + of - w/2 - X}; };
+  // the torso's front (A) and back (P) outlines as distances from the plumb line, top to bottom
+  const neckD = (f ? 10.5 : 12) + SM.fmi*.18, hd = cm(fh);
+  const Ak = [[ys - .12*u, hd*.25 + cm(neckD*.18)], [ys + .03*u, cm(neckD*.46) + roll*.6], [yc - .32*u, cm(chestD*.47) + roll*.4 + (f ? 0 : cm((X2.mu.arm - 1)*2 + SM.fmi*.12))], [yc + .05*u, cm(chestD*.5) + roll*.2 - cm(kyE*1.2)],
+    [yc + .45*u, cm(chestD*.44) + cm(Math.max(0, abdD - chestD)*.25)], [yw - .2*u, cm(abdD*.5) + cm(M.bump*8)], [yw + .15*u, cm(abdD*.56 + lord*1.2) + cm(M.bump*13.5)], [yh - .05*u, cm(abdD*.46 + lord*1.5 + M.belly*3 + M.loose*1.5) + cm(M.bump*9)],
+    [yh + .25*u, cm(buttD*.3 + M.belly*2) + cm(M.bump*3)], [yk - .04*u, Math.max(cm(buttD*.24), legAt(yk - .04*u).a - cm(.3))], [yk + .22*u, legAt(yk + .22*u).a - cm(.8)]];
+  const Pk = [[ys - .12*u, -cm(neckD*.42) + hd*.4], [ys + .02*u, -cm(neckD*.62) + hd*.3 - cm(kyE*1.5)], [ys + .38*u, -cm(chestD*.55) - cm(kyE*6)], [yc + .25*u, -cm(chestD*.52) - cm(kyE*2.5)],
+    [yc + .72*u, -cm(chestD*.45)], [yw + .05*u, -cm(abdD*.36) + cm(lord*2.6)], [yh - .16*u, -cm(buttD*.41)], [yh + .1*u + sag*.1*u, -cm(buttD*.52) + cm(sag*1.2)],
+    [yk - .06*u + sag*.12*u, Math.min(-cm(buttD*.47) + cm(sag*1.8), legAt(yk - .06*u).p - cm(1.5))], [yk + .07*u + sag*.08*u, legAt(yk + .07*u).p - cm(.4 + sag*.6)], [yk + .22*u, legAt(yk + .22*u).p + cm(.8)]];
+  const Ay = y => pchipAt(Ak, y), Py = y => pchipAt(Pk, y);
+  // the foot in profile: the heel rounded well behind the ankle bone, the Achilles curving into it, the instep high under the ankle
+  // and sloping down to the ball, the toes tapering to a rounded tip; the sole flat on the ground with a slight lift under the arch
+  const footD = (N, fill, extra = "") => { const a = N[2], Wd = N.Wd(2), A = Wd*.5, P = Wd*.56, L = cm(c.h*.152), hx = a.x - L*.22, fl = clamp(M.ed*.6, 0, .6);
+    const pts = [[a.x + A, a.y - cm(3)], [a.x + A + cm(1.2), a.y + cm(1.2)], [a.x + L*.3, GY - cm(6.2 - fl*1.5)], [a.x + L*.48, GY - cm(4.4)], [a.x + L*.62, GY - cm(3)], [a.x + L*.71, GY - cm(2.2)], [a.x + L*.77, GY - cm(1.1)], [a.x + L*.76, GY - cm(.1)],
+      [a.x + L*.5, GY + cm(.1)], [a.x + L*.18, GY - cm(.5)], [hx + cm(2.5), GY], [hx + cm(.2), GY - cm(1.6)], [hx - cm(.2), GY - cm(4.2)], [a.x - P + cm(.5), a.y + cm(1.5)], [a.x - P, a.y - cm(3)]];
     return `<path d="M${ptS(pts[0])}${cmrSeg(pts)}" style="fill:${fill}${extra}"/>`; };
+  const footDetail = N => { const a = N[2], L = cm(c.h*.152), hx = a.x - L*.22;
+    return `<path d="M${F1(a.x + L*.66)} ${F1(GY - cm(2.8))} q${F1(cm(.6))} ${F1(cm(1))} ${F1(cm(.3))} ${F1(cm(2.6))}" style="fill:none;stroke:${dk};stroke-width:.5;opacity:.35"/><ellipse cx="${F1(a.x + L*.73)}" cy="${F1(GY - cm(1.6))}" rx="${F1(cm(.9))}" ry="${F1(cm(.4))}" style="fill:${mixC(skin, "#ffffff", .3)};opacity:.5"/>`
+      + `<ellipse cx="${F1(hx + cm(1.5))}" cy="${F1(GY - cm(2.5))}" rx="${F1(cm(1.6))}" ry="${F1(cm(1.8))}" style="fill:${hi};opacity:.25" filter="url(#${id}b)"/><path d="M${F1(a.x + L*.12)} ${F1(GY - cm(.6))} Q${F1(a.x + L*.4)} ${F1(GY - cm(1.4))} ${F1(a.x + L*.6)} ${F1(GY - cm(.3))}" style="fill:none;stroke:${dk};stroke-width:${F1(cm(1))};opacity:.18" filter="url(#${id}b)"/>`; };
   // arms: placed in profile from the person's own arm lengths and widths, posed as in the front view
   const armN = (sd, near) => { const Nf = M.arm(sd), k = PS.arms[sd < 0 ? "rarm" : "larm"], sy = Nf[0].y + (PS.sh[sd] || 0), ey = Nf[1].y, wy = Nf[2].y, hy = Nf[3].y, back = near ? 0 : -cm(1.5);
     const Aat = y => X + Ay(y), Pat = y => X + Py(y), headF = X + hd + .5*u, nk = Object.assign([], Nf.map(n => ({...n})));
@@ -6563,16 +6571,19 @@ function bodySideSvg(c, exam){
   const L = {}; for(const part of ["rarm","larm","rleg","lleg"]){ const lv = c.parts ? lostLvl(c, part) : -1, isArm = part.endsWith("arm"), sd = part[0] === "r" ? -1 : 1, cut = lv < 0 ? 3 : isArm ? [2.62, 2, 1.42, .45][lv] : [2.65, 2, 1.45, .5][lv];
     L[part] = {part, sd, lv, cut, isArm, N:isArm ? armN(sd, sd > 0) : legN(sd)}; }
   const shade = (N, a, b, far) => far ? limbPart(N, a, b, sk2, 1, `style="opacity:.35"`) : "";
-  const legDraw = (P, far) => { let o = ""; if(P.cut < .05) return o; const fill = far ? mixC(skin, "#000000", .14) : `url(#${id}s)`;
-    o += limbPart(P.N, 0, Math.min(P.cut, 2.02), fill);
-    if(P.cut > 2.4) o += footD(P.N, clothed ? (cl.k === "cp" ? "#15191d" : "#2a2a2a") : fill);
+  // mode "base" draws the leg and foot, "detail" the shading over them (drawn after the torso so the buttock does not cut it)
+  const legDraw = (P, far, mode = "all") => { let o = ""; if(P.cut < .05) return o; const fill = far ? mixC(skin, "#000000", .14) : `url(#${id}s)`;
+    if(mode !== "detail"){ o += limbPart(P.N, 0, Math.min(P.cut, 2.02), fill);
+      if(P.cut > 2.4) o += footD(P.N, clothed ? (cl.k === "cp" ? "#15191d" : "#2a2a2a") : fill);
+      if(clothed){ const pe = cl.k === "gown" ? Math.min(P.cut, .95) : Math.min(P.cut, 1.96); o += limbPart(P.N, 0, pe, cl.k === "coat" ? cl.pants : `url(#${id}c)`, 1.08); if(cl.k === "cp" && P.cut > 1.4) o += limbPart(P.N, 1.4, Math.min(P.cut, 2.05), "#15191d", 1.14); }
+      if(mode === "base") return o; }
+    if(P.cut > 2.4 && !clothed && !far) o += footDetail(P.N);
     if(!clothed && !far){ const N = P.N, at = (t, fr) => { const q = lerpN(N, t), w = N.shape(t), of = N.off(t); return [q.x + of + fr*w/2, q.y]; };
       // the kneecap and the hollow behind the knee, the calf's swell, the Achilles and the outer ankle bone
       o += `<g filter="url(#${id}v)"><ellipse cx="${F1(at(.98, .7)[0])}" cy="${F1(at(.98, .7)[1])}" rx="${F1(cm(3))}" ry="${F1(cm(4))}" style="fill:${hi};opacity:.3"/><ellipse cx="${F1(at(1.02, -.75)[0])}" cy="${F1(at(1.02, -.75)[1])}" rx="${F1(cm(2))}" ry="${F1(cm(4))}" style="fill:${dk};opacity:.28"/>`
         + `<path d="${edgeD([at(1.18, -.6), at(1.35, -.5), at(1.6, -.6)])}" style="fill:none;stroke:${hi};stroke-width:${F1(cm(2.5))};opacity:.2"/><path d="${edgeD([at(.2, .5), at(.6, .55), at(.9, .45)])}" style="fill:none;stroke:${hi};stroke-width:${F1(cm(3))};opacity:.2"/><path d="${edgeD([at(.2, -.6), at(.6, -.6), at(.9, -.55)])}" style="fill:none;stroke:${dk};stroke-width:${F1(cm(3))};opacity:.15"/></g>`
         + `<ellipse cx="${F1(lerpN(N, 1.97).x)}" cy="${F1(lerpN(N, 1.97).y)}" rx="${F1(cm(1.3))}" ry="${F1(cm(1.5))}" style="fill:${hi};opacity:.3"/>`;
       if(N[1].x - X > cm(4)) o += `<path d="${edgeD([at(1.0, -.9), at(1.03, -.6), at(1.01, -.3)])}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.45"/>`; }
-    if(clothed){ const pe = cl.k === "gown" ? Math.min(P.cut, .95) : Math.min(P.cut, 1.96); o += limbPart(P.N, 0, pe, cl.k === "coat" ? cl.pants : `url(#${id}c)`, 1.08); if(cl.k === "cp" && P.cut > 1.4) o += limbPart(P.N, 1.4, Math.min(P.cut, 2.05), "#15191d", 1.14); }
     return o; };
   const armDraw = (P, far) => { if(P.cut < .05) return ""; const fill = far ? mixC(skin, "#000000", .16) : `url(#${id}a)`, tE = Math.min(P.cut, 2.04);
     let o = far ? "" : limbPart(Object.assign(P.N.map(n => ({...n, x:n.x - cm(1.5), y:n.y + cm(1)})), {shape:P.N.shape, lat:1}), .1, tE, dk, 1.08, `style="opacity:.45" filter="url(#${id}b)"`);
@@ -6586,9 +6597,9 @@ function bodySideSvg(c, exam){
     if(clothed && cl.k !== "none"){ o += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), far ? `url(#${id}c)` : `url(#${id}ca)`, 1.12) + (far ? "" : cap); if(cl.k === "cp" && P.lv < 0) o += limbPart(P.N, 1.92, 2.06, "#15191d", 1.06) + handPath(P.N, 1, "#15191d", {dk:"#000", stroke:"#3c4650"}); }
     return o; };
   // far side first, darker, then the torso, then the near limbs over it
-  s += legDraw(L.rleg, true) + armDraw(L.rarm, true);
+  s += legDraw(L.rleg, true) + armDraw(L.rarm, true) + legDraw(L.lleg, false, "base");
   // torso outline: front edge down, back edge up, closed through the neck
-  const ysT = Ak[0][0], yB = yk + .14*u, nS = 22, ant = [], post = [];
+  const ysT = Ak[0][0], yB = yk + .22*u, nS = 26, ant = [], post = [];
   for(let k = 0; k <= nS; k++){ const y = ysT + (yB - ysT)*k/nS; ant.push([X + Ay(y), y]); }
   for(let k = nS; k >= 0; k--){ const y = Pk[0][0] + (yB - Pk[0][0])*k/nS; post.push([X + Py(y), y]); }
   const torso = [...ant, ...post];
@@ -6601,16 +6612,18 @@ function bodySideSvg(c, exam){
   const puffF = clamp(Math.max((c.edema || 0)/3, fluidOf(c).face || 0), 0, 1);
   const head = [P2(-.18, .55), P2(-.34, .32), P2(-.44, .06), P2(-.41, -.24), P2(-.24, -.45), P2(-.02, -.53), P2(.22, -.47), P2(.37, -.32), P2(.43, -.14), P2(.465 + brR, -.01), P2(.435, .045),
     P2(.46 + nose*.6, .12), P2(.47 + nose, .19 + tipD), P2(.46, .235 + tipD*.5), P2(.43, .25), P2(.445 + lpU, .3), P2(.43, .335), P2(.44 + lpL, .37), P2(.41 + chinP*.3, .41), P2(.43 + chinP, .465), P2(.37 + chinP*.6, .525 + jaw*.4), P2(.22, .54 + jaw), P2(.12, .6 + jaw*.6)];
-  const nB = ys + .14*u, neck = [P2(.12, .6), [(P2(.12, .6)[0] + X + Ay(ys) - cm(1))/2, ys - .25*u], [X + Ay(ys) - cm(.6), ys - .01*u], [X + Ay(nB) - cm(2.5), nB], [X + Py(nB) + cm(3), nB], [X + Py(ys) + cm(.8), ys], [(P2(-.2, .55)[0] + X + Py(ys))/2 + cm(.6), ys - .2*u], P2(-.2, .55)];
+  const nB = ys + .14*u, uj = P2(.3, .53 + jaw*.8), nape = P2(-.31, .36), nt = [X + Ay(ys) - cm(.6), ys - .01*u], neck = [P2(.05, .3), uj, [uj[0] + (nt[0] - uj[0])*.3 - cm(.9), uj[1] + (nt[1] - uj[1])*.3], [uj[0] + (nt[0] - uj[0])*.68 - cm(.7), uj[1] + (nt[1] - uj[1])*.68], [X + Ay(ys) - cm(.6), ys - .01*u], [X + Ay(nB) - cm(2.5), nB], [X + Py(nB) + cm(3), nB], [X + Py(ys) + cm(.6), ys - .03*u], [(nape[0] + X + Py(ys))/2 + cm(.2), (nape[1] + ys)/2], nape, P2(-.2, .2)];
   s += `<path d="M${ptS(neck[0])}${cmrSeg(neck, true)}Z" style="fill:${clothed && cl.k === "cp" ? "#1e252b" : `url(#${id}s)`}"/>`;
   // breasts in profile: an upper slope from the chest, the fullest point lower down with age, size and nursing, a fold beneath
   if(f && br && !clothed){ const r = br.r*(1 + br.asym*.5), proj = r*(.78 + br.size*.12), y0 = yc - .34*u + br.set, yA = yc + br.sag*r*.55 + r*.12, yF = yA + r*(.62 + br.sag*.25), xw = X + Ay(yc);
-    const bp = [[X + Ay(y0), y0], [xw + proj*.45, y0 + (yA - y0)*.55], [xw + proj, yA], [xw + proj*.8, yA + (yF - yA)*.6], [xw + proj*.3, yF], [X + Ay(yF) - cm(.5), yF - cm(.5)]];
+    const bp = [[X + Ay(y0), y0], [xw + proj*.45, y0 + (yA - y0)*.55], [xw + proj, yA], [xw + proj*.8, yA + (yF - yA)*.6], [xw + proj*.3, yF], [X + Ay(yF) - cm(.5), yF - cm(.5)], ...[.75, .5, .25].map(k => { const y = y0 + (yF - y0)*k; return [Math.min(X + Ay(y), xw) - cm(1.5), y]; })];
     s += `<path d="M${F1(bp[bp.length - 1][0] - cm(.6))} ${F1(yF + cm(.6))} Q${F1(xw + proj*.5)} ${F1(yF + cm(1.4))} ${F1(xw + proj*.9)} ${F1(yA + (yF - yA)*.7)}" style="fill:none;stroke:${dk};stroke-width:${F1(cm(1.5))};opacity:.35" filter="url(#${id}b)"/>`
-      + `<path d="M${ptS(bp[0])}${cmrSeg(bp)}Z" style="fill:url(#${id}s)"/>` + `<ellipse cx="${F1(xw + proj*.985)}" cy="${F1(yA + cm(.6))}" rx="${F1(cm(.3) + br.ar*.06)}" ry="${F1(cm(.7) + br.ar*.18)}" style="fill:${mixC(skin, "#5a2a20", .3 + br.dark*.3)}"/>`; }
+      + `<path d="M${ptS(bp[0])}${cmrSeg(bp, true)}Z" style="fill:url(#${id}s)"/>` + `<ellipse cx="${F1(xw + proj*.985)}" cy="${F1(yA + cm(.6))}" rx="${F1(cm(.3) + br.ar*.06)}" ry="${F1(cm(.7) + br.ar*.18)}" style="fill:${mixC(skin, "#5a2a20", .3 + br.dark*.3)}"/>`; }
   // anatomy on the bare torso: the back's light and shade, the scapula, ribs on a thin chest, the belly and buttock folds
   if(!clothed){ const g = [];
-    g.push(`<path d="${edgeD(post.slice(2, -2).map(([x, y]) => [x + cm(2.5), y]))}" style="fill:none;stroke:${dk};stroke-width:${F1(cm(3.5))};opacity:.22"/>`);
+    g.push(`<path d="${edgeD(post.filter(([x, y]) => y > ys + .1*u && y < yh - .2*u).map(([x, y]) => [x + cm(2.5), y]))}" style="fill:none;stroke:${dk};stroke-width:${F1(cm(3.5))};opacity:.2"/>`);
+    // the buttock: lit on its upper curve, shaded underneath toward the fold, a hollow at the side of the hip in front of it
+    { const yb = yh + .08*u + sag*.1*u; g.push(`<ellipse cx="${F1(X + Py(yb) + cm(5))}" cy="${F1(yb - .08*u)}" rx="${F1(cm(5))}" ry="${F1(cm(6))}" style="fill:${hi};opacity:.18"/><ellipse cx="${F1(X + Py(yk) + cm(4))}" cy="${F1(yk - .02*u + sag*.1*u)}" rx="${F1(cm(5.5))}" ry="${F1(cm(3))}" style="fill:${dk};opacity:${F1(.14 + sag*.15)}"/>`); }
     g.push(`<path d="${edgeD(ant.slice(3, -3).map(([x, y]) => [x - cm(2.5), y]))}" style="fill:none;stroke:${hi};stroke-width:${F1(cm(3))};opacity:.22"/>`);
     g.push(`<ellipse cx="${F1(X + Py(ys + .4*u) + cm(4.5))}" cy="${F1(ys + .42*u)}" rx="${F1(cm(4))}" ry="${F1(cm(7))}" style="fill:${hi};opacity:${F1(.12 + M.wast*.15)}"/>`);
     // the side of the chest under the arm, and the shadow of the arm's own pit
@@ -6622,16 +6635,16 @@ function bodySideSvg(c, exam){
     s += `<g filter="url(#${id}v)">${g.join("")}</g>`;
     // folds: under a heavy belly, under the buttock, across an emptied belly; the navel; nipples; pubic hair at the groin
     if(M.belly > .4 || M.loose > .2){ const y = yh - .02*u; s += `<path d="M${F1(X + Ay(y) - cm(.5))} ${F1(y)} q${F1(-cm(5))} ${F1(cm(1.2))} ${F1(-cm(10))} ${F1(cm(.4))}" style="fill:none;stroke:${dk};stroke-width:.8;opacity:${F1(.25 + M.belly*.15)}"/>`; }
-    { const y = yk + .02*u + sag*.12*u; s += `<path d="M${F1(X + Py(y) + cm(.5))} ${F1(y)} q${F1(cm(4))} ${F1(cm(.8 + sag*1.5))} ${F1(cm(8))} ${F1(cm(.3))}" style="fill:none;stroke:${dk};stroke-width:.7;opacity:${F1(.3 + sag*.3)}"/>`; }
+    { const y = yk + .07*u + sag*.08*u, x0 = X + Py(y) + cm(.4); s += `<path d="M${F1(x0)} ${F1(y)} q${F1(cm(2.5))} ${F1(cm(.5 + sag*1.2))} ${F1(cm(4.5 + sag*2))} ${F1(cm(-.2))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:${F1(.22 + sag*.3)}"/>`; }
     s += `<path d="M${F1(X + Ay(yw + .12*u) - cm(.8))} ${F1(yw + .1*u)} l${F1(cm(.8))} ${F1(cm(.8))}" style="stroke:${dk};stroke-width:1;opacity:.5"/>`;
     if(!f) s += `<circle cx="${F1(X + Ay(yc + .05*u) - cm(.3))}" cy="${F1(yc + .05*u)}" r="1" style="fill:${dk};opacity:.55"/>`;
-    if(!minor && !(done("dermal") || done("intake"))){ const HC2 = hairCol(c, 8), gx = X + Ay(yk - .12*u); s += `<ellipse cx="${F1(gx - cm(1.5))}" cy="${F1(yk - .14*u)}" rx="${F1(cm(3))}" ry="${F1(cm(4.5))}" style="fill:${HC2.base};opacity:.45" filter="url(#${id}b)"/>`; }
+    if(!minor && !(done("dermal") || done("intake"))){ const HC2 = hairCol(c, 8), gx = X + Ay(yk - .12*u); s += `<ellipse cx="${F1(gx - cm(1))}" cy="${F1(yk - .12*u)}" rx="${F1(cm(1.8))}" ry="${F1(cm(3.2))}" style="fill:${HC2.base};opacity:.4" filter="url(#${id}b)"/>`; }
     if(!minor && !f && !done("sterile")){ const gx = X + Ay(yk - .04*u), Gn = genGenes ? genGenes(c) : {len:1}; s += `<path d="M${F1(gx - cm(2))} ${F1(yk - .1*u)} q${F1(cm(3.5))} ${F1(cm(1))} ${F1(cm(2.6))} ${F1(cm(7 + (Gn.len || 1)*2))} q${F1(-cm(1.4))} ${F1(cm(1.4))} ${F1(-cm(2.6))} ${F1(-cm(1))} q${F1(-cm(1.5))} ${F1(cm(1.5))} ${F1(-cm(3.4))} ${F1(-cm(2))}Z" style="fill:${mixC(skin, "#6a4034", .22)};opacity:.95"/>`; }
     if(minor || (cl.k !== "none" && c.age < 18)){ const y1 = yh - .05*u, y2 = yk + .1*u, pts = []; for(let k = 0; k <= 6; k++){ const y = y1 + (y2 - y1)*k/6; pts.push([X + Ay(y) + cm(.3), y]); } for(let k = 6; k >= 0; k--){ const y = y1 + (y2 - y1)*k/6; pts.push([X + Py(y) - cm(.3), y]); } s += `<path d="M${ptS(pts[0])}${cmrSeg(pts, true)}Z" style="fill:#c9c4b8;stroke:#8e8a80;stroke-width:.6"/>`; } }
   else { s += `<path d="${edgeD(post.slice(2, -2).map(([x, y]) => [x + cm(2.5), y]))}" style="fill:none;stroke:#000;stroke-width:${F1(cm(3))};opacity:.15" filter="url(#${id}v)"/>`; }
   // the sternomastoid running from behind the ear down to the notch above the breastbone
   if(!clothed || cl.k !== "cp") s += `<path d="${edgeD([P2(-.08, .32), [(P2(-.08, .32)[0] + X + Ay(ys))/2 + cm(.5), (P2(-.08, .32)[1] + ys)/2], [X + Ay(ys) - cm(1.5), ys]])}" style="fill:none;stroke:${dk};stroke-width:${F1(cm(1.6))};opacity:.18" filter="url(#${id}b)"/>`;
-  if(!f && c.age > 14) s += `<ellipse cx="${F1(neck[1][0] - cm(.6))}" cy="${F1(neck[1][1])}" rx="${F1(cm(1))}" ry="${F1(cm(1.4))}" style="fill:${hi};opacity:.45"/>`;
+  if(!f && c.age > 14) s += `<ellipse cx="${F1(neck[2][0] - cm(1.1))}" cy="${F1(neck[2][1] + cm(1))}" rx="${F1(cm(.9))}" ry="${F1(cm(1.3))}" style="fill:${hi};opacity:.35" filter="url(#${id}b)"/>`;
   const hS = `M${ptS(head[0])}${cmrSeg(head)}Z`;
   s += `<path d="${hS}" style="fill:url(#${id}s)"/>`;
   // the face in profile, from the same state as the portrait: the eye and its lids, the brow, the mouth, age lines, hunger and
@@ -6679,7 +6692,7 @@ function bodySideSvg(c, exam){
     if(fL > .3 && !eyesClosed) s += [0, 1, 2].map(k => `<path d="M${F1(back[0] - .008*u)} ${F1(back[1] - .012*u + k*.012*u)} l${F1(-.03*u)} ${F1((k - 1)*.012*u)}" style="stroke:${dk};stroke-width:.45;opacity:${F1((fL - .3)*.7)}"/>`).join("");
     if(fL > .35 || fearF > .5 || sadF > .6) s += [0, 1].map(k => `<path d="M${ptS(P2(.34, -.21 + k*.05))} q${F1(.04*u)} ${F1(-.008*u)} ${F1(.07*u)} ${F1(.002*u)}" style="fill:none;stroke:${dk};stroke-width:.45;opacity:${F1(Math.max(fL*.5, fearF*.3, sadF*.25))}"/>`).join("");
     if(fL > .45 || heavy > .3) s += `<path d="M${ptS(P2(.3, .5))} q${F1(-.08*u)} ${F1(.06*u)} ${F1(-.16*u)} ${F1(.04*u)}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:${F1(Math.max(fL*.35, heavy*.4))}"/>`;
-    if(fL > .5) s += [0, 1].map(k => `<path d="M${F1(neck[1][0] - cm(1.5 + k*1.2))} ${F1(neck[1][1] - cm(1))} q${F1(-cm(.4))} ${F1(cm(3))} ${F1(cm(.2))} ${F1(cm(5.5))}" style="fill:none;stroke:${dk};stroke-width:.5;opacity:${F1((fL - .5)*.5)}"/>`).join("");
+    if(fL > .5) s += [0, 1].map(k => `<path d="M${F1(neck[3][0] - cm(1.5 + k*1.2))} ${F1(neck[3][1] - cm(1))} q${F1(-cm(.4))} ${F1(cm(3))} ${F1(cm(.2))} ${F1(cm(5.5))}" style="fill:none;stroke:${dk};stroke-width:.5;opacity:${F1((fL - .5)*.5)}"/>`).join("");
     // the person's own marks: a mole, an old scar on this side
     if(Lk.mole) s += `<circle cx="${F1(P2(.3, .3)[0])}" cy="${F1(P2(.3, .3)[1])}" r="${F1(.008*u)}" style="fill:#3a2418;opacity:.7"/>`;
     if(FG.scar && FG.scar.x <= 0){ const q = P2(.28, .02 + FG.scar.y*.3), L0 = FG.scar.l*u/57; s += `<path d="M${ptS(q)} l${F1(Math.cos(FG.scar.a*Math.PI/180)*L0)} ${F1(Math.sin(FG.scar.a*Math.PI/180)*L0)}" style="stroke:${mixC(skin, "#ffffff", .3)};stroke-width:.8;opacity:.7"/>`; }
@@ -6731,9 +6744,9 @@ function bodySideSvg(c, exam){
       if((i.k === "tbi" || (i.k === "fracture" && /skull/.test(st0)) || i.k === "gsw" || (i.k === "laceration" && sv > .45 && i.tx.close)) && /scalp|skull|brain|head|forehead/.test(st0)) wrap = true; }
     if(wrap) s += `<path d="M${ptS(P2(.42, -.3))} Q${ptS(P2(0, -.52))} ${ptS(P2(-.44, -.2))} L${ptS(P2(-.45, -.05))} Q${ptS(P2(0, -.36))} ${ptS(P2(.44, -.14))}Z" style="fill:#e8e4dc;stroke:#b8b2a8;stroke-width:.6"/><path d="M${ptS(P2(.2, -.42))} q${F1(.02*u)} ${F1(.05*u)} ${F1(.06*u)} ${F1(.07*u)}" style="stroke:#a83a32;stroke-width:1.4;opacity:.5"/>`; }
   // near limbs over the torso
-  s += armDraw(L.larm, false) + legDraw(L.lleg, false);
+  s += legDraw(L.lleg, false, "detail") + armDraw(L.larm, false);
   // the near leg passes in front of the buttock: a soft shadow where the buttock overhangs the back of the thigh
-  if(!clothed){ const y = yk + .04*u + sag*.1*u; s += `<ellipse cx="${F1(X + Py(y) + cm(5))}" cy="${F1(y + cm(1))}" rx="${F1(cm(5))}" ry="${F1(cm(1.6))}" style="fill:${dk};opacity:${F1(.15 + sag*.2)}" filter="url(#${id}b)"/>`; }
+
   // injuries seen from the side, numbered: wounds on the near (left) side are drawn; those on the far side are ringed
   let nI = 0; const fnd = [], usedY = {"-1":[], "1":[]};
   for(const i of (c.inj ? activeInj(c) : [])){
