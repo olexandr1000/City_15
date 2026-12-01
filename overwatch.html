@@ -5180,7 +5180,7 @@ function portraitSvg(c, o = {}){
   const done = k => !!(C && C.done.includes(k));
   // skin, adjusted by what the body is doing
   let skin = SKIN[Lk.skin];
-  if(c.bx && c.bx.sun > .05) skin = mixC(skin, "#7a4422", c.bx.sun*.3*(1 - Lk.skin/9));   // weathered by outdoor work
+  if(c.bx && c.bx.sun > .05) skin = mixC(skin, mixC(skin, "#6a3a1a", .35*(1 - Lk.skin/9)), clamp(c.bx.sun, 0, 1)*.6);   // weathered by outdoor work, as the hands and collar are
   const hb = P ? P.hb : 14, pale = clamp((12.5 - hb)/7, 0, .6) + ((c.bloodVol ?? 100) < 80 ? (80 - c.bloodVol)/60 : 0) + (P && P.map < 65 ? .2 : 0);
   skin = mixC(skin, "#d8d2c8", pale*.7);
   if(O.liver < 40) skin = mixC(skin, "#d9c24a", (40 - O.liver)/60);
@@ -5224,7 +5224,10 @@ function portraitSvg(c, o = {}){
   const jw = rx*jaw*(1 + puffy*.1 + heavy*.08), chin = cy + ry + heavy*3;
   const chk = rx*FG.cheek + FG.cb*.8 + puffy*2 + tis*.55, cw = .75 - FG.chinP*.12;
   const headD = `M${cx - rx*FG.brow} ${cy - 4} C${F1(cx - rx*FG.brow*1.04)} ${F1(cy - ry*.62)} ${F1(cx - rx*.6)} ${F1(cy - ry - 2.3)} ${cx} ${F1(cy - ry - 2.3)} C${F1(cx + rx*.6)} ${F1(cy - ry - 2.3)} ${F1(cx + rx*FG.brow*1.04)} ${F1(cy - ry*.62)} ${cx + rx*FG.brow} ${cy - 4} Q${cx + chk} ${cy + 14} ${cx + jw*cw} ${cy + ry - 5} Q${cx} ${chin + 3 + FG.chinP*2.5} ${cx - jw*cw} ${cy + ry - 5} Q${cx - chk} ${cy + 14} ${cx - rx*FG.brow} ${cy - 4}Z`;
-  const HO = !!o.headOnly, hi = mixC(skin, "#ffffff", .16), ir = EYEC[Lk.eye], stubC = mixC(hairC, "#000000", .15), lit = alive ? 1 : .4;
+  // sheen: young or unwashed skin is a little oily, fever and stimulants bring sweat; old, dry or dehydrated skin is matte
+  const AGl = attrGenes(c), oil = clamp(.35 + (age < 30 ? .15 : 0) - Math.max(0, age - 50)/60 + ((c.hyg ?? 60) < 40 ? .2 : 0) - (c.hyd || 0)*.25 + ((P ? P.temp : 37) > 38 ? .15 : 0), 0, 1);
+  const grimeF = alive ? clamp((35 - (c.hyg ?? 60))/35, 0, 1) : 0, toneF = clamp((1 - AGl.skin)*.6, 0, .5), asyF = clamp((1 - AGl.sym)*2.2, 0, 1)*(seeded(parseInt(c.cid, 10)*97 + 5)() < .5 ? -1 : 1);
+  const HO = !!o.headOnly, hi = mixC(skin, "#f6ebe0", .03 + oil*.07), ir = EYEC[Lk.eye], stubC = mixC(hairC, "#000000", .15), lit = alive ? 1 : .4;
   // ----- drawing -----
   let s = (HO ? `<svg x="${o.x || 0}" y="${o.y || 0}" width="${o.w || 120}" height="${(o.w || 120)*1.25}" viewBox="0 0 120 150" overflow="visible">`
     : `<svg class="mug" data-cid="${esc(c.cid)}" viewBox="0 0 120 150" role="img" aria-label="Identification photo, CID ${esc(c.cid)}. Click for the full-body view.">`) + `
@@ -5236,6 +5239,8 @@ function portraitSvg(c, o = {}){
       <radialGradient id="${id}v" cx="50%" cy="45%" r="75%"><stop offset=".6" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".42"/></radialGradient>
       <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.7"/></filter>
       <filter id="${id}d" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+      <filter id="${id}gr" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="3" seed="${parseInt(c.cid, 10) % 83}"/><feColorMatrix type="matrix" values="0 0 0 0 .36  0 0 0 0 .29  0 0 0 0 .2  -1.7 0 0 0 .9"/></filter>
+      <filter id="${id}tn" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="${parseInt(c.cid, 10) % 71}"/><feColorMatrix type="matrix" values="0 0 0 0 .45  0 0 0 0 .22  0 0 0 0 .18  -1.6 0 0 0 .85"/></filter>
       <filter id="${id}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="${(+c.cid || 1) % 97}"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.7 -.78"/></filter>
       <pattern id="${id}s" width="1.3" height="1.3" patternUnits="userSpaceOnUse"><circle cx=".4" cy=".5" r=".27" fill="${stubC}"/><circle cx="1" cy="1.05" r=".22" fill="${stubC}"/></pattern>
       <clipPath id="${id}k"><path d="${headD}"/></clipPath>
@@ -5275,7 +5280,8 @@ function portraitSvg(c, o = {}){
   for(const sd of [-1, 1]){ const ex = cx + sd*(rx - 1 + FG.earOut*1.6); s += `<ellipse cx="${ex}" cy="${ey}" rx="${ew*.7}" ry="${ew*1.3}" style="fill:${sd < 0 ? mixC(skin, "#000000", .12) : shade}"/><path d="M${ex + sd*ew*.15} ${ey - ew*.9} q${sd*ew*.55} ${ew*.6} ${sd*ew*.1} ${ew*1.5} q${-sd*ew*.3} ${ew*.2} ${-sd*ew*.2} ${ew*.45}" style="fill:none;stroke:${dark};stroke-width:.7;opacity:.55"/><ellipse cx="${ex + sd*ew*.1}" cy="${ey + ew*.1}" rx="${ew*.18}" ry="${ew*.35}" style="fill:${dark};opacity:.45"/>`; }
   if(aug("cochlear")) s += `<path d="M${cx + rx + 1} ${ey - 4} q4 4 0 8" style="fill:none;stroke:#8a9399;stroke-width:1.6"/><circle cx="${cx + rx + 2.5}" cy="${ey}" r="1.2" style="fill:#6fb3d2"/>`;
   // head shape: crown, cheeks, jaw
-  s += `<path d="${headD}" style="fill:url(#${id}f)"/>`;
+  s += `<path d="${headD}" style="fill:url(#${id}f)"/>`
+    + (grimeF > .05 || toneF > .08 ? `<clipPath id="${id}gc"><path d="${headD}"/></clipPath><g clip-path="url(#${id}gc)">${toneF > .08 ? `<rect x="${cx - rx - 4}" y="${cy - ry - 6}" width="${rx*2 + 8}" height="${ry*2 + 14}" filter="url(#${id}tn)" style="opacity:${F1(toneF*.5)}"/>` : ""}${grimeF > .05 ? `<rect x="${cx - rx - 4}" y="${cy - ry - 6}" width="${rx*2 + 8}" height="${ry*2 + 14}" filter="url(#${id}gr)" style="opacity:${F1(grimeF*.45)}"/>` : ""}</g>` : "");
   if(heavy > .2) s += `<path d="M${cx - jw*.6} ${chin - 1} Q${cx} ${chin + 6} ${cx + jw*.6} ${chin - 1}" style="fill:none;stroke:${shade};stroke-width:1.2;opacity:${heavy}"/>`;
   if(starve > .1){ s += `<path d="M${cx - rx + 4} ${cy + 4} q3 9 7 12M${cx + rx - 4} ${cy + 4} q-3 9 -7 12" style="fill:none;stroke:${dark};stroke-width:${1 + starve*2};opacity:${.25 + starve*.45}"/><path d="M${cx - rx + 2} ${cy - 10} q2 5 0 9M${cx + rx - 2} ${cy - 10} q-2 5 0 9" style="fill:none;stroke:${dark};stroke-width:1.5;opacity:${starve*.5}"/>`; }
   if(oldF > .2) s += `<path d="M${cx - 10} ${cy - 15} q10 -2 20 0M${cx - 8} ${cy - 11} q8 -1.5 16 0" style="fill:none;stroke:${dark};stroke-width:.6;opacity:${oldF*.7}"/><path d="M${cx - 8} ${cy + 10} q-3 6 -1 11M${cx + 8} ${cy + 10} q3 6 1 11" style="fill:none;stroke:${dark};stroke-width:.7;opacity:${oldF*.6}"/>`;
@@ -5303,11 +5309,11 @@ function portraitSvg(c, o = {}){
     <ellipse cx="${cx - .7}" cy="${eyY + nl*.45}" rx=".9" ry="${nl*.38}" style="fill:#fff;opacity:${(.26*lit).toFixed(2)}"/>
     <ellipse cx="${cx - rx*.48}" cy="${cy + 5}" rx="4.2" ry="2.4" style="fill:#fff;opacity:${(.14*lit).toFixed(2)}"/>
     <circle cx="${cx - .5}" cy="${chin - 3}" r="2.2" style="fill:#fff;opacity:${(.1*lit).toFixed(2)}"/>
-  </g><rect x="${cx - rx - 4}" y="${cy - ry - 6}" width="${rx*2 + 8}" height="${ry*2 + 14}" filter="url(#${id}n)" style="opacity:${done("dermal") ? .35 : .1}"/></g>`;
+  </g><rect x="${cx - rx - 4}" y="${cy - ry - 6}" width="${rx*2 + 8}" height="${ry*2 + 14}" filter="url(#${id}n)" style="opacity:${done("dermal") ? .35 : F1(.06 + (1 - AGl.skin)*.08)}"/></g>`;
   const iris = EYEC[Lk.eye], blindSide = (c.disab || []).some(d => d.k === "blind_eye") ? (hashOff(+c.cid, 9) < .5 ? -1 : 1) : 0;
   const eyeInj = headInjuries(c).find(i => i.k === "eye");
   const eye = side => {
-    const x = cx + side*eyX, yy = eyY;
+    const x = cx + side*eyX, yy = eyY + side*asyF*.7;
     if(done("apparatus") || (c.disab || []).some(d => d.k === "apparatus")) return "";
     if(aug("thermal_eye") && side === 1) return `<circle cx="${x}" cy="${yy}" r="4.2" style="fill:#2a2f33;stroke:#8a9399;stroke-width:.8"/><circle cx="${x}" cy="${yy}" r="2.2" style="fill:#e0412f"/><circle cx="${x - .7}" cy="${yy - .7}" r=".6" style="fill:#ffd2c8"/>`;
     if(eyeInj && (/left/.test(eyeInj.site) ? -1 : 1) === side && eyeInj.heal < .8) return `<path d="M${x - 6} ${yy - 5} L${x + 6} ${yy + 4} M${x - 6} ${yy - 1} q6 -6 12 0 v4 q-6 4 -12 0Z" style="fill:#2b2b2b;stroke:#2b2b2b;stroke-width:.8"/><path d="M${cx - rx} ${yy - 7} L${cx + rx} ${yy - 9}" style="stroke:#2b2b2b;stroke-width:.8"/>`;
@@ -5348,7 +5354,7 @@ function portraitSvg(c, o = {}){
     s += `<g>${FS.anim && !flat ? `<animateTransform attributeName="transform" type="translate" values="${FS.brow}" dur="${FS.browDur}s" repeatCount="indefinite"/>` : ""}`;
     if(FG.unibrow) s += `<path d="M${cx - 3.6} ${(by + inner + .3).toFixed(1)} Q${cx} ${(by + inner - .2).toFixed(1)} ${cx + 3.6} ${(by + inner + .3).toFixed(1)}" style="fill:none;stroke:${bc};stroke-width:${(bw*.55).toFixed(2)};opacity:.5"/>`;
     for(const side of [-1, 1]){ const xi = cx + side*3.5, xo = cx + side*(eyX + 5.5), mx = (xi + xo)/2;
-      s += `<path d="M${xi} ${(by + inner).toFixed(1)} Q${mx} ${(by - arch).toFixed(1)} ${xo} ${(by + outer).toFixed(1)}" style="fill:none;stroke:${bc};stroke-width:${(bw*.9).toFixed(2)};stroke-linecap:round;opacity:.55"/>`;
+      const bA = side*asyF*1.1; s += `<path d="M${xi} ${(by + inner + bA*.4).toFixed(1)} Q${mx} ${(by - arch + bA).toFixed(1)} ${xo} ${(by + outer + bA).toFixed(1)}" style="fill:none;stroke:${bc};stroke-width:${(bw*.9).toFixed(2)};stroke-linecap:round;opacity:.55"/>`;
       for(let n = 0; n < 9; n++){ const t = n/8, qx = (1 - t)*(1 - t)*xi + 2*t*(1 - t)*mx + t*t*xo, qy = (1 - t)*(1 - t)*(by + inner) + 2*t*(1 - t)*(by - arch) + t*t*(by + outer), L = bw*(1.3 - t*.6);
         s += `<path d="M${qx.toFixed(2)} ${(qy + L*.5).toFixed(2)} l${(side*(.4 + t*1.1)).toFixed(2)} ${(-L).toFixed(2)}" style="stroke:${bc};stroke-width:.42;stroke-linecap:round;opacity:.85"/>`; } }
     s += `</g>`;
@@ -5365,6 +5371,7 @@ function portraitSvg(c, o = {}){
   // mouth
   const mw = (6 + (f ? -.5 : 0))*FG.mouthW;
   const cyan = P && P.spo2 < 88, lipC = cyan ? "#6a7fa8" : (P && P.temp < 34.5) ? "#7a8aa8" : (c.hyd || 0) >= 1 ? "#a7756a" : f ? "#b2655e" : "#9a5f55";
+  const sM0 = s.length;
   if(!alive) s += `<path d="M${cx - mw} ${my} h${mw*2}" style="stroke:${lipC};stroke-width:1.1"/>`;
   else if(pain > .5 && !flat) s += `<path d="M${cx - mw} ${my} Q${cx} ${my - 2.5} ${cx + mw} ${my} Q${cx} ${my + 3.5} ${cx - mw} ${my}Z" style="fill:#3a1f1c;stroke:${lipC};stroke-width:1"/><path d="M${cx - mw + 1.5} ${my + .2} h${mw*2 - 3}" style="stroke:#eee;stroke-width:1"/>`;
   else { const curve = flat ? 0 : (happy*3 - sad*3.2 - anger*1.2), open = flat ? 0 : fear*2;
@@ -5374,6 +5381,7 @@ function portraitSvg(c, o = {}){
           + `<path d="M${cx - mw} ${ey2} Q${cx} ${mid} ${cx + mw} ${ey2} Q${cx} ${(my + 3.4*thL + curve*.5).toFixed(1)} ${cx - mw} ${ey2}Z" style="fill:${base}"/>`
           + `<ellipse cx="${cx - .6}" cy="${(my + 1.5*thL + curve*.5).toFixed(1)}" rx="${(mw*.38).toFixed(2)}" ry=".55" style="fill:#fff;opacity:${(.22*lit).toFixed(2)}"/>`
           + `<path d="M${cx - mw} ${ey2} Q${cx} ${mid} ${cx + mw} ${ey2}" style="fill:none;stroke:${mixC(lipC, "#000000", .5)};stroke-width:${anger > .5 ? 1 : .75};stroke-linecap:round"/>`; })(); }
+  if(Math.abs(asyF) > .1) s = s.slice(0, sM0) + `<g transform="rotate(${F1(asyF*3.2)} ${cx} ${my})">` + s.slice(sM0) + `</g>`;
   if(alive && (c.hyd || 0) >= 1) s += `<path d="M${cx - 2} ${my - .5} l.8 1.5M${cx + 2.5} ${my - .4} l-.6 1.4" style="stroke:#6a3a32;stroke-width:.4"/>`;
   // tears
   if(alive && !flat && !eyesClosed && ((E.grief || 0) > 65 || (E.despair || 0) > 85 || pain > .8)) s += `<path d="M${cx - eyX - 1} ${eyY + 3} q-1 6 0 10" style="fill:none;stroke:#bfe3f2;stroke-width:1;opacity:.8"/>`;
@@ -5452,7 +5460,7 @@ function bodySkin(c){
   s = mixC(s, "#d8d2c8", pale*.7);
   if(O.liver < 40) s = mixC(s, "#d9c24a", (40 - O.liver)/60);
   if(c.conv && c.conv.done.includes("dermal")) s = "#c9c4bd";
-  if(!(c.alive && !c.gone)) s = mixC(s, "#9a9a9a", .55);
+  if(!(c.alive && (!c.gone || c.canal))) s = mixC(s, "#9a9a9a", .55);
   return s;
 }
 function bodyClothes(c){
@@ -5646,7 +5654,7 @@ function bodyModel(c){
   // the pelvis widens in pregnancy and each birth leaves the hips a little wider
   const hipF = B.hip*(1 + (f ? Math.min(parity, 4)*.025 + clamp(pw/40, 0, 1)*.04 : 0));
   // half-widths in head-heights: bideltoid breadth is about 2.6-3 head breadths, narrower in women; older shoulders slump a little
-  const slump = clamp((c.age - 55)/30, 0, 1)*.04, spread = clamp((c.age - 38)/40, 0, 1)*.05;
+  const slump = clamp((c.age - 55)/30, 0, 1)*.04 + Math.max(0, .5 - attrGenes(c).grace)*.03, spread = clamp((c.age - 38)/40, 0, 1)*.05;
   // breadths from real measurements (cm), driven by lean mass and fat mass per height² and where the fat sits:
   // bideltoid breadth ~46 cm in men, ~40 in women; waist and hip circumferences from fat mass, the belly share from visceral fat,
   // the hips and thighs from gluteofemoral fat; converted to front-view half-breadths
@@ -6294,7 +6302,8 @@ function bodyFigureSvg(c, exam){
     s += `<clipPath id="${id}sk"><path d="${torsoD()}"/><path d="${neckD}"/>${parts.map(P => limbPart(P.N, 0, P.isArm ? Math.min(P.cut, 2.06) : Math.min(P.cut, 2.02), "#000") + (P.isArm ? (P.lv <= 0 ? handPath(P.N, P.sd, "#000", {detail:false}) : "") : P.cut > 2.4 ? footPath(P.N, P.sd, GY, u, "#000") : "")).join("")}</clipPath><g clip-path="url(#${id}sk)">`
       + `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}n)" style="opacity:${F1(.12 + .06*SG.rough + clamp((age - 50)/40, 0, 1)*.1 + goose*.25)}"/>`
       + (mott > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}m)" style="opacity:${F1(clamp(mott, 0, 1)*.4)}"/>` : "")
-      + (grime > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1(grime*.45)}"/>` : "") + `</g>`;
+      + (grime > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1(grime*.45)}"/>` : "")
+      + ((1 - attrGenes(c).skin) > .3 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1((1 - attrGenes(c).skin - .3)*.25)}"/>` : "") + `</g>`;
     let mk = "";
     const Xb = bodyX(c), RD2 = c.dx || {}, LkS = lookOf(c);
     // tan lines: hands, and forearms for canal workers who roll their sleeves, and a V at the collar
@@ -6541,8 +6550,9 @@ function bodyBackSvg(c, exam){
       const cell = clamp(((f ? .25 : .3) - .0) < fatPc ? (fatPc - (f ? .25 : .3))/.12 : 0, 0, 1)*(f ? 1 : .5)*(.6 + clamp((va - 25)/40, 0, .6));
       let gs = "";
       for(const sd of [-1, 1]){ const leg = sd < 0 ? "lleg" : "rleg", mF = X2.mu.leg*X2.lim[leg], hp = PS.hip[sd > 0 ? "-1" : "1"] || 0;
-        const vol = clamp(.3 + .38*Math.pow(gf, .8) + .32*mF + mus0*.15 - starve*.35, .12, 1.7);
-        const sag = clamp(clamp((va - 30)/50, 0, 1)*.6 + Math.max(0, gf - 1.2)*.18 + Math.max(0, .9 - mF)*.4 + lost, 0, 1.2);
+        const lum = attrGenes(c).lumbar;
+        const vol = clamp(.3 + .38*Math.pow(gf, .8) + .32*mF + mus0*.15 - starve*.35 + lum*.12, .12, 1.7);
+        const sag = clamp(clamp((va - 30)/50, 0, 1)*.6 + Math.max(0, gf - 1.2)*.18 + Math.max(0, .9 - mF)*.4 + lost - Math.max(0, lum)*.1, 0, 1.2);
         const wid = Hp*(.86 + vol*.08), topY = yh - .22*u + hp, fold = yk + .16*u + sag*.11*u + vol*.03*u + hp, lowFull = gsh < .3 ? .05 : gsh > .75 ? -.04 : 0;
         const P2 = [[X + sd*.02*u, yh - .08*u + hp], [X + sd*wid*.5, topY], [X + sd*wid*.95, yh + .12*u + hp], [X + sd*wid*(.93 + lowFull), fold - .14*u], [X + sd*wid*.7, fold - .01*u], [X + sd*.26*u, fold + .02*u*sag], [X + sd*.03*u, yk + .1*u + hp]];
         const D2 = `M${ptS(P2[0])}${cmrSeg(P2, true)}Z`, cid2 = `${id}gl${sd + 1}`;
