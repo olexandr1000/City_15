@@ -1465,9 +1465,11 @@ function poseParts(parts, PS, M, S0, S){
 function bruiseC(i){ const d = (G.t - i.t)/1440, st = [[0, "#7a2440"], [1.5, "#4a2a6a"], [5, "#3e5a46"], [8, "#a89438"], [12, "#8a6a4a"]];
   for(let k = 1; k < st.length; k++) if(d < st[k][0]) return mixC(st[k - 1][1], st[k][1], (d - st[k - 1][0])/(st[k][0] - st[k - 1][0])); return st[st.length - 1][1]; }
 // what the body composition readout says
+// waist and hip circumferences as drawn (the belly, pregnancy and swelling included): the readout and the attractiveness score share them
+const drawnWH = M => { const wIn = Math.PI*(M.W + M.W*.8)*1.1/M.K, hIn = Math.PI*(M.Hp + M.Hp*.85)*1.05/M.K; return {wIn, hIn, whr:wIn/hIn}; };
 function bodyCompNotes(c, M){
   const X = bodyX(c), f = c.sex === "F", FL = fluidOf(c), F = frailty(c), fkg = c.fat ?? 0, lean = c.lean ?? c.w - fkg, out = [];
-  const a = M.W, wIn = Math.PI*(a + a*.8)*1.1/M.K, hIn = Math.PI*(M.Hp + M.Hp*.85)*1.05/M.K, whr = wIn/hIn, vkg = fkg*X.vis;
+  const {wIn, hIn, whr} = drawnWH(M), vkg = fkg*X.vis;
   out.push(`Body fat ${n1(fkg/c.w*100)}% (${lbs(fkg)}); lean mass ${lbs(lean)}`);
   out.push(`Fat pattern: ${X.vis/X.gyn > (f ? .5 : 1.1) ? "android (on the belly)" : X.vis/X.gyn < (f ? .3 : .7) ? "gynoid (hips and thighs)" : "mixed"}; visceral fat about ${lbs(vkg)}${vkg > 2.2 ? " (raised: diabetes and heart risk)" : ""}`);
   out.push(`Waist about ${Math.round(wIn)} in, hips ${Math.round(hIn)} in; waist-to-hip ${whr.toFixed(2)}${whr > (f ? .85 : .9) ? " (central obesity)" : ""}`);
@@ -5147,7 +5149,7 @@ function faceMarks(c, FG, FS, g){
 function bodyTabs(){ return [["0", "Clothed"], ["1", "Examination"], ["3", "Back"], ["2", "Face close-up"], ["4", "Hands and feet"]].map(([k, n]) => `<button class="btn sm ${String(+BODYX) === k ? "pri" : ""}" data-bx="${k}">${n}</button>`).join(""); }
 function faceCloseHtml(c){
   const svg = `<svg class="facefig" viewBox="27 17 66 76" role="img" aria-label="Face close-up of ${esc(c.name)}"><rect x="0" y="0" width="120" height="150" style="fill:var(--panel2)"/>${portraitSvg(c, {headOnly:true, k:"fz", x:0, y:0, w:120})}</svg>`;
-  return `<div class="bodyv"><div class="bodyfig-w">${svg}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl">${faceFindings(c)}</div></div>`;
+  return `<div class="bodyv"><div class="bodyfig-w">${svg}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl">${faceFindings(c)}${appearanceSection(c)}</div></div>`;
 }
 function faceFindings(c){
   const FG = faceGenes(c), FS = faceState(c), Lk = lookOf(c), P = c.ph, alive = c.alive && (!c.gone || !!c.canal), f = c.sex === "F", list = (h, a) => a.length ? `<h4>${h}</h4><ul class="bodyfl">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
@@ -7209,6 +7211,7 @@ function bodyHtml(c){
     <div class="bodyl">
       <p style="margin:0 0 6px"><b>${esc(c.name)}</b> <span class="dim">· ${c.sex === "M" ? "male" : "female"}, ${c.age}</span><br><span class="mono">${ftIn(c.h)} · ${lbs(c.w)} · BMI ${n1(b)}</span> <span class="dim">· ${build}</span></p>
       <p class="dim" style="margin:0 0 8px">${c.alive && !c.gone ? `Mobility: <b style="color:var(--fg)">${esc(ms.s)}</b>${ms.why ? ` · ${esc(ms.why)}` : ""}` : esc(c.cause || "Deceased")}${M.pw > 0 && c.rp && c.rp.preg ? ` · <span style="color:var(--fg)">pregnant, ${Math.floor(M.pw)} weeks${c.rp.preg.n > 1 ? " (twins)" : ""}</span>` : ""}</p>
+      ${appearanceSection(c)}
       <h4>Injuries</h4>${fnd.length ? `<ol class="bodyfl">${injList}</ol>` : `<p class="dim">No body injuries.</p>`}
       ${head.length ? `<p class="dim" style="margin:4px 0">Head: ${head.map(i => esc(injName(i))).join("; ")} (shown on the face).</p>` : ""}
       ${hidden.length && BODYX !== 3 ? `<p class="dim" style="margin:4px 0">On the back, not visible from the front: ${hidden.length}.</p>` : ""}
@@ -10191,6 +10194,7 @@ function attrCalc(c){
   if(!c || c.age < 18 || !c.org) return null;
   const f = isF(c), FG = faceGenes(c), AG = attrGenes(c), Lk = lookOf(c), m = bodyMeas(c), b = bmi(c), va = visAge(c), D = c.dx || {}, R = c.rp || {dx:{}}, RD = R.dx || {}, O = c.org, E = c.emo || {}, X = m.X2, T = c.traits || {};
   let M = null; try { M = bodyModel(c); } catch(e){ M = null; }
+  if(M && M.W && M.Hp) m.whr = drawnWH(M).whr;
   const gs = (x, mu, sd) => Math.exp(-(((x - mu)/sd)**2)), plus = [], minus = [];
   // ---- the face ----
   const dev = Math.abs(FG.eyeSz - 1)/.07 + Math.abs(FG.noseW - 1)/.1 + Math.abs(FG.noseL - 1)/.07 + Math.abs(FG.mouthW - 1)/.07 + Math.abs(FG.eyeSp)/.45 + Math.abs(FG.forehead)/.8 + Math.abs(FG.len - 1)/.02 + Math.abs(FG.philtrum - 1)/.1 + (FG.unibrow ? 1.5 : 0);
@@ -10360,7 +10364,7 @@ function sxActHarm(a, b, acts, kind, oa, ob, sat){
       out.push(act.k === "anal" ? "A small tear and bleeding afterwards" : "A small tear afterwards"); r.emo.pain = clamp(r.emo.pain + 15, 0, 100); } }
 }
 function appearanceSection(c){
-  if(!c || !c.alive || c.age < 18 || !c.org) return "";
+  if(!c || !c.alive || c.age < 18 || !c.org || c.conv) return "";
   if(!c.att || c.att.day !== Math.floor(G.t/1440)) attrUpdate(c);
   const A = c.att; if(!A) return "";
   const word = A.v >= 85 ? "Striking" : A.v >= 70 ? "Attractive" : A.v >= 55 ? "Good-looking" : A.v >= 40 ? "Ordinary" : A.v >= 25 ? "Plain" : "Unattractive";
