@@ -1366,6 +1366,7 @@ function bodyPose(c, M){
   if(ky >= .2) out.notes.push(`rounded upper back (kyphosis, about ${Math.round(X.kyph)}°)`);
   if(Math.abs(sc) >= .3) out.notes.push(`one shoulder higher than the other (scoliosis, about ${Math.round(X.sco)}°)`);
   const cold = (P && P.temp < 35.8) || (c.core ?? 37) < 35.5 || !!D.hypothermia, terr = (c.fear || 0) > 88;
+  const withdraw0 = Object.values(c.drug || {}).some(v => v.dep > .3 && v.last !== null && G.t - v.last > 1440 && G.t - v.last < 14*1440);
   const sdOf = i => /left/.test(i.site) ? 1 : /right/.test(i.site) ? -1 : (hashOff(i.id || 1, 2) < .5 ? -1 : 1);
   for(const i of inj){
     if((i.part === "larm" || i.part === "rarm") && ["fracture","dislocation"].includes(i.k) && i.heal < .9 && i.sev > .25 && tOf(ARM_T, i.site) < 2.3) out.arms[i.part] = {k:"sling"};
@@ -1384,24 +1385,41 @@ function bodyPose(c, M){
     const tr = c.traits || {}, fear = c.fear || 0;
     const hostile = ((c.resent || 0) - 40)/40 + (c.status === "ANTI-CITIZEN" ? .35 : 0) + ((tr.temper ?? .5) - .5)*.8 - (fear - 40)/60 - (c.cp ? 1 : 0);
     const anx = (fear - 45)/40 + ((E.despair || 0) - 60)/80 - ((E.hope ?? 50) - 40)/120 - (c.cp ? 1 : 0);
-    if(c.cp && !c.det && (E.fatigue || 0) < 80){ out.arms.rarm = {k:"rest", behind:true}; out.arms.larm = {k:"rest", behind:true}; out.notes.push("standing at ease, hands clasped behind the back"); }
+    const headInj = inj.some(i => i.part === "head" && i.sev > .3 && i.heal < .6) || !!D.concussion || !!D.meningitis || (withdraw0 && fx.length === 0 && (E.pain || 0) > 40);
+    const cough = (c.sick && (c.dis === "tb" || c.dis === "flu") && (c.sev || 0) > .3) || (D.pneumonia && D.pneumonia.sev > .3) || (c.chronic && c.chronic.copd && (P ? P.spo2 < 92 : false));
+    const cramps = (c.sick && c.dis === "dys" && (c.sev || 0) > .35) || (D.starvation && D.starvation.sev > .65) || !!D.refeeding;
+    const both = (k, note) => { out.arms.rarm = {k}; out.arms.larm = {k}; out.notes.push(note); };
+    const side = hashOff(parseInt(c.cid, 10) || 1, 5) < .5 ? "rarm" : "larm", sdS = side === "rarm" ? -1 : 1;
+    // fresh, overwhelming grief: the face buried in the hands, the head bowed
+    if((E.grief || 0) > 78 && !c.cp){ both("face", "face buried in the hands"); out.head[1] += .05*u; }
+    else if(cramps){ both("belly", D.starvation && D.starvation.sev > .65 ? "arms wrapped around a cramping, empty belly" : "arms clutched around a cramping belly"); out.head[1] += .03*u; out.slump = Math.max(out.slump, .4); }
+    else if(headInj){ out.arms[side] = {k:"head"}; out.notes.push("a hand held to the aching head"); }
+    else if(cough){ out.arms[side] = {k:"mouth"}; out.notes.push("coughing into a hand"); }
+    else if(c.cp && !c.det && (E.fatigue || 0) < 80){ out.arms.rarm = {k:"rest", behind:true}; out.arms.larm = {k:"rest", behind:true}; out.notes.push("standing at ease, hands clasped behind the back"); }
     else if((E.hunger || 0) > 85){ out.arms.rarm = {k:"guard", x:X0 - .12*u, y:M.yw + .02*u}; out.notes.push("a hand pressed to an empty, aching stomach"); }
-    else if(hostile > .6){ out.arms.rarm = {k:"cross"}; out.arms.larm = {k:"cross"}; out.notes.push("arms folded across the chest"); }
+    else if(hostile > .6 && (tr.temper ?? .5) > .62){ both("hips", "hands planted on the hips, squaring up"); }
+    else if(hostile > .6){ both("cross", "arms folded across the chest"); }
+    else if(c.status === "LOYALIST" && (E.hope ?? 50) > 70 && fear < 30 && (c.loyalty || 0) > 70){ both("hips", "standing confidently, hands on the hips"); }
     else if(anx > .5){ out.arms.rarm = {k:"clasp"}; out.arms.larm = {k:"clasp"}; out.notes.push("hands clasped nervously in front"); } }
   for(const pt of ["lleg","rleg"]){
     const bad = inj.filter(i => i.part === pt && ["fracture","sprain","dislocation","burn","frostbite","crush","gsw","stab","laceration","pressure"].includes(i.k) && i.heal < .8).reduce((m, i) => Math.max(m, i.sev*(1 - i.heal)), 0)
       + ((c.disab || []).some(d => d.k === "limp" && (!d.part || d.part === pt)) ? .35 : 0) + (D.trench ? D.trench.sev*.3 : 0);
     if(bad > .15 && lostLvl(c, pt) < 1){ const sd = pt === "rleg" ? -1 : 1, k = Math.round(clamp(bad*1.4, 0, 1)*10)/10; out.knee[pt] = k; out.hip[sd] += .035*u*k; out.lean -= sd*1.5*k; } }
-  if(Object.keys(out.knee).length) out.notes.push("weight shifted off a painful leg");
+  const painLeg = Object.keys(out.knee).length;
+  // too weak to stand straight: both knees soften, the head pushes forward, the body sways
+  const weak = clamp((D.marasmus ? D.marasmus.sev : 0) + (D.frailty ? .35 : 0) + (M.wast > .7 ? (M.wast - .7) : 0) + (P && P.hb < 8 ? .25 : 0), 0, 1);
+  if(weak > .45 && lostLvl(c, "lleg") < 1 && lostLvl(c, "rleg") < 1){ const k = Math.round(clamp((weak - .3)*.8, 0, .5)*10)/10;
+    for(const pt of ["lleg","rleg"]) out.knee[pt] = Math.max(out.knee[pt] || 0, k); out.head[1] += .04*u*weak; out.sway = Math.max(out.sway, .4 + weak*.5); out.notes.push("knees bent and trembling with weakness"); }
+  if(painLeg) out.notes.push("weight shifted off a painful leg");
   // standing at rest, most people settle onto one leg: that hip rises, the other drops with its knee loose, the shoulders tilt the
   // other way. Which leg changes from day to day; officers on duty stand square, the frightened stand stiff
-  else if(lostLvl(c, "lleg") < 1 && lostLvl(c, "rleg") < 1 && !terr){
+  else if(lostLvl(c, "lleg") < 1 && lostLvl(c, "rleg") < 1 && !terr && weak <= .45){
     const relax = clamp(.45 + (E.fatigue || 0)/150 + Math.max(0, slump)*.3 - (c.cp ? .7 : c.status === "LOYALIST" ? .2 : 0) - (slump < 0 ? .2 : 0), 0, 1);
     if(relax > .2){ const w = hashOff(parseInt(c.cid, 10)*7 + Math.floor(G.t/1440), 3) < .5 ? -1 : 1, fr = -w, k = Math.round(relax*10)/10;
       out.hip[fr] += .04*u*k; out.hip[w] -= .015*u*k; out.sh[w] += .022*u*k; out.sh[fr] -= .01*u*k; out.knee[fr < 0 ? "rleg" : "lleg"] = Math.round(k*.45*10)/10; out.lean += w*.5*k; out.shift = {sd:w, k};
       if(k >= .5) out.notes.push(`weight resting on the ${w < 0 ? "right" : "left"} leg, the other knee relaxed`); } }
   const withdraw = Object.values(c.drug || {}).some(v => v.dep > .3 && v.last !== null && G.t - v.last > 1440 && G.t - v.last < 14*1440);
-  out.sway = clamp((fx.includes("moonshine") ? 1.6 : 0) + (D.wernicke ? 1.2 : 0) + (D.frailty ? .5 : 0) + (P && P.map < 65 ? .8 : 0) + ((c.hyd || 0) > 1.5 ? .6 : 0) + (fx.includes("lullium") || fx.includes("morphium") ? .6 : 0), 0, 2.2);
+  out.sway = Math.max(out.sway, clamp((fx.includes("moonshine") ? 1.6 : 0) + (D.wernicke ? 1.2 : 0) + (D.frailty ? .5 : 0) + (P && P.map < 65 ? .8 : 0) + ((c.hyd || 0) > 1.5 ? .6 : 0) + (fx.includes("lullium") || fx.includes("morphium") ? .6 : 0), 0, 2.2));
   out.trem = clamp((cold ? 1 : 0) + (terr ? .6 : 0) + (withdraw ? .7 : 0) + (fx.includes("redline") ? .5 : 0), 0, 1.4);
   if(out.sway > .4) out.notes.push("unsteady, swaying");
   if(out.trem > .4) out.notes.push(cold ? "shivering" : withdraw ? "tremor (withdrawal)" : "trembling");
@@ -1416,6 +1434,11 @@ function poseParts(parts, PS, M, S0, S){
         if(k.k === "hug"){ set(1, X + sd*Cw*.98, yc + .55*u); set(2, X - sd*.1*u, yc + .2*u); set(3, X - sd*Cw*.6, yc + .02*u); }
         else if(k.k === "sling"){ set(1, X + sd*(Cw + .05*u), yc + .72*u); set(2, X + sd*.22*u, yw - .02*u); set(3, X - sd*.04*u, yw - .1*u); }
         else if(k.k === "guard"){ set(1, X + sd*(Cw + .02*u), yc + .55*u); set(2, k.x + sd*.14*u, k.y + .04*u); set(3, k.x, k.y); }
+        else if(k.k === "face"){ set(1, X + sd*Cw*.78, yc + .42*u); set(2, X + sd*.2*u, M.ys - .12*u); set(3, X + sd*.05*u, M.ys - .62*u); }
+        else if(k.k === "belly"){ const up = sd > 0 ? .07*u : 0; set(1, X + sd*(W + .12*u), yw - .28*u); set(2, X + sd*.12*u, yw + .08*u + up); set(3, X - sd*W*.5, yw + .12*u + up); }
+        else if(k.k === "head"){ set(1, X + sd*(S + .18*u), M.ys + .18*u); set(2, X + sd*S*.62, M.ys - .42*u); set(3, X + sd*.34*u, M.ys - .8*u); }
+        else if(k.k === "mouth"){ set(1, X + sd*Cw*.95, yc + .5*u); set(2, X + sd*.17*u, M.ys + .02*u); set(3, X + sd*.02*u, M.ys - .38*u); }
+        else if(k.k === "hips"){ set(1, X + sd*(S + .32*u), yw - .5*u); set(2, X + sd*(W + .17*u), yw - .1*u); set(3, X + sd*(W + .02*u), yw + .12*u); }
         else if(k.k === "cross"){ const up = sd > 0 ? .07*u : 0; set(1, X + sd*(Cw + .03*u), yc + .62*u); set(2, X - sd*Cw*.3, yc + .42*u + up); set(3, X - sd*Cw*.8, yc + .3*u + up); }
         else if(k.k === "clasp"){ set(1, X + sd*(W + .1*u), yw - .1*u); set(2, X + sd*.15*u, yh + .1*u); set(3, X - sd*.03*u, yh + .28*u); }
         else if(k.k === "cuff" || k.k === "rest"){ set(1, X + sd*(W + .15*u), yw - .12*u); set(2, X + sd*.2*u, yh + .02*u); set(3, X - sd*.04*u, yh + .14*u); }
@@ -5470,11 +5493,14 @@ function bodyModel(c){
   const ys = top + 1.33*u, yk = top + (3.95 + (1 - B.leg)*3.45)*u, span = yk - ys;
   const yc = ys + span*.255, yw = ys + span*.569, yh = ys + span*.784, yn = yk + (GY - yk)*.41, ya = yk + (GY - yk)*.913;
   const limbW = (1 + heavy*.35 + mus*.12 - starve*.32)*B.limb, aF = B.arm;
+  // wasting: muscle and fat both gone, so the bones and joints stand out; loose skin: what is left after a big recent weight loss
+  const DXw = c.dx || {}, wast = clamp(starve*1.1 + Math.max(0, 45 - (O.muscle ?? 70))/40 + (DXw.marasmus ? DXw.marasmus.sev*.4 : 0), 0, 1);
+  const w90w = c.wh && c.wh.length > 30 ? c.wh[0] : c.w, loose = clamp((w90w - c.w)/w90w*5 + (Rp.pp && ppd < 200 ? .15 : 0), 0, 1)*clamp(.5 + (c.age - 25)/40, .4, 1.2);
   const CC = (f ? 72 : 90) + (f ? 1.6 : 1.1)*fmi + ffr*1.2 + (X2.mu.arm - 1)*4, Cw = Math.min(S*.95, cm(CC*.165)) + (br ? br.r*.3 : 0);
   // limb widths from real girths (cm): a muscle part from lean mass per height², training and use of the limb, a fat part from fat mass
   // per height² (women carry more on the upper arms and thighs), on the person's own frame; drawn as front-view diameters
   const fr = B.limb;
-  const muF = (k, p) => { const v = clamp(ffmi/(f ? 15 : 18.5), .55, 1.45)*Math.sqrt(X2.mu[k])*(.55 + .45*X2.lim[p]); return {m:Math.sqrt(v), d:clamp(v - .95, -.45, .6)}; };
+  const muF = (k, p) => { const v = clamp(ffmi/(f ? 15 : 18.5), .45, 1.45)*Math.sqrt(X2.mu[k])*(.55 + .45*X2.lim[p]); return {m:Math.sqrt(v), d:clamp(v - .95, -.45, .6)}; };
   // a shape-preserving cubic (PCHIP) through the measured widths: smooth, without flat steps at every point or overshoot
   const prof = (C, t) => { const n = C.length; if(t <= C[0][0]) return C[0][1]; if(t >= C[n - 1][0]) return C[n - 1][1];
     let i = 0; while(t > C[i + 1][0]) i++;
@@ -5490,10 +5516,10 @@ function bodyModel(c){
     const ey = ys + .18*u + 1.23*u*aF, wy = ys + .18*u + 2.3*u*aF, hl = .8*u*aF, dx = wx - ex, dy = wy - ey, L = Math.hypot(dx, dy), hx = wx + dx/L*hl*.55, hy = wy + dy/L*hl*.98;
     const N = [{x:sx, y:ys + .3*u, w:dl}, {x:ex, y:ey, w:elb}, {x:wx, y:wy, w:wr}, {x:hx, y:hy, w:wr*.7}];
     // front view, palm toward the thigh: the deltoid's cap, biceps in front, a narrower elbow, brachioradialis swelling below it, a slim wrist
-    const C = [[0, dl], [.22, dl*.97], [.45, up*.95], [.62, up*(1.04 + m.d*.06)], [.84, up*.87], [1, elb], [1.18, Math.max(fa, elb*1.06)], [1.5, fa*.72 + wr*.28], [1.82, wr*1.05], [2, wr], [2.3, wr], [3, wr*.7]];
+    const C = [[0, dl], [.22, dl*.97], [.45, up*.95], [.62, up*(1.04 + m.d*.06)], [.84, up*.87], [1, elb*(1 + wast*.12)], [1.18, Math.max(fa, elb*1.06)], [1.5, fa*.72 + wr*.28], [1.82, wr*1.05], [2, wr], [2.3, wr], [3, wr*.7]];
     const Co = [[0, 0], [.3, .014*u], [.62, -.01*u*(1 + Math.max(0, m.d))], [.95, 0], [1.2, .017*u], [1.55, .005*u], [2, 0], [3, 0]];
     N.shape = t => prof(C, t)/Math.max(.01, lerpN(N, t).w); N.off = t => prof(Co, t); N.lat = -sd;
-    N.hand = {pw:Math.max(wr*1.08, cm(((f ? 7.6 : 8.6)*fr + .12*fT + ed*.5)*.58)), ww:wr, len:hl};
+    N.bony = wast; N.hand = {pw:Math.max(wr*1.08, cm(((f ? 7.6 : 8.6)*fr + .12*fT + ed*.5)*.58)), ww:wr, len:hl};
     return N; };
   const leg = sd => { const p = sd < 0 ? "rleg" : "lleg", m = muF("leg", p), gy = f ? 1 + Math.max(-.3, gyF)*.28 : 1 + gyF*.1;
     // knee breadth about 10 cm; the narrowest part of the leg, just above the ankle bones, only about 5-6 cm across from the front
@@ -5509,17 +5535,17 @@ function bodyModel(c){
     // muscle sharpens the swells; fat rounds them off, pads the inner knee and fills the lower shin ("no ankle")
     const soft = clamp((fatP - (f ? .24 : .15))/.16, 0, 1.3), bm = clamp(.7 + m.d*1.3, .25, 1.5)*(1 - Math.min(1, soft)*.55), sb = f ? Math.max(0, gyF)*cm(1.4) : 0;
     const lo = an*(1 + soft*.22 + ed*.15), cfo = cf*(1 - soft*.04), kh = kn/2, th2 = th/2, tk = (a, k) => a + (kh - a)*k;
-    const Ot = [[0, top0*.5], [.2, Math.max(top0*.47, th2*1.1) + sb], [.45, th2*(1.03 + m.d*.03) + sb*.4], [.72, tk(th2*.96, .35)], [.9, tk(th2*.9, .75)], [1, kh*.98],
+    const Ot = [[0, top0*.5], [.2, Math.max(top0*.47*(1 - wast*.06), th2*1.1) + sb], [.45, th2*(1.03 + m.d*.03) + sb*.4], [.72, tk(th2*.96, .35)], [.9, tk(th2*.9, .75)], [1, kh*(.98 + wast*.07)],
       [1.07, kh*(.98 + bm*.02)], [1.22, cfo*.5*(.92 + bm*.05)], [1.42, cfo*.5*(.86 + soft*.06)], [1.62, (lo*.5)*1.12 + cfo*.5*.06*soft], [1.8, lo*.5],
       [1.92, an*.5*1.18], [1.97, an*.5*1.16], [2, an*.57], [3, an*.4]];
-    const It = [[0, top0*.5], [.15, Math.max(top0*.46, th2*1.06)], [.45, th2*(.95 + soft*.04)], [.7, tk(th2*.86, .3) + soft*cm(.4)], [.86, tk(th2*.88, .45) + bm*cm(.55) + (f ? soft*cm(.9) : 0)],
-      [.98, kh*1.04 + (f ? soft*cm(.6) : 0)], [1.08, kh*(.95 - bm*.02) + soft*cm(.5)], [1.32, cfo*.5*(1.04 + bm*.07)], [1.5, cfo*.5*(.9 + soft*.05)],
+    const It = [[0, top0*.5*(1 - wast*.12)], [.15, Math.max(top0*.46*(1 - wast*.3), th2*1.06)], [.45, th2*(.95 + soft*.04)], [.7, tk(th2*.86, .3) + soft*cm(.4)], [.86, tk(th2*.88, .45) + bm*cm(.55) + (f ? soft*cm(.9) : 0)],
+      [.98, kh*(1.04 + wast*.08) + (f ? soft*cm(.6) : 0)], [1.08, kh*(.95 - bm*.02) + soft*cm(.5)], [1.32, cfo*.5*(1.04 + bm*.07)], [1.5, cfo*.5*(.9 + soft*.05)],
       [1.66, lo*.5*(1.22 + soft*.12)], [1.8, lo*.5], [1.88, an*.5*1.22], [1.95, an*.5*1.14], [2, an*.57], [3, an*.4]];
     N.shape = t => (prof(Ot, t) + prof(It, t))/Math.max(.01, lerpN(N, t).w); N.off = t => (prof(Ot, t) - prof(It, t))/2; N.lat = -sd;
-    N.foot = {fw:cm((f ? 8.8 : 9.8)*fr + ed*1.6), aw:an*1.14};
+    N.bony = wast; N.foot = {fw:cm((f ? 8.8 : 9.8)*fr + ed*1.6), aw:an*1.14};
     return N; };
   const stretch = f || heavy > .6 ? clamp(Math.min(parity, 4)*.25 + (heavy - .6)*.6, 0, 1) : 0, linea = pw > 14 ? clamp((pw - 14)/10, 0, 1) : 0;
-  return {K, GY, X, hin, top, u, f, S, Cw, W:W + bumpT*.3*u, Hp, ys, yc, yw, yh, yk, yn, ya, arm, leg, starve, heavy, mus, bump:bumpT, asc:FL.asc, belly, gyF, FL, pw, ed, stk, C, br, parity, fatP, stretch, linea};
+  return {wast, loose, K, GY, X, hin, top, u, f, S, Cw, W:W + bumpT*.3*u, Hp, ys, yc, yw, yh, yk, yn, ya, arm, leg, starve, heavy, mus, bump:bumpT, asc:FL.asc, belly, gyF, FL, pw, ed, stk, C, br, parity, fatP, stretch, linea};
 }
 // a limb's centreline runs as a smooth spline through its joints, so it bends at knee and elbow without a kink
 const lerpN = (N, t) => { t = clamp(t, 0, N.length - 1); const i = Math.min(N.length - 2, Math.floor(t)), q = t - i, A = N[i], B = N[i + 1], w = A.w + (B.w - A.w)*q;
@@ -5606,7 +5632,11 @@ function limbAnatomy(P, dk, hi, u, def, fid, back, age = 35, fat = .2){
   const at = (t, f) => limbLine(N, t, t + .001, f)[0];
   const blob = (t, f, rx, ry, col, op, blur = true) => { const q = at(t, f), e = `<ellipse cx="${F1(q[0])}" cy="${F1(q[1])}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:${col};opacity:${F1(Math.max(0, op))}"/>`; if(blur){ soft += e; return ""; } return e; };
   let o = "";
+  const bony = N.bony || 0;
   if(!P.isArm){ if(P.cut < 1.2) return "";
+    // a wasted leg: the knee stands out as a knob between the thin thigh and shin, hollows above and below it, the shin bone's edge lit
+    if(bony > .15){ o += blob(.99, 0, wAt(.99)*.34, .1*u, hi, bony*.22) + blob(.84, -.35, wAt(.84)*.16, .12*u, dk, bony*.16) + blob(.84, .4, wAt(.84)*.14, .1*u, dk, bony*.12)
+      + blob(1.1, -.5, wAt(1.1)*.14, .08*u, dk, bony*.14) + ln(limbLine(N, 1.08, 1.85, -.2), hi, 1.4, bony*.18, true) + (back ? "" : ln([at(.92, -.5), at(.9, 0), at(.92, .5)], dk, .5, bony*.25)); }
     soft += limbShade(N, .3, Math.min(P.cut, 1.96), dk, hi, fid);
     const kw = wAt(.97), sk = clamp((age - 40)/40, 0, 1)*.6 + clamp(fat*2 - .4, 0, .6);
     if(!back){
@@ -5636,6 +5666,8 @@ function limbAnatomy(P, dk, hi, u, def, fid, back, age = 35, fat = .2){
     const sA = N[0], eA = N[1], wA = N[2], ux = eA.x - sA.x, uy = eA.y - sA.y, fx = wA.x - eA.x, fy = wA.y - eA.y, Lu = Math.hypot(ux, uy) || 1, Lf = Math.hypot(fx, fy) || 1;
     const bend = Math.acos(clamp((ux*fx + uy*fy)/(Lu*Lf), -1, 1))*180/Math.PI, bx2 = fx/Lf - ux/Lu, by2 = fy/Lf - uy/Lu, p1 = at(1, 1), inF = ((p1[0] - eA.x)*bx2 + (p1[1] - eA.y)*by2) > 0 ? 1 : -1;
     const bk = clamp(bend/70, 0, 1), ew = wAt(1);
+    // a wasted arm: the elbow's bony points and the hollow above it, the upper arm's bone outlined under thin skin
+    if(bony > .15){ o += blob(1.0, -inF*.35, ew*.22, .05*u, hi, bony*.25) + blob(.86, 0, wAt(.86)*.25, .1*u, dk, bony*.12) + ln(limbLine(N, .3, .85, .05), dk, 1.6, bony*.12, true); }
     o += ln(limbLine(N, .2, .52, t => .2 + (t - .2)*2.2), dk, 1.2, .06 + def*.3, true);
     if(!back){
       o += blob(.62, -.15, wAt(.62)*.22, .16*u, hi, .06 + def*.2)
@@ -5704,7 +5736,7 @@ function footPath(N, sd, GY, u, fill, o = {}){
 // the torso's surface anatomy, front or back, drawn soft (one blurred group) with a few crisp accents.
 // def: muscle definition (lean, trained); bony: bones showing through (starvation, very low fat, great age); soft: fat padding
 function torsoAnatomy(o){
-  const {X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid, def, bony, soft, back, sh = {}, sco = 0, armMu = 1, age = 35} = o;
+  const {X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid, def, bony, soft, back, sh = {}, sco = 0, armMu = 1, age = 35, loose = 0} = o;
   let soft2 = "", out = "";
   const pth = pts => edgeD(pts), op0 = v => F1(clamp(v, 0, .9));
   const ln = (pts, col, w, op, blur = true) => { if(op <= .005) return; const e = `<path d="${pth(pts)}" style="fill:none;stroke:${col};stroke-width:${F1(w)};stroke-linecap:round;opacity:${op0(blur ? op*1.6 : op)}"/>`; if(blur) soft2 += e; else out += e; };
@@ -5747,6 +5779,9 @@ function torsoAnatomy(o){
       if(soft > .1){ ln([P(W*1.0, yw + .14*u), P(W*.82, yw + .28*u), P(W*.6, yw + .32*u)], dk, .04*u, soft*.25); ln([P(Cw*.98, yc + .38*u), P(Cw*.72, yc + .5*u)], dk, .04*u, soft*.18); } }
     if(bony > .3) blob(X, yc + .66*u, Cw*.36, .26*u, dk, (bony - .3)*.18);   // the hollow belly of starvation
     if(def > .2) ln([[X, yc + .4*u], [X, yw + .02*u]], dk, .045*u, def*.32);  // linea alba
+    // after a big weight loss the emptied skin wrinkles across the belly and hangs in a soft apron low down
+    if(loose > .15){ for(let k = 0; k < 4; k++){ const y = yw - .12*u + k*.13*u, ww = W*(.55 + k*.06); ln([[X - ww, y + .03*u], [X, y + .06*u], [X + ww, y + .03*u]], dk, .5, loose*(.22 - k*.03), false); ln([[X - ww, y + .05*u], [X, y + .08*u], [X + ww, y + .05*u]], dk, .04*u, loose*.15); }
+      ln([[X - Hp*.8, yh - .05*u], [X, yh + .12*u], [X + Hp*.8, yh - .05*u]], dk, .07*u, loose*.3); ln([[X - Hp*.7, yh - .12*u], [X, yh + .03*u], [X + Hp*.7, yh - .12*u]], hi, .06*u, loose*.15); }
   } else {
     for(const sd of [-1, 1]){ const P = (dx, y) => [X + sd*dx, y + (y < yc + .4*u ? yo(sd)*clamp((yc + .4*u - y)/(yc - ys + .7*u), 0, 1) : 0)];
       // the shoulder blade: its spine running out to the shoulder tip, the inner border and lower tip, the hollow below its spine;
@@ -5771,6 +5806,7 @@ function torsoAnatomy(o){
       blob(...P(.13*u, yh - .12*u), .04*u, .035*u, dk, .14 + def*.15 - soft*.08);
       if(soft > .1){ ln([P(Cw*.95, yc + .42*u), P(Cw*.55, yc + .5*u), P(.4*u, yc + .48*u)], dk, .04*u, soft*.2); ln([P(W*1.02, yw + .1*u), P(W*.6, yw + .22*u)], dk, .045*u, soft*.25); } }
     // the bumps of the spine down a thin or bent back
+    if(loose > .2) for(const sd of [-1, 1]) ln([[X + sd*W*1.0, yw - .05*u], [X + sd*W*.7, yw + .08*u], [X + sd*W*.45, yw + .1*u]], dk, .04*u, loose*.25);
     if(bony + def > .25) for(let k = 0; k < 11; k++){ const tt = k/10, y = ys + .15*u + (yh - .25*u - ys - .15*u)*tt, x = X + sco*.3*u*Math.sin(Math.PI*tt*1.2); blob(x, y, .035*u, .025*u, hi, (bony*.4 + def*.1)*(1 - tt*.4)); }
   }
   return (soft2 ? `<g filter="url(#${fid})">${soft2}</g>` : "") + out;
@@ -5793,7 +5829,7 @@ function bodyFigureSvg(c, exam){
   <defs><linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="${X - 1.4*u}" y1="0" x2="${X + 1.4*u}" y2="0"><stop offset="0" stop-color="${sk2}"/><stop offset=".38" stop-color="${hi}"/><stop offset=".7" stop-color="${skin}"/><stop offset="1" stop-color="${dk}"/></linearGradient>
     <linearGradient id="${id}sn" gradientUnits="userSpaceOnUse" x1="-19.8" y1="0" x2="139.8" y2="0"><stop offset="0" stop-color="${sk2}"/><stop offset=".38" stop-color="${hi}"/><stop offset=".7" stop-color="${skin}"/><stop offset="1" stop-color="${dk}"/></linearGradient>
     <linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="${X - 1.4*u}" y1="0" x2="${X + 1.4*u}" y2="0"><stop offset="0" stop-color="${mixC(col, "#000000", .4)}"/><stop offset=".38" stop-color="${mixC(col, "#ffffff", .1)}"/><stop offset=".7" stop-color="${col}"/><stop offset="1" stop-color="${mixC(col, "#000000", .5)}"/></linearGradient>
-    <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}v" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${F1(u*.06)}"/></filter>
+    <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}bu" filterUnits="userSpaceOnUse" x="-50" y="-50" width="450" height="560"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}v" filterUnits="userSpaceOnUse" x="-50" y="-50" width="450" height="560"><feGaussianBlur stdDeviation="${F1(u*.06)}"/></filter>
     <filter id="${id}n" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="2" seed="${parseInt(c.cid, 10) % 97}"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.6 0 0 0 .85"/></filter>
     <filter id="${id}m" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".07" numOctaves="2" seed="${parseInt(c.cid, 10) % 89}"/><feColorMatrix type="matrix" values="0 0 0 0 .62  0 0 0 0 .3  0 0 0 0 .42  -1.8 0 0 0 .95"/></filter>
     <filter id="${id}d" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".12" numOctaves="3" seed="${parseInt(c.cid, 10) % 83}"/><feColorMatrix type="matrix" values="0 0 0 0 .36  0 0 0 0 .29  0 0 0 0 .2  -1.7 0 0 0 .9"/></filter>
@@ -5895,7 +5931,7 @@ function bodyFigureSvg(c, exam){
   if(!clothed){
     { const X2t = bodyX(c), tdef = clamp(.2 + M.mus*.4 + (X2t.mu.core - 1)*.7 + (X2t.mu.arm - 1)*.3 - (M.fatP - (f ? .23 : .14))*2.6 + M.starve*.15, .02, .85);
       const tbony = clamp(M.starve*1.05 + Math.max(0, (f ? .17 : .09) - M.fatP)*5 + clamp((visAge(c) - 72)/20, 0, .25), 0, 1), tsoft = clamp((M.fatP - (f ? .3 : .21))/.12, 0, 1.3);
-      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid:`${id}v`, def:tdef, bony:tbony, soft:tsoft, back:false, sh:PS.sh, age:visAge(c)}); }
+      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid:`${id}v`, def:tdef, bony:tbony, soft:tsoft, back:false, sh:PS.sh, age:visAge(c), loose:M.loose}); }
     s += `<g style="fill:none;stroke:${dk};stroke-linecap:round">`;
     if(!f) s += `<circle cx="${F1(X - .42*u)}" cy="${F1(yc + .05*u)}" r="1.1" style="fill:${dk};stroke:none;opacity:.6"/><circle cx="${F1(X + .42*u)}" cy="${F1(yc + .05*u)}" r="1.1" style="fill:${dk};stroke:none;opacity:.6"/>`;
     s += `<circle cx="${F1(X)}" cy="${F1(yw + .12*u)}" r="1.3" style="fill:${dk};stroke:none;opacity:.6"/></g>`;
@@ -6039,7 +6075,7 @@ function bodyFigureSvg(c, exam){
   for(const P of parts.filter(p => p.isArm)){
     if(P.lv < 2 && (PS.arms[P.sd < 0 ? "rarm" : "larm"] || {}).behind) continue;
     // an arm held across the body casts a soft shadow and keeps its outline against the torso
-    if(PS.arms[P.sd < 0 ? "rarm" : "larm"] && P.lv < 2) s += limbPart(Object.assign(P.N.map(n => ({...n, x:n.x + .02*u, y:n.y + .04*u})), {shape:P.N.shape, off:P.N.off, lat:P.N.lat}), .6, Math.min(P.cut, 2.06), dk, 1.05, `style="opacity:.35" filter="url(#${id}b)"`);
+    if(PS.arms[P.sd < 0 ? "rarm" : "larm"] && P.lv < 2) s += limbPart(Object.assign(P.N.map(n => ({...n, x:n.x + .02*u, y:n.y + .04*u})), {shape:P.N.shape, off:P.N.off, lat:P.N.lat}), .6, Math.min(P.cut, 2.06), dk, 1.05, `style="opacity:.35" filter="url(#${id}bu)"`);
     // the arm grows out from under the deltoid: outlined only on its outer edge and on its inner edge below the armpit, with a soft fold there
     { const posed = PS.arms[P.sd < 0 ? "rarm" : "larm"] && P.lv < 2, tE = Math.min(P.cut, 2.04);
       s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`)
@@ -6103,7 +6139,9 @@ function bodyFigureSvg(c, exam){
       mk += `<path d="M${F1(X - nh*1.15)} ${F1(ys - .12*u)} Q${X} ${F1(ys + .12*u)} ${F1(X + nh*1.15)} ${F1(ys - .12*u)}" style="fill:none;stroke:${pc};stroke-width:${F1(.07*u)};opacity:${F1(.3 + sv*.4)}"/>`; }
     // protein malnutrition: peeling "flaky paint" patches on the legs
     if(RD2.kwash){ const r = seeded(SG.seed + 41), sv = RD2.kwash.sev;
-      for(let k = 0; k < Math.round(10*sv); k++){ const q = limbAt(L[r() < .5 ? "rleg" : "lleg"], .3 + r()*1.4, r()), sz = r(); if(q) mk += `<ellipse cx="${F1(q[0])}" cy="${F1(q[1])}" rx="${F1((.03 + sz*.04)*u)}" ry="${F1((.02 + sz*.03)*u)}" style="fill:${mixC(skin, "#3a2414", .4)};stroke:#e8dcc8;stroke-width:.4;opacity:.55"/>`; } }
+      for(let k = 0; k < Math.round(10*sv); k++){ const q = limbAt(L[r() < .5 ? "rleg" : "lleg"], .3 + r()*1.4, r()), sz = r(); if(q){ const rr = (.03 + sz*.045)*u, poly = (sc, j) => { const pts = []; for(let a = 0; a < 8; a++){ const an = a/8*Math.PI*2, rd = rr*sc*(.65 + r()*.55); pts.push([q[0] + Math.cos(an)*rd + j, q[1] + Math.sin(an)*rd*.75]); } return `M${ptS(pts[0])}${cmrSeg(pts, true)}Z`; };
+          // flaky-paint skin: dark, dry, cracked patches whose edges lift and peel to show paler skin beneath
+          mk += `<path d="${poly(1, 0)}" style="fill:${mixC(skin, "#2a1608", .45)};opacity:${F1(.4 + sv*.2)}"/><path d="${poly(.55, rr*.2)}" style="fill:${mixC(skin, "#f2e2d0", .4)};opacity:.55"/><path d="M${F1(q[0] - rr*.6)} ${F1(q[1] - rr*.1)} l${F1(rr*.4)} ${F1(rr*.15)} l${F1(rr*.3)} ${F1(-rr*.2)} l${F1(rr*.35)} ${F1(rr*.12)}" style="fill:none;stroke:${mixC(skin, "#1a0c04", .5)};stroke-width:.4;opacity:.6"/>`; } } }
     // scabies: itchy red papules at the wrists, waistband, armpit folds and elbows, with scratch marks
     if(Xb.scab > .1){ const r = seeded(SG.seed + 43), n = Math.round(Xb.scab*50); let d = "", sc = "";
       const site = () => { const q = r(); if(q < .35) return limbAt(L[r() < .5 ? "rarm" : "larm"], 1.85 + r()*.25, r()); if(q < .6) return [X + (r()*2 - 1)*W*.95, yw + .05*u + r()*.12*u]; if(q < .8) return [X + (r() < .5 ? -1 : 1)*Cw*(.75 + r()*.15), yc - .15*u + r()*.25*u]; return limbAt(L[r() < .5 ? "rarm" : "larm"], .9 + r()*.3, r()); };
@@ -6270,7 +6308,7 @@ function bodyBackSvg(c, exam){
   let s = `<svg class="bodyfig" viewBox="0 ${vbT} 330 ${470 - vbT}" role="img" aria-label="Back view of ${esc(c.name)}">
   <defs><linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="${X - 1.4*u}" y1="0" x2="${X + 1.4*u}" y2="0"><stop offset="0" stop-color="${sk2}"/><stop offset=".3" stop-color="${skin}"/><stop offset=".5" stop-color="${hi}"/><stop offset=".7" stop-color="${skin}"/><stop offset="1" stop-color="${sk2}"/></linearGradient>
     <linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="${X - 1.4*u}" y1="0" x2="${X + 1.4*u}" y2="0"><stop offset="0" stop-color="${mixC(col, "#000000", .45)}"/><stop offset=".5" stop-color="${mixC(col, "#ffffff", .06)}"/><stop offset="1" stop-color="${mixC(col, "#000000", .45)}"/></linearGradient>
-    <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}v" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${F1(u*.06)}"/></filter>
+    <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}bu" filterUnits="userSpaceOnUse" x="-50" y="-50" width="450" height="560"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}v" filterUnits="userSpaceOnUse" x="-50" y="-50" width="450" height="560"><feGaussianBlur stdDeviation="${F1(u*.06)}"/></filter>
     <filter id="${id}g"><feColorMatrix type="saturate" values="${alive ? 1 : .15}"/></filter></defs>
   <rect width="330" height="470" style="fill:var(--panel2)"/>`;
   for(let inch = 0; inch <= 84; inch += 2){ const y = GY - inch*M.K, mj = inch % 6 === 0; s += `<line x1="0" x2="${mj ? 26 : 14}" y1="${y}" y2="${y}" style="stroke:var(--line2)"/><line x1="${mj ? 300 : 312}" x2="330" y1="${y}" y2="${y}" style="stroke:var(--line2);opacity:.6"/>${mj && inch ? `<text x="2" y="${y - 2}" style="fill:var(--dim);font:8px var(--mono)">${Math.floor(inch/12)}′${inch % 12}″</text>` : ""}`; }
@@ -6282,7 +6320,7 @@ function bodyBackSvg(c, exam){
   for(const [part, sd] of Object.entries({rarm:-1, larm:1, rleg:-1, lleg:1})){ const lv = c.parts ? lostLvl(c, part) : -1, isArm = part.endsWith("arm"), cut = lv < 0 ? 3 : isArm ? [2.62, 2, 1.42, .45][lv] : [2.65, 2, 1.45, .5][lv];
     L[part] = {part, sd, lv, cut, isArm, N:isArm ? M.arm(sd) : M.leg(sd)}; }
   poseParts(Object.values(L), PS, M, S0, S);
-  for(const P of Object.values(L)){ const sh = P.N.shape, hd = P.N.hand, ft = P.N.foot, of = P.N.off; P.N = P.N.map(n => ({...n, x:2*X - n.x})); P.N.shape = sh; P.N.hand = hd; P.N.foot = ft; P.N.off = of; P.vs = -P.sd; P.N.lat = -P.vs; }
+  for(const P of Object.values(L)){ const bn = P.N.bony, sh = P.N.shape, hd = P.N.hand, ft = P.N.foot, of = P.N.off; P.N = P.N.map(n => ({...n, x:2*X - n.x})); P.N.shape = sh; P.N.bony = bn; P.N.hand = hd; P.N.foot = ft; P.N.off = of; P.vs = -P.sd; P.N.lat = -P.vs; }
   const front = P => P.isArm && PS.arms[P.part] && !PS.arms[P.part].behind && P.lv < 2;    // an arm held across the front is hidden behind the body
   const ldef = clamp(.25 + M.mus*.35 + ((X2.mu.leg + X2.mu.arm)/2 - 1)*.6 - (M.fatP - (f ? .22 : .14))*2.2 + M.starve*.3, .03, .75);
   for(const P of Object.values(L).filter(p => !p.isArm)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.02), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(P.cut > 2.4) s += footPath(P.N, P.vs, GY, u, clothed ? (cl.k === "cp" ? "#15191d" : "#2a2a2a") : `url(#${id}s)`, {back:true, dk:clothed ? null : dk});
@@ -6313,7 +6351,7 @@ function bodyBackSvg(c, exam){
     if(ky > .1) s += `<ellipse cx="${X}" cy="${F1(ys + .32*u)}" rx="${F1(S*.6)}" ry="${F1(.28*u)}" style="fill:${hi};opacity:${F1(ky*.35)}" filter="url(#${id}v)"/><path d="M${F1(X - S*.55)} ${F1(yc + .25*u)} Q${X} ${F1(yc + .1*u)} ${F1(X + S*.55)} ${F1(yc + .25*u)}" style="fill:none;stroke:${dk};stroke-width:1.2;opacity:${F1(ky*.3)}" filter="url(#${id}b)"/>`;
     { const tdef = clamp(.2 + M.mus*.4 + (X2.mu.core - 1)*.7 + (X2.mu.arm - 1)*.3 - (M.fatP - (f ? .23 : .14))*2.6 + M.starve*.15, .02, .85);
       const tbony = clamp(M.starve*1.05 + Math.max(0, (f ? .17 : .09) - M.fatP)*5 + clamp((va - 72)/20, 0, .25), 0, 1), tsoft = clamp((M.fatP - (f ? .3 : .21))/.12, 0, 1.3);
-      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid:`${id}v`, def:tdef, bony:tbony, soft:tsoft, back:true, sh:{"1":PS.sh["-1"] || 0, "-1":PS.sh["1"] || 0}, sco, armMu:X2.mu.arm, age:va}); }
+      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid:`${id}v`, def:tdef, bony:tbony, soft:tsoft, back:true, sh:{"1":PS.sh["-1"] || 0, "-1":PS.sh["1"] || 0}, sco, armMu:X2.mu.arm, age:va, loose:M.loose}); }
     // buttocks, drawn as anatomy: each side's volume comes from gluteofemoral fat and the gluteal muscle of that leg; age, heavy fat,
     // weak muscle and recent weight loss let them drop; starvation flattens them, hollows the sides and leaves loose folds of skin
     { const fk = (c.fat ?? 0)*X2.gyn, gf = clamp(fk/(f ? 6 : 3.5), 0, 3), w90 = c.wh && c.wh.length > 30 ? c.wh[0] : c.w, lost = clamp((w90 - c.w)/w90*6, 0, .6);
