@@ -1708,6 +1708,15 @@ const RDX = {
   hbv:{n:"Hepatitis B", sx:"jaundice and liver inflammation; a few never clear it and go on to cirrhosis", sti:true},
   bv:{n:"Bacterial vaginosis", sx:"a thin grey discharge with a fishy smell; raises the risk of catching other infections", sex:"F"},
   thrush:{n:"Vaginal thrush (candidiasis)", sx:"itching, soreness and a thick white discharge; sex hurts", sex:"F"},
+  cin:{n:"Cervical pre-cancer (CIN)", sx:"abnormal cells on the cervix from persistent HPV; most regress, some become cancer", sex:"F"},
+  ovcyst:{n:"Ovarian cyst", sx:"a fluid-filled cyst on an ovary; can burst or twist the ovary", sex:"F"},
+  hydro:{n:"Hydrosalpinx", sx:"a blocked, fluid-filled fallopian tube; lowers fertility", sex:"F"},
+  sui:{n:"Stress incontinence", sx:"leaking urine on coughing, laughing or lifting: a weak pelvic floor", sex:"F"},
+  prolapse:{n:"Pelvic organ prolapse", sx:"the womb and vaginal walls sag; a dragging bulge", sex:"F"},
+  brca:{n:"Breast cancer", sx:"a hard lump; spreads to the nodes, bone and lungs if untreated", sex:"F"},
+  tca:{n:"Testicular cancer", sx:"a painless hard lump in one testis; curable with surgery", sex:"M"},
+  peyr:{n:"Peyronie's disease", sx:"a scarred plaque bends the erect penis; painful at first", sex:"M"},
+  gyn:{n:"Gynaecomastia", sx:"breast tissue growing in a man: liver failure raises oestrogen", sex:"M"},
   priap:{n:"Priapism", sx:"a painful erection lasting hours; without draining, scarring and permanent erectile dysfunction", sex:"M"}
 };
 const STI_K = ["chl", "gon", "syph", "trich", "hsv", "hiv", "hpv", "hbv"], STI_CURE = {chl:1, gon:1, syph:1, trich:1};
@@ -1767,7 +1776,7 @@ function gnrh(c){
     field:fieldS(),
     energy:1 - energy,
     stress:Math.max(0, stress - .3)*.95,
-    illness:clamp((c.sick ? c.sev*.6 : 0) + (c.dx && c.dx.sepsis ? .7 : 0) + (c.dx && c.dx.hypothermia ? .4 : 0) + ((c.health ?? 80) < 30 ? .3 : 0) + (c.chronic && c.chronic.t1d && c.chronic.t1d.missed > 1 ? .3 : 0), 0, 1),
+    illness:clamp(organHormone(c) + (c.sick ? c.sev*.6 : 0) + (c.dx && c.dx.sepsis ? .7 : 0) + (c.dx && c.dx.hypothermia ? .4 : 0) + ((c.health ?? 80) < 30 ? .3 : 0) + (c.chronic && c.chronic.t1d && c.chronic.t1d.missed > 1 ? .3 : 0), 0, 1),
     opioids:Math.min(.6, ((c.dep || {}).morphium || 0)*.6),
     alcohol:Math.min(.3, ((c.dep || {}).moonshine || 0)*.3),
     lactation:R.lact ? clamp(.85 - (R.lact.days || 0)/300 - (R.lact.supply < .5 ? .3 : 0), 0, .9) : 0,
@@ -1878,7 +1887,7 @@ const CHRN = {T21:"trisomy 21 (Down syndrome)", T18:"trisomy 18 (Edwards syndrom
 function receptivity(c){
   const R = c.rp, D = R.dx;
   return clamp(clamp((R.lin ?? 9)/9, .2, 1.05)*((R.lut || 14) < 11 ? .6 : 1)*(D.asherman ? 1 - D.asherman.sev*.8 : 1)*(D.fibroids ? (R.fibSub ? .6 : .92) : 1)*(D.endo ? 1 - D.endo.sev*.3 : 1)
-    *(D.pid ? .6 : 1)*(stressOf(c) > .7 ? .85 : 1)*(c.sick ? .8 : 1)*(bmi(c) < 17 ? .8 : 1)*(R.cs && R.csNiche ? .85 : 1), 0, 1.05);
+    *(D.pid ? .6 : 1)*(stressOf(c) > .7 ? .85 : 1)*(c.sick ? .8 : 1)*(bmi(c) < 17 ? .8 : 1)*(R.cs && R.csNiche ? .85 : 1)*(R.hydro && (R.hydro.L || R.hydro.R) ? .5 : 1), 0, 1.05);
 }
 function ovulate(c){
   const R = c.rp; if(!R.side) return;
@@ -1946,7 +1955,7 @@ function ovHtml(c){
   const sp = (R.spm || []).map(s => { const al = Math.exp(-((G.t - s.t)/1440)/Math.max(.2, s.tau)); return al > .02 ? `${esc((byCid(s.m) || {name:"?"}).name.split(" ")[0])} ${Math.floor((G.t - s.t)/1440) ? `${Math.floor((G.t - s.t)/1440)} d ago` : "today"} (${Math.round(al*100)}% alive)` : ""; }).filter(Boolean);
   const em = (R.emb || []).map(e => `fertilised ${fmtT(e.t).split(" ")[0]} (${esc((byCid(e.m) || {name:"?"}).name.split(" ")[0])}): day ${e.day}, ${e.day < 5 ? `in the ${sd[e.side]} tube` : "in the womb"}${e.ect ? `, <span class="crit">lodged in the tube</span>` : e.eu ? "" : `, <span class="warn">${esc(CHRN[e.chr])}</span>`}; implantation ${e.day < 8 ? `in about ${8 - e.day} days` : "now"}`);
   return `<div><span class="lbl">Ovaries and conception</span><div class="cond" style="margin-top:6px">
-    ${L("Eggs remaining", R.ovx || !n ? "none" : `about ${n.toLocaleString("en-US")} · AMH ${R.AMH ?? "—"} ng/mL · ${R.afc ?? "—"} antral follicles`, n < 3000 ? "warn" : "")}
+    ${L("Eggs remaining", R.ovx || !n ? "none" : `about ${n.toLocaleString("en-US")} · AMH ${R.AMH ?? "—"} ng/mL · ${R.afc !== undefined && R.cycling ? `${R.afc} antral follicles` : "no follicles growing (not cycling)"}`, n < 3000 ? "warn" : "")}
     ${L("This cycle", cyc)}${R.cycling && !R.preg ? L("Lining", `${R.lin ?? "—"} mm${(R.lin ?? 9) < 7 && x > -3 ? " (thin: implantation less likely)" : ""}`) : ""}${R.cycling && !R.preg ? L("Cervical mucus", MUC(R.mq ?? 0)) : ""}
     ${L("Sperm present", sp.join(" · "))}${L("Embryo", em.join("<br>") ? `${em.join("<br>")} <span class="dim">· she cannot know</span>` : "")}
     ${L("Early losses", R.chem ? `${R.chem} embryo${R.chem > 1 ? "s" : ""} lost before a missed period, never known to her` : "", "dim")}</div></div>`;
@@ -1996,7 +2005,7 @@ function endPreg(c, kind, quiet){
       if(!c.gone && !c.det && G.med >= 1 && chance(.7)){ G.med -= 1; w.bleed = .3; w.inf = 0; rhx(c, "Retained tissue removed at the CMU after the miscarriage."); }
       else { rhx(c, "Incomplete miscarriage: tissue left in the womb."); if(w.inf && chance(.3)) R.tubal = clamp((R.tubal || 0) + .15, 0, 1); } }
     if(c.gone && G.res){ G.res.stats.misc = (G.res.stats.misc || 0) + 1; const k = campOf(c); if(k) k.misc = (k.misc || 0) + 1; rlog(`${c.name} miscarried at ${ga} weeks${k ? ` at ${k.n}` : ""}.`, "", {cid:c.cid}); } }
-  else if(kind === "ectopic"){ R.loss++; R.tubal = clamp(R.tubal + .45, 0, 1); G.repro.ectopic = (G.repro.ectopic || 0) + 1; rhx(c, `Ectopic pregnancy at ${ga} weeks.`); E.grief = clamp(E.grief + 20, 0, 100); }
+  else if(kind === "ectopic"){ R.loss++; R.tubal = clamp(R.tubal + .45, 0, 1); if(p.side){ tubeOf(c, p.side); R.tube[p.side] = 1; R.tubal = R.tubal0 = rd2((R.tube.L + R.tube.R)/2); } G.repro.ectopic = (G.repro.ectopic || 0) + 1; rhx(c, `Ectopic pregnancy at ${ga} weeks.`); E.grief = clamp(E.grief + 20, 0, 100); }
   else if(kind === "unsafe termination"){ R.loss++; G.repro.unsafe = (G.repro.unsafe || 0) + 1; rhx(c, `Pregnancy ended at ${ga} weeks (unsafe abortion).`); }
   else if(kind === "termination"){ R.loss++; G.repro.terms = (G.repro.terms || 0) + 1; rhx(c, `Pregnancy ended at ${ga} weeks (termination).`); }
   else if(kind === "maternal death"){ G.repro.fetalLost = (G.repro.fetalLost || 0) + p.n; }
@@ -2409,7 +2418,7 @@ function reproM(c){
   const R = c.rp, E = c.emo, {H, fac} = gnrh(c); R.H = H; R.fac = fac;
   const u = c.cp ? unitOf(c) : null, graft = !!(u && u.afx && (u.afx.andro || 0) > .5);
   const ageF = c.age < 35 ? 1 : clamp(1 - (c.age - 35)*.008, .55, 1), testF = R.testes >= 2 ? 1 : R.testes === 1 ? .72 : 0, leydig = R.org.gon/100*testF;
-  const Tt = graft ? 1150 : 610*ageF*Math.pow(H, .8)*leydig*(bmi(c) > 30 ? .75 : 1)*(c.dx.depression ? .9 : 1);
+  const Tt = graft ? 1150 : 610*ageF*Math.pow(H, .8)*leydig*(bmi(c) > 30 ? .75 : 1)*(c.dx.depression ? .9 : 1)*(c.org && c.org.liver < 40 ? .6 + c.org.liver/100 : 1);
   R.T = Math.round(R.T + (Tt - R.T)*.25);
   R.LH = r1(graft ? .3 : clamp(5*Math.max(H, .05)*(leydig < .6 ? 3 - 2*leydig : 1), .2, 30)); R.FSH = r1(graft ? .3 : clamp(4.5*Math.max(H, .05)*(R.org.gon < 60 || testF < 1 ? 2.2 : 1), .2, 40));
   const heat = Math.min(.85, (c.sick ? c.sev*.6 : 0) + (c.dx.sepsis ? .8 : 0) + (R.dx.varicocele ? R.dx.varicocele.sev*.35 : 0) + (R.dx.orchitis ? .5 : 0));
@@ -2522,10 +2531,107 @@ function reproDaily(c){
   if(isF(c)) reproF(c); else reproM(c);
   if(!c.alive) return;
   stiDaily(c);
+  if(c.age >= 12){ if(isF(c)) organF(c); else organM(c); }
   if(R.dx.cxca){ const X = R.dx.cxca; X.sev = clamp(X.sev + .0012, 0, 1); if(X.sev > .35){ X.known = true; c.nut.iron = clamp(c.nut.iron - .3, 0, 100); c.emo.pain = clamp(c.emo.pain + X.sev*14, 0, 100); } }
   if((c.disab || []).some(d => d.k === "fistula")){ c.hyg = clamp((c.hyg ?? 60) - 5, 0, 100); c.emo.despair = clamp(c.emo.despair + .8, 0, 100);
     const pr = partnerOf(c); if(pr && chance(.005)){ c.rel = c.rel.filter(r => r.cid !== pr.cid); pr.rel = (pr.rel || []).filter(r => r.cid !== c.cid); rhx(c, `${pr.name} left her because of the fistula.`); journal(c, "He moved his things out today. He couldn't bear the smell. Neither can I.", true); c.emo.grief = clamp(c.emo.grief + 30, 0, 100); } }
 }
+/* ---------------- THE REPRODUCTIVE ORGANS ---------------- */
+// Each organ carries its own state.
+//  The cervix: persistent high-risk HPV makes abnormal cells (CIN 1 to 3) over months to years; most low-grade changes regress,
+//   a share of CIN 3 becomes invasive cancer over years. A CMU smear finds CIN 2+, which is cut out (LLETZ), weakening the cervix.
+//  The ovaries: follicles that never release persist as cysts and mostly fade within a few cycles; a few bleed or burst; a cyst
+//   over about 5 cm can twist the ovary on its stalk (torsion), an emergency that costs the ovary without surgery within hours.
+//  The tubes, side by side: infection scars both unevenly, an ectopic destroys one; a blocked tube fills with fluid (hydrosalpinx)
+//   that also harms implantation in the womb.
+//  The womb: fibroids by position (into the cavity they bleed and stop implantation); a caesarean scar can leave a pouch (niche).
+//  The pelvic floor: weakened by each birth (more by big babies, long pushing, instruments and tears), by the menopause and age;
+//   recovers a little after a birth. Weak, it leaks urine; weaker still, the womb and vaginal walls sag (prolapse).
+//  The breasts: benign lumps in the young; breast cancer, rare before 40.
+//  Men: testicular torsion in the young (surgery within six hours saves the testis); testicular cancer, rare and curable early;
+//   a scarred, bent penis (Peyronie's) after a fracture or years of small injuries; a failing liver raises oestrogen
+//   (breast tissue grows, testes shrink); failing kidneys suppress the sex hormones in both sexes.
+function pfOf(c){ const R = c.rp; if(R.pf === undefined) R.pf = rd2(clamp(1 - Math.min(R.p || 0, 5)*.08*(.8 + seeded(parseInt(c.cid, 10)*59 + 3)()*.5) - Math.max(0, c.age - 40)*.006 - (bmi(c) > 30 ? .05 : 0) + (seeded(parseInt(c.cid, 10)*61 + 7)() - .5)*.12, .3, 1)); return R.pf; }
+function tubeSync(c){
+  const R = c.rp; tubeOf(c, "L"); const t0 = R.tubal0 ?? R.tubal ?? 0, d = (R.tubal || 0) - t0;
+  if(d > .001){ const w = Math.random(); R.tube.L = clamp(R.tube.L + d*2*w, 0, 1); R.tube.R = clamp(R.tube.R + d*2*(1 - w), 0, 1); }
+  R.tubal = R.tubal0 = rd2((R.tube.L + R.tube.R)/2);
+  for(const sd of ["L", "R"]){ const hy = R.tube[sd] >= .85; if(hy && !(R.hydro || {})[sd]){ (R.hydro = R.hydro || {})[sd] = 1; } }
+  rset(c, "hydro", R.hydro && (R.hydro.L || R.hydro.R) ? .4 : 0, true);
+}
+function organF(c){
+  const R = c.rp, D = R.dx, E = c.emo, a = c.age, sideN = {L:"left", R:"right"};
+  if(!R.ovs) R.ovs = R.ovx ? [] : ["L", "R"];
+  tubeSync(c);
+  // fibroids: where they sit decides what they do
+  if(D.fibroids && R.fibSub === undefined){ const sv = D.fibroids.sev, n = 1 + Math.floor(sv*3.5), fr = seeded(parseInt(c.cid, 10)*17 + 9); let sub = false;
+    for(let i = 0; i < n; i++){ fr(); fr(); if(fr() >= .8) sub = true; fr(); } R.fibSub = sub; }
+  // the cervix: HPV, abnormal cells, cancer
+  const hpv = D.hpv, cx = R.cx = R.cx || {cin:0};
+  if(!cx.cin && hpv && hpv.type === "high" && (hpv.days || 0) > 120 && chance(.004)) cx.cin = 1, cx.t = G.t;
+  else if(!cx.cin && hpv && hpv.type === "low" && chance(.0006)) cx.cin = 1, cx.t = G.t;
+  if(cx.cin){ const im = D.hiv && D.hiv.cd4 < 350 ? 3 : 1, cleared = !hpv;
+    if(chance([0, .0012, .0006, .00018][cx.cin]*(cleared ? 3 : 1)/im)){ cx.cin--; if(!cx.cin) delete cx.t; }
+    else if(hpv && hpv.type === "high" && chance([0, .0008, .0007, .00015][cx.cin]*im)){ if(cx.cin < 3) cx.cin++; else { cx.cin = 0; if(!D.cxca) rset(c, "cxca", .12, true); } } }
+  rset(c, "cin", cx.cin ? cx.cin/3 : 0, true);
+  // a smear at the CMU, now and then: high-grade changes are cut out (LLETZ), which shortens the cervix
+  if(!c.gone && !c.det && a >= 21 && a < 65 && R.uterus && !R.preg && chance(.0008) && G.med >= .3){ G.med -= .3; cx.smear = G.t;
+    if(cx.cin >= 2){ cx.cin = 0; cx.lletz = (cx.lletz || 0) + 1; rset(c, "cin", 0, true); rhx(c, "A smear found high-grade pre-cancer on the cervix; cut out at the CMU (LLETZ)."); if(cx.lletz >= 2 || chance(.15)) rset(c, "cxinc", .3, true); }
+    else if(D.cxca && D.cxca.sev < .5){ D.cxca.known = true; rhx(c, "A smear found early cervical cancer."); } }
+  // ovarian cysts: a follicle that never released, a corpus luteum that bled, or a dermoid that slowly grows
+  if(!R.cyst && R.ovs.length){ if(R.anov && (R.dom || 0) > 28 && (R.cd || 0) > (R.fol || 14) + 6 && chance(.06)) R.cyst = {side:R.side || R.ovs[0], mm:R.dom, k:"follicular", t:G.t};
+    else if(R.clut && chance(.002)) R.cyst = {side:R.side || R.ovs[0], mm:rnd(30, 55), k:"haemorrhagic corpus luteum", t:G.t};
+    else if(a < 45 && chance(.00003)) R.cyst = {side:pick(R.ovs), mm:rnd(25, 40), k:"dermoid", t:G.t}; }
+  if(R.cyst){ const Y = R.cyst;
+    if(!R.ovs.includes(Y.side)){ R.cyst = null; }
+    else { if(Y.k === "dermoid") Y.mm = Math.min(150, Y.mm + .01); else Y.mm = Math.max(0, Y.mm - (G.t - Y.t > 20*1440 ? .5 : -.1));
+      if(Y.k !== "dermoid" && Y.mm < 22){ R.cyst = null; }
+      else if(Y.k !== "dermoid" && chance(.002*(Y.mm > 40 ? 2 : 1))){ E.pain = clamp(E.pain + 45, 0, 100); rhx(c, `An ovarian cyst burst (${sideN[Y.side]}): sudden pain, some blood in the pelvis.`); if(Y.k.includes("haemorrhagic") && chance(.2)){ const i = addInjury(c, "internal", "torso", .35, "Ruptured ovarian cyst", "medical", "ovary"); i.bleed = .4; } R.cyst = null; }
+      else if(Y.mm > 50 && chance(.0012*(Y.mm > 80 ? 2 : 1)*(R.preg ? 2 : 1))){ ovTorsion(c, Y.side); } } }
+  rset(c, "ovcyst", R.cyst ? clamp(R.cyst.mm/100, .15, 1) : 0, true);
+  // a caesarean scar sometimes leaves a pouch in the wall
+  if(R.cs && R.csNiche === undefined) R.csNiche = chance(.3*R.cs) ? 1 : 0;
+  // the pelvic floor
+  const pf = pfOf(c), pp = R.pp ? (G.t - R.pp.t)/1440 : 1e9;
+  R.pf = rd2(clamp(pf + (pp < 180 ? .0008 : 0) - (D.meno ? .00012 : 0) - (bmi(c) > 30 ? .00005 : 0), .15, 1));
+  rset(c, "sui", R.pf < .8 ? clamp((.82 - R.pf)*2.5, .1, 1) : 0, true); rset(c, "prolapse", R.pf < .6 && R.uterus ? clamp((.64 - R.pf)*2.5, .15, 1) : 0, true);
+  if(D.sui){ c.hyg = clamp((c.hyg ?? 60) - D.sui.sev*1.5, 0, 100); if(!D.sui.known && chance(.05)){ D.sui.known = true; rhx(c, "Leaking urine when she coughs, laughs or lifts (stress incontinence)."); } }
+  if(D.prolapse){ E.pain = clamp(E.pain + D.prolapse.sev*4, 0, 100); if(!D.prolapse.known && chance(.04)){ D.prolapse.known = true; rhx(c, `A dragging feeling and a bulge in the vagina: the womb has dropped (prolapse, grade ${D.prolapse.sev < .4 ? 1 : D.prolapse.sev < .7 ? 2 : 3}).`); } }
+  // breasts
+  if(!R.brLump && a < 35 && chance(.00004)) R.brLump = {k:"fibroadenoma", side:pick(["L", "R"]), mm:rnd(10, 25)};
+  if(!D.brca && a >= 30 && chance(.0000012*Math.pow(Math.max(1, a - 25)/10, 2.2)*((R.p || 0) === 0 ? 1.3 : 1))){ rset(c, "brca", .1, true); R.brLump = {k:"cancer", side:pick(["L", "R"]), mm:rnd(8, 15)}; }
+  if(D.brca){ const B = D.brca; B.sev = clamp(B.sev + .0011, 0, 1); if(R.brLump) R.brLump.mm = Math.round(10 + B.sev*60);
+    if(!B.known && B.sev > .3 && chance(.01)){ B.known = true; rhx(c, `A hard lump in the ${sideN[(R.brLump || {}).side] || ""} breast: breast cancer.`); }
+    if(B.known && B.sev < .65 && !c.gone && !c.det && careOK(c, 2, .03)){ rset(c, "brca", 0, true); R.mast = (R.mast || []).concat((R.brLump || {}).side || "L"); R.brLump = null; rhx(c, "The breast was removed at the CMU (mastectomy)."); addInjury(c, "laceration", "torso", .35, "Mastectomy", "medical", "chest").tx.surg = true; } }
+}
+function ovTorsion(c, side){
+  const R = c.rp, E = c.emo; E.pain = clamp(E.pain + 70, 0, 100); c.fear = clamp((c.fear || 0) + 15, 0, 100);
+  const saved = !c.det && careOK(c, 1.5, c.gone ? .25 : .7) && chance(c.gone ? .3 : .75);
+  if(saved){ rhx(c, `The ${side === "L" ? "left" : "right"} ovary twisted on its stalk (torsion); untwisted in surgery${c.gone ? " by the camp medic" : " at the CMU"} in time.`); R.cyst = null; return; }
+  R.ovs = (R.ovs || ["L", "R"]).filter(x => x !== side); R.cyst = null; R.reserve = (R.reserve ?? 1)*.55; tubeOf(c, side); R.tube[side] = 1;
+  rhx(c, `The ${side === "L" ? "left" : "right"} ovary twisted on its stalk (torsion) and died before it could be saved; removed.`);
+  if(!R.ovs.length){ R.ovx = true; R.org.gon = 0; }
+}
+function organM(c){
+  const R = c.rp, D = R.dx, E = c.emo, a = c.age;
+  // torsion: a testis twists on its cord, mostly in the young; six hours decide it
+  if(R.testes > 0 && a < 30 && chance(a < 25 ? .0000012 : .0000005)){ E.pain = clamp(E.pain + 75, 0, 100); const saved = !c.det && careOK(c, 1, c.gone ? .2 : .7) && chance(c.gone ? .3 : .8);
+    if(saved) rhx(c, `A testis twisted on its cord (torsion); untwisted and fixed in surgery${c.gone ? " by the camp medic" : " at the CMU"} in time.`);
+    else { R.testes = Math.max(0, R.testes - 1); rhx(c, "A testis twisted on its cord (torsion) and died before it could be saved; removed."); } }
+  // testicular cancer: a painless hard lump, mostly between 20 and 40; surgery cures most
+  if(R.testes > 0 && !D.tca && a >= 18 && a < 45 && chance(.0000003)) rset(c, "tca", .1, true);
+  if(D.tca){ const T = D.tca; T.sev = clamp(T.sev + .0015, 0, 1); if(!T.known && T.sev > .25 && chance(.02)){ T.known = true; rhx(c, "A painless hard lump in one testis: testicular cancer."); }
+    if(T.known && !c.gone && !c.det && careOK(c, 1.5, .05)){ rset(c, "tca", 0, true); R.testes = Math.max(0, R.testes - 1); rhx(c, "The testis with the cancer was removed at the CMU."); } }
+  // Peyronie's: a scarred plaque that bends the erect penis, after a fracture or years of small injuries
+  if(!R.peyr && !excised(c) && (((R.edP || 0) >= .1 && chance(.01)) || (a > 40 && chance(.000008*(1 + (c.chronic && (c.chronic.t1d || c.chronic.t2d) ? 1 : 0)))))) R.peyr = {deg:rnd(10, 25), t:G.t, act:1};
+  if(R.peyr){ const Y = R.peyr; if(Y.act && G.t - Y.t < 400*1440){ Y.deg = Math.min(90, Y.deg + .08); E.pain = clamp(E.pain + 2, 0, 100); } else Y.act = 0;
+    rset(c, "peyr", clamp(Y.deg/90, .1, 1), true); if(!D.peyr.known && Y.deg > 30){ D.peyr.known = true; rhx(c, `The erect penis bends about ${Math.round(Y.deg)}° around a hard scar (Peyronie's disease).`); } }
+  // a failing liver: oestrogen rises, breast tissue grows, the testes shrink
+  const liv = c.org ? c.org.liver : 100;
+  rset(c, "gyn", liv < 40 ? clamp((45 - liv)/40, .15, 1) : 0, true);
+}
+// failing kidneys and liver weigh on the hormones of both sexes
+const organHormone = c => (c.org ? (c.org.kidneys < 30 ? (30 - c.org.kidneys)/60 : 0) + (c.org.liver < 35 ? (35 - c.org.liver)/80 : 0) : 0);
 function reproHourly(){
   for(const c of G.citizens){
     if(!c.alive || (c.gone && !(c.canal && !c.canal.transit)) || !c.rp || !c.rp.preg || !c.rp.preg.lab) continue;
@@ -2539,6 +2645,8 @@ function reproDeaths(c, add){
   if(p && p.lab && p.lab.stuck && G.t - p.lab.stuck > 18*60) add(.08, "Obstructed labour");
   if(R.dx.cxca && R.dx.cxca.sev > .85) add(.02*R.dx.cxca.sev, "Cervical cancer");
   if(R.dx.prca && R.dx.prca.sev > .85) add(.015*R.dx.prca.sev, "Prostate cancer");
+  if(R.dx.brca && R.dx.brca.sev > .85) add(.018*R.dx.brca.sev, "Breast cancer");
+  if(R.dx.tca && R.dx.tca.sev > .85) add(.012*R.dx.tca.sev, "Testicular cancer");
   if(R.dx.pid && R.dx.pid.sev > .9) add(.03, "Pelvic abscess and sepsis");
   const H = R.dx.hiv; if(H && H.cd4 < 200) add(.0012*(200 - H.cd4)/50*(H.pcp > G.t ? (H.ctx ? 2 : 4) : 1)*(bmi(c) < 17 ? 1.5 : 1), H.pcp > G.t ? "AIDS: pneumocystis pneumonia" : "AIDS (HIV infection)");
   if(R.dx.syph && R.dx.syph.neuro && c.org.brain < 40) add(.004, "Neurosyphilis");
@@ -8053,7 +8161,7 @@ function fetusSvg(x, y, L, ga, rot, dead, fhr, id){
     ${hb}</g>`;
 }
 function femAnat(c){
-  const R = c.rp, D = R.dx || {}, p = R.preg, sr = seeded(parseInt(c.cid, 10)*31337 + 5), F = [], id = "ra" + c.cid;
+  const R = c.rp, D = R.dx || {}, p = R.preg, sr = seeded(parseInt(c.cid, 10)*31337 + 5), F = [], id = "ra" + c.cid; let oxtra = "";
   const ga = p ? gaW(p) : 0, ect = !!(p && p.ect), ppd = R.pp ? (G.t - R.pp.t)/1440 : 1e9;
   const meno = !!D.meno || R.phase === "postmenopausal", supp = /suppressed|amenorrhoea|recovering/.test(R.phase || "");
   const ster = !!(c.conv && c.conv.done.includes("sterile")) || !!R.ovx, atro = meno ? clamp((c.age - (R.menoAge || 50))/15 + .3, .3, 1) : 0;
@@ -8100,6 +8208,10 @@ function femAnat(c){
       const [tx, ty] = tubesAt(sd), ox = cx + sd*(Wu*.5 + 46), oy = ovY;
       const of = ster ? 0 : (meno ? .55 + (1 - atro)*.2 : D.pcos ? 1.5 : supp ? .85 : 1)*ovU, ow = 34*of, oh = 21*of;
       ovaries[sd] = {ox, oy, ow, oh, of};
+      { const sk = sd < 0 ? "R" : "L";
+        if(R.cyst && R.cyst.side === sk) oxtra += `<circle cx="${F1(ox + sd*ow*.3)}" cy="${F1(oy - 2)}" r="${F1(clamp(R.cyst.mm/3.2, 7, 30))}" style="fill:${R.cyst.k === "dermoid" ? "#e8dcb0" : R.cyst.k.includes("haem") ? "#8a3a3a" : "#cfe2ea"};stroke:#7a8a92;stroke-width:.8;opacity:.92"><title>Ovarian cyst</title></circle>`;
+        if(R.hydro && R.hydro[sk]){ const [tx2, ty2] = tubesAt(sd); oxtra += `<ellipse cx="${F1((tx2 + ox)/2 + sd*6)}" cy="${F1(Math.min(ty2, oy) - 16)}" rx="16" ry="8" style="fill:#b8d4e0;stroke:#6a8a9a;stroke-width:.8;opacity:.9"><title>Hydrosalpinx</title></ellipse>`; }
+        if(R.ovs && !R.ovs.includes(sk) && !ster) oxtra += `<path d="M${F1(ox - 10)} ${F1(oy - 10)} l20 20 M${F1(ox + 10)} ${F1(oy - 10)} l-20 20" style="stroke:var(--crit);stroke-width:2"/>`; }
       const tw = 3.4*(1 + tubal*.8 + (pidA ? .6 : 0)), tc = pidA ? "#c0453a" : tubal > .3 ? "#b87a70" : "#d68a80";
       const ex = ox - sd*ow*.15, ey = oy - oh*.7 - 6;
       s += `<path d="M${F1(tx)} ${F1(ty)} Q${F1(tx + sd*24)} ${F1(ty - 22)} ${F1((tx + ex)/2 + sd*10)} ${F1(Math.min(ty, ey) - 14)} T${F1(ex)} ${F1(ey)}" style="fill:none;stroke:${tc};stroke-width:${F1(tw)};stroke-linecap:round"/>`;
@@ -8215,7 +8327,18 @@ function femAnat(c){
   if(tear && tear.heal < 1){ s += [0, 1, 2].map(n => `<path d="M${cx - 5} ${cy0 + 104 + n*4} h10" style="stroke:#222;stroke-width:.6"/>`).join("") + `<path d="M${cx} ${cy0 + 100} v16" style="stroke:#8a2a2a;stroke-width:1.2"/>`; F.push(["Birth tear", `Sutured, ${Math.round(tear.heal*100)}% healed`, "warn"]); }
   if(pph) F.push(["Postpartum haemorrhage", "The uterus is soft and not contracting; blood fills the cavity", "crit"]);
   if(meno) F.push(["Tissues", "Thin, pale and dry from low oestrogen (atrophy); folds of the vaginal wall flattened", "dim"]);
-  return {svg:s + `</svg>`, F};
+  { const sN = {L:"Left", R:"Right"}, tT = v => v < .1 ? "open" : v < .5 ? "scarred" : v < .85 ? "badly scarred" : "blocked and filled with fluid";
+    if(R.cyst) F.push(["Ovarian cyst", `${sN[R.cyst.side]} ovary: ${R.cyst.k}, ${mmIn(R.cyst.mm)}${R.cyst.mm > 50 ? "; large enough to twist the ovary" : ""}`, R.cyst.mm > 50 ? "crit" : "warn"]);
+    for(const sd of ["L", "R"]) if(R.ovs && !R.ovs.includes(sd) && !R.ovx) F.push(["Ovary", `${sN[sd]} removed after torsion`, "warn"]);
+    if(R.tube && R.uterus) F.push(["Fallopian tubes", `left ${tT(R.tube.L)} · right ${tT(R.tube.R)}`, Math.max(R.tube.L, R.tube.R) >= .85 ? "crit" : Math.max(R.tube.L, R.tube.R) > .1 ? "warn" : ""]);
+    if(R.cx && R.cx.cin) F.push(["Cervix", `CIN ${R.cx.cin}: ${["", "mild", "moderate", "severe"][R.cx.cin]} pre-cancerous change at the transformation zone`, R.cx.cin >= 2 ? "crit" : "warn"]);
+    if(R.cx && R.cx.lletz) F.push(["Cervix", `Shortened by ${R.cx.lletz > 1 ? `${R.cx.lletz} excisions` : "an excision"} (LLETZ)`, "dim"]);
+    if(R.fibSub && D.fibroids) F.push(["Fibroid position", "One bulges into the cavity (submucosal): heavy bleeding; embryos struggle to implant", "warn"]);
+    if(R.cs && R.uterus) F.push(["Caesarean scar", `${R.cs} in the lower segment${R.csNiche ? "; a pouch (niche) where the wall healed thin" : ""}`, R.csNiche ? "warn" : "dim"]);
+    if(R.pf !== undefined && c.age >= 16) F.push(["Pelvic floor", `${Math.round(R.pf*100)}% of full strength${D.prolapse ? `; prolapse grade ${D.prolapse.sev < .4 ? 1 : D.prolapse.sev < .7 ? 2 : 3}, the cervix ${D.prolapse.sev < .7 ? "lower in the vagina" : "at the entrance"}` : D.sui ? "; leaks urine on effort" : ""}`, D.prolapse ? "crit" : D.sui ? "warn" : ""]);
+    if(R.brLump) F.push(["Breast", `${sN[R.brLump.side]}: ${R.brLump.k === "cancer" ? "a hard, fixed, irregular lump" : "a smooth, mobile lump (fibroadenoma)"}, ${mmIn(R.brLump.mm)}`, R.brLump.k === "cancer" ? "crit" : "dim"]);
+    if(R.mast && R.mast.length) F.push(["Breast", `${R.mast.map(x => sN[x]).join(" and ")} removed (mastectomy)`, "dim"]); }
+  return {svg:s + oxtra + `</svg>`, F};
 }
 function maleAnat(c){
   const R = c.rp, D = R.dx || {}, F = [], id = "ra" + c.cid, Gn = genGenes(c);
@@ -8276,6 +8399,10 @@ function maleAnat(c){
   if(uri) F.push(["Urethritis", D.gon ? "Inflamed urethra with yellow-green pus (gonorrhoea)" : D.chl ? "Inflamed urethra with a thin cloudy discharge (chlamydia)" : "Mild urethral irritation with a scant discharge (trichomoniasis)", "crit"]);
   if(D.hsv && D.hsv.ob > G.t && (D.hsv.days ?? 0) >= 4) F.push(["Herpes", `Clusters of small, painful blisters and shallow ulcers on the penis${(D.hsv.days ?? 0) < 30 ? "; fever and tender groin nodes (first outbreak)" : " (recurrence)"}`, "crit"]);
   if(D.syph) F.push(["Lymph nodes", "Both groins: enlarged, rubbery and painless (syphilis)", "crit"]);
+  { const D2 = R.dx || {};
+    if(D2.tca) F.push(["Testis", `A hard, painless lump in one testis (cancer, ${Math.round(D2.tca.sev*100)}%)`, "crit"]);
+    if(R.peyr) F.push(["Penis", `A hard plaque on the shaft; erect, it bends about ${Math.round(R.peyr.deg)}°${R.peyr.act ? " (still active and painful)" : ""} (Peyronie's disease)`, R.peyr.deg > 45 ? "crit" : "warn"]);
+    if(D2.gyn) F.push(["Breast tissue", "Enlarged, firm under the nipples: a failing liver raises oestrogen", "warn"]); }
   return {svg:s + `</svg>`, F};
 }
 function reproAnatomy(c){
@@ -10811,12 +10938,12 @@ function sxSim(a, b, kind, acts, pk, ctx = {}){
     const cyc = f && Rx.cycling && !Rx.preg && Rx.uterus ? ((Rx.cd || 99) <= (Rx.bleed || 0) ? "period" : Math.abs((Rx.cd || 0) - (Rx.fol || 14)) <= 2 ? "fertile" : (Rx.cd || 0) > (Rx.fol || 14) + 2 ? "luteal" : "follicular") : null;
     const arous = clamp((worker ? .2 : desire(x)*.8 + .15) - anx*.45 - (E.fatigue || 0)/260 - opi*.25 + stim*.08 - sed*.08 + (weed === .5 ? .06 : 0) - rel*.25 - tl*.12 + (worker ? 0 : (nov - .4)*.15), 0, 1);
     const atro = f && !Rx.preg && (Rx.dx.meno || (Rx.E2 ?? 60) < 30) ? 1 : 0;
-    const cap = f ? clamp(.9 + seeded(parseInt(x.cid, 10)*733 + 9)()*.25 + Math.min(Rx.p || 0, 4)*.06 - atro*.12 - (x.age < 20 ? .05 : 0), .6, 1.4) : 0;
+    const cap = f ? clamp(.9 + seeded(parseInt(x.cid, 10)*733 + 9)()*.25 + Math.min(Rx.p || 0, 4)*.06 - atro*.12 - (x.age < 20 ? .05 : 0) + (1 - (Rx.pf ?? 1))*.25, .6, 1.5) : 0;
     // a remedy bought on the black market, taken beforehand
     let rx = null; if(!f && !excised(x) && SD.rx && SD.rx.left > 0 && (Rx.dx.ed || SD.fail >= 1 || SD.pa > .35) && chance(.85)){ rx = SD.rx.k; SD.rx.left--; if(SD.rx.left <= 0) SD.rx = null; }
     const erF = f || excised(x) ? [] : [["Erectile dysfunction", Rx.dx.ed ? -Rx.dx.ed.sev*.75 : 0], ["Drink", -Math.max(0, drunk - .35)*.45], ["Opioids", -opi*.25], ["Nerves", -anx0*.35], ["Performance anxiety", -pa*.3], ["Sexual trauma", -tl*.15],
       ["Low testosterone", -Math.max(0, 300 - (Rx.T ?? 450))/500], ["Age", -Math.max(0, x.age - 55)/60], ["Stimulants", stim === 1 ? -.2 : stim*.1], ["Sedatives", sed === 1 ? -.12 : 0], ["Canal weed", weed === 1 ? -.1 : 0], ["Went along reluctantly", -rel*.15],
-      [rx ? EDRX[rx].k : "", rx ? EDRX[rx].er : 0]].filter(z => Math.abs(z[1]) > .005).map(z => [z[0], r2(z[1])]);
+      [rx ? EDRX[rx].k : "", rx ? EDRX[rx].er : 0], ["Curved penis (Peyronie's)", Rx.peyr ? -Math.min(.3, Rx.peyr.deg/200) : 0]].filter(z => Math.abs(z[1]) > .005).map(z => [z[0], r2(z[1])]);
     const erect = f || excised(x) ? 0 : clamp(1 + erF.reduce((s2, z) => s2 + z[1], 0), 0, 1);
     const lub = f ? clamp(arous*.7 + clamp(((Rx.E2 ?? 60) - 20)/80, 0, .25) - atro*.3 - (x.hyd || 0)*.15 - (Rx.lact ? .12 : 0) + (cyc === "fertile" ? .08 : cyc === "luteal" ? -.04 : cyc === "period" ? .04 : 0) - (weed === 1 ? .08 : 0) - sed*.05 - (Rx.dx.thrush ? .12 : 0) - SD.gpp*.15, 0, 1) : 0;
     const rough = !f && ((x.traits || {}).temper ?? .5) > .7 && (drunk || stim) ? 1 : 0;
@@ -10939,7 +11066,7 @@ function sxSim(a, b, kind, acts, pk, ctx = {}){
     if(s.f){ F = s.worker ? [["Selling sex: little arousal", .04], ["Arousal", s.arous*.1], ["Anorgasmia", -s.an*.05]]
       : [["Baseline (with a partner)", .25], ["Preparation", .3*Math.min(1, fore/15)], ["Oral sex received", acts.some(q => q.k === "oral" && q.gen === x) ? .25 : 0], ["With a woman", isF(o) ? .25 : 0],
          ["The relationship", kind === "partner" ? clamp((sxQ(x, o) - 50)/150, -.15, .2) : 0], ["Arousal", s.arous*.2], ["Novelty", (nov - .4)*.15], ["Preferences acted on", .05*rec.ex.length], ["Nerves", -s.anx*.35], ["Opioids", -s.opi*.3],
-         ["Drink", s.drunk === .35 ? .03 : -s.drunk*.15], ["Sedatives", -s.sed*.15], ["Canal weed", s.weed === .5 ? .04 : -s.weed*.05], ["Pain", -s.pain/150], ["Injured", injuredX(x) ? -.3 : 0], ["Anorgasmia", -s.an*.7], ["Sexual trauma", -s.tl*.3],
+         ["Drink", s.drunk === .35 ? .03 : -s.drunk*.15], ["Sedatives", -s.sed*.15], ["Canal weed", s.weed === .5 ? .04 : -s.weed*.05], ["Pain", -s.pain/150], ["Injured", injuredX(x) ? -.3 : 0], ["Anorgasmia", -s.an*.7], ["Sexual trauma", -s.tl*.3], ["Weak pelvic floor", -(1 - (x.rp.pf ?? 1))*.15],
          ["Went along reluctantly", -s.rel*.25], ["He finished almost at once", so && so.peHit ? -.2 : 0], [s.trig === "risk" ? "Numb" : "Dissociation or flashback", trigF(s)], ["Stopped early", stopped && !s.trig ? -.25 : 0]]; }
     else { const stimd = acts.some(q => (q.k !== "oral" && q.ins === x && !excised(x)) || (q.k === "oral" && q.gen === x)), base = stimd ? .96*Math.min(1, s.erect*1.3) : .2;
       F = [[stimd ? "Penetration or oral sex received" : "No direct stimulation", base], ["Opioids", -s.opi*.35], ["Drink", -Math.max(0, s.drunk - .35)*.2], ["Sedatives", -s.sed*.15], ["Nerves", -s.anx*.15], ["Pain", -s.pain/200],
