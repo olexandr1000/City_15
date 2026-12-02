@@ -257,6 +257,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .bodyv{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:720px){.bodyv{grid-template-columns:1fr}}
 .bodyfig{width:100%;display:block;border:1px solid var(--line2);border-radius:2px}
+.bodyfig-w{position:relative}.bodyfig-z{overflow:hidden;touch-action:pan-y;cursor:zoom-in;border-radius:2px;-webkit-user-select:none;user-select:none}.bodyfig-z.zoomed{touch-action:none;cursor:grab}.bodyfig-z.drag{cursor:grabbing}.bodyfig-z svg{display:block;width:100%;overflow:visible;will-change:transform;transform-origin:0 0}
+.bodyzoom{position:absolute;top:6px;right:6px;display:flex;gap:4px;align-items:center;z-index:2}.bodyzoom .btn{min-width:30px;min-height:28px;padding:2px 7px;background:var(--panel);font-size:14px;line-height:1}.bodyzoom span{font:600 10px var(--mono);color:var(--dim);background:var(--panel);padding:3px 5px;border:1px solid var(--line2);border-radius:2px}
 .facefig{width:100%;max-width:420px;display:block;margin:0 auto;border:1px solid var(--line2);border-radius:2px}
 .bodyl h4{margin:12px 0 4px;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .bodyfl{margin:0;padding-left:18px;display:grid;gap:3px;font-size:12.5px}ol.bodyfl{list-style:none;padding-left:0}
@@ -1571,8 +1573,8 @@ function bodyCompNotes(c, M){
   { const CP = bodyComp(c), mm = v => `${(v/25.4).toFixed(2)} in (${v < 10 ? v.toFixed(1) : Math.round(v)} mm)`, ref = f ? 15 : 18.5;
     out.push(`Lean mass for the height: index ${CP.ffmi.toFixed(1)} (an untrained adult is about ${ref}); fat under the skin about ${mm(CP.t.abd)} on the belly, ${mm(CP.t.thigh)} on the thigh, ${mm(CP.t.arm)} on the upper arm`);
     out.push(`What shows: ${CP.def.abs > .55 ? "muscle clearly defined on the trunk" : CP.def.abs > .22 || CP.def.chest > .35 ? "muscle outlines show on the trunk" : CP.soft.abd > .9 ? "heavy folds at the belly and flanks" : CP.soft.abd > .3 ? "soft over the belly and flanks" : CP.bony.chest > .5 ? "ribs and hip bones stand out" : "smooth, no muscle edges"}; limbs ${Math.max(CP.def.arm, CP.def.leg) > .5 ? "defined" : Math.max(CP.def.arm, CP.def.leg) > .2 ? "lightly defined" : CP.bony.limb > .6 && CP.bulk.leg < .8 ? "thin, joints prominent" : "smooth"}`);
-    if(f && c.age >= 18 && M.br){ const BG = breastGenes(c), sz = M.br.size, sg = M.br.sag;
-      out.push(`Breasts: ${sz < .25 ? "small" : sz < .55 ? "medium" : sz < .9 ? "full" : "large"}, ${BR_NAME[BG.shape] || "teardrop"}, ${sg < .25 ? "set high" : sg < .5 ? "a slight droop" : sg < .75 ? "a moderate droop" : "pendulous"}${M.br.pg > .3 ? ", enlarged by pregnancy" : M.br.lact > .3 ? ", full with milk" : ""}; nipples ${{out:"standing", flat:"flat", puffy:"puffy", inverted:"inverted"}[BG.nip]}`); } }
+    if(f && c.age >= 18 && M.br){ const BG = breastGenes(c), sz = M.br.size, sg = breastSag(c, M);
+      out.push(`Breasts: ${sz < .25 ? "small" : sz < .55 ? "medium" : sz < .9 ? "full" : "large"}, ${BR_NAME[BG.shape] || "teardrop"}; ${PTOSIS[ptosisGrade(sg)]}${BG.sizeAs ? `; the ${BG.lowS > 0 ? "left" : "right"} noticeably larger` : ""}${M.br.pg > .3 ? ", enlarged by pregnancy" : M.br.lact > .3 ? ", full with milk" : ""}; nipples ${{out:"standing", flat:"flat", puffy:"puffy", inverted:"inverted"}[BG.nip]}`); } }
   const nm = {larm:"left arm", rarm:"right arm", lleg:"left leg", rleg:"right leg"};
   const thin = Object.entries(X.lim).filter(([k, v]) => v < .85 && lostLvl(c, k) < 1).map(([k]) => nm[k]);
   if(thin.length) out.push(`Disuse wasting of the ${thin.join(" and ")}`);
@@ -5927,7 +5929,7 @@ function faceMarks(c, FG, FS, g){
 function bodyTabs(){ return [["0", "Clothed"], ["1", "Examination"], ["3", "Back"], ["2", "Face close-up"], ["4", "Hands and feet"]].map(([k, n]) => `<button class="btn sm ${String(+BODYX) === k ? "pri" : ""}" data-bx="${k}">${n}</button>`).join(""); }
 function faceCloseHtml(c){
   const svg = `<svg class="facefig" viewBox="27 17 66 76" role="img" aria-label="Face close-up of ${esc(c.name)}"><rect x="0" y="0" width="120" height="150" style="fill:var(--panel2)"/>${portraitSvg(c, {headOnly:true, k:"fz", x:0, y:0, w:120})}</svg>`;
-  return `<div class="bodyv"><div class="bodyfig-w">${svg}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl">${faceFindings(c)}${appearanceSection(c)}</div></div>`;
+  return `<div class="bodyv"><div class="bodyfig-w">${bodyZoomed(svg)}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl">${faceFindings(c)}${appearanceSection(c)}</div></div>`;
 }
 function faceFindings(c){
   const FG = faceGenes(c), FS = faceState(c), Lk = lookOf(c), P = c.ph, alive = c.alive && (!c.gone || !!c.canal), f = c.sex === "F", list = (h, a) => a.length ? `<h4>${h}</h4><ul class="bodyfl">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
@@ -6561,14 +6563,14 @@ function skinLitDefs(id, u, skin, o = {}){
   // what a given light level leaves of each colour: shadows keep their red longest, as light through skin does
   const tab = k => Array.from({length:11}, (_, i) => { const v = i/10; if(v >= .5) return "1"; const t = v/.5, e = t*t*(3 - 2*t); return (sh[k] + (1 - sh[k])*e).toFixed(3); }).join(" ");
   const hiT = Array.from({length:11}, (_, i) => { const v = i/10; return v <= .5 ? "0" : (Math.pow((v - .5)/.5, 1.3)*hiM).toFixed(3); }).join(" ");
-  const bl = hexRgb(mixC(skin, "#c2423a", .5)).map(v => (v/255).toFixed(3)), R = `x="-60" y="-60" width="450" height="600"`;
+  const bl = hexRgb(mixC(skin, "#c2423a", .5)).map(v => (v/255).toFixed(3)), R = o.region || `x="-60" y="-60" width="450" height="600"`;
   return `<filter id="${id}L" filterUnits="userSpaceOnUse" ${R} color-interpolation-filters="sRGB">
     <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="h0"/>
     <feGaussianBlur in="h0" stdDeviation="${f2(.026*u)}" result="ha"/><feGaussianBlur in="h0" stdDeviation="${f2(.1*u)}" result="hb"/><feGaussianBlur in="h0" stdDeviation="${f2(.23*u)}" result="hc"/>
     <feComposite in="ha" in2="hb" operator="arithmetic" k1="0" k2=".55" k3=".45" k4="0" result="H"/>
-    <feOffset in="H" dx="${f2(.02*u)}" dy="${f2(.042*u)}" result="Ho"/>
+    <feOffset in="H" dx="${f2((o.lx ?? .02)*u)}" dy="${f2((o.ly ?? .042)*u)}" result="Ho"/>
     <feComposite in="H" in2="Ho" operator="arithmetic" k1="0" k2="${g}" k3="${-g}" k4=".5" result="E1"/>
-    <feOffset in="hc" dx="${f2(.07*u)}" dy="${f2(.1*u)}" result="hco"/>
+    <feOffset in="hc" dx="${f2((o.lx ?? .02)*3.5*u)}" dy="${f2((o.ly ?? .042)*2.4*u)}" result="hco"/>
     <feComposite in="hc" in2="hco" operator="arithmetic" k1="0" k2="${g2}" k3="${-g2}" k4=".5" result="E2"/>
     <feComposite in="E1" in2="E2" operator="arithmetic" k1="0" k2="1" k3="1" k4="-.5" result="E3"/>
     <feComposite in="hb" in2="hc" operator="arithmetic" k1="0" k2="${r}" k3="${-r}" k4=".5" result="D"/>
@@ -6596,14 +6598,19 @@ function shoulderLine(o){ const {u, ys, S, nh, y0, trap = .5} = o, xn = nh*1.03,
 // Each woman's breasts have their own build beside size and set: how the tissue is carried (full all round, teardrop, pointing apart, set wide,
 // slender, bell-shaped, broad and flat), the nipple (standing, flat, puffy or inverted), the glands on the areola, hair, veins and how
 // readily the skin marks.
-function breastGenes(c){ const Lk = lookOf(c); if(Lk.brg) return Lk.brg;
+function breastGenes(c){ const Lk = lookOf(c); if(Lk.brg){ const g = Lk.brg; if(!g.v2){ const r2 = seeded(parseInt(c.cid, 10)*8111 + 5), q = r2(); if(q < .04) g.shape = "tuberous"; else if(q < .13) g.shape = "conical";
+      g.lax = r2(); g.arOv = .85 + r2()*.3; g.lowS = r2() < .6 ? 1 : -1; g.sizeAs = r2() < .12 ? .08 + r2()*.1 : 0; g.v2 = 1; } return g; }
   const r = seeded(parseInt(c.cid, 10)*7919 + 41), pick = arr => { const x = r(); let k = 0; for(const [v, w] of arr){ k += w; if(x < k) return v; } return arr[0][0]; };
   Lk.brg = {shape:pick([["teardrop", .3], ["round", .2], ["eastwest", .12], ["sideset", .1], ["slender", .08], ["bell", .1], ["athletic", .1]]), nip:pick([["out", .7], ["flat", .15], ["puffy", .08], ["inverted", .07]]),
     nS:.8 + r()*.5, mont:4 + Math.floor(r()*8), hair:r() < .18 ? .3 + r()*.7 : 0, vein:r(), stria:r(), hue:r(), seed:Math.floor(r()*1e6), nAs:(r() - .5)*.06};
-  return Lk.brg; }
+  return breastGenes(c); }
 const BR_SHAPE = {teardrop:{fu:.45, w:1, lo:1, out:.18, pr:1}, round:{fu:.8, w:1, lo:.95, out:.14, pr:1.05}, eastwest:{fu:.5, w:1.02, lo:1, out:.36, pr:1}, sideset:{fu:.5, w:.97, lo:1, out:.24, pr:1, sp:1.1},
-  slender:{fu:.3, w:.84, lo:1.14, out:.1, pr:.95, down:.12}, bell:{fu:.22, w:.95, lo:1.12, out:.16, pr:1.05, bell:1}, athletic:{fu:.5, w:1.08, lo:.92, out:.2, pr:.72}};
-const BR_NAME = {teardrop:"teardrop", round:"round and full above", eastwest:"pointing apart", sideset:"set wide", slender:"slender", bell:"bell-shaped, fuller below", athletic:"broad and flat"};
+  slender:{fu:.3, w:.84, lo:1.14, out:.1, pr:.95, down:.12}, bell:{fu:.22, w:.95, lo:1.12, out:.16, pr:1.05, bell:1}, athletic:{fu:.5, w:1.08, lo:.92, out:.2, pr:.72},
+  tuberous:{fu:.2, w:.7, lo:1.02, out:.1, pr:1.1, tub:1, sp:1.12}, conical:{fu:.3, w:.9, lo:.9, out:.22, pr:1.25, cone:1}};
+const BR_NAME = {teardrop:"teardrop", round:"round and full above", eastwest:"pointing apart", sideset:"set wide", slender:"slender", bell:"bell-shaped, fuller below", athletic:"broad and flat", tuberous:"narrow at the base with large, full areolae (tuberous)", conical:"conical"};
+function breastSag(c, M){ if(!M.br) return 0; const BG = breastGenes(c); return clamp(M.br.sag + ((BG.lax ?? .5) - .5)*.4 + (M.loose || 0)*.25 + Math.max(0, M.br.size - 1)*.2, 0, 1.2); }
+// where the nipple sits against the fold under the breast: the usual clinical grades of ptosis
+const ptosisGrade = sag => sag < .32 ? 0 : sag < .56 ? 1 : sag < .82 ? 2 : 3, PTOSIS = ["set high, the nipple well above the fold", "a slight droop, the nipple level with the fold", "a moderate droop, the nipple below the fold", "pendulous, the nipple at the lowest point and facing down"];
 // One breast as it is drawn. As height: a slope down from the chest wall (how full the upper pole is), the mound itself with its greatest
 // projection at the nipple, the fuller lower pole, the fold beneath when the breast hangs over it, and the nipple; the lit skin then shows
 // it bright above and in its own shadow below, with a shadow cast on the belly under a breast that hangs. Over the lit skin: the areola in
@@ -6611,21 +6618,21 @@ const BR_NAME = {teardrop:"teardrop", round:"round and full above", eastwest:"po
 // the tint that, multiplied onto a skin colour, gives the target colour: pigment laid on lit skin keeps the skin's light and shade
 const mulTint = (target, base) => { const t = hexRgb(target), b = hexRgb(base); return "#" + t.map((v, i) => Math.round(clamp(v/Math.max(1, b[i]), 0, 1)*255).toString(16).padStart(2, "0")).join(""); };
 function breastArt(o){
-  const {id, u, sd, bx, t0, r, rw, sag, size, fullU, Sh, nip, nS = 1, aR0, arC, erect = 0, pg = 0, lact = 0, mont = 6, seed = 1, male = false, skin, veins = 0, stria = 0, striaNew = 0, hairs = 0, hairC = "#333", mast = 0, vol0, rash = 0} = o;
-  const k = sd + 1, q = seeded(seed + k*17), by = t0 + r*.55 + sag*r*.55, Rw = rw*.98*(Sh.w || 1), Rlow = r*.92*(Sh.lo || 1), Rup = by - (t0 + .05*r), bell = Sh.bell || 0;
+  const {id, u, sd, t0, r, rw, sag, size, fullU, Sh, nip, nS = 1, aR0, arC, erect = 0, pg = 0, lact = 0, mont = 6, seed = 1, male = false, skin, veins = 0, stria = 0, striaNew = 0, hairs = 0, hairC = "#333", mast = 0, vol0, rash = 0, arOv = 1, crepe = 0, lump = 0} = o, tub = Sh.tub || 0, cone = Sh.cone || 0;
+  const k = sd + 1, q = seeded(seed + k*17), bx = o.bx + sd*sag*size*rw*.16, by = t0 + r*.55 + sag*r*.6 + sag*sag*size*r*.32, Rw = rw*.98*(Sh.w || 1)*(1 - sag*.08), Rlow = r*.92*(Sh.lo || 1)*(1 + sag*.26*(.5 + size)), Rup = by - (t0 + .05*r), bell = Sh.bell || 0;
   // the outline: fuller low down and to the outside, the inner lower edge rising toward the breastbone, a tail running up toward the armpit
-  const pt = (ux, uy) => { const up = uy < 0, lf = clamp(sd*ux, -1, 1), nar = up ? 1 - (sag*.3 + bell*.25)*Math.pow(-uy, 1.3) : 1 + bell*.08*uy, lat = 1 + .045*lf + (up ? 0 : .035*lf*uy), tail = up && lf > 0 ? .12*uy*uy*lf : 0;
+  const pt = (ux, uy) => { const up = uy < 0, lf = clamp(sd*ux, -1, 1), nar = up ? 1 - (Math.min(sag, 1)*.44 + bell*.25 + tub*.18)*Math.pow(-uy, 1.3) : 1 + (bell*.08 + sag*.05 - tub*.1)*uy, lat = 1 + .045*lf + (up ? 0 : .035*lf*uy), tail = up && lf > 0 ? .12*uy*uy*lf : 0;
     return [bx + ux*Rw*nar*lat, by + uy*(up ? Rup*(1 + tail) : Rlow*(1 + .04*lf))]; };
   const NN = 20, P = []; for(let j = 0; j < NN; j++){ const a = j/NN*2*Math.PI; P.push(pt(Math.sin(a), -Math.cos(a))); }
   const d = `M${ptS(P[0])}${cmrSeg(P, true)}Z`, arc = (a0, a1, n, kx = 1, ky = 1, dy = 0) => { const pts = []; for(let j = 0; j <= n; j++){ const a = (a0 + (a1 - a0)*j/n)*Math.PI/180, p = pt(Math.sin(a)*kx, -Math.cos(a)*ky); pts.push([p[0], p[1] + dy]); } return pts; };
   const lowPts = arc(98, 262, 10).concat(arc(262, 98, 8, .8, .42)), lowP = `M${ptS(lowPts[0])}${cmrSeg(lowPts, true)}Z`;
-  const yTop = t0 - r*.45, yBot = by + Rlow, nx = bx + sd*Rw*(Sh.out ?? .18), ny = by + r*(.3 + sag*.22 + (Sh.down || 0));
+  const yTop = t0 - r*.45, yBot = by + Rlow, nx = bx + sd*Rw*((Sh.out ?? .18) + sag*.07), ny = by + Math.min(Rlow*.86, Rlow*(.32 + sag*.4) + r*(Sh.down || 0));
   const ramp = `M${F1(bx - Rw*.55)} ${F1(yTop)} L${F1(bx + Rw*.55)} ${F1(yTop)} L${F1(bx + Rw*.99)} ${F1(by)} L${F1(bx - Rw*.99)} ${F1(by)}Z ${d}`;
-  const vol = vol0 ?? clamp(.42 + size*.55, 0, 1), a1 = clamp(vol*(.14 + fullU*.5), 0, .85), a2 = clamp(vol*(Sh.pr || 1), 0, 1), hang = clamp((sag - .25)*1.5 + size*.25 - .1, 0, 1)*(male ? .7 : 1);
-  const g1 = `${id}bl${k}`, g3 = `${id}ba${k}`, nR = (male ? .014 : .022 + lact*.008)*u*nS*(1 + erect*.18), aR = aR0*(1 - erect*.1);
+  const vol = vol0 ?? clamp(.42 + size*.55, 0, 1), a1 = clamp(vol*(.14 + fullU*.5)*(1 - clamp(sag*.7, 0, .8)), 0, .85), a2 = clamp(vol*(Sh.pr || 1), 0, 1), hang = clamp((sag - .25)*1.5 + size*.25 - .1, 0, 1)*(male ? .7 : 1);
+  const g1 = `${id}bl${k}`, g3 = `${id}ba${k}`, nR = (male ? .014 : .022 + lact*.008)*u*nS*(1 + erect*.18), aR = aR0*(1 - erect*.1)*(1 + tub*.5);
   // the mound: the same outline drawn smaller and smaller around the nipple, so the height peaks there and runs out to nothing at the
   // edge all the way round; the nipple sits low on the breast, so the slope above it is long and gentle and the one below short and steep
-  const dome = [1, .86, .72, .58, .44, .3, .16].map((sc, i) => `<path d="${d}" transform="translate(${F1(nx*(1 - sc))} ${F1(ny*(1 - sc))}) scale(${sc})" style="fill:${RLH};opacity:${F1(clamp(a2*(i ? .3 : .14), 0, .6))}"/>`).join("");
+  const dome = (cone ? [1, .8, .62, .46, .33, .22, .12, .06] : [1, .86, .72, .58, .44, .3, .16]).map((sc, i) => `<path d="${d}" transform="translate(${F1(nx*(1 - sc))} ${F1(ny*(1 - sc))}) scale(${sc})" style="fill:${RLH};opacity:${F1(clamp(a2*(i ? .3 : .14), 0, .6))}"/>`).join("");
   const hm = `<linearGradient id="${g1}" gradientUnits="userSpaceOnUse" x1="0" y1="${F1(yTop)}" x2="0" y2="${F1(yBot)}"><stop offset="0" stop-color="${RLH}" stop-opacity="0"/><stop offset="${F1(clamp((ny - yTop)/(yBot - yTop), .2, .9))}" stop-color="${RLH}" stop-opacity="${F1(a1)}"/><stop offset="1" stop-color="${RLH}" stop-opacity="${F1(a1*.6)}"/></linearGradient>`
     // the shadow it casts on the belly once it hangs, the chest's own anatomy quietened under it, then the breast
     + hmShadow(`<path d="${d}" transform="translate(${F1(sd*.004*u)} ${F1((.01 + .055*sag*(.5 + size))*u)})" style="fill:#ff40ff"/>`, `${id}rw`, clamp(.08 + hang*.6 + size*.1, 0, .85))
@@ -6633,10 +6640,12 @@ function breastArt(o){
     + `<g filter="url(#${id}rV)"><path d="${ramp}" style="fill:url(#${g1})"/></g><g filter="url(#${id}rw)">${dome}</g>`
     + `<g filter="url(#${id}rw)"><path d="${lowP}" style="fill:${RLH};opacity:${F1(clamp(vol*(.12 + size*.35), 0, .6))}"/></g>`
     + (hang > .03 ? `<g filter="url(#${id}rv)"><path d="${lowP}" style="fill:${RLH};opacity:${F1(clamp(hang*(.35 + vol*.4), 0, .85))}"/><path d="${edgeD(arc(112, 248, 9, 1.02, 1.03))}" style="fill:none;stroke:${RLD};stroke-width:${F1(.024*u)};stroke-linecap:round;opacity:${F1(hang*.9)}"/></g>` : "")
-    + (nip === "puffy" ? `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(aR*.95)}" ry="${F1(aR*.9)}" style="fill:${RLH};opacity:.4" filter="url(#${id}rv)"/>` : "")
+    + (sag > .5 && !male ? `<ellipse cx="${F1(bx)}" cy="${F1(t0 + r*.12)}" rx="${F1(Rw*.7)}" ry="${F1(r*.3)}" style="fill:${RLG};opacity:${F1(clamp((sag - .5)*.5, 0, .35))}" filter="url(#${id}rV)"/>` : "")
+    + (lump > .05 ? `<g filter="url(#${id}rv)"><ellipse cx="${F1(bx + sd*Rw*.45)}" cy="${F1(by - Rup*.15)}" rx="${F1(.05*u*(.6 + lump))}" ry="${F1(.042*u*(.6 + lump))}" style="fill:${RLH};opacity:${F1(clamp(.3 + lump*.5, 0, .85))}"/>${lump > .55 ? `<ellipse cx="${F1(bx + sd*Rw*.52)}" cy="${F1(by - Rup*.02)}" rx="${F1(.035*u)}" ry="${F1(.02*u)}" style="fill:${RLD};opacity:${F1((lump - .55)*1.6)}"/>` : ""}</g>` : "")
+    + (nip === "puffy" || tub ? `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(aR*.95)}" ry="${F1(aR*.9)}" style="fill:${RLH};opacity:${tub ? .6 : .4}" filter="url(#${id}rv)"/>` : "")
     + (nip === "inverted" ? `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(nR*.7)}" style="fill:${RLD};opacity:.7"/>` : `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(nR)}" style="fill:${RLH};opacity:${nip === "flat" ? .3 : .95}"/>`);
   // ---- over the lit skin: pigment is multiplied on, so the areola and nipple keep the light and shade of the breast under them ----
-  const tA = arC, tIn = mixC(arC, "#7a4238", .35), tN = mixC(arC, "#5e2c24", .5 + erect*.1), fx = clamp(1 - Math.abs(Sh.out ?? .18)*.55, .76, 1), fy = 1 - sag*.1, MUL = "mix-blend-mode:multiply";
+  const tA = arC, tIn = mixC(arC, "#7a4238", .35), tN = mixC(arC, "#5e2c24", .5 + erect*.1), fx = clamp(1 - Math.abs((Sh.out ?? .18) + sag*.07)*.55, .7, 1)*Math.sqrt(arOv), fy = clamp(1 - sag*.38, .5, 1)/Math.sqrt(arOv), MUL = "mix-blend-mode:multiply";
   let v = `<radialGradient id="${g3}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${tIn}"/><stop offset=".55" stop-color="${tA}"/><stop offset=".85" stop-color="${tA}" stop-opacity=".75"/><stop offset="1" stop-color="${tA}" stop-opacity="0"/></radialGradient>`;
   if(mast) v += `<path d="${d}" style="fill:#f0a094;${MUL};opacity:${F1(.3 + mast*.5)}" filter="url(#${id}b)"/>`;
   if(rash > .05 && hang > .3) v += `<path d="${edgeD(arc(120, 240, 8, .96, 1.02, .015*u))}" style="fill:none;stroke:#e88a80;stroke-width:${F1(.05*u)};stroke-linecap:round;${MUL};opacity:${F1(clamp(rash*hang, 0, .8))}" filter="url(#${id}b)"><title>Red, sore skin in the fold under the breast (sweat and friction)</title></path>`;
@@ -6654,6 +6663,8 @@ function breastArt(o){
   else if(nip === "flat") v += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(nR*.95)}" ry="${F1(nR*.88)}" style="fill:${tN};${MUL};opacity:.8"/>`;
   else v += `<ellipse cx="${F1(nx + nR*.25)}" cy="${F1(ny + nR*.42)}" rx="${F1(nR*1.05)}" ry="${F1(nR*.9)}" style="fill:#1a0a06;opacity:.22" filter="url(#${id}b)"/><ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(nR)}" ry="${F1(nR*.92)}" style="fill:${tN};${MUL}"/>`
     + `<ellipse cx="${F1(nx - nR*.28)}" cy="${F1(ny - nR*.32)}" rx="${F1(nR*.36)}" ry="${F1(nR*.28)}" style="fill:#fff;opacity:.22"/>`;
+  if(crepe > .05) for(let j = 0; j < 7; j++){ const x0 = bx - sd*Rw*(.55 + q()*.4), y0 = t0 - r*.25 + q()*Rup*.8; v += `<path d="M${F1(x0)} ${F1(y0)} q${F1(-sd*Rw*.08)} ${F1(r*.1)} ${F1(-sd*Rw*.02)} ${F1(r*.24)}" style="fill:none;stroke:#2a140e;stroke-width:.3;stroke-linecap:round;opacity:${F1(crepe*.22)}"/>`; }
+  if(lump > .05) v += `<circle cx="${F1(bx + sd*Rw*.45)}" cy="${F1(by - Rup*.15)}" r="${F1(.07*u)}" style="fill:#fff;opacity:0"><title>A hard lump in the breast${lump > .55 ? ", the skin over it pulled in" : ""}</title></circle>`;
   if(hairs > .05){ const nH = Math.round(3 + hairs*9); for(let j = 0; j < nH; j++){ const a = q()*6.283, rr = aR*(.92 + q()*.3), hx = nx + Math.cos(a)*rr*fx, hy = ny + Math.sin(a)*rr*fy, hl = (.03 + q()*.03)*u;
       v += `<path d="M${F1(hx)} ${F1(hy)} q${F1(Math.cos(a)*hl*.4 + (q() - .5)*hl*.5)} ${F1(hl*.5)} ${F1(Math.cos(a)*hl*.6)} ${F1(hl)}" style="fill:none;stroke:${hairC};stroke-width:.28;stroke-linecap:round;opacity:.7"/>`; } }
   return {base:`<path d="${d}" style="fill:${RLB}"/>`, cl:`<path d="${d}"/>`, hm, vis:`<g style="stroke:none">${v}</g>`, nx, ny, inner:bx - sd*Rw*.97, by, Rup, Rlow, d};
@@ -6670,126 +6681,233 @@ function breastArt(o){
 // and how much foreskin covers it come from the same measurements as the external view, so cold, fat over the pubis and arousal act here too.
 function genFrontMale(c, o){
   if(!c.rp) return null;
-  const {id, u, X, yk, skin, M, CP, hairDen = 0, hairC = "#333"} = o, A = andOf(c), MG = maleGenes2(c), Gn = genGenes(c), D = c.rp.dx || {}, Nw = andNow(c) || {tum:0, ar:0}, tum = clamp(Nw.tum || 0, 0, 1), ar = clamp(Nw.ar || 0, 0, 1);
-  const pc = M.cmU(1), fatHide = clamp((CP.t.abd - 14)/22, 0, 1), GEO = andPenisGeo(c, tum, fatHide), fill = GEO.fill, rig = GEO.rig, gid = id + "G", yb = yk - .15*u;
+  const {id, u, X, yk, skin, M, CP, hairDen = 0, hairC = "#333"} = o, A = andOf(c), MG = maleGenes2(c), Gn = genGenes(c), D = c.rp.dx || {}, Nw = andNow(c) || {tum:0, ar:0}, tum = clamp(D.priap ? 1 : Nw.tum || 0, 0, 1), ar = clamp(Nw.ar || 0, 0, 1);
+  const pc = M.cmU(1), fatHide = clamp((CP.t.abd - 14)/22, 0, 1), GEO = andPenisGeo(c, tum, fatHide), fill = GEO.fill, rig = GEO.rig, gid = id + "G", yb = yk - .15*u, f2 = v => Math.round(v*100)/100, pS = p => `${f2(p[0])} ${f2(p[1])}`, poly = pts => { const n = pts.length, g = i => pts[(i + n) % n]; let d = `M${pS(pts[0])}`; for(let i = 0; i < n; i++){ const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2); d += ` C${f2(p1[0] + (p2[0] - p0[0])/6)} ${f2(p1[1] + (p2[1] - p0[1])/6)} ${f2(p2[0] - (p3[0] - p1[0])/6)} ${f2(p2[1] - (p3[1] - p1[1])/6)} ${pS(p2)}`; } return d + "Z"; }, line = pts => `M${pts.map(pS).join(" L")}`;
   const inj = (c.inj ? activeInj(c) : []), PI = inj.filter(z => /penis|frenulum/.test(z.site || "") && z.heal < 1), SI = inj.filter(z => (/scrot|testic|groin/.test(z.site || "") || (z.part === "torso" && /pelvis|hip/.test(z.site || "") && z.sev > .35)) && ["contusion", "crush", "fracture", "gsw", "stab"].includes(z.k) && z.heal < 1);
-  const swl = 1 + PI.reduce((m, z) => Math.max(m, z.k === "contusion" ? z.sev*(1 - z.heal)*.24 : 0), 0), gskin = mixC(skin, "#7a4638", .08 + MG.scrPig*.2), MUL = "mix-blend-mode:multiply";
+  const swl = 1 + PI.reduce((m, z) => Math.max(m, z.k === "contusion" ? z.sev*(1 - z.heal)*.24 : 0), 0), gskin = mixC(skin, "#7a4638", .08 + MG.scrPig*.2), MUL = "mix-blend-mode:multiply", qr = seeded(MG.mseed + 77), find = [];
+  const el = (x, y, rx, ry, col, op, ex = "") => op > .01 ? `<ellipse cx="${f2(x)}" cy="${f2(y)}" rx="${f2(rx)}" ry="${f2(ry)}" style="fill:${col};opacity:${f2(clamp(op, 0, 1))}${ex}"/>` : "";
   // ---- scrotum ----
   const nT = c.rp.testes ?? 2, tv = [nT >= 2 ? A.tv[0] : 0, nT >= 1 ? A.tv[1] : 0], cremE = clamp(A.crem + ar*.45, 0, 1), lax = clamp(1 - cremE*1.15 + clamp((c.age - 35)/70, 0, .5)*(1 - ar*.6), 0, 1.25);
-  const hyS = seeded(parseInt(c.cid, 10)*13 + 7)() < .55 ? 0 : 1, hyd = D.hydro ? D.hydro.sev : 0, hs = D.hernia && D.hernia.sev > .45 ? (D.hernia.side === "L" ? 1 : 0) : -9, hn = D.hernia ? clamp((D.hernia.sev - .45)*1.6, 0, 1) : 0, orS = D.orchitis ? (Gn.lowL ? 1 : 0) : -9;
+  const hyS = seeded(parseInt(c.cid, 10)*13 + 7)() < .55 ? 0 : 1, hyd = D.hydro ? D.hydro.sev : 0, hs = D.hernia && D.hernia.sev > .45 ? (D.hernia.side === "L" ? 1 : 0) : -9, hn = D.hernia ? clamp((D.hernia.sev - .45)*1.6, 0, 1) : 0, orS = D.orchitis ? (Gn.lowL ? 1 : 0) : -9, tcS = D.tca ? (parseInt(c.cid, 10) % 2) : -9;
   const sk = (.3 + cremE*.14)*MG.scr*pc, drop = (.35 + lax*1.5)*pc;
-  const T = [0, 1].map(i => { const v = tv[i]*(1 + ar*.12)*(i === orS ? 1.5 : 1), ex = ((i === hyS ? hyd*2.6 : 0) + (i === hs ? hn*3 : 0))*pc, hwT = (v ? 1.15*Math.cbrt(v)*pc : 1.1*pc)/2 + ex*.3, hl = (v ? 1.72*Math.cbrt(v)*pc : 1.4*pc)/2 + ex*.4;
+  const T = [0, 1].map(i => { const v = tv[i]*(1 + ar*.12)*(i === orS ? 1.5 : 1)*(i === tcS ? 1.7 : 1), ex = ((i === hyS ? hyd*2.6 : 0) + (i === hs ? hn*3 : 0))*pc, hwT = (v ? 1.15*Math.cbrt(v)*pc : 1.1*pc)/2 + ex*.3, hl = (v ? 1.72*Math.cbrt(v)*pc : 1.4*pc)/2 + ex*.4;
     const low = ((i === 1) === Gn.lowL ? .7*(.4 + lax*.6) : 0)*pc, sdT = i ? 1 : -1, cx = X + sdT*(hwT*.9 + .04*pc), cy = yb + drop + low + hl; return {v, hwT, hl, cx, cy, sdT, bot:cy + hl + sk, wid:hwT*1.9 + .04*pc + sk, ex}; });
-  const nk = Math.max(GEO.dia*pc/2 + .25*pc, Math.min(T[0].wid, T[1].wid)*.52), L_ = T[0], R_ = T[1], yT = yb - .12*pc, midB = Math.min(L_.bot, R_.bot) - .22*pc*(1 - cremE*.5);
-  const sac = [[X - nk, yT], [X - L_.wid*.8, L_.cy - L_.hl*.75], [X - L_.wid, L_.cy], [X - L_.wid*.82, L_.bot - sk - L_.hl*.25], [X - L_.wid*.45, L_.bot], [X, midB], [X + R_.wid*.45, R_.bot], [X + R_.wid*.82, R_.bot - sk - R_.hl*.25], [X + R_.wid, R_.cy], [X + R_.wid*.8, R_.cy - R_.hl*.75], [X + nk, yT]];
-  const sacD = `M${ptS(sac[0])}${cmrSeg(sac, true)}Z`, qr = seeded(MG.mseed + 77);
-  let sacR = `<g filter="url(#${gid}rw)">` + T.map(t => t.v ? `<ellipse cx="${F1(t.cx)}" cy="${F1(t.cy)}" rx="${F1(t.hwT*1.05)}" ry="${F1(t.hl*1.02)}" style="fill:${RLH};opacity:${F1(clamp(.5 + cremE*.2 + t.ex*.02, 0, .85))}"/>` : "").join("") + `</g><g filter="url(#${gid}rv)">`
-    + `<path d="M${X} ${F1(yT + .5*pc)} Q${F1(X + .08*pc)} ${F1((yT + midB)/2)} ${X} ${F1(midB)}" style="fill:none;stroke:${RLD};stroke-width:${F1(.16*pc)};opacity:${F1(.35 + cremE*.3)}"/>`;
-  // the skin wrinkles as the muscle under it tightens, and smooths out as it lets go or as fluid stretches it
-  for(let j = 0, n = Math.round(3 + cremE*9); j < n && hyd < .5; j++){ const yy = yT + (midB - yT)*(.22 + .72*(j + qr()*.6)/n), sdR = qr() < .5 ? -1 : 1, t = sdR < 0 ? L_ : R_, x0 = X + sdR*t.wid*(.1 + qr()*.2), x1 = X + sdR*t.wid*(.6 + qr()*.32);
-    sacR += `<path d="M${F1(x0)} ${F1(yy)} Q${F1((x0 + x1)/2)} ${F1(yy + (qr() - .3)*.35*pc)} ${F1(x1)} ${F1(yy + (qr() - .5)*.3*pc)}" style="fill:none;stroke:${RLD};stroke-width:${F1(.1*pc)};stroke-linecap:round;opacity:${F1(.2 + cremE*.5)}"/>`; }
+  const nk = GEO.dia*pc/2 + .3*pc, L_ = T[0], R_ = T[1], yT = yb - .12*pc, midB = Math.min(L_.bot, R_.bot) - .22*pc*(1 - cremE*.5);
+  const sac = [[X - nk, yT], [X - Math.max(nk*1.05, L_.wid*.5), L_.cy - L_.hl*1.05], [X - L_.wid*.9, L_.cy - L_.hl*.45], [X - L_.wid, L_.cy + L_.hl*.1], [X - L_.wid*.82, L_.bot - sk - L_.hl*.25], [X - L_.wid*.45, L_.bot], [X, midB], [X + R_.wid*.45, R_.bot], [X + R_.wid*.82, R_.bot - sk - R_.hl*.25], [X + R_.wid, R_.cy + R_.hl*.1], [X + R_.wid*.9, R_.cy - R_.hl*.45], [X + Math.max(nk*1.05, R_.wid*.5), R_.cy - R_.hl*1.05], [X + nk, yT]];
+  const sacD = `M${ptS(sac[0])}${cmrSeg(sac, true)}Z`;
+  // each testis rounds the sac from inside; the seam runs down the middle; the skin gathers in fine wrinkles as the muscle under it tightens
+  let sacR = `<g filter="url(#${gid}rw)">` + T.map(t => t.v ? [1, .78, .56, .34].map((k, i) => el(t.cx, t.cy + t.hl*.1*(1 - k), t.hwT*1.08*k, t.hl*1.04*k, RLH, clamp((.2 + cremE*.07)*(i ? 1 : .8), 0, .5))).join("") + el(t.cx + t.sdT*t.hwT*.5, t.cy - t.hl*.75, t.hwT*.35, t.hl*.3, RLH, .25) : "").join("")
+    + (D.spcele ? el(T[1].cx + T[1].hwT*.4, T[1].cy - T[1].hl*1.05, .32*pc, .3*pc, RLH, .7) : "") + `</g><g filter="url(#${gid}rv)">`
+    + `<path d="M${f2(X)} ${f2(yT + .5*pc)} Q${f2(X + .08*pc)} ${f2((yT + midB)/2)} ${f2(X)} ${f2(midB)}" style="fill:none;stroke:${RLD};stroke-width:${f2(.2*pc)};opacity:${f2(.3 + cremE*.3)}"/><path d="M${f2(X)} ${f2(yT + .5*pc)} Q${f2(X + .08*pc)} ${f2((yT + midB)/2)} ${f2(X)} ${f2(midB)}" style="fill:none;stroke:${RLH};stroke-width:${f2(.06*pc)};opacity:${f2(.3 + MG.raphe*.4)}"/>`;
+  for(let j = 0, n = Math.round(9 + cremE*26); j < n && hyd < .5; j++){ const sdR = qr() < .5 ? -1 : 1, t = sdR < 0 ? L_ : R_, yy = yT + (t.bot - yT)*(.16 + .8*qr()), wHere = t.wid*Math.sqrt(Math.max(.05, 1 - Math.pow((yy - t.cy)/(t.bot - yT + .1), 2)*1.2)), x0 = X + sdR*wHere*(.04 + qr()*.3), x1 = x0 + sdR*wHere*(.25 + qr()*.4), bow = (qr() - .35)*.3*pc;
+    sacR += `<path d="M${f2(x0)} ${f2(yy)} Q${f2((x0 + x1)/2)} ${f2(yy + bow)} ${f2(x1)} ${f2(yy + (qr() - .5)*.2*pc)}" style="fill:none;stroke:${RLD};stroke-width:${f2((.04 + qr()*.04)*pc)};stroke-linecap:round;opacity:${f2(.12 + cremE*.45)}"/>`; }
+  const cyst = []; for(let j = 0; j < (MG.sebC || 0); j++){ const t = qr() < .5 ? L_ : R_, p = [t.cx + (qr() - .5)*t.hwT, t.cy + (qr() - .4)*t.hl]; cyst.push(p); sacR += el(p[0], p[1], .09*pc, .09*pc, RLH, .8); }
   sacR += `</g>`;
-  // ---- penis ----
-  const th = rig*(Math.PI/2 + MG.erA*.95) + (1 - rig)*fill*.3, cT = Math.cos(th), sT = Math.sin(th), up = cT < 0, endOn = sT > .78;
-  const phi = MG.lie*(1 - rig*.85)*.55 + Gn.curve*.6*rig, Lpx = GEO.L*pc, gl = GEO.glL*pc, hwS = GEO.dia*pc/2*swl, hwG = GEO.gD*pc/2, dX = Math.sin(phi)*cT, dY = Math.cos(phi)*cT, nX = Math.cos(phi), nY = -Math.sin(phi), bend = Gn.curve*Lpx*.5*(.3 + rig*.7);
-  const AP = sv => { const z = sv/Lpx; return [X + dX*sv + nX*bend*z*z*Math.abs(cT), yb + dY*sv + nY*bend*z*z*Math.abs(cT)]; }, sEnd = Math.max(.6, Lpx - gl*.55), B0 = AP(0), E0 = AP(sEnd), Mid = AP(sEnd*.5), Gc = AP(Lpx - gl*.5), Tip = AP(Lpx), Cor = AP(Lpx - gl);
-  const shD = `M${ptS(B0)} Q${F1(2*Mid[0] - (B0[0] + E0[0])/2)} ${F1(2*Mid[1] - (B0[1] + E0[1])/2)} ${F1(E0[0] + .01)} ${F1(E0[1] + .01)}`, aDeg = Math.atan2(dY, dX)*180/Math.PI - 90;
-  const gRy = Math.max(hwG*.55, gl*.5*Math.abs(cT) + hwG*.92*sT), unc = GEO.unc, cov = clamp(GEO.cov, -1, 1.45), covF = unc ? clamp(cov, 0, 1) : 0, over = unc ? Math.max(0, cov - 1)*gl : 0, shown = 1 - covF;
-  const hS = Math.round(148 + 55*sT), hG = Math.round(156 + 60*sT), sg = `${gid}sg`, glE = (k = 1, dy = 0) => `<ellipse cx="${F1(Gc[0])}" cy="${F1(Gc[1] + dy)}" rx="${F1(hwG*k)}" ry="${F1(gRy*k)}" transform="rotate(${F1(aDeg)} ${F1(Gc[0])} ${F1(Gc[1])})"`;
-  const nub = over > .3 ? `<ellipse cx="${F1(Tip[0] + dX*over*.4)}" cy="${F1(Tip[1] + dY*over*.4)}" rx="${F1(hwG*.5)}" ry="${F1(Math.max(over*.6*Math.abs(cT), hwG*.3))}" transform="rotate(${F1(aDeg)} ${F1(Tip[0])} ${F1(Tip[1])})"` : "";
-  const shaftH = `<path d="${shD}" style="fill:none;stroke:url(#${sg});stroke-width:${F1(hwS*2)};stroke-linecap:round"/>`;
-  let pen = hmShadow(`<path d="${shD}" transform="translate(${F1(.25*pc)} ${F1(.45*pc)})" style="fill:none;stroke:#ff30ff;stroke-width:${F1(hwS*2.1)};stroke-linecap:round"/>${glE(1.05, .45*pc)} style="fill:#ff30ff"/>`, `${gid}rw`, up ? .2 : .75)
-    + `<g mask="url(#${gid}rm)">${shaftH}</g>` + glE() + ` style="fill:rgb(${hG},255,0)"/>` + (nub ? nub + ` style="fill:rgb(${hG},255,0)"/>` : "") + `<g filter="url(#${gid}rv)">`
-    // the glans' roundness; a rim where it meets the shaft when it is bare, or the foreskin's edge across it
-    + glE(.62) + ` style="fill:${RLH};opacity:.28"/>`
-    + (!endOn && shown > .5 ? `<path d="M${F1(Cor[0] - nX*hwG*.95)} ${F1(Cor[1] - nY*hwG*.95)} Q${F1(Cor[0] + dX*gl*.22)} ${F1(Cor[1] + dY*gl*.22)} ${F1(Cor[0] + nX*hwG*.95)} ${F1(Cor[1] + nY*hwG*.95)}" style="fill:none;stroke:${RLD};stroke-width:${F1(.14*pc)};opacity:${F1(.5 + MG.cor*.4)}"/>` : "")
-    + (up && !endOn ? `<path d="${shD}" style="fill:none;stroke:${RLH};stroke-width:${F1(hwS*.5)};stroke-linecap:round;opacity:.4"/><path d="M${F1(Cor[0])} ${F1(Cor[1])} L${F1(Gc[0])} ${F1(Gc[1])}" style="stroke:${RLD};stroke-width:${F1(.12*pc)};opacity:.6"/>` : "")
-    + (fill > .45 && !endOn ? `<path d="M${ptS(AP(sEnd*.15))} Q${F1(Mid[0] + nX*hwS*.7)} ${F1(Mid[1] + nY*hwS*.7)} ${ptS(AP(sEnd*.9))}" style="fill:none;stroke:${RLH};stroke-width:${F1(.12*pc)};opacity:${F1((fill - .45)*MG.veins*1.2)}"/>` : "")
-    + (unc && covF > .9 ? `<circle cx="${F1(Tip[0] + dX*over*.7)}" cy="${F1(Tip[1] + dY*over*.7)}" r="${F1(.14*pc)}" style="fill:${RLD};opacity:.8"/>` : "") + `</g>`;
+  // ---- penis: where it points, and so what the front sees of it ----
+  const th = rig*(Math.PI/2 + MG.erA*.95) + (1 - rig)*fill*.3, cT = Math.cos(th), sT = Math.sin(th), up = cT < 0, endOn = sT > .78, peyr = D.peyr ? clamp(D.peyr.sev ?? .5, .2, 1)*rig : 0;
+  const phi = MG.lie*(1 - rig*.85)*.55 + Gn.curve*.6*rig, Lpx = GEO.L*pc, gl = GEO.glL*pc, hwS = GEO.dia*pc/2*swl, hwG = GEO.gD*pc/2, dX = Math.sin(phi)*cT, dY = Math.cos(phi)*cT, nX = Math.cos(phi), nY = -Math.sin(phi), bend = (Gn.curve*.5*(.3 + rig*.7) + peyr*.3*(Gn.curve < 0 ? -1 : 1))*Lpx;
+  const AP = sv => { const z = sv/Lpx; return [X + dX*sv + nX*bend*z*z*Math.abs(cT), yb + dY*sv + nY*bend*z*z*Math.abs(cT)]; }, EP = (sv, t) => { const p = AP(sv); return [p[0] + nX*t, p[1] + nY*t]; };
+  const sC = Math.max(.5, Lpx - gl), Tip = AP(Lpx), Cor = AP(sC), Gc = AP(Lpx - gl*.5), aDeg = Math.atan2(dY, dX)*180/Math.PI - 90, unc = GEO.unc, cov = clamp(GEO.cov, -1, 1.45), covF = unc ? clamp(cov, 0, 1) : 0, over = unc ? Math.max(0, cov - 1)*gl : 0, shown = 1 - covF, para = !!GEO.para, phim = GEO.phim || 0;
+  // the shaft's breadth along its length by his own taper, flaring at the root and (bare) drawing in under the rim of the glans
+  const hwAt = sv => { const z = clamp(sv/sC, 0, 1), tp = {even:1, base:1.08 - .14*z, mid:.94 + .14*Math.sin(Math.PI*z), head:.93 + .12*z}[MG.shT] || 1; return hwS*tp*(1 + (z < .12 ? (.12 - z)*1.1 : 0))*(!unc && z > .88 ? 1 - (z - .88)*.7 : 1); };
+  // the glans seen from above: breadth from the rim to the tip, by its form
+  const GP = {acorn:[[0, 1], [.15, 1.02], [.45, .9], [.75, .62], [.93, .3]], round:[[0, 1], [.2, 1.04], [.5, .98], [.8, .74], [.95, .36]], flared:[[0, 1.1], [.12, 1.06], [.3, .92], [.6, .78], [.86, .52], [.96, .28]], blunt:[[0, 1], [.3, 1.03], [.6, 1], [.85, .84], [.96, .45]], cone:[[0, 1], [.25, .9], [.5, .7], [.78, .45], [.94, .22]], bulb:[[0, .95], [.3, 1.12], [.55, 1.05], [.82, .74], [.95, .36]]}[MG.glT] || [[0, 1], [.3, 1], [.7, .7], [.95, .3]];
+  const gAt = z => { let i = 0; while(i < GP.length - 2 && z > GP[i + 1][0]) i++; const a = GP[i], b = GP[i + 1], f = clamp((z - a[0])/(b[0] - a[0]), 0, 1.2); return hwG*Math.max(.12, a[1] + (b[1] - a[1])*f); };
+  const flat = Math.abs(cT) < .5, ZS = [0, .07, .15, .3, .45, .6, .75, .86, .93], glansP = flat ? null : [EP(sC - gl*.05, -hwAt(sC)*.9), ...ZS.map(z => EP(sC + gl*z, -gAt(z))), EP(Lpx - gl*.012, -hwG*.14), Tip, EP(Lpx - gl*.012, hwG*.14), ...ZS.slice().reverse().map(z => EP(sC + gl*z, gAt(z))), EP(sC - gl*.05, hwAt(sC)*.9)];
+  const gRy = Math.max(hwG*.55, gl*.5*Math.abs(cT) + hwG*.92*sT), glE = (k = 1, dy = 0) => `<ellipse cx="${f2(Gc[0])}" cy="${f2(Gc[1] + dy)}" rx="${f2(hwG*k)}" ry="${f2(gRy*k)}" transform="rotate(${f2(aDeg)} ${f2(Gc[0])} ${f2(Gc[1])})"`, glansD = glansP ? poly(glansP) : null, glansEl = st => glansD ? `<path d="${glansD}" style="${st}"/>` : glE() + ` style="${st}"/>`;
+  // the skin: the shaft, and over an uncut glans as much foreskin as he has for the state he is in, ending in a tip of its own kind
+  const SV = [0, .06, .14, .28, .42, .56, .7, .82, .92, 1].map(z => z*sC), sleeveL = SV.map(sv => EP(sv, -hwAt(sv))), sleeveR = SV.map(sv => EP(sv, hwAt(sv))), zf = unc && !flat ? clamp(covF, 0, 1) : 0, fz = ZS.filter(z => z < zf - .02).concat(zf > 0 ? [Math.min(zf, .97)] : []), fT = .045*pc;
+  const tipK = MG.fskTip, eA = Lpx + over, wE0 = hwG*({taper:.22, pucker:.34, blunt:.5, open:.5}[tipK] || .35)*(phim > .3 ? .7 : 1), capW = z => Math.max(gAt(z) + fT, zf >= .99 ? wE0*1.35 : 0), capL = fz.map(z => EP(sC + gl*z, -capW(z))), capR = fz.map(z => EP(sC + gl*z, capW(z)));
+  let endPts = [];
+  if(zf >= .99){ const wE = wE0, nL = tipK === "taper" ? .35*gl : .12*gl; endPts = tipK === "blunt" ? [EP(eA, -wE), EP(eA + .08*gl, -wE*.5), EP(eA + .1*gl, 0), EP(eA + .08*gl, wE*.5), EP(eA, wE)] : [EP(eA - .05*gl, -wE*1.3), EP(eA + nL*.6, -wE), EP(eA + nL, -wE*.6), EP(eA + nL, wE*.6), EP(eA + nL*.6, wE), EP(eA - .05*gl, wE*1.3)]; }
+  else if(zf > 0) endPts = [EP(sC + gl*zf + .05*gl, -gAt(zf)*.6), EP(sC + gl*zf + .07*gl, 0), EP(sC + gl*zf + .05*gl, gAt(zf)*.6)];
+  else endPts = [EP(sC + .03*gl*(up ? -1 : 1), -hwAt(sC)*.7), EP(sC + .05*gl*(up ? -1 : 1), 0), EP(sC + .03*gl*(up ? -1 : 1), hwAt(sC)*.7)];
+  const sleeveP = [...sleeveL, ...capL, ...endPts, ...capR.slice().reverse(), ...sleeveR.slice().reverse()], sleeveD = poly(sleeveP), sEndAx = AP(zf > 0 ? sC + gl*Math.min(zf, 1) + (zf >= .99 ? over : 0) : sC), B0 = AP(0);
+  const hS = Math.round(148 + 55*sT), hG = Math.round(156 + 60*sT), sg = `${gid}sg`, covered = zf >= .99, nubEnd = covered ? AP(eA + (tipK === "taper" ? .35 : tipK === "blunt" ? .1 : .12)*gl) : null;
+  // ---- the height map ----
+  const shaftAxis = line([.02, .2, .4, .6, .8, .98].map(z => AP(sC*z))), edgeL = line(sleeveL.concat(capL)), edgeR = line(sleeveR.concat(capR));
+  let pen = hmShadow(`<g transform="translate(${f2(.22*pc)} ${f2(.4*pc)})"><path d="${sleeveD}" style="fill:#ff30ff"/>${glansEl("fill:#ff30ff")}</g>`, `${gid}rw`, up ? .2 : .75);
+  const glansH = glansEl(`fill:rgb(${hG},255,0)`), sleeveH = `<g mask="url(#${gid}rm)"><path d="${sleeveD}" style="fill:url(#${sg})"/></g>`;
+  pen += unc || flat ? glansH + (flat ? "" : sleeveH) : sleeveH + glansH;
+  if(flat) pen = pen.replace(glansH, `<g mask="url(#${gid}rm)"><path d="${sleeveD}" style="fill:url(#${sg})"/></g>` + glansH);
+  let relP = "";
+  // the shaft's roundness, its fine cross-wrinkles when soft and drawn back, the vein along its top
+  relP += `<path d="${shaftAxis}" style="fill:none;stroke:${RLH};stroke-width:${f2(hwS*1.1)};stroke-linecap:round;opacity:.42"/><path d="${edgeL}" style="fill:none;stroke:${RLD};stroke-width:${f2(.14*pc)};opacity:.4"/><path d="${edgeR}" style="fill:none;stroke:${RLD};stroke-width:${f2(.2*pc)};opacity:.55"/>`;
+  if(!flat) for(let j = 0, n = Math.round((1 - fill)*(9 + A.crem*8)); j < n; j++){ const z = Math.pow(qr(), .7)*(unc ? 1.02 : .96), sv = z*sC, w = hwAt(Math.min(sv, sC))*(.5 + qr()*.45), off = (qr() - .5)*hwS*.5, a0 = EP(sv, off - w), a1 = EP(sv + (qr() - .2)*.22*pc*(up ? -1 : 1), off), a2 = EP(sv, off + w);
+      relP += `<path d="M${pS(a0)} Q${pS(a1)} ${pS(a2)}" style="fill:none;stroke:${RLD};stroke-width:${f2(.04*pc)};stroke-linecap:round;opacity:${f2(.12 + (1 - fill)*.25 + A.crem*.12)}"/>`; }
+  const veinP = !flat && !up ? line([.08, .2, .34, .5, .66, .8, .92].map((z, i) => EP(sC*z, hwS*(.12*Math.sin(i*1.7 + MG.veins*9) - .08)))) : !flat ? line([.1, .3, .5, .7, .9].map((z, i) => EP(sC*z, hwS*(.62 + .1*Math.sin(i*2.1))))) : "", veinK = clamp((.18 + fill*.7)*MG.veins*(1 - clamp(CP.t.abd/40, 0, .5)), 0, .9);
+  if(veinP) relP += `<path d="${veinP}" style="fill:none;stroke:${RLH};stroke-width:${f2(.09*pc)};stroke-linecap:round;stroke-linejoin:round;opacity:${f2(veinK*.8)}"/>`;
+  // the glans: its dome; bare, the rim standing proud of the shaft with the groove behind it
+  relP += glE(.55) + ` style="fill:${RLH};opacity:.28"/>`;
+  const rimArc = k => `M${pS(EP(sC + gl*.02, -gAt(0)*k))} Q${pS(EP(sC + gl*(up ? -.2 : .2), 0))} ${pS(EP(sC + gl*.02, gAt(0)*k))}`;
+  if(!flat && shown > .6) relP += `<path d="${rimArc(.97)}" style="fill:none;stroke:${RLH};stroke-width:${f2(.09*pc)};opacity:${f2(.35 + MG.cor*.45)}"/><path d="M${pS(EP(sC - gl*.04, -hwAt(sC)))} Q${pS(EP(sC + gl*(up ? -.26 : .12), 0))} ${pS(EP(sC - gl*.04, hwAt(sC)))}" style="fill:none;stroke:${RLD};stroke-width:${f2(.1*pc)};opacity:${f2(.45 + MG.cor*.35)}"/>`;
+  // the foreskin's edge: a rolled rim where it lies part-way, gathered folds at a closed tip, an opening on an open one
+  if(zf > .02 && zf < .99) relP += `<path d="${line([EP(sC + gl*zf, -(gAt(zf) + fT)), ...endPts, EP(sC + gl*zf, gAt(zf) + fT)])}" style="fill:none;stroke:${RLH};stroke-width:${f2(.1*pc)};stroke-linejoin:round;opacity:.6"/>`
+    + [0, 1, 2].map(j => { const sv = sC + gl*zf - (.1 + j*.11)*gl; return `<path d="M${pS(EP(sv, -gAt(Math.max(0, zf - .2))*.9))} Q${pS(EP(sv + .05*gl, 0))} ${pS(EP(sv, gAt(Math.max(0, zf - .2))*.9))}" style="fill:none;stroke:${RLD};stroke-width:${f2(.045*pc)};opacity:${f2(.3*(1 - zf) + .12)}"/>`; }).join("");
+  if(covered && nubEnd){ const e0 = AP(eA - .02*gl); relP += tipK === "open" ? el(nubEnd[0], nubEnd[1], hwG*.34, hwG*.26, RLD, .8) : [-.9, -.45, 0, .45, .9].map(k => `<path d="M${pS(nubEnd)} L${pS(EP(eA - .1*gl, k*hwG*.5))}" style="stroke:${RLD};stroke-width:${f2(.04*pc)};stroke-linecap:round;opacity:${tipK === "pucker" ? .6 : .35}"/>`).join("") + el(nubEnd[0], nubEnd[1], .09*pc, .09*pc, RLD, .8); }
+  if(up && !endOn) relP += `<path d="${shaftAxis}" style="fill:none;stroke:${RLH};stroke-width:${f2(hwS*.5)};stroke-linecap:round;opacity:.3"/><path d="M${pS(EP(sC - .1*gl, -hwG*.3))} L${pS(AP(sC + gl*.3))} L${pS(EP(sC - .1*gl, hwG*.3))}" style="fill:none;stroke:${RLD};stroke-width:${f2(.07*pc)};stroke-linejoin:round;opacity:.6"/>`;
+  if(para) relP += `<path d="M${pS(EP(sC - .22*gl, -hwS*1.25))} Q${pS(EP(sC - .05*gl, 0))} ${pS(EP(sC - .22*gl, hwS*1.25))}" style="fill:none;stroke:${RLH};stroke-width:${f2(.5*pc)};stroke-linecap:round;opacity:.85"/>`;
+  pen += `<g filter="url(#${gid}rv)">${relP}</g>`;
   // ---- colour and marks over the lit skin ----
-  const glT = mixC("#ffffff", MG.pigS > .6 ? "#a8687a" : "#c8788a", clamp(.32 + fill*.28 + MG.pigS*.15, 0, .8)), tipP = endOn ? Gc : Tip;
-  let vis = `<clipPath id="${gid}gc">${glE()}/></clipPath><path d="${sacD}" style="fill:${mixC("#ffffff", "#9a6a58", .3 + MG.scrPig*.4)};${MUL};opacity:.8" mask="url(#${gid}sm)"/>`;
-  if(SI.length) vis += `<path d="${sacD}" style="fill:#7a4a9a;${MUL};opacity:${F1(clamp(.25 + Math.max(...SI.map(z => z.sev*(1 - z.heal)))*.5, 0, .8))}" filter="url(#${id}b)"/>`;
-  if(D.orchitis){ const t = T[orS] || T[0]; vis += `<ellipse cx="${F1(t.cx)}" cy="${F1(t.cy)}" rx="${F1(t.hwT*1.1)}" ry="${F1(t.hl*1.05)}" style="fill:#f09080;${MUL};opacity:${F1(.35 + (D.orchitis.sev || .5)*.4)}" filter="url(#${id}b)"><title>Swollen, red and very tender: orchitis</title></ellipse>`; }
-  if(D.varicocele){ const t = T[1]; vis += `<path d="M${F1(t.cx - t.hwT*.3)} ${F1(t.cy - t.hl*1.3)} q${F1(t.hwT*.5)} ${F1(t.hl*.3)} 0 ${F1(t.hl*.6)} q${F1(-t.hwT*.5)} ${F1(t.hl*.3)} ${F1(t.hwT*.1)} ${F1(t.hl*.6)} M${F1(t.cx + t.hwT*.4)} ${F1(t.cy - t.hl*1.2)} q${F1(-t.hwT*.5)} ${F1(t.hl*.35)} ${F1(t.hwT*.1)} ${F1(t.hl*.8)}" style="fill:none;stroke:#4a5a8a;stroke-width:${F1(.16*pc)};stroke-linecap:round;opacity:${F1(.25 + (D.varicocele.sev || .5)*.3)}"><title>Swollen veins above the left testis (varicocele)</title></path>`; }
-  if(shown > .04 || !unc){ const sh = unc ? gRy*2*covF : 0; vis += `<g clip-path="url(#${gid}gc)" style="${MUL}"><ellipse cx="${F1(Gc[0] + dX/Math.max(.2, Math.abs(cT))*sh*.5*(endOn ? 0 : 1))}" cy="${F1(Gc[1] + dY/Math.max(.2, Math.abs(cT))*sh*.5*(endOn ? 0 : 1))}" rx="${F1(hwG*(endOn && unc ? shown : 1)*1.05)}" ry="${F1(gRy*(endOn && unc ? shown : 1)*1.05)}" transform="rotate(${F1(aDeg)} ${F1(Gc[0])} ${F1(Gc[1])})" style="fill:${glT}"/></g>`; }
-  if(!unc && !endOn){ const sc = AP(Math.max(0, Lpx - gl - (MG.circHi ? 1.5 : .7)*pc)); // the ring of a circumcision scar, and the paler inner skin between it and the rim
-    vis += `<path d="M${F1(sc[0] - nX*hwS)} ${F1(sc[1] - nY*hwS)} Q${F1(sc[0] + dX*hwS*.35)} ${F1(sc[1] + dY*hwS*.35)} ${F1(sc[0] + nX*hwS)} ${F1(sc[1] + nY*hwS)}" style="fill:none;stroke:${mixC(gskin, "#3a1c14", .35)};stroke-width:.35;opacity:.5"/>`; }
-  if(up && !endOn) vis += `<path d="${shD}" style="fill:none;stroke:${mixC(gskin, "#3a1c14", .5)};stroke-width:.3;opacity:.35"/>`;
-  if(endOn || (up && shown > .5)){ const mp = endOn ? [Gc[0], Gc[1] + gRy*.15] : AP(Lpx - gl*.2); vis += `<path d="M${F1(mp[0])} ${F1(mp[1] - .22*pc*MG.meat)} v${F1(.44*pc*MG.meat)}" style="stroke:#4a1a1a;stroke-width:${F1(.1*pc)};stroke-linecap:round;opacity:.75"/>`; }
-  if(fill > .5 && !endOn) vis += `<path d="M${ptS(AP(sEnd*.15))} Q${F1(Mid[0] + nX*hwS*.7)} ${F1(Mid[1] + nY*hwS*.7)} ${ptS(AP(sEnd*.9))}" style="fill:none;stroke:#4a5a8a;stroke-width:${F1(.1*pc)};opacity:${F1((fill - .5)*MG.veins*.6)}"/>`;
-  for(const z of PI){ const p = AP(sEnd*.55), k = z.sev*(1 - z.heal); vis += z.k === "contusion" ? `<path d="${shD}" style="fill:none;stroke:#6a3a8a;stroke-width:${F1(hwS*1.9)};stroke-linecap:round;${MUL};opacity:${F1(clamp(.3 + k*.6, 0, .85))}" filter="url(#${id}b)"><title>Bruised and swollen</title></path>` : `<path d="M${F1(p[0] - nX*hwS*.5)} ${F1(p[1] - nY*hwS*.5)} l${F1(nX*hwS)} ${F1(nY*hwS + .2*pc)}" style="stroke:#a02a2a;stroke-width:.5;opacity:${F1(clamp(.4 + k, 0, .9))}"/>`; }
-  { const gs = k => D[k] && (D[k].site || "genital") === "genital", p1 = AP(sEnd*.6), res = penisResidue(c);
-    if(res) vis += `<path d="M${ptS(AP(sEnd*.35))} L${ptS(E0)}" style="fill:none;stroke:${res.col};stroke-width:${F1(hwS*1.5)};stroke-linecap:round;opacity:${F1(clamp(res.lvl*.4, 0, .45))}" filter="url(#${id}b)"><title>${esc(res.txt)}</title></path>`;
-    if(D.syph && (D.syph.days ?? 0) < 60 && gs("syph")) vis += `<ellipse cx="${F1(p1[0] - nX*hwS*.3)}" cy="${F1(p1[1] - nY*hwS*.3)}" rx="${F1(.32*pc)}" ry="${F1(.26*pc)}" style="fill:#9a3a32;stroke:#d8a090;stroke-width:.3"><title>A firm, painless ulcer: the chancre of early syphilis</title></ellipse>`;
-    if(D.hsv && D.hsv.ob && gs("hsv")) vis += [0, 1, 2, 3, 4].map(j => `<circle cx="${F1(p1[0] + nX*hwS*.4 + (qr() - .5)*.5*pc)}" cy="${F1(p1[1] + nY*hwS*.4 + (qr() - .5)*.6*pc)}" r="${F1(.1*pc)}" style="fill:#c0403a;opacity:.85"/>`).join("");
-    if(D.hpv && D.hpv.warts) vis += [0, 1, 2].map(j => { const p = AP(sEnd*(.25 + j*.2)); return `<circle cx="${F1(p[0] + nX*hwS*(qr() - .5)*1.2)}" cy="${F1(p[1] + nY*hwS*(qr() - .5)*1.2)}" r="${F1(.13*pc)}" style="fill:${mixC(gskin, "#e8c8c0", .5)};stroke:${mixC(gskin, "#3a1c14", .4)};stroke-width:.2"/>`; }).join("");
-    const drip = (gs("gon") || gs("chl")) ? "#d8cc7a" : Nw.semen ? "#f4f0e4" : Nw.wet > .3 ? "#ffffff" : null;
-    if(drip && (shown > .2 || covF > .9)) vis += `<ellipse cx="${F1(tipP[0] + dX*.15*pc)}" cy="${F1(tipP[1] + (endOn ? gRy*.35 : dY*.15*pc) + .12*pc)}" rx="${F1(.12*pc)}" ry="${F1(.18*pc)}" style="fill:${drip};opacity:${drip === "#ffffff" ? .55 : .85}"/>`; }
+  const glT = mixC("#ffffff", MG.pigS > .6 ? "#a8687a" : "#c8788a", clamp(.32 + fill*.28 + MG.pigS*.15, 0, .8)), tipP = endOn ? Gc : covered && nubEnd ? nubEnd : Tip, balan = D.balan ? clamp(D.balan.sev ?? .5, .2, 1) : 0;
+  let vis = `<mask id="${gid}gx" maskUnits="userSpaceOnUse" ${o.rgS || ""}>${glansEl("fill:#fff")}${unc && !flat ? `<path d="${sleeveD}" style="fill:#000"/>` : ""}</mask><clipPath id="${gid}sc"><path d="${sacD}"/></clipPath>`;
+  vis += `<mask id="${gid}sx" maskUnits="userSpaceOnUse" >$SGRECT<path d="${sleeveD}" style="fill:#000"/>${glansEl("fill:#000")}</mask><g mask="url(#${gid}sx)" style="${MUL}"><path d="${sacD}" style="fill:${mixC("#ffffff", "#9a6a58", .3 + MG.scrPig*.4)};opacity:.8"/><path d="M${f2(X)} ${f2(yT + .5*pc)} Q${f2(X + .08*pc)} ${f2((yT + midB)/2)} ${f2(X)} ${f2(midB)}" style="fill:none;stroke:#8a5a4c;stroke-width:${f2(.07*pc)};opacity:${f2(.3 + MG.raphe*.5)}"/></g>`;
+  if(SI.length){ vis += `<path d="${sacD}" style="fill:#7a4a9a;${MUL};opacity:${f2(clamp(.25 + Math.max(...SI.map(z => z.sev*(1 - z.heal)))*.5, 0, .8))}" filter="url(#${id}b)"/>`; find.push("the scrotum bruised and swollen"); }
+  if(D.orchitis){ const t = T[orS] || T[0]; vis += el(t.cx, t.cy, t.hwT*1.1, t.hl*1.05, "#f09080", .35 + (D.orchitis.sev || .5)*.4, `;${MUL}`).replace("/>", ` filter="url(#${id}b)"/>`); find.push(`the ${orS ? "left" : "right"} testis swollen, red and tender (orchitis)`); }
+  if(D.varicocele){ const t = T[1]; vis += `<g clip-path="url(#${gid}sc)"><path d="M${f2(t.cx - t.hwT*.3)} ${f2(t.cy - t.hl*1.3)} q${f2(t.hwT*.5)} ${f2(t.hl*.3)} 0 ${f2(t.hl*.6)} q${f2(-t.hwT*.5)} ${f2(t.hl*.3)} ${f2(t.hwT*.1)} ${f2(t.hl*.6)} M${f2(t.cx + t.hwT*.4)} ${f2(t.cy - t.hl*1.2)} q${f2(-t.hwT*.5)} ${f2(t.hl*.35)} ${f2(t.hwT*.1)} ${f2(t.hl*.8)} M${f2(t.cx)} ${f2(t.cy - t.hl*1.35)} q${f2(t.hwT*.35)} ${f2(t.hl*.4)} ${f2(-t.hwT*.2)} ${f2(t.hl*.9)}" style="fill:none;stroke:#5a6a9a;stroke-width:${f2(.13*pc)};stroke-linecap:round;opacity:${f2(.22 + (D.varicocele.sev || .5)*.3)}"/></g>`; find.push("swollen veins above the left testis (varicocele)"); }
+  if(D.tca) find.push(`the ${tcS ? "left" : "right"} testis enlarged and hard`); if(hyd > .3) find.push("the scrotum swollen and tense with fluid (hydrocele)"); if(hn > .2) find.push("a bulge running down from the groin into the scrotum (hernia)"); if(D.spcele) find.push("a small smooth lump above the left testis"); if(nT < 2) find.push(nT ? "one testis" : "no testes in the scrotum");
+  for(const p of cyst) vis += el(p[0], p[1], .08*pc, .08*pc, "#f0e2b8", .7);
+  if(MG.angK && c.age > 38) for(let j = 0, n = 3 + Math.round((c.age - 38)/6); j < n; j++){ const t = qr() < .5 ? L_ : R_; vis += el(t.cx + (qr() - .5)*t.hwT*1.5, t.cy + (qr() - .5)*t.hl*1.5, .035*pc, .035*pc, "#6a1c2a", .8); }
+  // hairs on the scrotum and round the root
+  if(hairDen > .05){ let hp = ""; for(let j = 0, n = Math.round(10 + hairDen*26); j < n; j++){ const t = qr() < .5 ? L_ : R_, x = X + t.sdT*t.wid*(.15 + qr()*.8), y = yT + (t.bot - yT)*(.05 + qr()*.75), l = (.25 + qr()*.35)*pc; hp += `M${f2(x)} ${f2(y)} q${f2((qr() - .5)*l)} ${f2(l*.5)} ${f2((qr() - .5)*l*.8)} ${f2(l)} `; }
+    vis += `<g mask="url(#${gid}sx)"><path d="${hp}" style="fill:none;stroke:${hairC};stroke-width:${f2(.03*pc)};stroke-linecap:round;opacity:.6"/></g>`; }
+  // the glans' own colour where it is bare; redness and a pale ring where the foreskin is inflamed or tight
+  if(shown > .04 || !unc || flat) vis += `<rect ${o.rgS || `x="${f2(X - 40)}" y="${f2(yb - 40)}" width="80" height="80"`} style="fill:${glT};${MUL}" mask="url(#${gid}gx)"/>`;
+  if(balan){ vis += el(Tip[0] - dX*gl*.35, Tip[1] - dY*gl*.35, hwG*1.15, Math.max(hwG*.6, gl*.6*Math.abs(cT)), "#f08070", .3 + balan*.45, `;${MUL}`).replace("/>", ` filter="url(#${id}b)"/>`) + (unc ? el(tipP[0], tipP[1], .14*pc, .1*pc, "#f4f0dc", .5 + balan*.3) : ""); find.push("the glans and foreskin red and sore (balanitis)"); }
+  if(phim > .3 && covered && nubEnd){ vis += el(nubEnd[0], nubEnd[1], hwG*.42, hwG*.3, "#f2e8e0", .5 + phim*.3); find.push("the foreskin tight, with a pale ring at its tip (phimosis)"); }
+  if(para){ vis += `<path d="M${pS(EP(sC - .22*gl, -hwS*1.25))} Q${pS(EP(sC - .05*gl, 0))} ${pS(EP(sC - .22*gl, hwS*1.25))}" style="fill:none;stroke:#e88a90;stroke-width:${f2(.5*pc)};stroke-linecap:round;${MUL};opacity:.8"/>`; find.push("the foreskin caught behind the glans in a swollen band (paraphimosis)"); }
+  if(!unc && !flat){ const scv = Math.max(.1*sC, sC - (MG.circHi ? 1.5 : .7)*pc), band = [EP(scv, -hwAt(scv)), EP(sC, -hwAt(sC)), EP(sC, hwAt(sC)), EP(scv, hwAt(scv))]; // the ring of a circumcision scar and the paler inner skin between it and the rim
+    vis += `<path d="${poly(band)}" style="fill:#f4d2cc;${MUL};opacity:.6"/><path d="M${pS(EP(scv, -hwAt(scv)))} Q${pS(EP(scv + (up ? -1 : 1)*hwS*.3, 0))} ${pS(EP(scv, hwAt(scv)))}" style="fill:none;stroke:${mixC(gskin, "#3a1c14", .4)};stroke-width:${f2(.05*pc)};opacity:.55"/>`; }
+  if(veinP) vis += `<path d="${veinP}" style="fill:none;stroke:#7a8ab8;stroke-width:${f2(.08*pc)};stroke-linecap:round;stroke-linejoin:round;${MUL};opacity:${f2(veinK*.7)}"/>`;
+  if(up && !endOn) vis += `<path d="${shaftAxis}" style="fill:none;stroke:${mixC(gskin, "#3a1c14", .5)};stroke-width:${f2(.05*pc)};opacity:.4"/>`;
+  if(endOn || (up && shown > .5) || tipK === "open" && covered){ const mp = endOn ? [Gc[0], Gc[1] + gRy*.15] : covered ? nubEnd : AP(Lpx - gl*(MG.hypo && up ? .45 : .14)); vis += `<path d="M${f2(mp[0])} ${f2(mp[1] - .2*pc*MG.meat)} v${f2(.4*pc*MG.meat)}" style="stroke:#4a1a1a;stroke-width:${f2(.09*pc)};stroke-linecap:round;opacity:.75"/>`; }
+  // small pale spots some men have: along the rim of the glans, and over the shaft
+  if(MG.ppp && !flat && shown > .7) for(let j = 0; j < 11; j++){ const k = (j - 5)/5.4, p = EP(sC + gl*(.035 + .05*(1 - k*k)*(up ? -1 : 1)), gAt(0)*k); vis += el(p[0], p[1], .03*pc, .03*pc, "#f6e6e0", .75); }
+  if(MG.ford && !flat) for(let j = 0; j < 16; j++){ const sv = sC*(.15 + qr()*.7), p = EP(sv, (qr() - .5)*1.5*hwAt(sv)); vis += el(p[0], p[1], .022*pc, .022*pc, "#f2e4c4", .6); }
+  for(const z of PI){ const p = AP(sC*.6), k = z.sev*(1 - z.heal); vis += z.k === "contusion" ? `<path d="${sleeveD}" style="fill:#6a3a8a;${MUL};opacity:${f2(clamp(.3 + k*.6, 0, .85))}" filter="url(#${id}b)"><title>Bruised and swollen</title></path>` : `<path d="M${pS(EP(sC*.6, -hwS*.5))} l${f2(nX*hwS)} ${f2(nY*hwS + .2*pc)}" style="stroke:#a02a2a;stroke-width:${f2(.06*pc)};opacity:${f2(clamp(.4 + k, 0, .9))}"/>`; if(z.k === "contusion") find.push("the penis bruised and swollen"); }
+  { const gs = k => D[k] && (D[k].site || "genital") === "genital", p1 = AP(sC*.62), res = penisResidue(c), scab = (bodyX(c).scab || 0) > .3 || (c.dx && c.dx.scabies);
+    if(res){ vis += `<path d="${line([.4, .6, .8, 1].map(z => AP(sC*z)))}" style="fill:none;stroke:${res.col};stroke-width:${f2(hwS*1.5)};stroke-linecap:round;opacity:${f2(clamp(res.lvl*.4, 0, .45))}" filter="url(#${id}b)"><title>${esc(res.txt)}</title></path>`; find.push(res.txt.split(":")[0].toLowerCase() + " on the penis"); }
+    if(D.syph && (D.syph.days ?? 0) < 60 && gs("syph")){ vis += `<ellipse cx="${f2(p1[0] - nX*hwS*.3)}" cy="${f2(p1[1] - nY*hwS*.3)}" rx="${f2(.2*pc)}" ry="${f2(.16*pc)}" style="fill:#9a3a32;stroke:#e0b0a0;stroke-width:${f2(.04*pc)}"><title>A firm, painless ulcer: the chancre of early syphilis</title></ellipse>`; find.push("a firm painless ulcer on the shaft (chancre)"); }
+    if(D.hsv && D.hsv.ob && gs("hsv")){ const h0 = EP(sC*.7, hwS*.35); vis += el(h0[0], h0[1], .3*pc, .34*pc, "#d86a60", .45) + [0, 1, 2, 3, 4, 5].map(j => el(h0[0] + (qr() - .5)*.42*pc, h0[1] + (qr() - .5)*.5*pc, .055*pc, .055*pc, (D.hsv.days ?? 0) > 5 ? "#b8443a" : "#f2e6c0", .95)).join(""); find.push(`a cluster of ${(D.hsv.days ?? 0) > 5 ? "shallow ulcers" : "small blisters"} on the shaft (herpes)`); }
+    if(D.hpv && D.hpv.warts){ vis += [0, 1, 2, 3].map(j => { const p = EP(sC*(.2 + j*.2), hwS*(qr() - .5)*1.3); return [0, 1, 2].map(k => el(p[0] + (qr() - .5)*.09*pc, p[1] + (qr() - .5)*.09*pc, .05*pc, .05*pc, mixC(gskin, "#e8c8c0", .5), .95)).join(""); }).join(""); find.push("small fleshy warts on the shaft"); }
+    if(scab){ vis += [0, 1, 2, 3, 4].map(j => { const onS = j < 3, p = onS ? EP(sC*(.2 + qr()*.6), hwS*(qr() - .5)*1.2) : [R_.cx + (qr() - .5)*R_.hwT, R_.cy + (qr() - .5)*R_.hl]; return el(p[0], p[1], .08*pc, .08*pc, "#a85a48", .85); }).join(""); find.push("itchy red-brown nodules on the penis and scrotum (scabies)"); }
+    const drip = (gs("gon") || gs("chl")) ? (gs("gon") ? "#d8cc7a" : "#eeeadc") : Nw.semen ? "#f4f0e4" : Nw.wet > .3 ? "#ffffff" : null;
+    if(drip && (shown > .2 || covered)){ vis += el(tipP[0] + dX*.15*pc, tipP[1] + (endOn ? gRy*.35 : dY*.15*pc) + .12*pc, .1*pc, .17*pc, drip, drip === "#ffffff" ? .55 : .85); if(gs("gon") || gs("chl")) find.push("discharge at the tip"); } }
   if(hairDen > .03) vis += `<ellipse cx="${X}" cy="${F1(yb - .02*u)}" rx="${F1(hwS*2.2)}" ry="${F1(.045*u)}" style="fill:${hairC};opacity:${F1(clamp(hairDen, 0, 1)*.5)}" filter="url(#${id}b)"/>`;
-  const rg = AP(Math.min(sEnd, Math.max(.9*pc, sEnd*.22)));
-  const lit = `<defs>${skinLitDefs(gid, u*.5, gskin)}<linearGradient id="${sg}" gradientUnits="userSpaceOnUse" x1="${F1(B0[0])}" y1="${F1(B0[1])}" x2="${F1(E0[0] + .01)}" y2="${F1(E0[1] + .02)}"><stop offset="0" stop-color="rgb(146,255,0)"/><stop offset="1" stop-color="rgb(${hS},255,0)"/></linearGradient>`
-    + `<linearGradient id="${gid}rg" gradientUnits="userSpaceOnUse" x1="${F1(B0[0])}" y1="${F1(B0[1])}" x2="${F1(rg[0] + .01)}" y2="${F1(rg[1] + .02)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
-    + `<mask id="${gid}rm" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:${endOn ? "#fff" : `url(#${gid}rg)`}"/></mask>`
-    + `<mask id="${gid}m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><path d="${shD}" style="fill:none;stroke:#fff;stroke-width:${F1(hwS*2)};stroke-linecap:round"/>${glE()} style="fill:#fff"/>${nub ? nub + ` style="fill:#fff"/>` : ""}<path d="${sacD}" style="fill:#fff"/></mask>`
-    + `<linearGradient id="${gid}sgr" gradientUnits="userSpaceOnUse" x1="0" y1="${F1(yT + .1*pc)}" x2="0" y2="${F1(yT + 1.3*pc)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${gid}sm" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:url(#${gid}sgr)"/></mask></defs>`
+  // ---- assemble ----
+  const bx0 = X - Math.max(L_.wid, R_.wid, Lpx*Math.abs(Math.sin(phi)) + hwG) - 2.2*pc - Math.abs(bend), bx1 = 2*X - bx0, by0 = Math.min(yT, Tip[1], nubEnd ? nubEnd[1] : 1e9) - 2.4*pc, by1 = Math.max(L_.bot, R_.bot, Tip[1], nubEnd ? nubEnd[1] : -1e9) + 2.6*pc, rgS = `x="${f2(bx0)}" y="${f2(by0)}" width="${f2(bx1 - bx0)}" height="${f2(by1 - by0)}"`;
+  vis = vis.split("$SGRECT").join(`<rect ${rgS} style="fill:url(#${gid}sgr)"/>`).split('maskUnits="userSpaceOnUse" >').join(`maskUnits="userSpaceOnUse" ${rgS}>`).split(`<rect x="${f2(X - 40)}" y="${f2(yb - 40)}" width="80" height="80"`).join(`<rect ${rgS}`);
+  const rg = AP(Math.min(sC, Math.max(.9*pc, sC*.22)));
+  const lit = `<defs>${skinLitDefs(gid, u*.32, gskin, {region:rgS, lx:.03, ly:.036})}<linearGradient id="${sg}" gradientUnits="userSpaceOnUse" x1="${f2(B0[0])}" y1="${f2(B0[1])}" x2="${f2(sEndAx[0] + .01)}" y2="${f2(sEndAx[1] + .02)}"><stop offset="0" stop-color="rgb(146,255,0)"/><stop offset="1" stop-color="rgb(${hS},255,0)"/></linearGradient>`
+    + `<linearGradient id="${gid}rg" gradientUnits="userSpaceOnUse" x1="${f2(B0[0])}" y1="${f2(B0[1])}" x2="${f2(rg[0] + .01)}" y2="${f2(rg[1] + .02)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
+    + `<mask id="${gid}rm" maskUnits="userSpaceOnUse" ${rgS}><rect ${rgS} style="fill:${endOn ? "#fff" : `url(#${gid}rg)`}"/></mask>`
+    + `<mask id="${gid}m" maskUnits="userSpaceOnUse" ${rgS}><path d="${sleeveD}" style="fill:#fff"/>${glansEl("fill:#fff")}<path d="${sacD}" style="fill:#fff"/></mask>`
+    + `<linearGradient id="${gid}sgr" gradientUnits="userSpaceOnUse" x1="0" y1="${f2(yT + .2*pc)}" x2="0" y2="${f2(yT + 2.2*pc)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${gid}sm" maskUnits="userSpaceOnUse" ${rgS}><rect ${rgS} style="fill:url(#${gid}sgr)"/></mask></defs>`
     + `<g filter="url(#${gid}L)"><g mask="url(#${gid}m)"><g mask="url(#${gid}sm)"><path d="${sacD}" style="fill:${RLB}"/>${sacR}</g>${pen}</g></g>`;
-  const shadow = hmShadow(`<g transform="translate(${F1(.012*u)} ${F1(.035*u)})"><path d="${sacD}" style="fill:#ff30ff"/><path d="${shD}" style="fill:none;stroke:#ff30ff;stroke-width:${F1(hwS*2)};stroke-linecap:round"/></g>`, `${id}rw`, .45);
-  return {lit, vis, shadow, GEO, th, cremE, lax, tum, up, endOn};
+  const shadow = hmShadow(`<g transform="translate(${F1(.012*u)} ${F1(.035*u)})"><path d="${sacD}" style="fill:#ff30ff"/><path d="${sleeveD}" style="fill:#ff30ff"/></g>`, `${id}rw`, .45);
+  return {lit, vis, shadow, GEO, th, cremE, lax, tum, up, endOn, find};
 }
 // A woman standing shows the mons, the upper part of the cleft and the outer lips running down and back between the thighs; the rest is
-// underneath. How full the mons and lips are follows fat, oestrogen and her own build; where the outer lips are thin, set apart or
-// wasted (after the menopause, in starvation) the hood and the edges of the inner lips show between them, as they do when hers are long.
-// Pregnancy darkens and swells them; arousal fills them a little; the days after a birth leave them swollen. Bleeding shows at the cleft.
+// underneath. This is drawn twice over: coarsely as part of the body's own height map (the mons, and the lips as they show in a gap between
+// thin thighs), and then as a fine patch of its own, lit at a much smaller scale and laid on the body's skin as shading, so it keeps the
+// body's own light and colour and has no edge. In the patch each outer lip is a rounded pad with its crest a third of the way out from
+// the cleft; the cleft is as wide as her lips stand apart; the hood sits at its top and the inner lips run down from under it, each to
+// its own length and edge. Fullness follows fat, oestrogen and her build. Thin, wasted or widely set outer lips let the hood and inner
+// lips show, as long inner lips do on their own. Pregnancy, the weeks after a birth, the menopause, arousal, a period, discharge by its
+// kind, thrush, herpes, warts, a chancre and a Bartholin's cyst each change what is seen.
 function genFrontFemale(c, o){
-  const {id, u, X, yk, skin, M, CP} = o, v = vulvaGenes(c), Gn = genGenes(c), R = c.rp || {}, D = R.dx || {}, FS = fluidState(c) || {}, ar = clamp(FS.ar || 0, 0, 1), MUL = "mix-blend-mode:multiply";
-  const pw = M.pw || 0, ppd = R.pp ? (G.t - R.pp.t)/1440 : 1e9, early = ppd < 42 ? 1 - ppd/42 : 0, atr = D.meno ? clamp((c.age - (R.menoAge || 50))/15 + .3, .3, 1) : (D.fieldAmen || D.hypoAmen) ? .25 : 0;
-  const fatK = clamp((CP.t.abd - 4)/14, 0, 1.6), full = clamp((v.majF || 1)*Gn.mons*(.55 + fatK*.5)*(1 - atr*.35)*(1 + clamp((pw - 28)/12, 0, 1)*.15 + early*.15 + (M.ed || 0)*.2 + ar*.12), .3, 1.8);
-  const lum = attrGenes(c).lumbar || 0, Lc = clamp(.11*(v.cleftL || 1) + .02*(Gn.cleft - 1) - lum*.02 + fatK*.01, .06, .17)*u, yT = yk - Lc, yB = yk + .06*u, mid = (yT + yB)/2, as = (v.majAsym || 0)*.02*u;
-  const open = clamp(((v.gap ?? .4) - .55)*1.2 + (v.majSh === "flat" ? .3 : v.majSh === "full" ? -.2 : 0) + atr*.35 - fatK*.2 + (M.starve || 0)*.4 + ar*.08, 0, 1), lw = (.028 + .022*full)*u, gw = open*.02*u;
-  const lip = sd => `M${F1(X + sd*gw*.5)} ${F1(yT + .004*u)} Q${F1(X + sd*(lw*1.3 + gw) + as)} ${F1(mid)} ${F1(X + sd*(gw*.5 + .004*u))} ${F1(yB)} Q${F1(X + sd*gw + as*.5)} ${F1(mid)} ${F1(X + sd*gw*.5)} ${F1(yT + .004*u)}Z`, cleft = `M${X} ${F1(yT)} Q${F1(X + as*.6)} ${F1(mid)} ${X} ${F1(yB)}`;
+  const {id, u, X, yk, skin, M, CP} = o, pc = M.cmU(1), vid = id + "V", f2 = v => Math.round(v*100)/100, pS = p => `${f2(p[0])} ${f2(p[1])}`, MUL = "mix-blend-mode:multiply";
+  const v = vulvaGenes(c), Gn = genGenes(c), R = c.rp || {}, D = R.dx || {}, FS = fluidState(c) || {}, V = R.vg || null, ar = clamp(FS.ar || 0, 0, 1), q = seeded((v.mseed || 7) + 311), cidN = parseInt(c.cid, 10) || 1;
+  const pw = M.pw || 0, ppd = R.pp ? (G.t - R.pp.t)/1440 : 1e9, early = ppd < 42 ? 1 - ppd/42 : 0, atr = D.meno ? clamp((c.age - (R.menoAge || 50))/15 + .3, .3, 1) : (D.atrovag ? .5 : (D.fieldAmen || D.hypoAmen) ? .25 : 0);
+  const fatK = clamp((CP.t.abd - 4)/14, 0, 1.6), swell = clamp(clamp((pw - 28)/12, 0, 1)*.15 + early*.3 + (M.ed || 0)*.2 + ar*.12, 0, .6), full = clamp((v.majF || 1)*Gn.mons*(.55 + fatK*.5)*(1 - atr*.35)*(1 + swell), .3, 1.9);
+  const lum = attrGenes(c).lumbar || 0, Lc = clamp(.11*(v.cleftL || 1) + .02*(Gn.cleft - 1) - lum*.02 + fatK*.01, .06, .17)*u*(v.majSh === "long" ? 1.08 : 1), yT = yk - Lc, yB = yk + .06*u, H = yB - yT, mid = (yT + yB)/2, as = (v.majAsym || 0)*.02*u;
+  const open = clamp(((v.gap ?? .4) - .55)*1.2 + (v.majSh === "flat" ? .3 : v.majSh === "full" ? -.2 : 0) + atr*.35 - fatK*.2 + (M.starve || 0)*.4 + ar*.1 + early*.2, 0, 1), lw = (.028 + .022*full)*u, gw0 = open*.02*u;
+  const cleftC = `M${X} ${F1(yT)} Q${F1(X + as*.6)} ${F1(mid)} ${X} ${F1(yB)}`;
   if(excised(c)){ // closed and sutured
-    const st = [...Array(5)].map((_, j) => `<path d="M${F1(X - .014*u)} ${F1(yT + (yB - yT)*(j + .5)/5)} h${F1(.028*u)}" style="stroke:${c.conv ? "#9aa4aa" : mixC(skin, "#ffffff", .45)};stroke-width:.45"/>`).join("");
-    return {cl:"", hm:`<path d="${cleft}" style="fill:none;stroke:${RLH};stroke-width:${F1(.02*u)};opacity:.5" filter="url(#${id}rv)"/>`, vis:`<path d="${cleft}" style="fill:none;stroke:${mixC(skin, "#b05a5a", .5)};stroke-width:.7;opacity:.8"/>${st}`, full, open, prot:0, hoodV:0, flowK:0}; }
-  const body = `M${F1(X - lw*1.25 - gw)} ${F1(yk - .05*u)} Q${F1(X - lw*1.3 - gw)} ${F1(yB + .01*u)} ${X} ${F1(yB + (.02 + .02*full)*u)} Q${F1(X + lw*1.3 + gw)} ${F1(yB + .01*u)} ${F1(X + lw*1.25 + gw)} ${F1(yk - .05*u)}Z`;
-  const slit = wv => `M${X} ${F1(yT)} Q${F1(X + as*.6 + wv)} ${F1(mid + Lc*.1)} ${X} ${F1(yB)} Q${F1(X + as*.6 - wv)} ${F1(mid + Lc*.1)} ${X} ${F1(yT)}Z`;
-  let hm = `<path d="${body}" style="fill:${RLB}"/><ellipse cx="${X}" cy="${F1(yT - .085*u)}" rx="${F1((.2 + .07*full)*u)}" ry="${F1((.1 + .05*full)*u)}" style="fill:${RLH};opacity:${F1(clamp(.1 + full*.14, 0, .5))}" filter="url(#${id}rV)"/>`
-    + `<g filter="url(#${id}rv)"><path d="${lip(-1)}" style="fill:${RLH};opacity:${F1(clamp(.28 + full*.34, 0, .9))}"/><path d="${lip(1)}" style="fill:${RLH};opacity:${F1(clamp(.28 + full*.34, 0, .9))}"/>`
-    + [-1, 1].map(sd => `<path d="M${F1(X + sd*(lw*1.5 + gw))} ${F1(yT + .01*u)} Q${F1(X + sd*(lw*1.75 + gw))} ${F1(mid)} ${F1(X + sd*(lw*.9 + gw))} ${F1(yB + .01*u)}" style="fill:none;stroke:${RLG};stroke-width:${F1(.018*u)};stroke-linecap:round;opacity:${F1(clamp(.2 + full*.25, 0, .6))}"/>`).join("")
-    + `<path d="${slit((.004 + open*.012)*u)}" style="fill:${RLD};opacity:.85"/></g>`;
-  const pigK = clamp(.2 + (v.pig || 0)*.45 + clamp(pw/30, 0, 1)*.22 + Math.min(R.p || 0, 3)*.04 + ar*.1 + early*.1 - atr*.12, .05, .85), tint = mixC("#ffffff", "#a8705e", pigK), inC = mixC("#ffffff", "#96525a", clamp(.45 + (v.pig || 0)*.3 + ar*.15 - atr*.15, .2, .85));
-  let vis = `<g filter="url(#${id}b)" style="${MUL};opacity:.9"><path d="${lip(-1)} ${lip(1)}" style="fill:${tint}"/></g>`;
-  // the hood at the top of the cleft and the edges of the inner lips, where they show between the outer ones
-  const hoodV = clamp(((v.hood || 1)*(v.hoodL || 1) - 1.05)*1.2 + open*.6, 0, 1), prot = clamp(((v.lm ?? .4) - .5)*1.7 + open*.5 + atr*.2, 0, 1);
-  if(hoodV > .1){ hm += `<ellipse cx="${X}" cy="${F1(yT + .02*u)}" rx="${F1(.007*u)}" ry="${F1(.018*u)}" style="fill:${RLH};opacity:${F1(hoodV*.7)}"/>`; vis += `<ellipse cx="${X}" cy="${F1(yT + .02*u)}" rx="${F1(.008*u)}" ry="${F1(.02*u)}" style="fill:${inC};${MUL};opacity:${F1(hoodV*.8)}"/>`; }
-  if(prot > .08) for(const sd of [-1, 1]){ const k = prot*(1 + sd*(v.asym || 0)), w2 = k*.016*u, y0 = yT + (yB - yT)*.38, y1 = yB + k*.012*u;
-      const dP = `M${F1(X)} ${F1(y0)} Q${F1(X + sd*w2*1.6)} ${F1((y0 + y1)/2)} ${F1(X + sd*w2*.3)} ${F1(y1)} Q${F1(X + sd*w2*.2)} ${F1((y0 + y1)/2)} ${F1(X)} ${F1(y0)}Z`;
-      hm += `<path d="${dP}" style="fill:${RLH};opacity:${F1(clamp(k*.7, 0, .7))}"/>`; vis += `<path d="${dP}" style="fill:${inC};${MUL};opacity:${F1(clamp(.5 + k*.4, 0, .95))}"/>`; }
-  vis += `<path d="${slit((.0045 + open*.01)*u)}" style="fill:${mixC(skin, "#4a1c18", .75)};opacity:${F1(.6 + open*.2)}"/>`;
-  if(early > 0 || pw > 30) vis += `<ellipse cx="${X}" cy="${F1(mid)}" rx="${F1(lw*1.6)}" ry="${F1(Lc*.55)}" style="fill:#f0a8a0;${MUL};opacity:${F1(clamp(early*.5 + clamp((pw - 30)/10, 0, 1)*.2, 0, .6))}" filter="url(#${id}b)"/>`;
-  if(pw > 26 && v.var) vis += `<path d="M${F1(X - lw*.9)} ${F1(yT + .02*u)} q${F1(-.012*u)} ${F1(.03*u)} ${F1(.004*u)} ${F1(.055*u)}" style="fill:none;stroke:#4a5a8a;stroke-width:.6;opacity:${F1(clamp((pw - 26)/10, 0, 1)*.5)}"><title>Swollen veins of late pregnancy</title></path>`;
-  const SI = (c.inj ? activeInj(c) : []).filter(z => z.part === "torso" && /pelvis|hip|groin|vulva/.test(z.site || "") && z.sev > .35 && ["contusion", "crush", "fracture", "gsw", "stab"].includes(z.k) && z.heal < 1);
-  if(SI.length) vis += `<ellipse cx="${X}" cy="${F1(mid)}" rx="${F1(lw*2)}" ry="${F1(Lc*.7)}" style="fill:#7a4a9a;${MUL};opacity:${F1(clamp(.25 + Math.max(...SI.map(z => z.sev*(1 - z.heal)))*.5, 0, .8))}" filter="url(#${id}b)"/>`;
-  { const gs = k => D[k] && (D[k].site || "genital") === "genital";
-    if(D.syph && (D.syph.days ?? 0) < 60 && gs("syph")) vis += `<ellipse cx="${F1(X + lw*.7)}" cy="${F1(mid)}" rx="${F1(.013*u)}" ry="${F1(.011*u)}" style="fill:#9a3a32;stroke:#d8a090;stroke-width:.3"><title>A firm, painless ulcer: the chancre of early syphilis</title></ellipse>`;
-    if(D.hsv && D.hsv.ob && gs("hsv")){ const q = seeded((v.mseed || 7) + 31); vis += [0, 1, 2, 3, 4].map(j => `<circle cx="${F1(X - lw*.7 + (q() - .5)*.03*u)}" cy="${F1(mid + (q() - .5)*.04*u)}" r="${F1(.005*u)}" style="fill:#c0403a;opacity:.85"/>`).join(""); } }
-  // bleeding: a period by its day's flow, or the lochia after a birth; what shows on a standing woman is a trace at the cleft, running onto the thigh when heavy
+    const st = [...Array(5)].map((_, j) => `<path d="M${F1(X - .014*u)} ${F1(yT + H*(j + .5)/5)} h${F1(.028*u)}" style="stroke:${c.conv ? "#9aa4aa" : mixC(skin, "#ffffff", .45)};stroke-width:.45"/>`).join("");
+    return {cl:"", hm:`<path d="${cleftC}" style="fill:none;stroke:${RLH};stroke-width:${F1(.02*u)};opacity:.5" filter="url(#${id}rv)"/>`, vis:`<g mask="url(#${id}bcl)"><path d="${cleftC}" style="fill:none;stroke:${mixC(skin, "#b05a5a", .5)};stroke-width:.7;opacity:.8"/>${st}</g>`, full, open, prot:0, hoodV:0, flowK:0, loch:0, find:[]}; }
+  // ---- the body's own share: the mons, and the lips as part of the outline ----
+  const lipC = sd => `M${F1(X + sd*gw0*.5)} ${F1(yT + .004*u)} Q${F1(X + sd*(lw*1.3 + gw0) + as)} ${F1(mid)} ${F1(X + sd*(gw0*.5 + .004*u))} ${F1(yB)} Q${F1(X + sd*gw0 + as*.5)} ${F1(mid)} ${F1(X + sd*gw0*.5)} ${F1(yT + .004*u)}Z`;
+  const body = `M${F1(X - lw*1.25 - gw0)} ${F1(yk - .05*u)} Q${F1(X - lw*1.3 - gw0)} ${F1(yB + .01*u)} ${X} ${F1(yB + (.02 + .02*full)*u)} Q${F1(X + lw*1.3 + gw0)} ${F1(yB + .01*u)} ${F1(X + lw*1.25 + gw0)} ${F1(yk - .05*u)}Z`;
+  const hm = `<path d="${body}" style="fill:${RLB}"/><ellipse cx="${X}" cy="${F1(yT - .085*u)}" rx="${F1((.2 + .07*full)*u)}" ry="${F1((.1 + .05*full)*u)}" style="fill:${RLH};opacity:${F1(clamp(.1 + full*.14, 0, .5))}" filter="url(#${id}rV)"/>`
+    + `<g filter="url(#${id}rv)"><path d="${lipC(-1)}" style="fill:${RLH};opacity:${F1(clamp(.2 + full*.25, 0, .7))}"/><path d="${lipC(1)}" style="fill:${RLH};opacity:${F1(clamp(.2 + full*.25, 0, .7))}"/></g>`;
+  // ---- the fine patch ----
+  const shK = v.majSh === "full" ? 1.15 : v.majSh === "flat" ? .8 : 1, wM = (.7 + .7*full)*pc*shK, gw = (.04 + open*.5)*pc, yAt = t => yT + H*t, wob = q()*6.28, xm = t => X + as*Math.sin(Math.PI*t) + .035*pc*Math.sin(t*5.2 + wob)*Math.sin(Math.PI*t);
+  const go = t => gw*Math.pow(Math.sin(Math.PI*clamp(t*1.04, 0, 1)), .7) + .012*pc + .03*pc*Math.pow(t, 1.5), lipW = t => Math.pow(Math.sin(Math.PI*(.07 + .86*t)), .6)*(1 - .28*t);
+  const TS = [0, .05, .11, .18, .26, .35, .44, .53, .62, .71, .8, .9, 1], lipPoly = (sd, k) => { const wS = wM*(1 + sd*(v.majAsym || 0)*1.5), a = TS.map(t => [xm(t) + sd*(go(t) + wS*lipW(t)*.3*(1 - k)), yAt(t)]), b = TS.map(t => [xm(t) + sd*(go(t) + wS*lipW(t)*(.3 + .7*k)), yAt(t)]).reverse(); return `M${pS(a[0])}${a.slice(1).map(p => `L${pS(p)}`).join("")}${b.map(p => `L${pS(p)}`).join("")}Z`; };
+  const cleftP = (k = 1) => { const a = TS.map(t => [xm(t) - go(t)*k, yAt(t)]), b = TS.map(t => [xm(t) + go(t)*k, yAt(t)]).reverse(); return `M${pS(a[0])}${a.slice(1).map(p => `L${pS(p)}`).join("")}${b.map(p => `L${pS(p)}`).join("")}Z`; };
+  const el = (x, y, rx, ry, col, op, ex = "") => op > .01 ? `<ellipse cx="${f2(x)}" cy="${f2(y)}" rx="${f2(rx)}" ry="${f2(ry)}" style="fill:${col};opacity:${f2(clamp(op, 0, 1))}${ex}"/>` : "";
+  const fK = clamp(.5 + full*.4, .4, 1.15); let rel = "", tint = "", top = "", find = [];
+  // outer lips: nested pads so the height runs up to a crest and falls away both to the cleft and to the fold against the thigh
+  rel += `<g filter="url(#${vid}rw)">` + [-1, 1].map(sd => [1, .8, .6, .42, .26].map((k, i) => `<path d="${lipPoly(sd, k)}" style="fill:${RLH};opacity:${f2(clamp(fK*(i ? .26 : .16), 0, .5))}"/>`).join("")
+    + `<path d="M${pS([X + sd*(go(.1) + wM*lipW(.1)*1.12), yAt(.1)])} Q${pS([X + sd*(go(.5) + wM*1.2), yAt(.5)])} ${pS([X + sd*(go(.95) + wM*lipW(.95)*1.05), yAt(.97)])}" style="fill:none;stroke:${RLG};stroke-width:${f2(.22*pc)};stroke-linecap:round;opacity:${f2(clamp(.25 + full*.2, 0, .6))}"/>`).join("") + `</g>`;
+  rel += `<g filter="url(#${vid}rv)"><path d="${cleftP()}" style="fill:${RLD};opacity:.9"/>` + el(X, yT - .12*pc, .16*pc, .1*pc, RLG, .35);
+  // skin of the lips: finer and smoother when full or swollen, creased when thin, wasted or old
+  const wrK = clamp(atr*.6 + clamp((c.age - 40)/40, 0, 1)*.4 + (1.1 - full)*.35 + (v.wr || 0)*.25 - swell, 0, 1);
+  for(const sd of [-1, 1]) for(let j = 0, n = Math.round(3 + wrK*13); j < n; j++){ const t = .14 + q()*.72, fr = .32 + q()*.6, x0 = xm(t) + sd*(go(t) + wM*lipW(t)*fr), y0 = yAt(t), ln = (.1 + q()*.16)*H;
+      rel += `<path d="M${f2(x0)} ${f2(y0)} q${f2(sd*(q() - .3)*.12*pc)} ${f2(ln*.5)} ${f2(sd*(q() - .5)*.1*pc)} ${f2(ln)}" style="fill:none;stroke:${RLD};stroke-width:${f2(.035*pc)};stroke-linecap:round;opacity:${f2(.08 + wrK*.3)}"/>`; }
+  // the hood, and the tip of the glans under it in the few women where it shows
+  const hoodV = clamp(((v.hood || 1)*(v.hoodL || 1) - 1.0)*1.1 + open*.7 + ar*.1, 0, 1), hY0 = yT + .1*H, hL = (.45 + .4*(v.hoodL || 1))*pc*(.55 + .45*hoodV), hW = (.1 + .1*(v.hood || 1))*pc*(.6 + .4*hoodV), hY1 = hY0 + hL;
+  const hoodD = `M${f2(X)} ${f2(hY0)} C${f2(X + hW*1.1)} ${f2(hY0 + hL*.25)} ${f2(X + hW)} ${f2(hY0 + hL*.8)} ${f2(X)} ${f2(hY1)} C${f2(X - hW)} ${f2(hY0 + hL*.8)} ${f2(X - hW*1.1)} ${f2(hY0 + hL*.25)} ${f2(X)} ${f2(hY0)}Z`;
+  if(hoodV > .06){ rel += `<path d="${hoodD}" style="fill:${RLH};opacity:${f2(.35 + hoodV*.5)}"/><path d="M${f2(X)} ${f2(hY0 + hL*.2)} V${f2(hY1 - hL*.1)}" style="stroke:${RLD};stroke-width:${f2(.03*pc)};opacity:${f2(v.dbl ? .5 : .22)}"/>`
+      + ((v.glans || 1) > 1.2 || ar > .6 ? el(X, hY1 - .02*pc, .07*pc*(v.glans || 1), .07*pc*(v.glans || 1), RLH, .5*hoodV + ar*.3) : ""); }
+  // inner lips: each to its own length and edge, running down from under the hood
+  const prot = clamp(((v.lm ?? .4) - .45)*1.8 + open*.6 + atr*.15, 0, 1)*(1 - atr*.45), mY0 = hoodV > .06 ? hY1 - hL*.25 : yT + .3*H, mY1 = yB - .04*H, flare = t => v.flare === "top" ? Math.pow(Math.sin(Math.PI*Math.pow(t, .6)), 1.2) : v.flare === "bottom" ? Math.pow(Math.sin(Math.PI*Math.pow(t, 1.6)), 1.2) : Math.sin(Math.PI*t);
+  const minD = sd => { const pw2 = prot*(.5 + .25*(v.wid || 1))*pc*(1 + sd*(v.asym || 0)), ph = q()*6.28, n = 12, a = [], b = []; for(let j = 0; j <= n; j++){ const t = j/n, y = mY0 + (mY1 - mY0)*t, tt = (y - yT)/H, w = pw2*flare(t)*(1 + (v.ruf || 0)*.3*Math.sin(t*(9 + (v.ruf || 0)*9) + ph)); a.push([xm(tt) + sd*(.015*pc + w), y]); b.push([xm(tt) + sd*.012*pc, y]); }
+    return {edge:`M${pS(a[0])}${a.slice(1).map(p => `L${pS(p)}`).join("")}`, d:`M${pS(a[0])}${a.slice(1).map(p => `L${pS(p)}`).join("")}${b.reverse().map(p => `L${pS(p)}`).join("")}Z`}; };
+  const MIN = prot > .05 ? [minD(-1), minD(1)] : [];
+  for(const m of MIN) rel += `<path d="${m.d}" style="fill:${RLH};opacity:${f2(.45 + prot*.4)}"/><path d="${m.edge}" style="fill:none;stroke:${RLH};stroke-width:${f2(.07*pc)};stroke-linejoin:round;opacity:.6"/>`;
+  if(MIN.length) rel += `<path d="M${f2(X)} ${f2(mY0)} L${f2(xm(.9))} ${f2(mY1)}" style="stroke:${RLD};stroke-width:${f2(.035*pc)};opacity:.8"/>`;
+  // a Bartholin's cyst: a round swelling low in one lip; swollen veins in late pregnancy
+  const bart = D.bart ? clamp(D.bart.sev ?? .5, .2, 1) : 0, bSd = cidN % 2 ? 1 : -1, bX = X + bSd*(go(.72) + wM*lipW(.72)*.45), bY = yAt(.72);
+  if(bart){ rel += el(bX, bY, (.35 + bart*.5)*pc, (.4 + bart*.55)*pc, RLH, .5 + bart*.4); find.push(`a swelling low in the ${bSd > 0 ? "left" : "right"} lip (Bartholin's cyst${bart > .6 ? ", red and tender: an abscess" : ""})`); }
+  const vari = pw > 26 && v.var ? clamp((pw - 26)/10, 0, 1) : 0, vD = `M${f2(X - go(.2) - wM*.5)} ${f2(yAt(.2))} q${f2(-.2*pc)} ${f2(.18*H)} ${f2(.06*pc)} ${f2(.3*H)} q${f2(.2*pc)} ${f2(.12*H)} ${f2(-.04*pc)} ${f2(.26*H)}`;
+  if(vari){ rel += `<path d="${vD}" style="fill:none;stroke:${RLH};stroke-width:${f2(.09*pc)};stroke-linecap:round;opacity:${f2(vari*.7)}"/>`; find.push("swollen veins in a lip (late pregnancy)"); }
+  rel += `</g>`;
+  // ---- pigment and blood colour, multiplied onto the shading ----
+  const pigK = clamp(.18 + (v.pig || 0)*.45 + clamp(pw/30, 0, 1)*.22 + Math.min(R.p || 0, 3)*.04 + ar*.08 + early*.1 - atr*.14, .04, .85), lipT = mixC("#ffffff", "#a8705e", pigK), inT = mixC("#ffffff", "#96525a", clamp(.5 + (v.pig || 0)*.3 + ar*.18 - atr*.2, .2, .9));
+  tint += `<path d="${lipPoly(-1, .7)} ${lipPoly(1, .7)}" style="fill:${lipT};${MUL};opacity:.85" filter="url(#${vid}rw)"/>`;
+  tint += `<path d="${cleftP(1)}" style="fill:none;stroke:#c09088;stroke-width:${f2(.5*pc)};stroke-linejoin:round;${MUL};opacity:${f2(clamp(.5 + fK*.3, 0, .9))}" filter="url(#${vid}rV)"/><path d="${cleftP(1)}" style="fill:none;stroke:#a87068;stroke-width:${f2(.16*pc)};stroke-linejoin:round;${MUL};opacity:.8" filter="url(#${vid}rw)"/>`
+    + `<path d="${cleftP(.8)}" style="fill:#5e2a26;${MUL};opacity:.9" filter="url(#${vid}rv)"/>`
+    + [-1, 1].map(sd => `<path d="M${pS([X + sd*(go(.12) + wM*lipW(.12)*1.1), yAt(.12)])} Q${pS([X + sd*(go(.5) + wM*1.18), yAt(.5)])} ${pS([X + sd*(go(.95) + wM*lipW(.95)*1.05), yAt(.97)])}" style="fill:none;stroke:#c8a098;stroke-width:${f2(.3*pc)};stroke-linecap:round;${MUL};opacity:${f2(clamp(.3 + full*.25, 0, .7))}" filter="url(#${vid}rV)"/>`).join("");
+  top += [-1, 1].map(sd => `<path d="M${TS.slice(1, 7).map(t => pS([xm(t) + sd*(go(t) + wM*lipW(t)*.34) - .05*pc, yAt(t) - .03*pc])).join(" L")}" style="fill:none;stroke:#fff;stroke-width:${f2(.2*pc)};stroke-linecap:round;opacity:${f2(clamp(.07 + fK*.09 + swell*.1, 0, .25))}" filter="url(#${vid}rw)"/>`).join("");
+  if(hoodV > .06) tint += `<path d="${hoodD}" style="fill:${inT};${MUL};opacity:${f2(.5 + hoodV*.4)}"/>`;
+  for(const m of MIN){ tint += `<path d="${m.d}" style="fill:${inT};${MUL}" filter="url(#${vid}rv)"/><path d="${m.edge}" style="fill:none;stroke:${mixC("#ffffff", "#6a3038", clamp(.45 + (v.pig || 0)*.55, 0, 1))};stroke-width:${f2(.11*pc)};stroke-linejoin:round;stroke-linecap:round;${MUL};opacity:.75" filter="url(#${vid}rv)"/>`;
+    top += `<path d="${m.edge}" style="fill:none;stroke:#fff;stroke-width:${f2(.025*pc)};stroke-linejoin:round;opacity:${f2(.05 + (FS.wet || 0)*.3)}" transform="translate(${f2(-.02*pc)} ${f2(-.015*pc)})"/>`; }
+  if(ar > .35) tint += el(X, mid, wM*.9 + gw, H*.5, "#f0a0a0", (ar - .35)*.6, `;${MUL}`).replace("/>", ` filter="url(#${vid}rV)"/>`);
+  // inflammation: thrush, trichomonas, a herpes outbreak, or the days after a birth; bruising
+  const thr = D.thrush && D.thrush.sym !== false ? clamp(D.thrush.sev ?? .5, .2, 1) : 0, tri = D.trich && D.trich.sym ? .6 : 0, hsv = D.hsv && D.hsv.ob && (D.hsv.site || "genital") === "genital" ? 1 : 0, red = clamp(thr*.7 + tri*.5 + hsv*.3 + early*.4 + (bart > .6 ? .2 : 0), 0, 1);
+  if(red > .05) tint += el(X, mid, wM*1.15 + gw, H*.56, "#f08a80", red*.7, `;${MUL}`).replace("/>", ` filter="url(#${vid}rV)"/>`);
+  if(bart > .6) tint += el(bX, bY, .7*pc, .8*pc, "#f07a70", .6, `;${MUL}`).replace("/>", ` filter="url(#${vid}rw)"/>`);
+  if(vari) tint += `<path d="${vD}" style="fill:none;stroke:#8a94c8;stroke-width:${f2(.08*pc)};stroke-linecap:round;${MUL};opacity:${f2(vari*.8)}"/>`;
+  const SI = (c.inj ? activeInj(c) : []).filter(z => z.part === "torso" && /pelvis|hip|groin|vulva/.test(z.site || "") && z.sev > .35 && ["contusion", "crush", "fracture", "gsw", "stab"].includes(z.k) && z.heal < 1), bru = Math.max(early*.5, SI.length ? clamp(.3 + Math.max(...SI.map(z => z.sev*(1 - z.heal)))*.5, 0, .85) : 0);
+  if(bru > .05){ tint += el(X + .3*pc, mid, wM + gw, H*.5, "#9a7ab8", bru*.8, `;${MUL}`).replace("/>", ` filter="url(#${vid}rV)"/>`); if(SI.length) find.push("bruised and swollen"); }
+  // ---- what lies on the skin: wetness, discharge by its kind, blood, lesions ----
+  if(atr > .2) top += el(X, mid, wM + gw, H*.5, "#fff", atr*.1).replace("/>", ` filter="url(#${vid}rV)"/>`);
+  if((FS.wet || 0) > .3) top += [0, 1, 2].map(j => el(xm(.55 + j*.14) + (j - 1)*.03*pc, yAt(.55 + j*.14), .03*pc, .09*pc, "#fff", FS.wet*.45)).join("");
+  const dk = V && V.dis ? V.dis.k || "" : "", dml = V && V.dis ? V.dis.ml || 0 : 0, dq = seeded(cidN*23 + 7);
+  if(thr){ for(let j = 0, n = Math.round(4 + thr*9); j < n; j++){ const t = .25 + dq()*.7, sd = dq() < .5 ? -1 : 1; top += el(xm(t) + sd*(go(t)*dq()*1.2 + dq()*.12*pc), yAt(t), (.03 + dq()*.04)*pc, (.03 + dq()*.03)*pc, "#fdfdf6", .9); } find.push("red and swollen, with white curd-like flecks (thrush)"); }
+  else if(tri || /frothy/.test(dk)){ for(let j = 0; j < 9; j++){ const t = .5 + dq()*.48; top += el(xm(t) + (dq() - .5)*(go(t) + .1*pc)*2, yAt(t), .03*pc, .03*pc, "#cfd88a", .8); } find.push("frothy yellow-green discharge at the cleft"); }
+  else if((D.bv && D.bv.sym) || /grey/.test(dk)){ top += `<path d="M${f2(xm(.45))} ${f2(yAt(.45))} L${f2(xm(.97))} ${f2(yAt(.97))}" style="stroke:#c9c8bd;stroke-width:${f2(Math.max(.1*pc, go(.6)*1.2))};stroke-linecap:round;opacity:.5"/>`; find.push("a thin grey film of discharge at the cleft"); }
+  else if(dml > 3.4 && !/stretchy|sticky/.test(dk)){ top += `<path d="M${f2(xm(.6))} ${f2(yAt(.6))} L${f2(xm(.97))} ${f2(yAt(.97))}" style="stroke:${DISC[dk] || "#f4efe2"};stroke-width:${f2(.07*pc)};stroke-linecap:round;opacity:${f2(clamp((dml - 3)/5, .15, .6))}"/>`; if(/yellow|blood/.test(dk)) find.push(`${dk} discharge at the cleft`); }
+  if(FS.ext) top += el(xm(.8) + .05*pc, yAt(.8), .05*pc, .1*pc, "#f6f2e6", .7);
+  // bleeding: a period by its day's flow, or lochia; on a standing woman a trace in the cleft, on the lips and down the thigh when heavy
   const Mn = R.mens, cd = R.cd || 0, ml = Mn && Mn.plan && cd >= 1 && cd <= (Mn.days || Mn.plan.length) && !R.preg ? (Mn.plan[cd - 1] ?? 0) : 0, flowK = !ml ? 0 : ml < 4 ? 1 : ml < 12 ? 2 : ml < 28 ? 3 : 4, loch = ppd < 28 ? (ppd < 4 ? 3 : ppd < 10 ? 2 : 1) : 0, bl = Math.max(flowK, loch);
-  if(bl >= 1){ const bc = loch && !flowK ? (ppd < 4 ? "#a01818" : ppd < 10 ? "#a8685c" : "#c8b890") : flowK === 1 ? "#6a2a1c" : "#9a1a1a";
-    vis += `<path d="M${X} ${F1(yT + Lc*.55)} Q${F1(X + as*.4)} ${F1(yB - .01*u)} ${X} ${F1(yB + .004*u)}" style="fill:none;stroke:${bc};stroke-width:${F1(.3 + bl*.14)};stroke-linecap:round;opacity:${F1(.4 + bl*.1)}"><title>${loch && !flowK ? "Lochia after the birth" : `Menstrual flow, day ${cd}`}</title></path>`;
-    if(bl >= 3) vis += `<path d="M${F1(X + .012*u)} ${F1(yB)} q${F1(.02*u)} ${F1(.05*u)} ${F1(.012*u)} ${F1((.08 + bl*.03)*u)}" style="fill:none;stroke:${bc};stroke-width:.6;stroke-linecap:round;opacity:.5"/>`; }
-  if(FS.wet > .45) vis += `<ellipse cx="${X}" cy="${F1(yB - .012*u)}" rx="${F1(.006*u)}" ry="${F1(.014*u)}" style="fill:#fff;opacity:${F1(clamp(FS.wet*.35, 0, .35))}"/>`;
-  return {cl:`<path d="${body}"/>`, hm, vis, full, open, prot, hoodV, flowK, loch};
+  if(bl >= 1){ const bc = loch && !flowK ? (ppd < 4 ? "#a01818" : ppd < 10 ? "#a8685c" : "#c8b890") : flowK === 1 ? "#6a2a1c" : "#9a1a1a", t0 = bl >= 3 ? .4 : .58, ttl = `<title>${loch && !flowK ? "Lochia after the birth" : `Menstrual flow, day ${cd}: ${["", "spotting", "light", "moderate", "heavy"][flowK]}`}</title>`;
+    top += `<path d="M${f2(xm(t0))} ${f2(yAt(t0))} Q${f2(xm(.8) + .02*pc)} ${f2(yAt(.8))} ${f2(xm(1))} ${f2(yB + .01*u)}" style="fill:none;stroke:${bc};stroke-width:${f2((.05 + bl*.035)*pc)};stroke-linecap:round;opacity:${f2(.5 + bl*.1)}">${ttl}</path>`;
+    if(bl >= 2) for(const m of MIN) top += `<path d="${m.edge}" style="fill:none;stroke:${bc};stroke-width:${f2(.04*pc)};opacity:.45"/>`;
+    if(bl >= 3) top += `<path d="M${f2(X + .12*pc)} ${f2(yB)} q${f2(.2*pc)} ${f2(.9*pc)} ${f2(.1*pc)} ${f2((1.2 + bl*.5)*pc)}" style="fill:none;stroke:${bc};stroke-width:${f2(.07*pc)};stroke-linecap:round;opacity:.55"/>` + (bl >= 4 ? el(xm(.85) - .04*pc, yAt(.85), .06*pc, .05*pc, "#5a0e0e", .9) : ""); }
+  { const gs = k => D[k] && (D[k].site || "genital") === "genital", lq = seeded(cidN*41 + 3);
+    if(hsv){ const hx = X - (go(.5) + wM*.45), hy = yAt(.5); top += el(hx, hy, .28*pc, .32*pc, "#d86a60", .45) + [0, 1, 2, 3, 4, 5].map(j => { const x = hx + (lq() - .5)*.4*pc, y = hy + (lq() - .5)*.5*pc; return el(x, y, .055*pc, .055*pc, (D.hsv.days ?? 0) > 5 ? "#b8443a" : "#f2e6c0", .95) + el(x, y, .075*pc, .075*pc, "none", 0); }).join(""); find.push(`a cluster of ${(D.hsv.days ?? 0) > 5 ? "shallow ulcers" : "small blisters"} on the right lip (herpes)`); }
+    if(D.syph && (D.syph.days ?? 0) < 60 && gs("syph")){ top += `<ellipse cx="${f2(X + go(.45) + wM*.4)}" cy="${f2(yAt(.45))}" rx="${f2(.16*pc)}" ry="${f2(.13*pc)}" style="fill:#9a3a32;stroke:#e0b0a0;stroke-width:${f2(.03*pc)}"><title>A firm, painless ulcer: the chancre of early syphilis</title></ellipse>`; find.push("a firm painless ulcer on the left lip (chancre)"); }
+    if(D.hpv && D.hpv.warts){ for(let j = 0; j < 5; j++){ const t = .62 + lq()*.3, sd = lq() < .5 ? -1 : 1, x = xm(t) + sd*(go(t) + lq()*.35*pc), y = yAt(t); top += [0, 1, 2].map(k => el(x + (lq() - .5)*.07*pc, y + (lq() - .5)*.07*pc, .04*pc, .04*pc, mixC(skin, "#e8c8c0", .55), .95)).join(""); } find.push("small fleshy warts low on the lips"); }
+    if(v.groom === "shaved" && (v.stub || 0) > .45) for(let j = 0; j < 5; j++) top += el(X + (lq() - .5)*wM*2.6, yT - lq()*1.4*pc + .3*pc, .035*pc, .035*pc, "#c0564e", .7); }
+  // ---- assemble: the lit patch as shading over the body's skin, then what lies on top ----
+  const px0 = X - wM*1.5 - gw - 1.1*pc, px1 = X + wM*1.5 + gw + 1.1*pc, py0 = yT - 1.2*pc, py1 = yB + .9*pc, rg = `x="${f2(px0 - 3)}" y="${f2(py0 - 3)}" width="${f2(px1 - px0 + 6)}" height="${f2(py1 - py0 + 6)}"`;
+  const fade = `<filter id="${vid}fb" filterUnits="userSpaceOnUse" ${rg}><feGaussianBlur stdDeviation="${f2(.45*pc)}"/></filter><mask id="${vid}fm" maskUnits="userSpaceOnUse" ${rg}><ellipse cx="${f2(X)}" cy="${f2((py0 + py1)/2)}" rx="${f2((px1 - px0)/2 - .9*pc)}" ry="${f2((py1 - py0)/2 - .8*pc)}" style="fill:#fff" filter="url(#${vid}fb)"/></mask>`;
+  const vis = `<defs>${skinLitDefs(vid, u*.2, "#ffffff", {hi:0, g:2.8, g2:2.2, r:1.3, lx:.03, ly:.036, sh:[.5, .3, .27], region:rg})}${fade}</defs>`
+    + `<g mask="url(#${id}bcl)" style="${MUL}"><g mask="url(#${vid}fm)"><g filter="url(#${vid}L)"><rect x="${f2(px0)}" y="${f2(py0)}" width="${f2(px1 - px0)}" height="${f2(py1 - py0)}" style="fill:${RLB}"/>${rel}</g>${tint}</g></g><g mask="url(#${id}bcl)"><g mask="url(#${vid}fm)">${top}</g></g>`;
+  return {cl:`<path d="${body}"/>`, hm, vis, full, open, prot, hoodV, flowK, loch, find, atr, swell};
 }
 // what the standing view shows of the genitals, in words
 function genitalNote(c, M){
   if(c.age < 18 || !c.rp) return null; const CP = bodyComp(c);
   if(excised(c)) return null;
   if(c.sex !== "F"){ const A = andOf(c), MG = maleGenes2(c), Gn = genGenes(c), Nw = andNow(c) || {tum:0, ar:0}, tum = clamp(Nw.tum || 0, 0, 1), GEO = andPenisGeo(c, tum, clamp((CP.t.abd - 14)/22, 0, 1)), cremE = clamp(A.crem + (Nw.ar || 0)*.45, 0, 1), lax = clamp(1 - cremE*1.15 + clamp((c.age - 35)/70, 0, .5), 0, 1.25);
-    const deg = Math.round(MG.erA*.95*GEO.rig*180/Math.PI), side = MG.lie > .12 ? " to his left" : MG.lie < -.12 ? " to his right" : "";
-    return `Genitals, standing: penis ${cmIn(GEO.L)}, ${tum > .7 ? `erect, standing about ${deg}° above the horizontal` : tum > .3 ? "part filled, hanging forward" : `soft, hanging${side}`}; ${GEO.unc ? (GEO.cov >= .95 ? "foreskin over the glans" : GEO.cov > .3 ? "foreskin part-way over the glans" : "foreskin drawn back") : "circumcised"}; scrotum ${cremE > .65 ? "drawn up tight" : lax > .85 ? "hanging loose" : "relaxed"}${(c.rp.testes ?? 2) === 2 ? `, the ${Gn.lowL ? "left" : "right"} testis lower` : (c.rp.testes ?? 2) === 1 ? ", one testis" : ", empty"}`; }
+    const deg = Math.round(MG.erA*.95*GEO.rig*180/Math.PI), side = MG.lie > .12 ? " to his left" : MG.lie < -.12 ? " to his right" : "", GM = genFrontMale(c, {id:"n", u:M.u, X:M.X, yk:M.yk, skin:"#c0a090", M, CP}), fnd = GM && GM.find.length ? `; ${GM.find.join("; ")}` : "";
+    return `Genitals, standing: penis ${cmIn(GEO.L)}, ${tum > .7 ? `erect, standing about ${deg}° above the horizontal` : tum > .3 ? "part filled, hanging forward" : `soft, hanging${side}`}; ${GEO.unc ? (GEO.cov >= .95 ? "foreskin over the glans" : GEO.cov > .3 ? "foreskin part-way over the glans" : "foreskin drawn back") : "circumcised"}; scrotum ${cremE > .65 ? "drawn up tight" : lax > .85 ? "hanging loose" : "relaxed"}${(c.rp.testes ?? 2) === 2 ? `, the ${Gn.lowL ? "left" : "right"} testis lower` : ""}${fnd}`; }
   const o = genFrontFemale(c, {id:"n", u:1, X:0, yk:0, skin:"#c0a090", M, CP});
-  return `Vulva, standing: mons ${o.full > 1.15 ? "full" : o.full < .7 ? "flat" : "of average fullness"}; outer lips ${o.open > .5 ? "apart" : o.open > .2 ? "a little apart" : "closed"}${o.prot > .3 ? ", the inner lips showing between them" : o.prot > .08 ? ", the edges of the inner lips just showing" : ""}${o.hoodV > .4 ? ", the hood visible" : ""}${o.flowK ? `; bleeding (${["", "spotting", "light", "moderate", "heavy"][o.flowK]})` : o.loch ? "; lochia" : ""}`;
+  return `Vulva, standing: mons ${o.full > 1.15 ? "full" : o.full < .7 ? "flat" : "of average fullness"}; outer lips ${o.open > .5 ? "apart" : o.open > .2 ? "a little apart" : "closed"}${o.prot > .3 ? ", the inner lips showing between them" : o.prot > .08 ? ", the edges of the inner lips just showing" : ""}${o.hoodV > .4 ? ", the hood visible" : ""}${o.flowK ? `; bleeding (${["", "spotting", "light", "moderate", "heavy"][o.flowK]})` : o.loch ? "; lochia" : ""}${o.find && o.find.length ? `; ${o.find.join("; ")}` : ""}`;
 }
 // ---- body composition as it shows on the surface ----
 // Fat: what is left of the fat mass after the visceral share and the fat the body cannot give up is the layer under the skin; spread over
@@ -7170,7 +7288,7 @@ function bodyFigureSvg(c, exam){
     <linearGradient id="${id}sn" gradientUnits="userSpaceOnUse" x1="-19.8" y1="0" x2="139.8" y2="0"><stop offset="0" stop-color="${sk2}"/><stop offset=".38" stop-color="${hi}"/><stop offset=".7" stop-color="${skin}"/><stop offset="1" stop-color="${dk}"/></linearGradient>
     <linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="${X - 1.4*u}" y1="0" x2="${X + 1.4*u}" y2="0"><stop offset="0" stop-color="${mixC(col, "#000000", .4)}"/><stop offset=".38" stop-color="${mixC(col, "#ffffff", .1)}"/><stop offset=".7" stop-color="${col}"/><stop offset="1" stop-color="${mixC(col, "#000000", .5)}"/></linearGradient>
     <filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}bu" filterUnits="userSpaceOnUse" x="-50" y="-50" width="450" height="560"><feGaussianBlur stdDeviation="2"/></filter><filter id="${id}v" filterUnits="userSpaceOnUse" x="-50" y="-50" width="450" height="560"><feGaussianBlur stdDeviation="${F1(u*.06)}"/></filter>
-    <filter id="${id}n" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="2" seed="${parseInt(c.cid, 10) % 97}"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.6 0 0 0 .85"/></filter>
+    <filter id="${id}n" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="4" seed="${parseInt(c.cid, 10) % 97}"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.6 0 0 0 .85"/></filter>
     <filter id="${id}m" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".07" numOctaves="2" seed="${parseInt(c.cid, 10) % 89}"/><feColorMatrix type="matrix" values="0 0 0 0 .62  0 0 0 0 .3  0 0 0 0 .42  -1.8 0 0 0 .95"/></filter>
     <filter id="${id}d" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".12" numOctaves="3" seed="${parseInt(c.cid, 10) % 83}"/><feColorMatrix type="matrix" values="0 0 0 0 .36  0 0 0 0 .29  0 0 0 0 .2  -1.7 0 0 0 .9"/></filter>
     <radialGradient id="${id}fl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
@@ -7287,7 +7405,7 @@ function bodyFigureSvg(c, exam){
       HM.torso += torsoRest({X, u, ys, yc, yw, yh, yk, S, Cw, W, Hp, f, id, soft:tsoft, bony:tbony, back:false, bulk:CP.bulk}) + torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk:RLD, hi:RLH, fid:`${id}rv`, def:tdef, bony:tbony, soft:tsoft, back:false, sh:PS.sh, age:visAge(c), loose:M.loose, amp:f ? .8 : 1.02}); }
     s += `<g style="fill:none;stroke:${dk};stroke-linecap:round">`;
     if(!f){ const nx0 = Math.min(.44*u, Cw*.6), ny0 = yc + .06*u + tsoftN*.06*u, BGm = breastGenes(c), lowT = c.rp && c.rp.T !== undefined ? clamp((320 - c.rp.T)/300, 0, .6) : 0;
-      const mg = c.age < 18 ? 0 : clamp(CP.soft.chest*.6 + ((c.org || {}).liver < 40 ? .25 : 0) + lowT*.4 + clamp((visAge(c) - 60)/60, 0, .15), 0, .9), rM = (.17 + mg*.17)*u;
+      const mg = c.age < 18 ? 0 : clamp(CP.soft.chest*.6 + (c.rp && c.rp.dx && c.rp.dx.gyn ? .3 + (c.rp.dx.gyn.sev || .4)*.45 : 0) + ((c.org || {}).liver < 40 ? .25 : 0) + lowT*.4 + clamp((visAge(c) - 60)/60, 0, .15), 0, .9), rM = (.17 + mg*.17)*u;
       for(const sd of [-1, 1]){ const A = breastArt({id, u, sd, bx:X + sd*(nx0 - .03*u), t0:ny0 - rM*(.85 + mg*.25), r:rM, rw:rM*1.18, sag:clamp(mg*.9, 0, .85), size:mg*.6, fullU:.12, Sh:{w:1, lo:1, out:.1, pr:1}, nip:BGm.nip === "inverted" ? "flat" : "out", nS:.9,
           aR0:(.04 + mg*.015)*u, arC:areolaC(BGm.hue, 0), erect:cold, seed:BGm.seed, male:true, skin, vol0:clamp(mg*1.05, 0, .9), hairs:0});
         if(mg > .1){ HM.torso += A.hm; if(mg > .35){ HM.pre += A.base; CLs += A.cl; } } else HM.torso += `<circle cx="${F1(A.nx)}" cy="${F1(A.ny)}" r="${F1(.014*u)}" style="fill:${RLH};opacity:.55"/>`;
@@ -7329,8 +7447,9 @@ function bodyFigureSvg(c, exam){
       const fullU = clamp(Sh.fu*(1 - clamp((va2 - 25)/40, 0, 1)*.5 - Math.min(Bq.parity ?? (R2b.p || 0), 4)*.07 - (R2b.pp && !R2b.lact && ppdB < 200 ? .25 : 0) - M.starve*.4) + Bq.lact*.35 + Bq.pg*.2, .04, 1);
       const erect = clamp(cold + clamp(((R2b.arous || 0) - 45)/40, 0, 1), 0, 1), andro = hairDrive(c, M).andro || 0, fair = skLt > .6 ? 1 : skLt > .4 ? .4 : 0;
       const veins = fair*clamp(BG.vein*.5 - .12 + Bq.pg*.6 + Bq.lact*.7 + Math.max(0, Bq.size - .8)*.4, 0, 1), striaK = clamp((BG.stria - .45)*1.2 + Math.min(R2b.p || 0, 3)*.14 + Bq.pg*.3 + Math.max(0, Bq.size - .9)*.5 + M.stretch*.3 - .2, 0, 1);
-      const arts = [-1, 1].map(sd => { const r = Bq.r*(1 + sd*Bq.asym), mastS = c.rp && c.rp.dx && c.rp.dx.mastitis && sd === (Bq.asym > 0 ? 1 : -1) ? c.rp.dx.mastitis.sev : 0;
-        return breastArt({id, u, sd, bx:X + sd*Cw*.43*Bq.sp*(Sh.sp || 1), t0:yc - .12*u + Bq.set + sd*BG.nAs*u*.5, r, rw:r*Bq.w, sag:Bq.sag, size:Bq.size, fullU, Sh, nip:BG.nip, nS:BG.nS, aR0:Bq.ar, arC:areolaC(BG.hue, Bq.dark), erect, pg:Bq.pg, lact:Bq.lact,
+      const sagE = breastSag(c, M), lumpS = c.rp.dx && c.rp.dx.brca ? clamp(c.rp.dx.brca.sev ?? .4, .15, 1) : 0, lumpSd = BG.lowS || 1;
+      const arts = [-1, 1].map(sd => { const r = Bq.r*(1 + sd*(Bq.asym + (BG.sizeAs || 0)/2*(BG.lowS || 1))), mastS = c.rp && c.rp.dx && c.rp.dx.mastitis && sd === (Bq.asym > 0 ? 1 : -1) ? c.rp.dx.mastitis.sev : 0;
+        return breastArt({id, u, sd, bx:X + sd*Cw*.43*Bq.sp*(Sh.sp || 1), t0:yc - .12*u + Bq.set + (sd === (BG.lowS || 1) ? (.012 + sagE*.02)*u : 0), r, rw:r*Bq.w, sag:sagE, size:Bq.size, fullU, arOv:BG.arOv || 1, crepe:clamp((va2 - 52)/30, 0, 1)*(1 - clamp(CP.soft.chest, 0, .7)), lump:sd === lumpSd ? lumpS : 0, Sh, nip:BG.nip, nS:BG.nS, aR0:Bq.ar, arC:areolaC(BG.hue, Bq.dark), erect, pg:Bq.pg, lact:Bq.lact,
           mont:BG.mont, seed:BG.seed, skin, veins, stria:striaK, rash:clamp((50 - (c.hyg ?? 60))/40, 0, 1)*(.5 + M.heavy*.5), striaNew:Math.max(Bq.pg, ppdB < 120 ? 1 - ppdB/120 : 0), hairs:BG.hair*clamp(.4 + andro, 0, 1.4), hairC:hc, mast:mastS}); });
       for(const A of arts){ HM.pre += A.base; HM.torso += A.hm; CLs += A.cl; s += A.vis; }
       // where the two meet in the middle, a crease between them
@@ -7343,7 +7462,7 @@ function bodyFigureSvg(c, exam){
       s += `<path d="M${F1(sx)} ${F1(sy)} q${F1(sd*.08*u)} ${F1(.04*u)} ${F1(sd*.14*u)} ${F1(.14*u)}" style="fill:none;stroke:${mixC(skin, M.bump > .2 ? "#b06a7a" : "#e8e0e0", .45)};stroke-width:.7;opacity:${F1(.55*M.stretch)}"/>`; }
     const Gn = genGenes(c), P2 = c.ph, ageL = clamp((c.age - 30)/50, 0, 1);
     // the mons: fullness from fat and the person's own build, lit under the hair
-    if(f && c.rp){ const GF = genFrontFemale(c, {id, u, X, yk, skin, M, CP}); HM.torso += GF.hm; CLs += GF.cl; s += `<g mask="url(#${id}bcl)">${GF.vis}</g>`; }
+    if(f && c.rp){ const GF = genFrontFemale(c, {id, u, X, yk, skin, M, CP}); HM.torso += GF.hm; CLs += GF.cl; s += GF.vis; }
     // pubic hair: seeded follicles in the person's own pattern; androgens, menopause, starvation, age and the months after a birth set how many grow
     const HG = hairGenes(c), HD = hairDrive(c, M), HC = hairCol(c, 8);
     const groomV = (f ? vulvaGenes(c) : maleVV(c)), groomK = groomV.groom === "trim" ? .42 : groomV.groom === "shaved" ? .1 + (groomV.stub || 0)*.14 : 1;
@@ -7365,8 +7484,8 @@ function bodyFigureSvg(c, exam){
       const cols = [mixC(HC.base, "#000000", .3), mixC(HC.base, "#000000", .12), HC.base, mixC(HC.base, "#ffffff", .12)];
       // a soft underlayer gives the mass, the strands over it the texture
       s += `<path d="M${F1(X - hw)} ${F1(hTop + (f ? 0 : .04*u))} Q${X} ${F1(hTop - (f ? .02 : .1)*u)} ${F1(X + hw)} ${F1(hTop + (f ? 0 : .04*u))} Q${F1(X + hw*.55)} ${F1(yk - .12*u)} ${X} ${F1(yk + .04*u)} Q${F1(X - hw*.55)} ${F1(yk - .12*u)} ${F1(X - hw)} ${F1(hTop + (f ? 0 : .04*u))}Z" style="fill:${HC.base};opacity:${F1(clamp(hDen*grow, 0, 1)*.42*Math.pow(groomK, .7))}" filter="url(#${id}b)"/>`;
-      s += strandField(HG.seed, 2800, r => [X - .8*u + 1.6*u*r(), navel - .08*u + (yk + .2*u - navel)*r()], dens,
-        {len:(.03 + .018*HG.curl)*u*HG.len*grow*groomK, w:.18 + .14*HG.coarse, curl:HG.curl*.6, jit:1, ang, cols, grey:HC.grey, greyC:"#cfcac2", op:.75});
+      s += strandField(HG.seed, 4600, r => [X - .8*u + 1.6*u*r(), navel - .08*u + (yk + .2*u - navel)*r()], dens,
+        {len:(.03 + .018*HG.curl)*u*HG.len*grow*groomK, w:(.085 + .07*HG.coarse)*(groomK < .3 ? .8 : 1), curl:HG.curl*.6, jit:1, ang, cols, grey:HC.grey, greyC:"#cfcac2", op:.75});
     }
     // ---- GENITAL SLOT (front view) ----
     // Everything the standing front view shows of the genitals is drawn by this one function, from the same body state the
@@ -7461,10 +7580,10 @@ function bodyFigureSvg(c, exam){
     const goose = clamp(Pp && Pp.temp < 35.8 ? (35.8 - Pp.temp)/1.5 : 0, 0, 1) + clamp(((c.fear || 0) - 70)/30, 0, .6);
     const mott = clamp(Pp && Pp.temp < 35 ? (35 - Pp.temp)/3 : 0, 0, 1) + (Pp && Pp.map < 60 ? .5 : 0) + clamp((age - 70)/25, 0, .4), grime = clamp((35 - (c.hyg ?? 60))/35, 0, 1);
     s += `<clipPath id="${id}sk"><path d="${torsoD()}"/><path d="${neckD}"/>${parts.map(P => limbPart(P.N, 0, P.isArm ? Math.min(P.cut, 2.06) : Math.min(P.cut, 2.02), "#000") + (P.isArm ? (P.lv <= 0 ? handPath(P.N, P.sd, "#000", {detail:false}) : "") : P.cut > 2.4 ? footPath(P.N, P.sd, GY, u, "#000") : "")).join("")}</clipPath><g clip-path="url(#${id}sk)">`
-      + `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}n)" style="opacity:${F1((.12 + .06*SG.rough + clamp((age - 50)/40, 0, 1)*.1 + goose*.25)*.5)}"/>`
-      + (mott > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}m)" style="opacity:${F1(clamp(mott, 0, 1)*.4)}"/>` : "")
-      + (grime > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1(grime*.45)}"/>` : "")
-      + ((1 - attrGenes(c).skin) > .3 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1((1 - attrGenes(c).skin - .3)*.25)}"/>` : "") + `</g>`;
+      + `<rect data-gr="1" x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}n)" style="opacity:${F1((.12 + .06*SG.rough + clamp((age - 50)/40, 0, 1)*.1 + goose*.25)*.5)}"/>`
+      + (mott > .05 ? `<rect data-gr="1" x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}m)" style="opacity:${F1(clamp(mott, 0, 1)*.4)}"/>` : "")
+      + (grime > .05 ? `<rect data-gr="1" x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1(grime*.45)}"/>` : "")
+      + ((1 - attrGenes(c).skin) > .3 ? `<rect data-gr="1" x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1((1 - attrGenes(c).skin - .3)*.25)}"/>` : "") + `</g>`;
     let mk = "";
     const Xb = bodyX(c), RD2 = c.dx || {}, LkS = lookOf(c);
     // tan lines: hands, and forearms for canal workers who roll their sleeves, and a V at the collar
@@ -8370,7 +8489,7 @@ function handsFeetNotes(c){
 }
 function handsFeetHtml(c){
   const N = handsFeetNotes(c), list = (h, a) => a.length ? `<h4>${h}</h4><ul class="bodyfl">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-  return `<div class="bodyv"><div class="bodyfig-w">${handsFeetSvg(c)}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl"><p style="margin:0 0 6px"><b>${esc(c.name)}</b> <span class="dim">· hands and feet</span></p>${list("Nails", N.nails)}${list("Hands", N.hands)}${list("Feet", N.feet)}</div></div>`;
+  return `<div class="bodyv"><div class="bodyfig-w">${bodyZoomed(handsFeetSvg(c))}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div><div class="bodyl"><p style="margin:0 0 6px"><b>${esc(c.name)}</b> <span class="dim">· hands and feet</span></p>${list("Nails", N.nails)}${list("Hands", N.hands)}${list("Feet", N.feet)}</div></div>`;
 }
 function bodyHtml(c){
   if(BODYX === 5) BODYX = 0;   // the side view is switched off for now
@@ -8399,7 +8518,7 @@ function bodyHtml(c){
   if(P && P.temp > 38.2) signs.push(`fever, ${degF(P.temp)}`);
   if(P && P.temp < 35) signs.push(`hypothermic, ${degF(P.temp)}`);
   return `<div class="bodyv">
-    <div class="bodyfig-w">${svg}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div>
+    <div class="bodyfig-w">${bodyZoomed(svg)}<div class="row" style="justify-content:center;margin-top:6px">${bodyTabs()}</div></div>
     <div class="bodyl">
       <p style="margin:0 0 6px"><b>${esc(c.name)}</b> <span class="dim">· ${c.sex === "M" ? "male" : "female"}, ${c.age}</span><br><span class="mono">${ftIn(c.h)} · ${lbs(c.w)} · BMI ${n1(b)}</span> <span class="dim">· ${build}</span></p>
       <p class="dim" style="margin:0 0 8px">${c.alive && !c.gone ? `Mobility: <b style="color:var(--fg)">${esc(ms.s)}</b>${ms.why ? ` · ${esc(ms.why)}` : ""}` : esc(c.cause || "Deceased")}${M.pw > 0 && c.rp && c.rp.preg ? ` · <span style="color:var(--fg)">pregnant, ${Math.floor(M.pw)} weeks${c.rp.preg.n > 1 ? " (twins)" : ""}</span>` : ""}</p>
@@ -8419,19 +8538,69 @@ function bodyHtml(c){
       ${BODYX === 1 ? `<h4>Skin and hair</h4><ul class="bodyfl">${skinNotes(c, M).map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}
     </div></div>`;
 }
+// ---- zoom and pan on the body views ----
+// The figure is vector art, so zooming redraws it sharp at the new size. The zoom is kept as a magnification and a centre (as fractions
+// of the whole picture), survives the live refresh of the figure, and is driven by the wheel, the buttons, a double click, dragging,
+// and two fingers on a touch screen (pinch to zoom, drag to move).
+let BODYZ = {k:1, x:.5, y:.5}, BODYG = false;
+const BZMAX = 12, bzRound = v => Math.round(v*1000)/1000;
+function bzBox(base){ const [x0, y0, w, h] = base, k = BODYZ.k = clamp(BODYZ.k, 1, BZMAX), w2 = w/k, h2 = h/k, cx = clamp(x0 + w*BODYZ.x, x0 + w2/2, x0 + w - w2/2), cy = clamp(y0 + h*BODYZ.y, y0 + h2/2, y0 + h - h2/2);
+  BODYZ.x = (cx - x0)/w; BODYZ.y = (cy - y0)/h; return [cx - w2/2, cy - h2/2, w2, h2]; }
+const BZ_FULL = ['x="-60" y="-60" width="450" height="600"', 'x="-50" y="-50" width="450" height="560"'];
+function bzRegion(vb){ const m = clamp(54 - 3.4*BODYZ.k, 18, 46); return BODYZ.k > 1.15 ? [vb[0] - m, vb[1] - m, vb[2] + 2*m, vb[3] + 2*m].map(v => Math.round(v*10)/10) : null; }
+const bzLabel = () => BODYZ.k > 1.001 ? `${BODYZ.k < 10 ? BODYZ.k.toFixed(1) : Math.round(BODYZ.k)}×` : "1×";
+function bodyZoomed(svg){ const m = svg.match(/viewBox="([^"]+)"/); if(!m) return svg; const base = m[1].trim().split(/\s+/).map(Number), vb = bzBox(base).map(bzRound);
+  const rg = bzRegion(vb); svg = svg.replace(m[0], `viewBox="${vb.join(" ")}"`);
+  if(rg) svg = svg.replace(/<rect data-gr="1" x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*"/g, a => { const q = a.match(/x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/).slice(1).map(Number), x0 = Math.max(q[0], vb[0] - 1), y0 = Math.max(q[1], vb[1] - 1), x1 = Math.min(q[0] + q[2], vb[0] + vb[2] + 1), y1 = Math.min(q[1] + q[3], vb[1] + vb[3] + 1);
+    return `<rect data-gr="1" data-g0="${q.join(" ")}" x="${bzRound(x0)}" y="${bzRound(y0)}" width="${bzRound(Math.max(1, x1 - x0))}" height="${bzRound(Math.max(1, y1 - y0))}"`; }); if(rg){ const a = `x="${rg[0]}" y="${rg[1]}" width="${rg[2]}" height="${rg[3]}" data-bzr="1"`; for(const f of BZ_FULL) svg = svg.split(f).join(a); }
+  return `<div class="bodyfig-z${BODYZ.k > 1.001 ? " zoomed" : ""}" data-vb="${base.join(" ")}" data-cvb="${vb.join(" ")}">${svg}</div><div class="bodyzoom"><span data-bzl>${bzLabel()}</span><button class="btn sm" data-bz="out" title="Zoom out">−</button><button class="btn sm" data-bz="in" title="Zoom in">+</button><button class="btn sm" data-bz="reset" title="Whole figure">⤢</button></div>`; }
+// put the current zoom on the figure that is on screen, without rebuilding it
+function bzApply(box){ const z = box.querySelector(".bodyfig-z"); if(!z) return; const sv = z.querySelector("svg"), vb = bzBox(z.dataset.vb.split(" ").map(Number)); sv.setAttribute("viewBox", vb.map(bzRound).join(" "));
+  { const rg = bzRegion(vb), set = (e, x, y, w, h) => { e.setAttribute("x", x); e.setAttribute("y", y); e.setAttribute("width", w); e.setAttribute("height", h); };
+    for(const e of sv.querySelectorAll('rect[data-gr]')){ if(!e.dataset.g0) e.dataset.g0 = ["x", "y", "width", "height"].map(k => e.getAttribute(k)).join(" "); const q = e.dataset.g0.split(" ").map(Number);
+      if(rg){ const x0 = Math.max(q[0], vb[0] - 1), y0 = Math.max(q[1], vb[1] - 1), x1 = Math.min(q[0] + q[2], vb[0] + vb[2] + 1), y1 = Math.min(q[1] + q[3], vb[1] + vb[3] + 1); set(e, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); } else set(e, ...q); }
+    for(const e of sv.querySelectorAll('filter[filterUnits="userSpaceOnUse"], mask[maskUnits="userSpaceOnUse"]')){ if(!e.dataset.bz0) e.dataset.bz0 = e.dataset.bzr ? (e.tagName === "filter" && /b[uv]$/.test(e.id) ? "-50 -50 450 560" : "-60 -60 450 600") : ["x", "y", "width", "height"].map(k => e.getAttribute(k)).join(" ");
+      if(rg) set(e, ...rg); else set(e, ...e.dataset.bz0.split(" ")); const r0 = e.tagName === "mask" ? e.querySelector(":scope > rect") : null; if(r0 && (r0.dataset.bzr || r0.getAttribute("width") === "450")){ r0.dataset.bzr = "1"; if(rg) set(r0, ...rg); else set(r0, -60, -60, 450, 600); } } }
+  z.dataset.cvb = vb.map(bzRound).join(" "); sv.style.transform = ""; z.classList.toggle("zoomed", BODYZ.k > 1.001); const l = box.querySelector("[data-bzl]"); if(l) l.textContent = bzLabel(); }
+// while a gesture is going on the drawn picture is only moved and scaled, which is instant; it is redrawn sharp when the gesture ends
+function bzPreview(box){ const z = box.querySelector(".bodyfig-z"); if(!z) return; const sv = z.querySelector("svg"), C = (z.dataset.cvb || z.dataset.vb).split(" ").map(Number), T = bzBox(z.dataset.vb.split(" ").map(Number)), r = z.getBoundingClientRect(), sc = C[2]/T[2];
+  sv.style.transform = `translate(${((C[0] - T[0])/C[2]*r.width*sc).toFixed(2)}px,${((C[1] - T[1])/C[3]*r.height*sc).toFixed(2)}px) scale(${sc.toFixed(4)})`; z.classList.toggle("zoomed", BODYZ.k > 1.001); const l = box.querySelector("[data-bzl]"); if(l) l.textContent = bzLabel(); }
+// zoom by a factor, keeping the point under the pointer where it is; then move by a number of screen pixels
+function bzMove(box, f, cx, cy, dx = 0, dy = 0){ const z = box.querySelector(".bodyfig-z"); if(!z) return; const r = z.getBoundingClientRect(), base = z.dataset.vb.split(" ").map(Number), vb = bzBox(base), px = cx === undefined ? .5 : clamp((cx - r.left)/r.width, 0, 1), py = cy === undefined ? .5 : clamp((cy - r.top)/r.height, 0, 1);
+  const Px = vb[0] + px*vb[2], Py = vb[1] + py*vb[3], k = clamp(BODYZ.k*f, 1, BZMAX), w2 = base[2]/k, h2 = base[3]/k; BODYZ.k = k; BODYZ.x = (Px - px*w2 + w2/2 - base[0])/base[2] - dx/r.width/k; BODYZ.y = (Py - py*h2 + h2/2 - base[1])/base[3] - dy/r.height/k; bzBox(base); if(arguments[6]) bzPreview(box); else bzApply(box); }
+function bzBind(box){
+  const pts = new Map(), acc = {f:1, dx:0, dy:0, x:undefined, y:undefined}; let raf = 0, idle = 0, ct = 0;
+  const commit = ms => { clearTimeout(ct); ct = setTimeout(() => { if(pts.size){ commit(200); return; } bzApply(box); BODYG = false; }, ms); };
+  const flush = () => { raf = 0; if(acc.f !== 1 || acc.dx || acc.dy) bzMove(box, acc.f, acc.x, acc.y, acc.dx, acc.dy, true); acc.f = 1; acc.dx = acc.dy = 0; commit(220); }, kick = () => { if(!raf) raf = requestAnimationFrame(flush); };
+  // while a gesture is going on the live refresh of the figure waits, so it cannot fight the fingers
+  const busy = () => { BODYG = true; clearTimeout(idle); idle = setTimeout(() => { if(!pts.size && !box.querySelector(".bodyfig-z svg[style*=transform]")) BODYG = false; }, 900); };
+  box.onwheel = e => { if(!e.target.closest(".bodyfig-z")) return; e.preventDefault(); busy(); acc.f *= Math.exp(-e.deltaY*(e.deltaMode ? .05 : .0016)); acc.x = e.clientX; acc.y = e.clientY; kick(); };
+  box.onpointerdown = e => { const z = e.target.closest(".bodyfig-z"); if(!z || e.button > 0) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if(BODYZ.k > 1.001 || pts.size > 1){ try { z.setPointerCapture(e.pointerId); } catch(err){} z.classList.add("drag"); } busy(); };
+  box.onpointermove = e => { const p = pts.get(e.pointerId); if(!p) return; busy();
+    if(pts.size === 1){ if(BODYZ.k > 1.001){ acc.dx += e.clientX - p[0]; acc.dy += e.clientY - p[1]; acc.x = acc.y = undefined; kick(); } pts.set(e.pointerId, [e.clientX, e.clientY]); return; }
+    const a0 = [...pts.values()].slice(0, 2), d0 = Math.hypot(a0[0][0] - a0[1][0], a0[0][1] - a0[1][1]), m0 = [(a0[0][0] + a0[1][0])/2, (a0[0][1] + a0[1][1])/2]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const a1 = [...pts.values()].slice(0, 2), d1 = Math.hypot(a1[0][0] - a1[1][0], a1[0][1] - a1[1][1]), m1 = [(a1[0][0] + a1[1][0])/2, (a1[0][1] + a1[1][1])/2];
+    if(d0 > 4){ acc.f *= d1/d0; acc.x = m1[0]; acc.y = m1[1]; acc.dx += m1[0] - m0[0]; acc.dy += m1[1] - m0[1]; kick(); } };
+  const up = e => { pts.delete(e.pointerId); if(!pts.size){ const z = box.querySelector(".bodyfig-z"); if(z) z.classList.remove("drag"); } };
+  box.onpointerup = up; box.onpointercancel = up;
+  box.ondblclick = e => { if(!e.target.closest(".bodyfig-z")) return; e.preventDefault(); if(BODYZ.k > 7){ BODYZ = {k:1, x:.5, y:.5}; bzApply(box); } else bzMove(box, 2.4, e.clientX, e.clientY); };
+}
 function openBody(c){
   if(!c || !c.parts) return;
-  BODYV = c.cid;
+  BODYV = c.cid; BODYZ = {k:1, x:.5, y:.5}; BODYG = false;
   openModal(`Full body · ${c.cp && unitOf(c) ? desOf(unitOf(c)) : "#" + c.cid}`, `<div id="bodyv">${bodyHtml(c)}</div>`, box => {
     $(".sheet").classList.add("wide");
-    box.onclick = e => { const b = e.target.closest("[data-bx]"); if(b){ BODYX = +b.dataset.bx; bodyLive(true); } };
+    box.onclick = e => { const zb = e.target.closest("[data-bz]"); if(zb){ if(zb.dataset.bz === "reset"){ BODYZ = {k:1, x:.5, y:.5}; bzApply(box); } else bzMove(box, zb.dataset.bz === "in" ? 1.7 : 1/1.7); return; }
+      const b = e.target.closest("[data-bx]"); if(b){ BODYX = +b.dataset.bx; BODYZ = {k:1, x:.5, y:.5}; bodyLive(true); } };
+    bzBind(box);
     box.onmouseover = e => { const li = e.target.closest("[data-fi]"); $$("[data-fm]", box).forEach(g => g.classList.toggle("hl", !!li && g.dataset.fm === li.dataset.fi)); };
   });
 }
 function bodyLive(force){
   if(!BODYV) return;
   const box = $("#bodyv"); if(!box || $("#modal").hidden){ BODYV = null; return; }
-  const now = performance.now(); if(!force && now - bodyT < 1000) return; bodyT = now;
+  const now = performance.now(); if(!force && (BODYG || now - bodyT < 1000)) return; bodyT = now;
   const c = byCid(BODYV); if(!c) return;
   setHTML(box, bodyHtml(c), "b" + c.cid + "m" + (+BODYX));
 }
@@ -15337,6 +15506,7 @@ function vManual(full){
       <li>The CMU ward treats once a day by triage: surgery, bleeding control, transfusion, antibiotics, splints, sutures, wound cleaning, burn dressing and amputation, each costing care points and medical supplies. Surgery needs surgeons. You set the triage policy.</li></ul>
     <h3>Portraits and the full-body view</h3><ul>
       <li>Every portrait is drawn from the person's live record: build, age, illness, feelings, injuries, implants and conversion all show in the face. Click any portrait to open the full-body view: a to-scale figure with a ruler, clothed or stripped for examination, with each wound, cast, stump, prosthesis and implant drawn where it is and listed beside it.</li>
+      <li>The full-body view can be zoomed and moved: mouse wheel or the + and − buttons to zoom, drag to move, double click to zoom in, the corner button for the whole figure; on a touch screen pinch with two fingers and drag with one. It sharpens a moment after you stop.</li>
       <li>In the Holding cells, select a detainee's row to open their full file beside the list, with every tab, the portrait and the full-body view; conversion subjects open there too.</li>
     </ul>
     <h3>The conversion programme</h3><ul>
