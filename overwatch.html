@@ -10081,7 +10081,7 @@ function gynVulva(c, o = {}){
   // The relief of the whole field is painted as a height map while the colour art is drawn (red: height, 128 the resting skin; green: direct
   // light, lower where a fold shuts the light out; blue: how much fine skin texture the surface carries) and, lit, is laid over the colour.
   // The layers are kept by how soft their edges are: hmA broad forms, hmB, hmC, hmD, then hmE the crisp detail; hV1..hV5 the vulva itself in order
-  let hmA = "", hmB = "", hmC = "", hmD = "", hmE = "", hV1 = "", hV2 = "", hV3 = "", hV4 = "", hV5 = "", cut0 = -1, cut1 = -1, clD = ""; const wetD = [];
+  let hmA = "", hmB = "", hmC = "", hmD = "", hmE = "", hV1 = "", hV2 = "", hV3 = "", hV4 = "", hV5 = "", cut0 = -1, cut1 = -1, clD = ""; const wetD = [], thinD = [];
   const rl = (h, g = 255, t = 0) => `rgb(${Math.round(clamp(h, 0, 255))},${Math.round(clamp(g, 0, 255))},${Math.round(clamp(t, 0, 255))})`, G4 = (k, x) => x ? `<g filter="url(#${id}${k})">${x}</g>` : "";
   // what was just painted in colour, again as relief: the same shapes at one height
   const reliefOf = (frag, h, g = 255) => frag.replace(/<title>[^<]*<\/title>/g, "").replace(/ (filter|class)="[^"]*"/g, "").replace(/style="([^"]*)"/g, (m, st) => `style="${st.replace(/(fill|stroke):(?!none)[^;"]+/g, `$1:${rl(h, g)}`)}"`);
@@ -10306,7 +10306,7 @@ function gynVulva(c, o = {}){
         if(CL) for(let j = 0; j < n*2; j++){ const [x, y] = pts[1 + Math.floor(wq()*(n - 1))], f0 = .2 + wq()*.6, f1 = Math.min(1, f0 + .12 + wq()*.25), yy = y + (wq() - .5)*5; mWr += `<path d="M${F1(bx + (x - bx)*f0)} ${F1(yy)} L${F1(bx + (x - bx)*f1)} ${F1(yy + (wq() - .5)*1.6)}" style="fill:none;stroke:${rl(98, 238)};stroke-width:.32;opacity:${F1(wrK*.7)};stroke-linecap:round"/>`; }
         // a long lip does not lie flat: it folds along its length, a soft valley near the root and a swell beyond it
         const dr = clamp((L - 15)/14, 0, 1), drD = f => "M" + pts.map(p => `${F1(bx + (p[0] - bx)*f)} ${F1(p[1])}`).join(" L"), drp = dr > 0 ? G4("h2", `<path d="${drD(.4)}" style="fill:none;stroke:${rl(94, 230)};stroke-width:${F1(L*.13)};opacity:${F1(dr*.85)};stroke-linejoin:round"/><path d="${drD(.68)}" style="fill:none;stroke:${rl(128 + 58*mH)};stroke-width:${F1(L*.15)};opacity:${F1(dr*.85)};stroke-linejoin:round"/>`) : "";
-        hV4 += G4("h0", `<path d="${edge}" style="fill:url(#${mg}h)"/>`) + `<g clip-path="url(#${mcl})">` + G4("h4", `<path d="${rimD}" style="fill:none;stroke:${rl(128 + 60*mH, 255, 50 + v.wr*110)};stroke-width:${F1(Math.max(5, L*.95))};stroke-linejoin:round"/>`) + drp + G4("h0", mWr) + `<g mask="url(#${id}fc)">` + G4("h1", `<path d="${rimD}" style="fill:none;stroke:${rl(128 + 104*mH)};stroke-width:${F1(rimW)};stroke-linejoin:round;stroke-linecap:round"/>`) + `</g></g>`; }
+        hV4 += G4("h0", `<path d="${edge}" style="fill:url(#${mg}h)"/>`) + `<g clip-path="url(#${mcl})">` + G4("h4", `<path d="${rimD}" style="fill:none;stroke:${rl(128 + 60*mH, 255, 50 + v.wr*110)};stroke-width:${F1(Math.max(5, L*.95))};stroke-linejoin:round"/>`) + drp + G4("h0", mWr) + `<g mask="url(#${id}fc)">` + G4("h1", `<path d="${rimD}" style="fill:none;stroke:${rl(128 + 104*mH)};stroke-width:${F1(rimW)};stroke-linejoin:round;stroke-linecap:round"/>`) + `</g></g>`; thinD.push(`<g clip-path="url(#${mcl})"><path d="${rimD}" style="fill:none;stroke:#70ff00;stroke-width:${F1(rimW*1.5 + 1.5)};stroke-linejoin:round" filter="url(#${id}h1)"/></g>`); }
       // fine wrinkles running out to the edge, a moist highlight along the inner face
       if(L > 9) for(let j = 2; j < n - 1; j += v.wr > .6 ? 1 : 2){ const [x, y] = pts[j]; s += `<path d="M${F1(cx + sd*(vh*.6 + 1))} ${F1(y - 1)} Q${F1((cx + sd*vh*.6 + x)/2)} ${F1(y + 1.5)} ${F1(x - sd*1.5)} ${F1(y)}" style="fill:none;stroke:${minE};stroke-width:.5;opacity:${F1(.08 + v.wr*.14)}"/>`; }
 
@@ -10641,12 +10641,14 @@ function gynVulva(c, o = {}){
   if(o.info){ o.info.gh = ghText(c); o.info.cyc = cyc === 1 ? `about ovulation (cycle day ${R.cd}): the lips a little fuller and pinker, the lining wetter` : cyc === 2 ? `the days before a period (cycle day ${R.cd}): the lips congested and a little swollen` : S.men ? `menstruating, day ${R.cd}` : ""; } if(shut && o.info) o.info.shut = true; else if(shut) o.info = {shut:true};
   // the relief, lit, over everything painted on the skin so far; what lies wet on that surface goes back on top of it
   { const fl = cut0 >= 0 && cut1 >= cut0 ? s.slice(cut0, cut1) : "", vulRel = `${hV1}${hV2}${G4("h0", hV3)}${hV4}${hV5}`; if(fl) s = s.slice(0, cut0) + s.slice(cut1);
-    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"><g filter="url(#${id}E)"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}</g></g>`;
+    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}"`}><g filter="url(#${id}E)" data-hfh="1"${!MALE && HFSTAT.n > 0 && !HFOFF ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}</g></g>`;
     // The lining and the inner lips are moist, and a wet surface glints: the same relief is lit once more for its highlights only and laid
     // over those surfaces, faint on dry atrophic skin, bright when she is wet
     if(wetD.length && !MALE && !shut){ const gk = at ? .12 : clamp(.4 + wet*.6 + (flowK ? .15 : 0) + (cyc === 1 ? .12 : 0), 0, 1), wx = cx - 74, wy = majTop - 14, ww = 148, wh = majBot - majTop + 30;
       s += reliefDefs(id + "W", RU, skin, {bf:CL ? ".42 .62" : undefined, region:`x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}"`, seed:cidN % 89 + 2, hi:.95, hp:2.4, sh:[1, 1, 1], tex:.24}) ;
-      s += `<g clip-path="url(#${id}wf)" style="mix-blend-mode:hard-light;opacity:${f3(gk)};pointer-events:none"><g filter="url(#${id}WE)"><rect x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}" style="fill:${rl(128, 255, 40)}"/>${vulRel}</g></g>`; }
+      // the material map for the height-field lighting: how wet each surface is, and where the tissue is thin enough to let light through
+      s += `<g data-hfm="1" display="none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:#000"/><g clip-path="url(#${id}wf)"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:rgb(${Math.round(gk*255)},0,0)"/></g>${thinD.join("")}</g>`;
+      s += `<g data-hfg="1" clip-path="url(#${id}wf)" style="mix-blend-mode:hard-light;opacity:${f3(gk)};pointer-events:none${HFSTAT.n > 0 && !HFOFF ? ";display:none" : ""}"><g filter="url(#${id}WE)"><rect x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}" style="fill:${rl(128, 255, 40)}"/>${vulRel}</g></g>`; }
     s += `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:soft-light;opacity:${CL ? .34 : .22};pointer-events:none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" filter="url(#${id}gr)"/></g>`;
     s += fl + cTop; }
   // dried blood where a period has soaked through what she has to use
@@ -10746,6 +10748,62 @@ function gynCycle(c){
 let RVIEW = "front";
 const GYV = [["front", "Front cutaway"], ["side", "Side section"], ["cervix", "Cervix (speculum)"], ["vulva", "Vulva"], ["flora", "Microscope"]];
 const AGV = [["front", "Front cutaway"], ["side", "Side section"], ["testis", "Scrotal ultrasound"], ["ext", "External"], ["micro", "Microscope"]];
+// ---- height-field lighting ----
+// The examination view paints its relief as a height map (red: height; green: direct light; blue: fine texture) and a small material map
+// (red: wet surface; green: thin tissue that lets light through). The filter-based relief is what is drawn first and stays as the
+// fallback. As soon as the page has it, the two maps are drawn off screen, read back, and lit here as one continuous surface: a normal
+// at every point (fine detail, and the broad forms amplified so they read), light from the upper left in front, ambient occlusion in
+// the hollows, shadows cast by what stands up, a highlight whose sharpness follows how wet the surface is, and a warm glow where
+// thin edges let light through. The result replaces the relief in place and is kept, so the same view is not lit twice.
+const HFC = new Map(), HFP = new Map(); let HFOFF = false, HFN = null, HFSTAT = {n:0, ms:0, fail:0};
+function hfHash(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length.toString(36); }
+function hfBlur(src, W, H, r){ if(r < 1) return src; const tmp = new Float32Array(W*H), out = new Float32Array(W*H), n = 2*r + 1;
+  for(let y = 0; y < H; y++){ let acc = 0; const o = y*W; for(let x = -r; x <= r; x++) acc += src[o + Math.min(W - 1, Math.max(0, x))]; for(let x = 0; x < W; x++){ tmp[o + x] = acc/n; acc += src[o + Math.min(W - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; } }
+  for(let x = 0; x < W; x++){ let acc = 0; for(let y = -r; y <= r; y++) acc += tmp[Math.min(H - 1, Math.max(0, y))*W + x]; for(let y = 0; y < H; y++){ out[y*W + x] = acc/n; acc += tmp[Math.min(H - 1, y + r + 1)*W + x] - tmp[Math.max(0, y - r)*W + x]; } }
+  return out; }
+function hfShade(d1, d2, W, H, px, lt){
+  const N = W*H, a = d1.data, b = d2 ? d2.data : null, h = new Float32Array(N), T = HFN || (HFN = (() => { const t = new Float32Array(65536), r = seeded(9173); for(let i = 0; i < 65536; i++) t[i] = r() - .5; return t; })());
+  const nz = (x, y, sc) => { const fx = x/sc, fy = y/sc, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, xa = x0 & 255, xb = (x0 + 1) & 255, ya = (y0 & 255) << 8, yb = ((y0 + 1) & 255) << 8; return (T[xa + ya]*(1 - tx) + T[xb + ya]*tx)*(1 - ty) + (T[xa + yb]*(1 - tx) + T[xb + yb]*tx)*ty; };
+  for(let y = 0, k = 0; y < H; y++) for(let x = 0; x < W; x++, k++){ const t = a[k*4 + 2]/255; h[k] = a[k*4]/255 + (t > .02 ? t*(.05*nz(x, y, px*1.2) + .035*nz(x + 31, y + 17, px*.5)) : 0); }
+  const h1 = hfBlur(hfBlur(h, W, H, Math.max(1, Math.round(px*.22))), W, H, Math.max(1, Math.round(px*.22))), hb = hfBlur(hfBlur(h, W, H, Math.round(px*1.6)), W, H, Math.round(px*1.6)), hc = hfBlur(hfBlur(hb, W, H, Math.round(px*5)), W, H, Math.round(px*5)), hd = hfBlur(hfBlur(hc, W, H, Math.round(px*13)), W, H, Math.round(px*13));
+  const o1 = new ImageData(W, H), o2 = new ImageData(W, H), p1 = o1.data, p2 = o2.data;
+  const Lx = -.30, Ly = -.52, Lz = .80, Ll = Math.hypot(Lx, Ly), ux = Lx/Ll, uy = Ly/Ll, rise = Lz/Ll, HS = px*13, Hh = (() => { const x = Lx, y = Ly, z = Lz + 1, l = Math.hypot(x, y, z); return [x/l, y/l, z/l]; })();
+  const K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px, steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20].map(t => t*px/4), shd = [.5 + lt*.18, .33 + lt*.15, .28 + lt*.14];
+  for(let y = 0, k = 0; y < H; y++){ const ym = y > 0 ? -W : 0, yp = y < H - 1 ? W : 0;
+    for(let x = 0; x < W; x++, k++){ const xm = x > 0 ? -1 : 0, xp = x < W - 1 ? 1 : 0, o = k*4;
+      const gx = (K1*(h1[k + xp] - h1[k + xm]) + K2*(hb[k + xp] - hb[k + xm]) + K3*(hc[k + xp] - hc[k + xm]) + K4*(hd[k + xp] - hd[k + xm]))*.5, gy = (K1*(h1[k + yp] - h1[k + ym]) + K2*(hb[k + yp] - hb[k + ym]) + K3*(hc[k + yp] - hc[k + ym]) + K4*(hd[k + yp] - hd[k + ym]))*.5;
+      const il = 1/Math.sqrt(gx*gx + gy*gy + 1), nx = -gx*il, ny = -gy*il, nzc = il, ratio = (nx*Lx + ny*Ly + nzc*Lz)/Lz;
+      // hollows receive less light from the whole sky
+      const cav = Math.max(0, hb[k] - h1[k])*2.6 + Math.max(0, hc[k] - hb[k])*1.9 + Math.max(0, hd[k] - hc[k])*.7, ao = 1 - Math.min(.5, cav*1.35);
+      // what stands between this point and the lamp throws its shadow here
+      let sh = 0; const h0 = h1[k]*HS; for(let j = 0; j < 8; j++){ const t = steps[j], sx = Math.round(x + ux*t), sy = Math.round(y + uy*t); if(sx < 0 || sy < 0 || sx >= W || sy >= H) break; const dd = (h1[sy*W + sx]*HS - (h0 + t*rise))/(px*.9); if(dd > sh) sh = dd; } if(sh > 1) sh = 1;
+      const occ = a[o + 1]/255; let lit = Math.max(0, ratio)*ao*(1 - .5*sh)*(1 - .78*(1 - occ));
+      if(lit <= 1){ const m = .26 + .74*Math.pow(lit, 1.15), e = m*m*(3 - 2*m); p1[o] = 127.5*(shd[0] + (1 - shd[0])*e) + .5 | 0; p1[o + 1] = 127.5*(shd[1] + (1 - shd[1])*e) | 0; p1[o + 2] = 127.5*(shd[2] + (1 - shd[2])*e) | 0; }
+      else { const v = 127.5 + 127.5*Math.min(1, (lit - 1)*1.25)*(.5 - lt*.12); p1[o] = v | 0; p1[o + 1] = v*.985 | 0; p1[o + 2] = v*.96 | 0; }
+      p1[o + 3] = 255;
+      // highlight: broad and faint on dry skin, tight and bright where it is wet; thin edges glow warm
+      const w = b ? b[o]/255 : 0, th = b ? b[o + 1]/255 : 0, nh = Math.max(0, nx*Hh[0] + ny*Hh[1] + nzc*Hh[2]), sp = Math.pow(nh, 14 + w*70)*(.05 + w*.8)*ao*(1 - sh), gl = th*.2*Math.min(1.2, Math.max(0, ratio))*(1 - .6*sh), al = Math.min(1, sp + gl);
+      if(al > .004){ const f = sp/(sp + gl + 1e-6); p2[o] = 255; p2[o + 1] = 250*f + 120*(1 - f) | 0; p2[o + 2] = 240*f + 96*(1 - f) | 0; p2[o + 3] = al*255 | 0; } } }
+  return [o1, o2]; }
+function hfRaster(svgText, W, H){ return new Promise((res, rej) => { const img = new Image(); img.onload = () => { try { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d", {willReadFrequently:true}); cx.drawImage(img, 0, 0, W, H); res(cx.getImageData(0, 0, W, H)); } catch(e){ rej(e); } }; img.onerror = () => rej(new Error("image")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText); }); }
+function hfUrl(im, opaque){ return new Promise((res, rej) => { try { const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; cv.getContext("2d").putImageData(im, 0, 0); cv.toBlob(bl => { if(!bl){ rej(new Error("blob")); return; } const u = URL.createObjectURL(bl), t = new Image(); t.onload = () => res(u); t.onerror = () => { URL.revokeObjectURL(u); try { res(cv.toDataURL("image/png")); } catch(e){ rej(e); } }; t.src = u; }, opaque ? "image/jpeg" : "image/png", .93); } catch(e){ rej(e); } }); }
+function hfPut(g, e){ if(!g.isConnected) return; const R = g.dataset.rx.split(" "), im = u => `<image href="${u}" x="${R[0]}" y="${R[1]}" width="${R[2]}" height="${R[3]}" preserveAspectRatio="none"/>`, svg = g.ownerSVGElement, old = svg && svg.querySelector("[data-hfg]"), cp = g.getAttribute("clip-path");
+  g.innerHTML = im(e.u1); const NS = "http://www.w3.org/2000/svg", g2 = document.createElementNS(NS, "g"); if(cp) g2.setAttribute("clip-path", cp); g2.setAttribute("style", "pointer-events:none"); g2.setAttribute("data-hfs", "1"); g2.innerHTML = im(e.u2);
+  if(old) old.replaceWith(g2); else g.after(g2); }
+async function hfDo(g){ g.setAttribute("data-hfd", "1"); const svg = g.ownerSVGElement, hg = g.querySelector("[data-hfh]"); if(!svg || !hg) return; const mg = svg.querySelector("[data-hfm]"), R = g.dataset.rx.split(" ").map(Number), px = +g.dataset.px || 2;
+  const key = hfHash(hg.innerHTML + "|" + (mg ? mg.innerHTML : "") + "|" + g.dataset.rx + "|" + px + "|" + g.dataset.sk), hit = HFC.get(key); if(hit){ HFC.delete(key); HFC.set(key, hit); hfPut(g, hit); return; }
+  const back = () => { hg.style.display = ""; const og = svg.querySelector("[data-hfg]"); if(og) og.style.display = ""; };
+  if(HFP.has(key)){ HFP.get(key).then(e => e ? hfPut(g, e) : back()); return; } let done; HFP.set(key, new Promise(r => done = r));
+  try { const t0 = performance.now(), XS = new XMLSerializer(), W = Math.round(R[2]*px), H = Math.round(R[3]*px), ser = n => [...n.childNodes].map(x => XS.serializeToString(x)).join("");
+    const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${R.join(" ")}" width="${W}" height="${H}">` + [...svg.querySelectorAll("linearGradient,radialGradient,clipPath,mask,filter")].map(n => XS.serializeToString(n)).join("");
+    const [d1, d2] = await Promise.all([hfRaster(head + ser(hg) + "</svg>", W, H), mg ? hfRaster(head + ser(mg) + "</svg>", W, H) : Promise.resolve(null)]);
+    const tR = performance.now(), sk = hexRgb(g.dataset.sk || "#d8b49a").reduce((a2, v) => a2 + v, 0)/765, [o1, o2] = hfShade(d1, d2, W, H, px, clamp((sk - .3)/.5, 0, 1)), tS = performance.now(), [u1, u2] = await Promise.all([hfUrl(o1, true), hfUrl(o2)]), e = {u1, u2}; HFSTAT.t = [Math.round(tR - t0), Math.round(tS - tR), Math.round(performance.now() - tS), W, H];
+    HFC.set(key, e); while(HFC.size > 24){ const k0 = HFC.keys().next().value, o = HFC.get(k0); HFC.delete(k0); setTimeout(() => { for(const u of [o.u1, o.u2]) if(u.startsWith("blob:")) URL.revokeObjectURL(u); }, 8000); }
+    HFSTAT.n++; HFSTAT.ms = Math.round(performance.now() - t0); hfPut(g, e); done(e); }
+  catch(err){ HFSTAT.fail++; if(HFSTAT.fail > 2) HFOFF = true; back(); done(null); }
+  HFP.delete(key); }
+function hfScan(){ if(HFOFF || typeof document === "undefined") return; for(const g of document.querySelectorAll("g[data-hf]:not([data-hfd])")) hfDo(g); }
+if(typeof MutationObserver !== "undefined" && typeof document !== "undefined") new MutationObserver(() => { if(!HFOFF && document.querySelector("g[data-hf]:not([data-hfd])")) hfScan(); }).observe(document.documentElement, {childList:true, subtree:true});
 // the vulva view is shown whole, or close: the vulva, perineum and anus enlarged, drawn with a finer relief and the fine detail of the skin
 // and in one of three states: at rest (the lips as they lie), parted (held apart for examination), or bearing down (what descends or leaks shows)
 let VVZ = false, VVP = "part";
