@@ -10641,14 +10641,14 @@ function gynVulva(c, o = {}){
   if(o.info){ o.info.gh = ghText(c); o.info.cyc = cyc === 1 ? `about ovulation (cycle day ${R.cd}): the lips a little fuller and pinker, the lining wetter` : cyc === 2 ? `the days before a period (cycle day ${R.cd}): the lips congested and a little swollen` : S.men ? `menstruating, day ${R.cd}` : ""; } if(shut && o.info) o.info.shut = true; else if(shut) o.info = {shut:true};
   // the relief, lit, over everything painted on the skin so far; what lies wet on that surface goes back on top of it
   { const fl = cut0 >= 0 && cut1 >= cut0 ? s.slice(cut0, cut1) : "", vulRel = `${hV1}${hV2}${G4("h0", hV3)}${hV4}${hV5}`; if(fl) s = s.slice(0, cut0) + s.slice(cut1);
-    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}"`}><g filter="url(#${id}E)" data-hfh="1"${!MALE && HFSTAT.n > 0 && !HFOFF ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}</g></g>`;
+    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}"`}><g filter="url(#${id}E)" data-hfh="1"${!MALE && hfOn() ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}</g></g>`;
     // The lining and the inner lips are moist, and a wet surface glints: the same relief is lit once more for its highlights only and laid
     // over those surfaces, faint on dry atrophic skin, bright when she is wet
     if(wetD.length && !MALE && !shut){ const gk = at ? .12 : clamp(.4 + wet*.6 + (flowK ? .15 : 0) + (cyc === 1 ? .12 : 0), 0, 1), wx = cx - 74, wy = majTop - 14, ww = 148, wh = majBot - majTop + 30;
       s += reliefDefs(id + "W", RU, skin, {bf:CL ? ".42 .62" : undefined, region:`x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}"`, seed:cidN % 89 + 2, hi:.95, hp:2.4, sh:[1, 1, 1], tex:.24}) ;
       // the material map for the height-field lighting: how wet each surface is, and where the tissue is thin enough to let light through
       s += `<g data-hfm="1" display="none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:#000"/><g clip-path="url(#${id}wf)"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:rgb(${Math.round(gk*255)},0,0)"/></g>${thinD.join("")}</g>`;
-      s += `<g data-hfg="1" clip-path="url(#${id}wf)" style="mix-blend-mode:hard-light;opacity:${f3(gk)};pointer-events:none${HFSTAT.n > 0 && !HFOFF ? ";display:none" : ""}"><g filter="url(#${id}WE)"><rect x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}" style="fill:${rl(128, 255, 40)}"/>${vulRel}</g></g>`; }
+      s += `<g data-hfg="1" clip-path="url(#${id}wf)" style="mix-blend-mode:hard-light;opacity:${f3(gk)};pointer-events:none${hfOn() ? ";display:none" : ""}"><g filter="url(#${id}WE)"><rect x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}" style="fill:${rl(128, 255, 40)}"/>${vulRel}</g></g>`; }
     s += `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:soft-light;opacity:${CL ? .34 : .22};pointer-events:none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" filter="url(#${id}gr)"/></g>`;
     s += fl + cTop; }
   // dried blood where a period has soaked through what she has to use
@@ -10755,52 +10755,70 @@ const AGV = [["front", "Front cutaway"], ["side", "Side section"], ["testis", "S
 // at every point (fine detail, and the broad forms amplified so they read), light from the upper left in front, ambient occlusion in
 // the hollows, shadows cast by what stands up, a highlight whose sharpness follows how wet the surface is, and a warm glow where
 // thin edges let light through. The result replaces the relief in place and is kept, so the same view is not lit twice.
-const HFC = new Map(), HFP = new Map(); let HFOFF = false, HFN = null, HFSTAT = {n:0, ms:0, fail:0};
+const HFC = new Map(), HFP = new Map(), HFH = new Map(); let HFOFF = false, HFN = null, HFSTAT = {n:0, ms:0, fail:0};
+const hfOn = () => HFSTAT.n > 0 && !HFOFF;
 function hfHash(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length.toString(36); }
 function hfBlur(src, W, H, r){ if(r < 1) return src; const tmp = new Float32Array(W*H), out = new Float32Array(W*H), n = 2*r + 1;
   for(let y = 0; y < H; y++){ let acc = 0; const o = y*W; for(let x = -r; x <= r; x++) acc += src[o + Math.min(W - 1, Math.max(0, x))]; for(let x = 0; x < W; x++){ tmp[o + x] = acc/n; acc += src[o + Math.min(W - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; } }
   for(let x = 0; x < W; x++){ let acc = 0; for(let y = -r; y <= r; y++) acc += tmp[Math.min(H - 1, Math.max(0, y))*W + x]; for(let y = 0; y < H; y++){ out[y*W + x] = acc/n; acc += tmp[Math.min(H - 1, y + r + 1)*W + x] - tmp[Math.max(0, y - r)*W + x]; } }
   return out; }
-function hfShade(d1, d2, W, H, px, lt){
-  const N = W*H, a = d1.data, b = d2 ? d2.data : null, h = new Float32Array(N), T = HFN || (HFN = (() => { const t = new Float32Array(65536), r = seeded(9173); for(let i = 0; i < 65536; i++) t[i] = r() - .5; return t; })());
+const hfBlur2 = (s, W, H, r) => hfBlur(hfBlur(s, W, H, r), W, H, r);
+// The skin shader. dH: the height map; dM: the material map (red wet, green thin tissue, blue thickness of fluid lying on the surface);
+// dA: the colour of the surface (everything painted on the skin). Returns the finished picture.
+function hfShade(dH, dM, dA, W, H, px){
+  const N = W*H, a = dH.data, b = dM ? dM.data : null, A = dA.data, h = new Float32Array(N), T = HFN || (HFN = (() => { const t = new Float32Array(65536), r = seeded(9173); for(let i = 0; i < 65536; i++) t[i] = r() - .5; return t; })());
   const nz = (x, y, sc) => { const fx = x/sc, fy = y/sc, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, xa = x0 & 255, xb = (x0 + 1) & 255, ya = (y0 & 255) << 8, yb = ((y0 + 1) & 255) << 8; return (T[xa + ya]*(1 - tx) + T[xb + ya]*tx)*(1 - ty) + (T[xa + yb]*(1 - tx) + T[xb + yb]*tx)*ty; };
-  for(let y = 0, k = 0; y < H; y++) for(let x = 0; x < W; x++, k++){ const t = a[k*4 + 2]/255; h[k] = a[k*4]/255 + (t > .02 ? t*(.05*nz(x, y, px*1.2) + .035*nz(x + 31, y + 17, px*.5)) : 0); }
-  const h1 = hfBlur(hfBlur(h, W, H, Math.max(1, Math.round(px*.22))), W, H, Math.max(1, Math.round(px*.22))), hb = hfBlur(hfBlur(h, W, H, Math.round(px*1.6)), W, H, Math.round(px*1.6)), hc = hfBlur(hfBlur(hb, W, H, Math.round(px*5)), W, H, Math.round(px*5)), hd = hfBlur(hfBlur(hc, W, H, Math.round(px*13)), W, H, Math.round(px*13));
-  const o1 = new ImageData(W, H), o2 = new ImageData(W, H), p1 = o1.data, p2 = o2.data;
-  const Lx = -.30, Ly = -.52, Lz = .80, Ll = Math.hypot(Lx, Ly), ux = Lx/Ll, uy = Ly/Ll, rise = Lz/Ll, HS = px*13, Hh = (() => { const x = Lx, y = Ly, z = Lz + 1, l = Math.hypot(x, y, z); return [x/l, y/l, z/l]; })();
-  const K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px, steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20].map(t => t*px/4), shd = [.5 + lt*.18, .33 + lt*.15, .28 + lt*.14];
+  // the fine relief of skin: a mesh of shallow lines, a pore in most of its fields, and a soft unevenness; fluid lying on the skin adds its own depth
+  const SC = px*.95, SL = px*.7;
+  for(let y = 0, k = 0; y < H; y++) for(let x = 0; x < W; x++, k++){ const o = k*4, t = a[o + 2]/255; let m = 0;
+    if(t > .02){ const l1 = 1 - Math.min(1, Math.abs(nz(x, y, SL))*5), l2 = 1 - Math.min(1, Math.abs(nz(x + 91, y + 37, SL*1.7))*5), cxi = Math.floor(x/SC), cyi = Math.floor(y/SC), hi = (cxi*73 + cyi*151) & 65535, dx = x/SC - cxi - (T[hi] + .5), dy = y/SC - cyi - (T[(hi + 7919) & 65535] + .5), d = Math.sqrt(dx*dx + dy*dy);
+      m = t*(.04*nz(x, y, px*1.3) + .03*nz(x + 31, y + 17, px*.5) - .03*l1*l1*l1 - .022*l2*l2*l2 - (d < .2 ? .05*(1 - d/.2) : 0)); }
+    h[k] = a[o]/255 + m + (b ? b[o + 2]/255*.07 : 0); }
+  const r0 = Math.max(1, Math.round(px*.2)), h1 = hfBlur2(h, W, H, r0), hb = hfBlur2(h, W, H, Math.round(px*1.6)), hc = hfBlur2(hb, W, H, Math.round(px*5)), hd = hfBlur2(hc, W, H, Math.round(px*13));
+  // two lamps and the room: a key light from the upper left in front, a weak cool fill from the lower right, and light from everywhere that hollows see less of
+  const Lx = -.30, Ly = -.52, Lz = .80, Ll = Math.hypot(Lx, Ly), ux = Lx/Ll, uy = Ly/Ll, rise = Lz/Ll, HS = px*13, F = (() => { const l = Math.hypot(.5, .3, .81); return [.5/l, .3/l, .81/l]; })(), Hh = (() => { const x = Lx, y = Ly, z = Lz + 1, l = Math.hypot(x, y, z); return [x/l, y/l, z/l]; })();
+  const K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px, steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20, 27].map(t => t*px/4), KD = .6, KF = .14, KA = .26;
+  const LT = new Float32Array(N), SP = new Float32Array(N), BN = new Float32Array(N), DR = new Float32Array(N);
   for(let y = 0, k = 0; y < H; y++){ const ym = y > 0 ? -W : 0, yp = y < H - 1 ? W : 0;
     for(let x = 0; x < W; x++, k++){ const xm = x > 0 ? -1 : 0, xp = x < W - 1 ? 1 : 0, o = k*4;
       const gx = (K1*(h1[k + xp] - h1[k + xm]) + K2*(hb[k + xp] - hb[k + xm]) + K3*(hc[k + xp] - hc[k + xm]) + K4*(hd[k + xp] - hd[k + xm]))*.5, gy = (K1*(h1[k + yp] - h1[k + ym]) + K2*(hb[k + yp] - hb[k + ym]) + K3*(hc[k + yp] - hc[k + ym]) + K4*(hd[k + yp] - hd[k + ym]))*.5;
-      const il = 1/Math.sqrt(gx*gx + gy*gy + 1), nx = -gx*il, ny = -gy*il, nzc = il, ratio = (nx*Lx + ny*Ly + nzc*Lz)/Lz;
-      // hollows receive less light from the whole sky
-      const cav = Math.max(0, hb[k] - h1[k])*2.6 + Math.max(0, hc[k] - hb[k])*1.9 + Math.max(0, hd[k] - hc[k])*.7, ao = 1 - Math.min(.5, cav*1.35);
-      // what stands between this point and the lamp throws its shadow here
-      let sh = 0; const h0 = h1[k]*HS; for(let j = 0; j < 8; j++){ const t = steps[j], sx = Math.round(x + ux*t), sy = Math.round(y + uy*t); if(sx < 0 || sy < 0 || sx >= W || sy >= H) break; const dd = (h1[sy*W + sx]*HS - (h0 + t*rise))/(px*.9); if(dd > sh) sh = dd; } if(sh > 1) sh = 1;
-      const occ = a[o + 1]/255; let lit = Math.max(0, ratio)*ao*(1 - .5*sh)*(1 - .78*(1 - occ));
-      if(lit <= 1){ const m = .26 + .74*Math.pow(lit, 1.15), e = m*m*(3 - 2*m); p1[o] = 127.5*(shd[0] + (1 - shd[0])*e) + .5 | 0; p1[o + 1] = 127.5*(shd[1] + (1 - shd[1])*e) | 0; p1[o + 2] = 127.5*(shd[2] + (1 - shd[2])*e) | 0; }
-      else { const v = 127.5 + 127.5*Math.min(1, (lit - 1)*1.25)*(.5 - lt*.12); p1[o] = v | 0; p1[o + 1] = v*.985 | 0; p1[o + 2] = v*.96 | 0; }
-      p1[o + 3] = 255;
-      // highlight: broad and faint on dry skin, tight and bright where it is wet; thin edges glow warm
-      const w = b ? b[o]/255 : 0, th = b ? b[o + 1]/255 : 0, nh = Math.max(0, nx*Hh[0] + ny*Hh[1] + nzc*Hh[2]), sp = Math.pow(nh, 14 + w*70)*(.05 + w*.8)*ao*(1 - sh), gl = th*.2*Math.min(1.2, Math.max(0, ratio))*(1 - .6*sh), al = Math.min(1, sp + gl);
-      if(al > .004){ const f = sp/(sp + gl + 1e-6); p2[o] = 255; p2[o + 1] = 250*f + 120*(1 - f) | 0; p2[o + 2] = 240*f + 96*(1 - f) | 0; p2[o + 3] = al*255 | 0; } } }
-  return [o1, o2]; }
+      const il = 1/Math.sqrt(gx*gx + gy*gy + 1), nx = -gx*il, ny = -gy*il, nzc = il;
+      const cav = Math.max(0, hb[k] - h1[k])*2.6 + Math.max(0, hc[k] - hb[k])*1.9 + Math.max(0, hd[k] - hc[k])*.7, ao = 1 - Math.min(.55, cav*1.45);
+      // shadow cast by what stands between here and the key light; it softens with distance from what casts it
+      let sh = 0; const h0 = h1[k]*HS; for(let j = 0; j < 9; j++){ const t = steps[j], sx = Math.round(x + ux*t), sy = Math.round(y + uy*t); if(sx < 0 || sy < 0 || sx >= W || sy >= H) break; const dd = (h1[sy*W + sx]*HS - (h0 + t*rise))/(px*(.55 + t*.05)); if(dd > sh) sh = dd; } if(sh > 1) sh = 1;
+      const occ = 1 - .8*(1 - a[o + 1]/255), dK = Math.max(0, nx*Lx + ny*Ly + nzc*Lz)/Lz*(1 - .62*sh), dF = Math.max(0, nx*F[0] + ny*F[1] + nzc*F[2])/F[2];
+      LT[k] = (KD*dK + KF*dF + KA*ao)*occ; DR[k] = dK*occ; BN[k] = Math.min(1, cav*2.2)*occ;
+      const w = b ? Math.max(b[o], b[o + 2])/255 : 0, nh = Math.max(0, nx*Hh[0] + ny*Hh[1] + nzc*Hh[2]), fr = .55 + 2.2*(1 - nzc)*(1 - nzc);
+      SP[k] = Math.pow(nh, 12 + w*90)*(.035 + w*.75)*fr*ao*(1 - sh)*occ; } }
+  // light spreads under the skin before it comes back out, red furthest: shadows get soft, warm edges
+  const Tr = hfBlur2(LT, W, H, Math.max(1, Math.round(px*1.3))), Tg = hfBlur2(LT, W, H, Math.max(1, Math.round(px*.5))), out = new ImageData(W, H), p = out.data, cxv = W/2, cyv = H*.46, rv = 1/(W*W*.25 + H*H*.25);
+  const tone = v => v <= .82 ? v : .82 + (v - .82)/(1 + (v - .82)*3.2);
+  for(let y = 0, k = 0; y < H; y++) for(let x = 0; x < W; x++, k++){ const o = k*4, th = b ? b[o + 1]/255 : 0, vg = 1 - .13*((x - cxv)*(x - cxv) + (y - cyv)*(y - cyv))*rv, l = LT[k], l0 = .5*l + .5*Tr[k], l1 = .72*l + .28*Tg[k], l2 = .9*l + .1*Tg[k], lr = l0 < 1 ? Math.pow(l0, .78) : l0, lg = l1 < 1 ? Math.pow(l1, 1.02) : l1, lb = l2 < 1 ? Math.pow(l2, 1.16) : l2, bn = BN[k], gl = th*DR[k], sp = SP[k];
+    const ar = A[o]/255, ag = A[o + 1]/255, ab = A[o + 2]/255;
+    p[o] = 255*tone((ar*(lr + .16*bn + .09*gl) + sp)*vg) + .5 | 0; p[o + 1] = 255*tone((ag*(lg + .05*bn + .025*gl) + sp*.97)*vg) + .5 | 0; p[o + 2] = 255*tone((ab*(lb + .03*bn + .015*gl) + sp*.9)*vg) + .5 | 0; p[o + 3] = 255; }
+  return out; }
 function hfRaster(svgText, W, H){ return new Promise((res, rej) => { const img = new Image(); img.onload = () => { try { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx = cv.getContext("2d", {willReadFrequently:true}); cx.drawImage(img, 0, 0, W, H); res(cx.getImageData(0, 0, W, H)); } catch(e){ rej(e); } }; img.onerror = () => rej(new Error("image")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText); }); }
-function hfUrl(im, opaque){ return new Promise((res, rej) => { try { const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; cv.getContext("2d").putImageData(im, 0, 0); cv.toBlob(bl => { if(!bl){ rej(new Error("blob")); return; } const u = URL.createObjectURL(bl), t = new Image(); t.onload = () => res(u); t.onerror = () => { URL.revokeObjectURL(u); try { res(cv.toDataURL("image/png")); } catch(e){ rej(e); } }; t.src = u; }, opaque ? "image/jpeg" : "image/png", .93); } catch(e){ rej(e); } }); }
-function hfPut(g, e){ if(!g.isConnected) return; const R = g.dataset.rx.split(" "), im = u => `<image href="${u}" x="${R[0]}" y="${R[1]}" width="${R[2]}" height="${R[3]}" preserveAspectRatio="none"/>`, svg = g.ownerSVGElement, old = svg && svg.querySelector("[data-hfg]"), cp = g.getAttribute("clip-path");
-  g.innerHTML = im(e.u1); const NS = "http://www.w3.org/2000/svg", g2 = document.createElementNS(NS, "g"); if(cp) g2.setAttribute("clip-path", cp); g2.setAttribute("style", "pointer-events:none"); g2.setAttribute("data-hfs", "1"); g2.innerHTML = im(e.u2);
-  if(old) old.replaceWith(g2); else g.after(g2); }
-async function hfDo(g){ g.setAttribute("data-hfd", "1"); const svg = g.ownerSVGElement, hg = g.querySelector("[data-hfh]"); if(!svg || !hg) return; const mg = svg.querySelector("[data-hfm]"), R = g.dataset.rx.split(" ").map(Number), px = +g.dataset.px || 2;
-  const key = hfHash(hg.innerHTML + "|" + (mg ? mg.innerHTML : "") + "|" + g.dataset.rx + "|" + px + "|" + g.dataset.sk), hit = HFC.get(key); if(hit){ HFC.delete(key); HFC.set(key, hit); hfPut(g, hit); return; }
-  const back = () => { hg.style.display = ""; const og = svg.querySelector("[data-hfg]"); if(og) og.style.display = ""; };
+function hfUrl(cv){ return new Promise((res, rej) => { try { cv.toBlob(bl => { if(!bl){ rej(new Error("blob")); return; } const u = URL.createObjectURL(bl), t = new Image(); t.onload = () => res(u); t.onerror = () => { URL.revokeObjectURL(u); try { res(cv.toDataURL("image/jpeg", .93)); } catch(e){ rej(e); } }; t.src = u; }, "image/jpeg", .94); } catch(e){ rej(e); } }); }
+function hfPut(g, e){ if(!g.isConnected) return; const R = g.dataset.rx.split(" "), svg = g.ownerSVGElement, old = svg && svg.querySelector("[data-hfg]");
+  g.style.mixBlendMode = "normal"; g.innerHTML = `<image href="${e.u}" x="${R[0]}" y="${R[1]}" width="${R[2]}" height="${R[3]}" preserveAspectRatio="none"/>`; g.setAttribute("data-hfs", "1"); if(old) old.remove();
+  if(svg) for(const x of svg.querySelectorAll("[data-hfx]")) x.style.display = "none"; }
+async function hfDo(g){ g.setAttribute("data-hfd", "1"); const svg = g.ownerSVGElement, hg = g.querySelector("[data-hfh]"); if(!svg || !hg) return; const mg = svg.querySelector("[data-hfm]"), R = g.dataset.rx.split(" ").map(Number);
+  // as sharp as the screen shows it, within a budget of pixels
+  let px = 2; try { const bw = svg.getBoundingClientRect().width, vw = svg.viewBox.baseVal.width || R[2]; px = clamp(Math.round(bw/vw*(window.devicePixelRatio || 1)*2)/2, 2, 4.5); } catch(e){} while(R[2]*R[3]*px*px > 1.35e6 && px > 2) px -= .5;
+  const XS = new XMLSerializer(), ser = n => [...n.childNodes].map(x => XS.serializeToString(x)).join(""), W = Math.round(R[2]*px), H = Math.round(R[3]*px);
+  // the colour of the surface: the picture as painted, without the relief and whatever lies over it
+  const cl = svg.cloneNode(true), gc = cl.querySelector("[data-hf]"); while(gc.nextSibling) gc.nextSibling.remove(); gc.remove(); for(const x of cl.querySelectorAll("[data-hfx]")) x.remove(); cl.setAttribute("viewBox", R.join(" ")); cl.setAttribute("width", W); cl.setAttribute("height", H); cl.removeAttribute("class"); cl.removeAttribute("style");
+  const sA = XS.serializeToString(cl), sHh = ser(hg), sM = mg ? ser(mg) : "", hk = g.dataset.hk || "", key = hfHash(sA + "|" + sHh + "|" + sM + "|" + g.dataset.rx + "|" + px + "|" + hk), hit = HFC.get(key); if(hit){ HFC.delete(key); HFC.set(key, hit); hfPut(g, hit); return; }
+  const back = () => { hg.style.display = ""; const og = svg.querySelector("[data-hfg]"); if(og) og.style.display = ""; for(const x of svg.querySelectorAll("[data-hfx]")) x.style.display = ""; };
   if(HFP.has(key)){ HFP.get(key).then(e => e ? hfPut(g, e) : back()); return; } let done; HFP.set(key, new Promise(r => done = r));
-  try { const t0 = performance.now(), XS = new XMLSerializer(), W = Math.round(R[2]*px), H = Math.round(R[3]*px), ser = n => [...n.childNodes].map(x => XS.serializeToString(x)).join("");
-    const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${R.join(" ")}" width="${W}" height="${H}">` + [...svg.querySelectorAll("linearGradient,radialGradient,clipPath,mask,filter")].map(n => XS.serializeToString(n)).join("");
-    const [d1, d2] = await Promise.all([hfRaster(head + ser(hg) + "</svg>", W, H), mg ? hfRaster(head + ser(mg) + "</svg>", W, H) : Promise.resolve(null)]);
-    const tR = performance.now(), sk = hexRgb(g.dataset.sk || "#d8b49a").reduce((a2, v) => a2 + v, 0)/765, [o1, o2] = hfShade(d1, d2, W, H, px, clamp((sk - .3)/.5, 0, 1)), tS = performance.now(), [u1, u2] = await Promise.all([hfUrl(o1, true), hfUrl(o2)]), e = {u1, u2}; HFSTAT.t = [Math.round(tR - t0), Math.round(tS - tR), Math.round(performance.now() - tS), W, H];
-    HFC.set(key, e); while(HFC.size > 24){ const k0 = HFC.keys().next().value, o = HFC.get(k0); HFC.delete(k0); setTimeout(() => { for(const u of [o.u1, o.u2]) if(u.startsWith("blob:")) URL.revokeObjectURL(u); }, 8000); }
+  try { const t0 = performance.now(), head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${R.join(" ")}" width="${W}" height="${H}">` + [...svg.querySelectorAll("linearGradient,radialGradient,clipPath,mask,filter")].map(n => XS.serializeToString(n)).join("");
+    const [dH, dM, dA] = await Promise.all([hfRaster(head + sHh + "</svg>", W, H), mg ? hfRaster(head + sM + "</svg>", W, H) : Promise.resolve(null), hfRaster(sA, W, H)]);
+    const tR = performance.now(), im = hfShade(dH, dM, dA, W, H, px), cv = document.createElement("canvas"); cv.width = W; cv.height = H; const cx2 = cv.getContext("2d"); cx2.putImageData(im, 0, 0);
+    const hs = HFH.get(hk); if(hs && typeof hfHair === "function") hfHair(cx2, hs, R, px, dH, W, H);
+    const tS = performance.now(), u = await hfUrl(cv), e = {u}; HFSTAT.t = [Math.round(tR - t0), Math.round(tS - tR), Math.round(performance.now() - tS), W, H, px];
+    HFC.set(key, e); while(HFC.size > 24){ const k0 = HFC.keys().next().value, o = HFC.get(k0); HFC.delete(k0); setTimeout(() => { if(o.u.startsWith("blob:")) URL.revokeObjectURL(o.u); }, 8000); }
     HFSTAT.n++; HFSTAT.ms = Math.round(performance.now() - t0); hfPut(g, e); done(e); }
-  catch(err){ HFSTAT.fail++; if(HFSTAT.fail > 2) HFOFF = true; back(); done(null); }
+  catch(err){ HFSTAT.fail++; HFSTAT.err = String(err && err.message || err); if(HFSTAT.fail > 2) HFOFF = true; back(); done(null); }
   HFP.delete(key); }
 function hfScan(){ if(HFOFF || typeof document === "undefined") return; for(const g of document.querySelectorAll("g[data-hf]:not([data-hfd])")) hfDo(g); }
 if(typeof MutationObserver !== "undefined" && typeof document !== "undefined") new MutationObserver(() => { if(!HFOFF && document.querySelector("g[data-hf]:not([data-hfd])")) hfScan(); }).observe(document.documentElement, {childList:true, subtree:true});
