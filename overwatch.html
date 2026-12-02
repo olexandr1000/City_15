@@ -6551,6 +6551,41 @@ function limbPart(N, a, b, fill, wm = 1, extra = ""){
   return `<path d="${d}" style="fill:${fill};${st}" ${extra.replace(/style="[^"]*"/, "")}/>`;
 }
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// ---- lit skin, drawn once ----
+// The lighting filter is by far the costliest thing in a figure, and what it produces is smooth shading that holds no fine detail. So
+// each lit group is drawn once, off screen, into a picture at a few pixels per unit and kept; the figure then shows that picture, cut
+// to the body's own sharp outline, and zooming, moving and the live refresh only redraw the cheap line work on top. A group is drawn
+// again when anything in it changes (its key is a hash of its content and of the definitions it uses); until the new picture is ready
+// the old one for the same place stays up, and where there is none yet the filter draws it directly.
+const LITD = x => `<!--ld-->${x}<!--/ld-->`;
+const LIT = (slot, bb, px, cl, inner) => `<g data-lit="${slot}" data-bb="${bb.map(v => Math.round(v*10)/10).join(" ")}" data-px="${px}" data-cl="${cl}">${inner}</g><!--/lit-->`;
+const LITC = new Map(), LITQ = [], LITBAD = new Set(); let LITRUN = null, LITOFF = false;
+function litHash(s){ let h1 = 2166136261, h2 = 5381; for(let i = 0; i < s.length; i++){ const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 16777619); h2 = (Math.imul(h2, 33) + ch) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36); }
+function litSwap(svg){
+  if(LITOFF || svg.indexOf('data-lit="') < 0) return svg;
+  let defs = ""; svg.replace(/<!--ld-->([\s\S]*?)<!--\/ld-->/g, (m, d) => { defs += d; return m; });
+  const dk = litHash(defs);
+  return svg.replace(/<g data-lit="([^"]+)" data-bb="([^"]+)" data-px="([^"]+)" data-cl="([^"]*)">([\s\S]*?)<\/g><!--\/lit-->/g, (m, slot, bb, px, cl, inner) => {
+    const key = dk + litHash(inner), e = LITC.get(slot), B = bb.split(" ");
+    if((!e || e.key !== key) && !LITBAD.has(key)) litQueue({slot, key, bb, px:+px, defs, inner});
+    if(!e || e.bb !== bb) return m;
+    const k = cl ? cl.split(":") : null;
+    return `<g${k ? ` ${k[0]}="url(#${k[1]})"` : ""}><image x="${B[0]}" y="${B[1]}" width="${B[2]}" height="${B[3]}" href="${e.url}" preserveAspectRatio="none"/></g>`; });
+}
+function litQueue(j){ if(LITRUN && LITRUN.slot === j.slot && LITRUN.key === j.key) return; const q = LITQ.find(x => x.slot === j.slot); if(q){ if(q.key === j.key) return; Object.assign(q, j); } else LITQ.push(j); if(!LITRUN) setTimeout(litNext, 20); }
+function litNext(){
+  if(LITRUN) return; const j = LITQ.shift(); if(!j) return; LITRUN = j;
+  const B = j.bb.split(" ").map(Number), W = Math.max(8, Math.round(B[2]*j.px)), H = Math.max(8, Math.round(B[3]*j.px)), fin = ok => { LITRUN = null; if(!ok) LITBAD.add(j.key); setTimeout(litNext, 30); };
+  // the picture is left opaque over the whole of its box: the figure cuts it to shape itself, so its edge stays sharp at any zoom
+  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${j.bb}">${j.defs.replace(/<feComposite in="lit" in2="SourceAlpha" operator="in"\/>/g, "")}${j.inner}</svg>`, img = new Image();
+  img.onload = () => { try { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").drawImage(img, 0, 0, W, H);
+      cv.toBlob(b => { if(!b){ fin(false); return; } const old = LITC.get(j.slot); LITC.delete(j.slot); LITC.set(j.slot, {key:j.key, bb:j.bb, url:URL.createObjectURL(b)}); if(old) setTimeout(() => URL.revokeObjectURL(old.url), 5000);
+        while(LITC.size > 28){ const k0 = LITC.keys().next().value, o = LITC.get(k0); LITC.delete(k0); URL.revokeObjectURL(o.url); }
+        fin(true); if(typeof bodyLive === "function" && !BODYG) bodyLive(true); }, "image/png"); }
+    catch(err){ LITOFF = true; fin(false); } };
+  img.onerror = () => fin(false);
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+}
 // ---- lit skin: the bare body is painted as a height map and lit from one direction, so every form is shaded the same way ----
 // Inside a lit group the red channel is height (128 the skin's resting level, brighter raised, darker sunk), the green channel is
 // direct light (255 full; darker for contact shadow and deep creases) and the blue channel is blood showing through the skin.
@@ -6604,8 +6639,8 @@ function breastGenes(c){ const Lk = lookOf(c); if(Lk.brg){ const g = Lk.brg; if(
   Lk.brg = {shape:pick([["teardrop", .3], ["round", .2], ["eastwest", .12], ["sideset", .1], ["slender", .08], ["bell", .1], ["athletic", .1]]), nip:pick([["out", .7], ["flat", .15], ["puffy", .08], ["inverted", .07]]),
     nS:.8 + r()*.5, mont:4 + Math.floor(r()*8), hair:r() < .18 ? .3 + r()*.7 : 0, vein:r(), stria:r(), hue:r(), seed:Math.floor(r()*1e6), nAs:(r() - .5)*.06};
   return breastGenes(c); }
-const BR_SHAPE = {teardrop:{fu:.45, w:1, lo:1, out:.18, pr:1}, round:{fu:.8, w:1, lo:.95, out:.14, pr:1.05}, eastwest:{fu:.5, w:1.02, lo:1, out:.36, pr:1}, sideset:{fu:.5, w:.97, lo:1, out:.24, pr:1, sp:1.1},
-  slender:{fu:.3, w:.84, lo:1.14, out:.1, pr:.95, down:.12}, bell:{fu:.22, w:.95, lo:1.12, out:.16, pr:1.05, bell:1}, athletic:{fu:.5, w:1.08, lo:.92, out:.2, pr:.72},
+const BR_SHAPE = {teardrop:{fu:.4, w:1, lo:1.03, out:.18, pr:1, up:.92}, round:{fu:.9, w:1.03, lo:.94, out:.12, pr:1.08, up:1.12}, eastwest:{fu:.5, w:1.02, lo:1, out:.42, pr:1, sp:1.05}, sideset:{fu:.5, w:.95, lo:1, out:.26, pr:1, sp:1.17},
+  slender:{fu:.26, w:.8, lo:1.2, out:.1, pr:.95, down:.14, up:.9}, bell:{fu:.18, w:.97, lo:1.16, out:.16, pr:1.08, bell:1.3, up:.9}, athletic:{fu:.5, w:1.12, lo:.88, out:.2, pr:.66, up:1.05},
   tuberous:{fu:.2, w:.7, lo:1.02, out:.1, pr:1.1, tub:1, sp:1.12}, conical:{fu:.3, w:.9, lo:.9, out:.22, pr:1.25, cone:1}};
 const BR_NAME = {teardrop:"teardrop", round:"round and full above", eastwest:"pointing apart", sideset:"set wide", slender:"slender", bell:"bell-shaped, fuller below", athletic:"broad and flat", tuberous:"narrow at the base with large, full areolae (tuberous)", conical:"conical"};
 function breastSag(c, M){ if(!M.br) return 0; const BG = breastGenes(c); return clamp(M.br.sag + ((BG.lax ?? .5) - .5)*.4 + (M.loose || 0)*.25 + Math.max(0, M.br.size - 1)*.2, 0, 1.2); }
@@ -6619,7 +6654,7 @@ const ptosisGrade = sag => sag < .32 ? 0 : sag < .56 ? 1 : sag < .82 ? 2 : 3, PT
 const mulTint = (target, base) => { const t = hexRgb(target), b = hexRgb(base); return "#" + t.map((v, i) => Math.round(clamp(v/Math.max(1, b[i]), 0, 1)*255).toString(16).padStart(2, "0")).join(""); };
 function breastArt(o){
   const {id, u, sd, t0, r, rw, sag, size, fullU, Sh, nip, nS = 1, aR0, arC, erect = 0, pg = 0, lact = 0, mont = 6, seed = 1, male = false, skin, veins = 0, stria = 0, striaNew = 0, hairs = 0, hairC = "#333", mast = 0, vol0, rash = 0, arOv = 1, crepe = 0, lump = 0} = o, tub = Sh.tub || 0, cone = Sh.cone || 0;
-  const k = sd + 1, q = seeded(seed + k*17), bx = o.bx + sd*sag*size*rw*.16, by = t0 + r*.55 + sag*r*.6 + sag*sag*size*r*.32, Rw = rw*.98*(Sh.w || 1)*(1 - sag*.08), Rlow = r*.92*(Sh.lo || 1)*(1 + sag*.26*(.5 + size)), Rup = by - (t0 + .05*r), bell = Sh.bell || 0;
+  const k = sd + 1, q = seeded(seed + k*17), bx = o.bx + sd*sag*size*rw*.16, by = t0 + r*.55 + sag*r*.6 + sag*sag*size*r*.32, Rw = rw*.98*(Sh.w || 1)*(1 - sag*.08), Rlow = r*.92*(Sh.lo || 1)*(1 + sag*.26*(.5 + size)), Rup = (by - (t0 + .05*r))*(Sh.up || 1), bell = Sh.bell || 0;
   // the outline: fuller low down and to the outside, the inner lower edge rising toward the breastbone, a tail running up toward the armpit
   const pt = (ux, uy) => { const up = uy < 0, lf = clamp(sd*ux, -1, 1), nar = up ? 1 - (Math.min(sag, 1)*.44 + bell*.25 + tub*.18)*Math.pow(-uy, 1.3) : 1 + (bell*.08 + sag*.05 - tub*.1)*uy, lat = 1 + .045*lf + (up ? 0 : .035*lf*uy), tail = up && lf > 0 ? .12*uy*uy*lf : 0;
     return [bx + ux*Rw*nar*lat, by + uy*(up ? Rup*(1 + tail) : Rlow*(1 + .04*lf))]; };
@@ -6643,26 +6678,37 @@ function breastArt(o){
     + (sag > .5 && !male ? `<ellipse cx="${F1(bx)}" cy="${F1(t0 + r*.12)}" rx="${F1(Rw*.7)}" ry="${F1(r*.3)}" style="fill:${RLG};opacity:${F1(clamp((sag - .5)*.5, 0, .35))}" filter="url(#${id}rV)"/>` : "")
     + (lump > .05 ? `<g filter="url(#${id}rv)"><ellipse cx="${F1(bx + sd*Rw*.45)}" cy="${F1(by - Rup*.15)}" rx="${F1(.05*u*(.6 + lump))}" ry="${F1(.042*u*(.6 + lump))}" style="fill:${RLH};opacity:${F1(clamp(.3 + lump*.5, 0, .85))}"/>${lump > .55 ? `<ellipse cx="${F1(bx + sd*Rw*.52)}" cy="${F1(by - Rup*.02)}" rx="${F1(.035*u)}" ry="${F1(.02*u)}" style="fill:${RLD};opacity:${F1((lump - .55)*1.6)}"/>` : ""}</g>` : "")
     + (nip === "puffy" || tub ? `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(aR*.95)}" ry="${F1(aR*.9)}" style="fill:${RLH};opacity:${tub ? .6 : .4}" filter="url(#${id}rv)"/>` : "")
+    + (male ? "" : `<g filter="url(#${id}rv)"><ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(aR*1.15)}" ry="${F1(aR*1.05)}" style="fill:${RLH};opacity:${F1(.14 + erect*.12 + vol*.08)}"/><ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(aR*.6)}" ry="${F1(aR*.55)}" style="fill:${RLH};opacity:.16"/>`
+      + `<path d="M${F1(bx + sd*Rw*.92)} ${F1(by - Rup*.35)} Q${F1(bx + sd*Rw*1.08)} ${F1(by - Rup*.8)} ${F1(bx + sd*Rw*1.02)} ${F1(by - Rup*1.25)}" style="fill:none;stroke:${RLG};stroke-width:${F1(.03*u)};stroke-linecap:round;opacity:${F1(clamp(.15 + size*.3, 0, .6))}"/>`
+      + `<path d="${edgeD(arc(125, 235, 8, .99, 1.0))}" style="fill:none;stroke:${RLG};stroke-width:${F1(.022*u)};stroke-linecap:round;opacity:${F1(clamp(.1 + size*.3 - hang*.2, 0, .5))}"/></g>`)
     + (nip === "inverted" ? `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(nR*.7)}" style="fill:${RLD};opacity:.7"/>` : `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(nR)}" style="fill:${RLH};opacity:${nip === "flat" ? .3 : .95}"/>`);
   // ---- over the lit skin: pigment is multiplied on, so the areola and nipple keep the light and shade of the breast under them ----
-  const tA = arC, tIn = mixC(arC, "#7a4238", .35), tN = mixC(arC, "#5e2c24", .5 + erect*.1), fx = clamp(1 - Math.abs((Sh.out ?? .18) + sag*.07)*.55, .7, 1)*Math.sqrt(arOv), fy = clamp(1 - sag*.38, .5, 1)/Math.sqrt(arOv), MUL = "mix-blend-mode:multiply";
+  const tA = arC, tIn = mixC(arC, "#7a4238", .35), tN = mixC("#ffffff", "#b88474", .5 + erect*.12), fx = clamp(1 - Math.abs((Sh.out ?? .18) + sag*.07)*.55, .7, 1)*Math.sqrt(arOv), fy = clamp(1 - sag*.38, .5, 1)/Math.sqrt(arOv), MUL = "mix-blend-mode:multiply";
   let v = `<radialGradient id="${g3}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${tIn}"/><stop offset=".55" stop-color="${tA}"/><stop offset=".85" stop-color="${tA}" stop-opacity=".75"/><stop offset="1" stop-color="${tA}" stop-opacity="0"/></radialGradient>`;
+  if(!male){ v += `<clipPath id="${g3}c"><path d="${d}"/></clipPath><g clip-path="url(#${g3}c)" style="${MUL};opacity:${F1(clamp(.25 + size*.3 + hang*.2, 0, .75))}"><path d="${lowP}" style="fill:#e2b6a4" filter="url(#${id}v)"/></g>`
+    + `<ellipse cx="${F1(bx - sd*Rw*.28)}" cy="${F1(by - Rup*.18)}" rx="${F1(Rw*.34)}" ry="${F1(Rup*.3)}" style="fill:#fff;opacity:${F1(clamp(.05 + vol*.07 - sag*.04, 0, .14))}" filter="url(#${id}v)"/>`; }
   if(mast) v += `<path d="${d}" style="fill:#f0a094;${MUL};opacity:${F1(.3 + mast*.5)}" filter="url(#${id}b)"/>`;
   if(rash > .05 && hang > .3) v += `<path d="${edgeD(arc(120, 240, 8, .96, 1.02, .015*u))}" style="fill:none;stroke:#e88a80;stroke-width:${F1(.05*u)};stroke-linecap:round;${MUL};opacity:${F1(clamp(rash*hang, 0, .8))}" filter="url(#${id}b)"><title>Red, sore skin in the fold under the breast (sweat and friction)</title></path>`;
   if(veins > .03){ const vc = mixC(skin, "#35558a", .42), W = (a, b2, c2, e) => `M${F1(bx + sd*Rw*a)} ${F1(by + Rlow*b2)} q${F1(sd*Rw*c2)} ${F1(r*.22)} ${F1(sd*Rw*e)} ${F1(r*.46)}`;
     v += `<path d="${W(.5, -.75, -.14, -.04)} m${F1(sd*Rw*.03)} ${F1(-r*.2)} l${F1(sd*Rw*.17)} ${F1(r*.15)} ${W(-.32, -.7, .1, .03)} ${W(.7, -.2, -.1, -.2)}" style="fill:none;stroke:${vc};stroke-width:.5;stroke-linecap:round;opacity:${F1(clamp(veins, 0, 1)*.34)}" filter="url(#${id}b)"/>`; }
   if(stria > .03) for(let j = 0; j < 7; j++){ const a = (-.2 - j*.33 + q()*.15)*sd, x0 = nx + Math.sin(a)*aR*(1.5 + q()*.5), y0 = ny - Math.cos(a)*aR*(1.5 + q()*.5), L2 = aR*(1 + q()*1.2);
       v += `<path d="M${F1(x0)} ${F1(y0)} q${F1(Math.sin(a)*L2*.5 + (q() - .5)*aR*.3)} ${F1(-Math.cos(a)*L2*.5)} ${F1(Math.sin(a)*L2)} ${F1(-Math.cos(a)*L2)}" style="fill:none;stroke:${mixC(skin, striaNew > .3 ? "#b0606e" : "#ffffff", striaNew > .3 ? .4 : .32)};stroke-width:.55;stroke-linecap:round;opacity:${F1(clamp(stria, 0, 1)*.5)}"/>`; }
-  v += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(aR*fx*1.08)}" ry="${F1(aR*fy*1.08)}" style="fill:url(#${g3});${MUL};opacity:${male ? .85 : 1}"/>`
-    + `<ellipse cx="${F1(nx + sd*aR*.07)}" cy="${F1(ny + aR*.05)}" rx="${F1(aR*fx*.84)}" ry="${F1(aR*fy*.92)}" style="fill:${tA};${MUL};opacity:.4" transform="rotate(${F1(q()*60 - 30)} ${F1(nx)} ${F1(ny)})"/>`;
+  { const nA = 16, ph = q()*6.28, aP = [...Array(nA)].map((_, j) => { const a = j/nA*6.283, rr = 1.06*(1 + .05*Math.sin(a*3 + ph) + .035*Math.sin(a*7 + ph*2) + (q() - .5)*.05); return [nx + Math.cos(a)*aR*fx*rr, ny + Math.sin(a)*aR*fy*rr]; }), aD = `M${ptS(aP[0])}${cmrSeg(aP, true)}Z`;
+    v += `<path d="${aD}" style="fill:url(#${g3});${MUL};opacity:${male ? .85 : 1}"/><ellipse cx="${F1(nx + sd*aR*.07)}" cy="${F1(ny + aR*.05)}" rx="${F1(aR*fx*.84)}" ry="${F1(aR*fy*.92)}" style="fill:${tA};${MUL};opacity:.4" transform="rotate(${F1(q()*60 - 30)} ${F1(nx)} ${F1(ny)})"/>`;
+    if(!male){ let wl = ""; for(let j = 0; j < 15; j++){ const a = q()*6.283, r0 = .3 + q()*.3, r1 = r0 + .07 + q()*.16, am = a + (q() - .5)*.4; wl += `M${f3(nx + Math.cos(a)*aR*fx*r0)} ${f3(ny + Math.sin(a)*aR*fy*r0)} Q${f3(nx + Math.cos(am)*aR*fx*(r0 + r1)/2)} ${f3(ny + Math.sin(am)*aR*fy*(r0 + r1)/2)} ${f3(nx + Math.cos(a + .08)*aR*fx*r1)} ${f3(ny + Math.sin(a + .08)*aR*fy*r1)} `; }
+      v += `<path d="${wl}" style="fill:none;stroke:#c8a090;stroke-width:${f3(.005*u)};stroke-linecap:round;${MUL};opacity:${f3(.3 + erect*.55)}"/>`; } }
   if(!male){ const nM = mont + Math.round(pg*6 + lact*3);
     for(let j = 0; j < nM; j++){ const a = q()*6.283, rr = (.5 + q()*.36)*aR, mx = nx + Math.cos(a)*rr*fx, my = ny + Math.sin(a)*rr*fy, ms = (.005 + q()*.003 + pg*.002)*u;
-      v += `<circle cx="${F1(mx + ms*.3)}" cy="${F1(my + ms*.35)}" r="${F1(ms)}" style="fill:#000;opacity:.14"/><circle cx="${F1(mx - ms*.15)}" cy="${F1(my - ms*.15)}" r="${F1(ms*.8)}" style="fill:#fff;opacity:.09"/>`; }
-    if(erect > .3) for(let j = 0; j < 9; j++){ const a = j/9*6.283 + q()*.3; v += `<path d="M${F1(nx + Math.cos(a)*aR*.42*fx)} ${F1(ny + Math.sin(a)*aR*.42*fy)} L${F1(nx + Math.cos(a + .12)*aR*.86*fx)} ${F1(ny + Math.sin(a + .12)*aR*.86*fy)}" style="fill:none;stroke:#3a1a12;stroke-width:.3;opacity:${F1(erect*.3)}"/>`; } }
+      v += `<circle cx="${F1(mx + ms*.3)}" cy="${F1(my + ms*.35)}" r="${F1(ms)}" style="fill:#000;opacity:.1"/><circle cx="${F1(mx - ms*.15)}" cy="${F1(my - ms*.15)}" r="${F1(ms*.8)}" style="fill:#fff;opacity:.06"/>`; }
+  }
   if(nip === "inverted") v += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(nR*.9)}" ry="${F1(nR*.8)}" style="fill:${tN};${MUL};opacity:.6"/><path d="M${F1(nx - nR*.7)} ${F1(ny - nR*.05)} q${F1(nR*.7)} ${F1(nR*.5)} ${F1(nR*1.4)} 0" style="fill:none;stroke:#2a100a;stroke-width:.5;stroke-linecap:round;opacity:.6"/>`;
   else if(nip === "flat") v += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(nR*.95)}" ry="${F1(nR*.88)}" style="fill:${tN};${MUL};opacity:.8"/>`;
-  else v += `<ellipse cx="${F1(nx + nR*.25)}" cy="${F1(ny + nR*.42)}" rx="${F1(nR*1.05)}" ry="${F1(nR*.9)}" style="fill:#1a0a06;opacity:.22" filter="url(#${id}b)"/><ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(nR)}" ry="${F1(nR*.92)}" style="fill:${tN};${MUL}"/>`
-    + `<ellipse cx="${F1(nx - nR*.28)}" cy="${F1(ny - nR*.32)}" rx="${F1(nR*.36)}" ry="${F1(nR*.28)}" style="fill:#fff;opacity:.22"/>`;
+  else { const nh2 = nR*(.25 + erect*.35 + sag*.25), tx = nx - nR*.06, ty = ny + nh2*.5;
+    v += `<ellipse cx="${f3(nx + nR*.3)}" cy="${f3(ny + nR*.5 + nh2*.5)}" rx="${f3(nR*1.15)}" ry="${f3(nR*.95)}" style="fill:#2a120c;opacity:.12" filter="url(#${id}b)"/>`
+      + `<path d="M${f3(nx - nR)} ${f3(ny)} A${f3(nR)} ${f3(nR*.92)} 0 0 1 ${f3(nx + nR)} ${f3(ny)} L${f3(tx + nR*.9)} ${f3(ty)} A${f3(nR*.9)} ${f3(nR*.84)} 0 0 1 ${f3(tx - nR*.9)} ${f3(ty)}Z" style="fill:${mixC("#ffffff", "#a87868", .6)};${MUL}"/>`
+      + `<ellipse cx="${f3(tx)}" cy="${f3(ty)}" rx="${f3(nR*.9)}" ry="${f3(nR*.84)}" style="fill:${tN};${MUL}"/><path d="M${f3(tx + nR*.2)} ${f3(ty - nR*.8)} A${f3(nR*.9)} ${f3(nR*.84)} 0 0 1 ${f3(tx - nR*.5)} ${f3(ty + nR*.72)}" style="fill:none;stroke:#c09a8c;stroke-width:${f3(nR*.28)};stroke-linecap:round;${MUL};opacity:.6" transform="rotate(180 ${f3(tx)} ${f3(ty)})"/>`
+      + `<ellipse cx="${f3(tx - nR*.26)}" cy="${f3(ty - nR*.3)}" rx="${f3(nR*.36)}" ry="${f3(nR*.28)}" style="fill:#fff;opacity:.16"/><ellipse cx="${f3(tx + nR*.05)}" cy="${f3(ty + nR*.05)}" rx="${f3(nR*.2)}" ry="${f3(nR*.13)}" style="fill:#c8a090;${MUL};opacity:.7"/>`
+      + (lact > .5 ? `<circle cx="${f3(tx)}" cy="${f3(ty + nR*.5)}" r="${f3(nR*.22)}" style="fill:#fbf6e8;opacity:.8"><title>A bead of milk</title></circle>` : ""); }
   if(crepe > .05) for(let j = 0; j < 7; j++){ const x0 = bx - sd*Rw*(.55 + q()*.4), y0 = t0 - r*.25 + q()*Rup*.8; v += `<path d="M${F1(x0)} ${F1(y0)} q${F1(-sd*Rw*.08)} ${F1(r*.1)} ${F1(-sd*Rw*.02)} ${F1(r*.24)}" style="fill:none;stroke:#2a140e;stroke-width:.3;stroke-linecap:round;opacity:${F1(crepe*.22)}"/>`; }
   if(lump > .05) v += `<circle cx="${F1(bx + sd*Rw*.45)}" cy="${F1(by - Rup*.15)}" r="${F1(.07*u)}" style="fill:#fff;opacity:0"><title>A hard lump in the breast${lump > .55 ? ", the skin over it pulled in" : ""}</title></circle>`;
   if(hairs > .05){ const nH = Math.round(3 + hairs*9); for(let j = 0; j < nH; j++){ const a = q()*6.283, rr = aR*(.92 + q()*.3), hx = nx + Math.cos(a)*rr*fx, hy = ny + Math.sin(a)*rr*fy, hl = (.03 + q()*.03)*u;
@@ -6709,7 +6755,7 @@ function genFrontMale(c, o){
   const AP = sv => { const z = sv/Lpx; return [X + dX*sv + nX*bend*z*z*Math.abs(cT), yb + dY*sv + nY*bend*z*z*Math.abs(cT)]; }, EP = (sv, t) => { const p = AP(sv); return [p[0] + nX*t, p[1] + nY*t]; };
   const sC = Math.max(.5, Lpx - gl), Tip = AP(Lpx), Cor = AP(sC), Gc = AP(Lpx - gl*.5), aDeg = Math.atan2(dY, dX)*180/Math.PI - 90, unc = GEO.unc, cov = clamp(GEO.cov, -1, 1.45), covF = unc ? clamp(cov, 0, 1) : 0, over = unc ? Math.max(0, cov - 1)*gl : 0, shown = 1 - covF, para = !!GEO.para, phim = GEO.phim || 0;
   // the shaft's breadth along its length by his own taper, flaring at the root and (bare) drawing in under the rim of the glans
-  const hwAt = sv => { const z = clamp(sv/sC, 0, 1), tp = {even:1, base:1.08 - .14*z, mid:.94 + .14*Math.sin(Math.PI*z), head:.93 + .12*z}[MG.shT] || 1; return hwS*tp*(1 + .028*Math.sin(z*5.3 + MG.veins*9) + .018*Math.sin(z*11 + MG.pigS*7))*(1 + (z < .12 ? (.12 - z)*1.1 : 0))*(!unc && z > .88 ? 1 - (z - .88)*.7 : 1); };
+  const hwAt = sv => { const z = clamp(sv/sC, 0, 1), tp = {even:1, base:1.08 - .14*z, mid:.94 + .14*Math.sin(Math.PI*z), head:.93 + .12*z}[MG.shT] || 1; return hwS*tp*(1 + .028*Math.sin(z*5.3 + MG.veins*9) + .018*Math.sin(z*11 + MG.pigS*7))*(1 + (z < .24 ? Math.pow((.24 - z)/.24, 1.7)*.45 : 0))*(!unc && z > .88 ? 1 - (z - .88)*.7 : 1); };
   // the glans seen from above: breadth from the rim to the tip, by its form
   const GP = {acorn:[[0, 1], [.15, 1.02], [.45, .9], [.75, .62], [.93, .3]], round:[[0, 1], [.2, 1.04], [.5, .98], [.8, .74], [.95, .36]], flared:[[0, 1.1], [.12, 1.06], [.3, .92], [.6, .78], [.86, .52], [.96, .28]], blunt:[[0, 1], [.3, 1.03], [.6, 1], [.85, .84], [.96, .45]], cone:[[0, 1], [.25, .9], [.5, .7], [.78, .45], [.94, .22]], bulb:[[0, .95], [.3, 1.12], [.55, 1.05], [.82, .74], [.95, .36]]}[MG.glT] || [[0, 1], [.3, 1], [.7, .7], [.95, .3]];
   const gAt = z => { let i = 0; while(i < GP.length - 2 && z > GP[i + 1][0]) i++; const a = GP[i], b = GP[i + 1], f = clamp((z - a[0])/(b[0] - a[0]), 0, 1.2); return hwG*Math.max(.12, a[1] + (b[1] - a[1])*f); };
@@ -6790,15 +6836,17 @@ function genFrontMale(c, o){
   // ---- assemble ----
   const bx0 = X - Math.max(L_.wid, R_.wid, Lpx*Math.abs(Math.sin(phi)) + hwG) - 2.2*pc - Math.abs(bend), bx1 = 2*X - bx0, by0 = Math.min(yT, Tip[1], nubEnd ? nubEnd[1] : 1e9) - 2.4*pc, by1 = Math.max(L_.bot, R_.bot, Tip[1], nubEnd ? nubEnd[1] : -1e9) + 2.6*pc, rgS = `x="${f2(bx0)}" y="${f2(by0)}" width="${f2(bx1 - bx0)}" height="${f2(by1 - by0)}"`;
   vis = vis.split("$SGRECT").join(`<rect ${rgS} style="fill:url(#${gid}sgr)"/>`).split('maskUnits="userSpaceOnUse" >').join(`maskUnits="userSpaceOnUse" ${rgS}>`).split(`<rect x="${f2(X - 40)}" y="${f2(yb - 40)}" width="80" height="80"`).join(`<rect ${rgS}`);
-  const dLn = Math.hypot(dX, dY), rgL = Math.max(1.1*pc, sC*.22*Math.abs(cT)), rg = dLn > .12 ? [B0[0] + dX/dLn*rgL, B0[1] + dY/dLn*rgL] : [B0[0], B0[1] + rgL];
-  const lit = `<defs>${skinLitDefs(gid, u*.32, gskin, {region:rgS, lx:.03, ly:.036})}<linearGradient id="${sg}" gradientUnits="userSpaceOnUse" x1="${f2(B0[0])}" y1="${f2(B0[1])}" x2="${f2(sEndAx[0] + .01)}" y2="${f2(sEndAx[1] + .02)}"><stop offset="0" stop-color="rgb(146,255,0)"/><stop offset="1" stop-color="rgb(${hS},255,0)"/></linearGradient>`
-    + `<linearGradient id="${gid}rg" gradientUnits="userSpaceOnUse" x1="${f2(B0[0])}" y1="${f2(B0[1])}" x2="${f2(rg[0] + .01)}" y2="${f2(rg[1] + .02)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
+  const dLn = Math.hypot(dX, dY), rgL = Math.max(1.9*pc, sC*.34*Math.abs(cT)), rg = dLn > .12 ? [B0[0] + dX/dLn*rgL, B0[1] + dY/dLn*rgL] : [B0[0], B0[1] + rgL];
+  const lit = LITD(`<defs>${skinLitDefs(gid, u*.32, gskin, {region:rgS, lx:.03, ly:.036})}<linearGradient id="${sg}" gradientUnits="userSpaceOnUse" x1="${f2(B0[0])}" y1="${f2(B0[1])}" x2="${f2(sEndAx[0] + .01)}" y2="${f2(sEndAx[1] + .02)}"><stop offset="0" stop-color="rgb(146,255,0)"/><stop offset="1" stop-color="rgb(${hS},255,0)"/></linearGradient>`
+    + `<linearGradient id="${gid}rg" gradientUnits="userSpaceOnUse" x1="${f2(B0[0])}" y1="${f2(B0[1])}" x2="${f2(rg[0] + .01)}" y2="${f2(rg[1] + .02)}"><stop offset="0" stop-color="#000"/><stop offset=".3" stop-color="#3a3a3a"/><stop offset=".7" stop-color="#c8c8c8"/><stop offset="1" stop-color="#fff"/></linearGradient>`
     + `<mask id="${gid}rm" maskUnits="userSpaceOnUse" ${rgS}><rect ${rgS} style="fill:${endOn ? "#fff" : `url(#${gid}rg)`}"/>${endOn ? "" : glansEl("fill:#fff")}</mask>`
     + `<mask id="${gid}m" maskUnits="userSpaceOnUse" ${rgS}>${hideS ? "" : `<path d="${sleeveD}" style="fill:#fff"/>`}${glansEl("fill:#fff")}<path d="${sacD}" style="fill:#fff"/></mask>`
-    + `<linearGradient id="${gid}sgr" gradientUnits="userSpaceOnUse" x1="0" y1="${f2(yT + (up ? -1.2 : .2)*pc)}" x2="0" y2="${f2(yT + (up ? .2 : 2.2)*pc)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${gid}sm" maskUnits="userSpaceOnUse" ${rgS}><rect ${rgS} style="fill:url(#${gid}sgr)"/></mask></defs>`
-    + `<g filter="url(#${gid}L)"><g mask="url(#${gid}m)"><g mask="url(#${gid}sm)"><path d="${sacD}" style="fill:${RLB}"/>${sacR}</g>${pen}</g></g>`;
-  const shadow = hmShadow(`<g transform="translate(${F1(.012*u)} ${F1(.035*u)})"><path d="${sacD}" style="fill:#ff30ff"/><path d="${sleeveD}" style="fill:#ff30ff"/></g>`, `${id}rw`, .45);
-  return {lit, vis, shadow, GEO, th, cremE, lax, tum, up, endOn, find};
+    + `<linearGradient id="${gid}sgr" gradientUnits="userSpaceOnUse" x1="0" y1="${f2(yT + (up ? -1.2 : .2)*pc)}" x2="0" y2="${f2(yT + (up ? .2 : 2.2)*pc)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${gid}sm" maskUnits="userSpaceOnUse" ${rgS}><rect ${rgS} style="fill:url(#${gid}sgr)"/></mask></defs>`)
+    + LIT(gid, [bx0, by0, bx1 - bx0, by1 - by0], 10, `mask:${gid}m`, `<g filter="url(#${gid}L)"><g mask="url(#${gid}m)"><g mask="url(#${gid}sm)"><path d="${sacD}" style="fill:${RLB}"/>${sacR}</g>${pen}</g></g>`);
+  const shadow = hmShadow(`<g transform="translate(${F1(.012*u)} ${F1(.035*u)})"><path d="${sacD}" style="fill:#ff30ff"/><path d="${sleeveD}" style="fill:#ff30ff"/></g>`, `${id}rw`, .45)
+    + `<g filter="url(#${id}rv)"><ellipse cx="${F1(X)}" cy="${F1(yb - .3*pc)}" rx="${F1(hwS*2.3)}" ry="${F1(1.1*pc)}" style="fill:${RLH};opacity:${F1(clamp(.2 + fatHide*.25, 0, .5))}"/>`
+    + [-1, 1].map(sd => `<path d="M${F1(X + sd*hwS*1.5)} ${F1(yb - .7*pc)} Q${F1(X + sd*hwS*1.9)} ${F1(yb + .6*pc)} ${F1(X + sd*hwS*1.25)} ${F1(yb + 1.5*pc)}" style="fill:none;stroke:${RLG};stroke-width:${F1(.5*pc)};stroke-linecap:round;opacity:.3"/>`).join("") + `</g>`;
+  return {lit, vis, shadow, GEO, th, cremE, lax, tum, up, endOn, find, root:{y:yb, hw:hwS, pc}};
 }
 // A woman standing shows the mons, the upper part of the cleft and the outer lips running down and back between the thighs; the rest is
 // underneath. This is drawn twice over: coarsely as part of the body's own height map (the mons, and the lips as they show in a gap between
@@ -6898,8 +6946,8 @@ function genFrontFemale(c, o){
   // ---- assemble: the lit patch as shading over the body's skin, then what lies on top ----
   const px0 = X - wM*1.5 - gw - 1.1*pc, px1 = X + wM*1.5 + gw + 1.1*pc, py0 = yT - 1.2*pc, py1 = yB + .9*pc, rg = `x="${f2(px0 - 3)}" y="${f2(py0 - 3)}" width="${f2(px1 - px0 + 6)}" height="${f2(py1 - py0 + 6)}"`;
   const fade = `<filter id="${vid}fb" filterUnits="userSpaceOnUse" ${rg}><feGaussianBlur stdDeviation="${f2(.45*pc)}"/></filter><mask id="${vid}fm" maskUnits="userSpaceOnUse" ${rg}><ellipse cx="${f2(X)}" cy="${f2((py0 + py1)/2)}" rx="${f2((px1 - px0)/2 - .9*pc)}" ry="${f2((py1 - py0)/2 - .8*pc)}" style="fill:#fff" filter="url(#${vid}fb)"/></mask>`;
-  const vis = `<defs>${skinLitDefs(vid, u*.2, "#ffffff", {hi:0, g:2.8, g2:2.2, r:1.3, lx:.03, ly:.036, sh:[.5, .3, .27], region:rg})}${fade}</defs>`
-    + `<g mask="url(#${id}bcl)" style="${MUL}"><g mask="url(#${vid}fm)"><g filter="url(#${vid}L)"><rect x="${f2(px0)}" y="${f2(py0)}" width="${f2(px1 - px0)}" height="${f2(py1 - py0)}" style="fill:${RLB}"/>${rel}</g>${tint}</g></g><g mask="url(#${id}bcl)"><g mask="url(#${vid}fm)">${top}</g></g>`;
+  const vis = LITD(`<defs>${skinLitDefs(vid, u*.2, "#ffffff", {hi:0, g:2.8, g2:2.2, r:1.3, lx:.03, ly:.036, sh:[.5, .3, .27], region:rg})}${fade}</defs>`)
+    + `<g mask="url(#${id}bcl)" style="${MUL}"><g mask="url(#${vid}fm)">` + LIT(vid, [px0, py0, px1 - px0, py1 - py0], 14, "", `<g filter="url(#${vid}L)"><rect x="${f2(px0)}" y="${f2(py0)}" width="${f2(px1 - px0)}" height="${f2(py1 - py0)}" style="fill:${RLB}"/>${rel}</g>`) + `${tint}</g></g><g mask="url(#${id}bcl)"><g mask="url(#${vid}fm)">${top}</g></g>`;
   return {cl:`<path d="${body}"/>`, hm, vis, full, open, prot, hoodV, flowK, loch, find, atr, swell};
 }
 // what the standing view shows of the genitals, in words
@@ -6912,6 +6960,14 @@ function genitalNote(c, M){
   const o = genFrontFemale(c, {id:"n", u:1, X:0, yk:0, skin:"#c0a090", M, CP});
   return `Vulva, standing: mons ${o.full > 1.15 ? "full" : o.full < .7 ? "flat" : "of average fullness"}; outer lips ${o.open > .5 ? "apart" : o.open > .2 ? "a little apart" : "closed"}${o.prot > .3 ? ", the inner lips showing between them" : o.prot > .08 ? ", the edges of the inner lips just showing" : ""}${o.hoodV > .4 ? ", the hood visible" : ""}${o.flowK ? `; bleeding (${["", "spotting", "light", "moderate", "heavy"][o.flowK]})` : o.loch ? "; lochia" : ""}${o.find && o.find.length ? `; ${o.find.join("; ")}` : ""}`;
 }
+// the build of the buttocks, seeded per person: square (the hips and outer thigh in one straight line), round, heart (fullest low and to
+// the outside; the commonest in women), or narrowing downward (fullest high, the lower part slight; commoner in men and with age)
+const BUTT = {square:{px:0, py:-.04, top:1.05, low:.03, hol:.1, n:"square"}, round:{px:0, py:0, top:1, low:0, hol:0, n:"round"}, heart:{px:.03, py:.06, top:.93, low:.07, hol:-.05, n:"heart-shaped, fullest low down"}, vee:{px:-.02, py:-.08, top:1.04, low:-.08, hol:.12, n:"fullest high, narrowing below"}};
+function buttType(c){ const q = seeded(parseInt(c.cid, 10)*911 + 17)(), f = c.sex === "F", old = c.age > 58 ? .15 : 0; return f ? (q < .15 ? "square" : q < .43 ? "round" : q < .78 - old ? "heart" : "vee") : (q < .38 ? "square" : q < .68 - old ? "round" : q < .74 - old ? "heart" : "vee"); }
+function buttNote(c, M){ const X2 = bodyX(c), f = c.sex === "F", O = c.org || {}, va = visAge(c), gf = clamp((c.fat ?? 0)*X2.gyn/(f ? 6 : 3.5), 0, 3), mF = X2.mu.leg, w90 = c.wh && c.wh.length > 30 ? c.wh[0] : c.w, lost = clamp((w90 - c.w)/w90*6, 0, .6), fatPc = (c.fat ?? 0)/c.w;
+  const vol = clamp(.3 + .38*Math.pow(gf, .8) + .32*mF + clamp(((O.muscle ?? 70) - 60)/50, -.6, .6)*.15 - M.starve*.35, .12, 1.7), sag = clamp(clamp((va - 30)/50, 0, 1)*.6 + Math.max(0, gf - 1.2)*.18 + Math.max(0, .9 - mF)*.4 + lost, 0, 1.2);
+  const cell = clamp(fatPc > (f ? .25 : .3) ? (fatPc - (f ? .25 : .3))/.12 : 0, 0, 1)*(f ? 1 : .5)*(.6 + clamp((va - 25)/40, 0, .6));
+  return `Buttocks: ${vol > 1.15 ? "full" : vol < .55 ? "flat and wasted" : vol < .8 ? "slight" : "of average fullness"}, ${BUTT[buttType(c)].n}; ${sag > .75 ? "dropped, with a deep fold beneath" : sag > .4 ? "a little dropped" : "set high and firm"}${cell > .35 ? "; the skin dimpled (cellulite)" : ""}${M.starve > .45 ? "; slack folds of skin below" : ""}`; }
 // ---- body composition as it shows on the surface ----
 // Fat: what is left of the fat mass after the visceral share and the fat the body cannot give up is the layer under the skin; spread over
 // the body's surface (Du Bois) it has an average thickness, and each region carries its sex's share of it (men on the belly and flanks,
@@ -7312,7 +7368,7 @@ function bodyFigureSvg(c, exam){
     + `<g>` + (trA ? `<animateTransform attributeName="transform" type="translate" values="0 0;${F1(trA*.6)} 0;${F1(-trA*.6)} ${F1(trA*.2)};0 0" dur=".22s" repeatCount="indefinite"/>` : "");
   // the bare body's height map: what goes behind the torso, the legs, the torso with everything on it, the arms; and the outline they add up to
   const lit = !clothed, HM = {behind:"", legs:"", pre:"", torso:"", arms:""}, RA = 1.35, BODYTOK = "\u0001BODY\u0001"; let CLs = "";
-  if(lit) s += `<defs>${skinLitDefs(id, u, skin)}</defs>`;
+  if(lit) s += LITD(`<defs>${skinLitDefs(id, u, skin)}</defs>`);
   const nailC = mixC(skin, "#e6b4ac", .4);
   const skLt = clamp((hexRgb(skin).reduce((a2, v2) => a2 + v2, 0)/765 - .3)/.5, 0, 1), cold = c.ph && c.ph.temp < 36 ? clamp((36 - c.ph.temp)/1.5, 0, 1) : 0;
   const areolaC = (hue, dark) => mixC("#ffffff", hue < .5 ? "#b06a62" : "#a07050", clamp(.52 + dark*.34 + (1 - skLt)*.14, 0, 1));
@@ -7499,7 +7555,11 @@ function bodyFigureSvg(c, exam){
     // rest of the figure uses (X, yk, yh, u, skin, M, Gn, the hair values above). It returns SVG laid over the lit skin; a
     // reworked version can also add height to HM.torso so the light falls on it like the rest of the body.
     const genitalSlot = () => { if(f || excised(c)) return ""; const GM = genFrontMale(c, {id, u, X, yk, skin, M, CP, hairDen:hairless ? 0 : hDen*grow*groomK, hairC:hc}); if(!GM) return "";
-      HM.torso += GM.shadow; return GM.lit + GM.vis; };
+      HM.torso += GM.shadow; let rootHair = "";
+      if(!hairless && hDen*grow*groomK > .05){ const R0 = GM.root, hx = R0.hw*2.2, hy = 1.7*R0.pc;
+        rootHair = strandField(HG.seed + 7, 420, r => [X + (r() - .5)*2*hx, R0.y - .6*R0.pc + r()*(hy + .6*R0.pc)], (x, y) => clamp(1 - (y - R0.y)/hy, 0, 1)*clamp(1.15 - Math.abs(x - X)/hx, 0, 1)*hDen*grow*(GM.up ? .3 : .9),
+          {len:(.03 + .018*HG.curl)*u*HG.len*grow*groomK, w:(.085 + .07*HG.coarse)*(groomK < .3 ? .8 : 1), curl:HG.curl*.6, jit:1, ang:x => Math.PI/2 - clamp((X - x)/hx, -1, 1)*.5, cols:[mixC(HC.base, "#000000", .3), mixC(HC.base, "#000000", .12), HC.base], grey:HC.grey, greyC:"#cfcac2", op:.75}); }
+      return GM.lit + GM.vis + rootHair; };
     s += genitalSlot();
   }
   if(cl.k === "none" && !exam) s += `<path d="M${F1(X - Hp*.9)} ${F1(yh - .1*u)} L${F1(X + Hp*.9)} ${F1(yh - .1*u)} L${F1(X + .35*u)} ${F1(yk + .5*u)} L${F1(X - .35*u)} ${F1(yk + .5*u)}Z" style="fill:#5b6268;stroke:#2c3135"/>`;
@@ -7539,10 +7599,11 @@ function bodyFigureSvg(c, exam){
         const tU = Math.min(tA, 1.12), uc = `${id}au${P.sd + 1}`, fc = `${id}af${P.sd + 1}`, q0 = lerpN(P.N, .78), q1 = lerpN(P.N, 1.06), mk0 = `${id}am${P.sd + 1}`;
         HM.arms += grad(ag, RLA) + limbPart(P.N, .17, tU, `url(#${ag})`) + `<clipPath id="${uc}">${limbPart(P.N, .17, tU, "#000")}</clipPath><g clip-path="url(#${uc})">${relief}</g>`;
         CLs += limbPart(P.N, .17, tU, "#000");
-        if(tA > .9) s += `<radialGradient id="${mk0}g" gradientUnits="userSpaceOnUse" cx="${F1(q0.x)}" cy="${F1(q0.y)}" r="${F1(Math.hypot(q1.x - q0.x, q1.y - q0.y)*1.15)}"><stop offset=".25" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="${mk0}" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:url(#${mk0}g)"/></mask>`
-          + `<clipPath id="${fc}">${limbPart(P.N, .74, tA, "#000")}${hasHand ? handPath(P.N, P.sd, "#000", {detail:false}) : ""}</clipPath>`
+        const aB = [1, 2, 3].map(i => P.N[Math.min(i, P.N.length - 1)]), ax0 = Math.min(...aB.map(n => n.x)) - .7*u, ax1 = Math.max(...aB.map(n => n.x)) + .7*u, ay0 = Math.min(...aB.map(n => n.y)) - .7*u, ay1 = Math.max(...aB.map(n => n.y)) + .9*u;
+        if(tA > .9) s += LITD(`<radialGradient id="${mk0}g" gradientUnits="userSpaceOnUse" cx="${F1(q0.x)}" cy="${F1(q0.y)}" r="${F1(Math.hypot(q1.x - q0.x, q1.y - q0.y)*1.15)}"><stop offset=".25" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="${mk0}" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:url(#${mk0}g)"/></mask>`
+          + `<clipPath id="${fc}">${limbPart(P.N, .74, tA, "#000")}${hasHand ? handPath(P.N, P.sd, "#000", {detail:false}) : ""}</clipPath>`)
           + `<g mask="url(#${id}bcl)">${limbPart(shN, .95, tA, dk, 1.06, `style="opacity:.45" filter="url(#${id}bu)"`)}${hasHand ? `<g transform="translate(${F1(.025*u)} ${F1(.05*u)})" style="opacity:.4" filter="url(#${id}bu)">${handPath(P.N, P.sd, dk, {detail:false})}</g>` : ""}</g>`
-          + `<g mask="url(#${mk0})"><g filter="url(#${id}L)"><g clip-path="url(#${fc})">${limbPart(P.N, .74, tA, RLA2)}${hand(RLA2)}${relief}</g></g></g>`; }
+          + `<g mask="url(#${mk0})">` + LIT(mk0, [ax0, ay0, ax1 - ax0, ay1 - ay0], 4, `clip-path:${fc}`, `<g filter="url(#${id}L)"><g clip-path="url(#${fc})">${limbPart(P.N, .74, tA, RLA2)}${hand(RLA2)}${relief}</g></g>`) + `</g>`; }
       if(hasHand) s += handPath(P.N, P.sd, "none", {noFill:true, dk, nail:nailC, lost:P.lv === 0, veins:clamp(.12 + (f ? 0 : .2) + CP.bony.limb*.35 + clamp((visAge(c) - 40)/40, 0, .45) + (CP.bulk.arm - 1)*.5 - CP.soft.arm*.5, 0, 1), veinC:mixC(skin, "#3f5f8a", .45)});
     } else {
     // an arm held across the body casts a soft shadow and keeps its outline against the torso
@@ -7774,10 +7835,10 @@ function bodyFigureSvg(c, exam){
     s += `<g data-fm="${n}">${g}<path d="M${F1(x)} ${F1(y)} L${F1(tx)} ${F1(y)}" style="stroke:var(--warn);stroke-width:.5;opacity:.55"/><circle cx="${F1(tx)}" cy="${F1(y)}" r="5.5" style="fill:var(--bg);stroke:var(--warn)"/><text x="${F1(tx)}" y="${F1(y + 2.6)}" text-anchor="middle" style="fill:var(--warn);font:700 7px var(--mono)">${n}</text></g>`;
   }
   if(lit){ const nT = ys - .16*u, nF = Math.min(nT - .1*u, yJ + .1*u);
-    s = s.replace(BODYTOK, `<linearGradient id="${id}nmg" gradientUnits="userSpaceOnUse" x1="0" y1="${F1(nF)}" x2="0" y2="${F1(nT)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
+    s = s.replace(BODYTOK, LITD(`<linearGradient id="${id}nmg" gradientUnits="userSpaceOnUse" x1="0" y1="${F1(nF)}" x2="0" y2="${F1(nT)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
       + `<mask id="${id}nm" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:#fff"/><rect x="${F1(X - nh*1.0)}" y="-60" width="${F1(nh*2.0)}" height="${F1(nT + 60)}" style="fill:url(#${id}nmg)"/></mask>`
-      + `<mask id="${id}bcl" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><g style="fill:#fff">${CLs.replace(/fill:#000;?/g, "")}</g></mask>`
-      + `<g mask="url(#${id}nm)"><g filter="url(#${id}L)"><g mask="url(#${id}bcl)">${HM.behind}${HM.legs}<path d="${neckD}" style="fill:${RLB}"/><path d="${torsoD()}" style="fill:${RLB}"/>${HM.pre}${HM.torso}${HM.arms}</g></g></g>`); }
+      + `<mask id="${id}bcl" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><g style="fill:#fff">${CLs.replace(/fill:#000;?/g, "")}</g></mask>`)
+      + `<g mask="url(#${id}nm)">` + LIT(id + "body", [X - 2.8*u, top - .05*u, 5.6*u, GY - top + .35*u], 4, `mask:${id}bcl`, `<g filter="url(#${id}L)"><g mask="url(#${id}bcl)">${HM.behind}${HM.legs}<path d="${neckD}" style="fill:${RLB}"/><path d="${torsoD()}" style="fill:${RLB}"/>${HM.pre}${HM.torso}${HM.arms}</g></g>`) + `</g>`); }
   s += `</g></g>`;
   if(!alive) s += `<text x="${X}" y="${F1(top + 3.4*u)}" text-anchor="middle" transform="rotate(-18 ${X} ${F1(top + 3.4*u)})" style="fill:var(--crit);font:700 20px var(--mono);letter-spacing:3px;opacity:.85">${!c.alive ? "DECEASED" : "GONE"}</text>`;
   if(ms.s === "bedbound" && alive) s += `<text x="${X}" y="${GY + 14}" text-anchor="middle" style="fill:var(--warn);font:600 8px var(--mono)">BEDBOUND · ${esc((ms.why || "").toUpperCase())}</text>`;
@@ -7805,7 +7866,7 @@ function bodyBackSvg(c, exam){
   s += `<g filter="url(#${id}g)" transform="rotate(${F1(-PS.lean)} ${X} ${GY})">` + (swA ? `<animateTransform attributeName="transform" type="rotate" additive="sum" values="${-swA} ${X} ${GY};${swA} ${X} ${GY};${-swA} ${X} ${GY}" dur="${(4.5 - swA).toFixed(1)}s" repeatCount="indefinite"/>` : "");
   // the bare body's height map, as in the front view, so both are lit the same way
   const lit = !clothed, HM = {behind:"", legs:"", torso:"", arms:""}, RA = 1.35, BODYTOK = "\u0001BODY\u0001"; let CLs = "", gsV = "";
-  if(lit) s += `<defs>${skinLitDefs(id, u, skin)}</defs>`;
+  if(lit) s += LITD(`<defs>${skinLitDefs(id, u, skin)}</defs>`);
   // limbs from the model, posed, then mirrored: from behind the subject's left is on the viewer's left
   const L = {};
   for(const [part, sd] of Object.entries({rarm:-1, larm:1, rleg:-1, lleg:1})){ const lv = c.parts ? lostLvl(c, part) : -1, isArm = part.endsWith("arm"), cut = lv < 0 ? 3 : isArm ? [2.62, 2, 1.42, .45][lv] : [2.65, 2, 1.45, .5][lv];
@@ -7820,17 +7881,6 @@ function bodyBackSvg(c, exam){
     CLs += limbPart(P.N, 0, Math.min(P.cut, 2.02), "#000") + (foot ? footPath(P.N, P.vs, GY, u, "#000", {back:true}) : ""); }
   else for(const P of Object.values(L).filter(p => !p.isArm)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.02), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldefOf(P), `${id}v`, true, visAge(c), M.fatP)); if(P.cut > 2.4) s += footPath(P.N, P.vs, GY, u, clothed ? (cl.k === "cp" ? "#15191d" : "#2a2a2a") : `url(#${id}s)`, {back:true, dk:clothed ? null : dk});
     if(clothed){ const pe = cl.k === "gown" ? Math.min(P.cut, .95) : Math.min(P.cut, 1.96); s += limbPart(P.N, 0, pe, cl.k === "coat" ? cl.pants : `url(#${id}c)`, 1.08); if(cl.k === "cp" && P.cut > 1.4) s += limbPart(P.N, 1.4, Math.min(P.cut, 2.05), "#15191d", 1.14); } }
-  if(lit && !minor && c.rp && !excised(c)){ const pc = M.cmU(1), yb = yk - .02*u, blush = (d, op) => `<path d="${d}" style="fill:#0000ff;mix-blend-mode:screen;opacity:${op}"/>`;
-    if(!f){ const A = andOf(c), MG = maleGenes2(c), Gn = genGenes(c), Nw = andNow(c) || {ar:0}, D = c.rp.dx || {}, nT = c.rp.testes ?? 2, tv = [nT >= 1 ? A.tv[1] : 0, nT >= 2 ? A.tv[0] : 0], cremE = clamp(A.crem + (Nw.ar || 0)*.45, 0, 1), lax = clamp(1 - cremE*1.15 + clamp((c.age - 35)/70, 0, .5), 0, 1.25), hyd = D.hydro ? D.hydro.sev : 0;
-      const sk = (.3 + cremE*.14)*MG.scr*pc, drop = (.35 + lax*1.5)*pc, T = [0, 1].map(i => { const v = tv[i], ex = hyd*1.3*pc, hw = (v ? 1.15*Math.cbrt(v)*pc : 1.1*pc)/2 + ex*.3, hl = (v ? 1.72*Math.cbrt(v)*pc : 1.4*pc)/2 + ex*.4, low = ((i === 0) === Gn.lowL ? .7*(.4 + lax*.6) : 0)*pc, sdT = i ? 1 : -1; return {v, hw, hl, cx:X + sdT*(hw*.9 + .04*pc), cy:yb + drop + low + hl, bot:yb + drop + low + 2*hl + sk, wid:hw*1.9 + .04*pc + sk}; });
-      const A_ = T[0], B_ = T[1], mB = Math.min(A_.bot, B_.bot) - .2*pc, sac = [[X - A_.wid*.5, yb], [X - A_.wid, A_.cy], [X - A_.wid*.8, A_.bot - sk - A_.hl*.25], [X - A_.wid*.45, A_.bot], [X, mB], [X + B_.wid*.45, B_.bot], [X + B_.wid*.8, B_.bot - sk - B_.hl*.25], [X + B_.wid, B_.cy], [X + B_.wid*.5, yb]], sD = `M${ptS(sac[0])}${cmrSeg(sac, true)}Z`;
-      HM.behind += `<path d="${sD}" style="fill:${RLOW}"/><g filter="url(#${id}rv)">` + T.map(t => t.v ? `<ellipse cx="${F1(t.cx)}" cy="${F1(t.cy)}" rx="${F1(t.hw)}" ry="${F1(t.hl)}" style="fill:${RLH};opacity:.45"/>` : "").join("") + `<path d="M${X} ${F1(yb)} V${F1(mB)}" style="stroke:${RLD};stroke-width:${F1(.16*pc)};opacity:.6"/></g>` + blush(sD, F1(.2 + MG.scrPig*.3));
-      CLs += `<path d="${sD}"/>`; }
-    else { const v = vulvaGenes(c), fatK = clamp((CP.t.abd - 4)/14, 0, 1.6), lw = (.03 + .02*clamp((v.majF || 1)*(.55 + fatK*.5), .3, 1.8))*u, y0 = yk + .06*u, y1 = yk + (.2 + .02*fatK)*u, prot = clamp(((v.lm ?? .4) - .5)*1.7, 0, 1);
-      const lD = `M${F1(X - lw*1.25)} ${F1(y0)} Q${F1(X - lw*1.35)} ${F1(y1)} ${X} ${F1(y1 + .01*u)} Q${F1(X + lw*1.35)} ${F1(y1)} ${F1(X + lw*1.25)} ${F1(y0)}Z`;
-      HM.behind += `<path d="${lD}" style="fill:${RLOW}"/><g filter="url(#${id}rv)"><ellipse cx="${F1(X - lw*.6)}" cy="${F1((y0 + y1)/2)}" rx="${F1(lw*.5)}" ry="${F1((y1 - y0)*.6)}" style="fill:${RLH};opacity:.4"/><ellipse cx="${F1(X + lw*.6)}" cy="${F1((y0 + y1)/2)}" rx="${F1(lw*.5)}" ry="${F1((y1 - y0)*.6)}" style="fill:${RLH};opacity:.4"/><path d="M${X} ${F1(y0)} V${F1(y1 + .01*u)}" style="stroke:${RLD};stroke-width:${F1(.022*u)};opacity:.9"/>`
-        + (prot > .2 ? `<path d="M${X} ${F1(y1 - .03*u)} q${F1(prot*.012*u)} ${F1(.03*u)} 0 ${F1(.04*u + prot*.012*u)} q${F1(-prot*.012*u)} ${F1(-.02*u)} 0 ${F1(-.04*u)}Z" style="fill:${RLH};opacity:.7"/>` : "") + `</g>` + blush(lD, F1(.25 + (v.pig || 0)*.3));
-      CLs += `<path d="${lD}"/>`; } }
   if(lit) for(const P of Object.values(L).filter(front)){ HM.behind += limbPart(P.N, 0, Math.min(P.cut, 2.06), RLOW) + limbAnatomy(P, RLD, RLH, u, ldefOf(P), `${id}rv`, true, visAge(c), M.fatP, {amp:RA}); CLs += limbPart(P.N, 0, Math.min(P.cut, 2.06), "#000"); }
   else for(const P of Object.values(L).filter(front)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldefOf(P), `${id}v`, true, visAge(c), M.fatP)); if(clothed) s += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), `url(#${id}c)`, 1.12); }
   // neck, torso
@@ -7848,7 +7898,7 @@ function bodyBackSvg(c, exam){
     const P = Lp.map(([dx, y]) => [X - dx*wm, y + off(1, y)]).concat(Lp.slice(1, -1).reverse().map(([dx, y]) => [X + dx*wm, y + off(-1, y)]));
     return `M${ptS(P[0])}${cmrSeg(P, true)}Z`; };
   if(lit){ s += BODYTOK; CLs += `<path d="${torsoD()}"/>`; } else s += `<path d="${torsoD()}" style="fill:url(#${id}s)"/>`;
-  const fnd = [];
+  const fnd = []; let glL = "";
   const hmMark = s.length;
   if(!clothed){
     const sco = clamp(X2.sco/40, 0, 1)*X2.scoS, ky = clamp((X2.kyph - 30)/35, 0, 1), mus = clamp(((O.muscle ?? 70) - 70)/40, -1, 1);
@@ -7866,14 +7916,31 @@ function bodyBackSvg(c, exam){
     { const fk = (c.fat ?? 0)*X2.gyn, gf = clamp(fk/(f ? 6 : 3.5), 0, 3), w90 = c.wh && c.wh.length > 30 ? c.wh[0] : c.w, lost = clamp((w90 - c.w)/w90*6, 0, .6);
       const gsh = seeded(parseInt(c.cid, 10)*911 + 17)(), fatPc = (c.fat ?? 0)/c.w, mus0 = clamp(((O.muscle ?? 70) - 60)/50, -.6, .6);
       const cell = clamp(((f ? .25 : .3) - .0) < fatPc ? (fatPc - (f ? .25 : .3))/.12 : 0, 0, 1)*(f ? 1 : .5)*(.6 + clamp((va - 25)/40, 0, .6));
-      let gs = "";
+      let gs = ""; const BT = buttType(c), GT = BUTT[BT];
       for(const sd of [-1, 1]){ const leg = sd < 0 ? "lleg" : "rleg", mF = X2.mu.leg*X2.lim[leg], hp = PS.hip[sd > 0 ? "-1" : "1"] || 0;
         const lum = attrGenes(c).lumbar;
         const vol = clamp(.3 + .38*Math.pow(gf, .8) + .32*mF + mus0*.15 - starve*.35 + lum*.12, .12, 1.7);
         const sag = clamp(clamp((va - 30)/50, 0, 1)*.6 + Math.max(0, gf - 1.2)*.18 + Math.max(0, .9 - mF)*.4 + lost - Math.max(0, lum)*.1, 0, 1.2);
-        const wid = Hp*(.86 + vol*.08), topY = yh - .22*u + hp, fold = yk + .16*u + sag*.11*u + vol*.03*u + hp, lowFull = gsh < .3 ? .05 : gsh > .75 ? -.04 : 0;
-        const P2 = [[X + sd*.02*u, yh - .08*u + hp], [X + sd*wid*.5, topY], [X + sd*wid*.95, yh + .12*u + hp], [X + sd*wid*(.93 + lowFull), fold - .14*u], [X + sd*wid*.7, fold - .01*u], [X + sd*.26*u, fold + .02*u*sag], [X + sd*.03*u, yk + .1*u + hp]];
+        const wid = Hp*(.86 + vol*.08), topY = yh - .22*u + hp, fold = yk + .16*u + sag*.11*u + vol*.03*u + hp, lowFull = GT.low;
+        const P2 = [[X + sd*.02*u, yh - .08*u + hp], [X + sd*wid*.5, topY], [X + sd*wid*.95*GT.top, yh + .12*u + hp], [X + sd*wid*(.93 + lowFull), fold - .14*u], [X + sd*wid*.7, fold - .01*u], [X + sd*.26*u, fold + .02*u*sag], [X + sd*.03*u, yk + .1*u + hp]];
         const D2 = `M${ptS(P2[0])}${cmrSeg(P2, true)}Z`, cid2 = `${id}gl${sd + 1}`;
+        if(lit){ // as height: the cheek rises from its edge to a fullest point low on it and turns under sharply into the fold; it hangs over the thigh and
+          // shades it. The side is hollow on a lean or muscled hip and padded on a heavy one; fat adds a roll under the fold and dimples the skin;
+          // a wasted cheek is flat with slack folds beneath it
+          const pkx = X + sd*wid*(.5 + GT.px), pky = topY + (fold - topY)*clamp(.56 + sag*.14 + GT.py, .4, .8), k1 = clamp(.06 + vol*.19, .04, .34), gm = `${cid2}m`, gy0 = topY - .04*u, gy1 = topY + (fold - topY)*.46, thin = clamp(starve*1.2 + CP.bony.hip*.5, 0, 1), softK = clamp(CP.soft.thigh*.7 + Math.max(0, gf - 1)*.4, 0, 1);
+          const foldD = `M${F1(X + sd*.04*u)} ${F1(fold)} Q${F1(X + sd*wid*.42)} ${F1(fold + .05*u + sag*.03*u)} ${F1(X + sd*wid*(.78 + sag*.1))} ${F1(fold - .06*u)}`, E = (cx, cy, rx, ry, col, op, rot = 0) => op > .01 ? `<ellipse cx="${F1(cx)}" cy="${F1(cy)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot ? ` transform="rotate(${rot} ${F1(cx)} ${F1(cy)})"` : ""} style="fill:${col};opacity:${F1(clamp(op, 0, .9))}"/>` : "";
+          glL += hmShadow(`<path d="${D2}" transform="translate(${F1(sd*.006*u)} ${F1((.012 + sag*.035 + vol*.012)*u)})" style="fill:#ff40ff"/>`, `${id}rw`, clamp(.15 + sag*.4 + vol*.15, 0, .8))
+            + `<linearGradient id="${gm}g" gradientUnits="userSpaceOnUse" x1="0" y1="${F1(gy0)}" x2="0" y2="${F1(gy1)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${gm}" maskUnits="userSpaceOnUse" x="${F1(X - 3*u)}" y="${F1(gy0 - u)}" width="${F1(6*u)}" height="${F1(4*u)}"><rect x="${F1(X - 3*u)}" y="${F1(gy0 - u)}" width="${F1(6*u)}" height="${F1(4*u)}" style="fill:url(#${gm}g)"/></mask>`
+            + `<g mask="url(#${gm})"><path d="${D2}" style="fill:${RLB};opacity:.8"/><g filter="url(#${id}rw)">` + [1, .86, .72, .58, .44, .3, .17].map((k, i) => `<path d="${D2}" transform="translate(${F1(pkx*(1 - k))} ${F1(pky*(1 - k))}) scale(${k})" style="fill:${RLH};opacity:${F1(i ? k1*.62 : k1*.4)}"/>`).join("")
+            + `<path d="${foldD}" transform="translate(0 ${F1(-.045*u)})" style="fill:none;stroke:${RLH};stroke-width:${F1((.07 + vol*.03)*u)};stroke-linecap:round;opacity:${F1(clamp(.12 + vol*.12 + sag*.2, 0, .6))}"/></g></g>`
+            + `<g filter="url(#${id}rV)">` + E(X + sd*wid*.92, yh + .2*u + hp, wid*.17, .2*u, RLG, .08 + CP.def.back*.45 + thin*.5 + GT.hol - softK*.3) + E(X + sd*wid*.97, fold - .02*u, wid*.2, .17*u, RLH, (softK - .25)*.5*(f ? 1 : .5))
+            + E(X + sd*wid*.45, topY + .1*u, wid*.34, .1*u, RLH, Math.max(0, lum)*.3 + vol*.05) + E(X + sd*wid*.3, yh - .06*u + hp, wid*.24, .07*u, RLG, .1 + thin*.2) + `</g><g filter="url(#${id}rv)">`
+            + `<path d="${foldD}" style="fill:none;stroke:${RLD};stroke-width:${F1((.02 + sag*.012)*u)};stroke-linecap:round;opacity:${F1(clamp(.3 + sag*.3 + vol*.1, 0, .85))}"/>`
+            + (softK > .2 ? E(X + sd*wid*.42, fold + .075*u, wid*.34, .035*u, RLH, softK*.5) + `<path d="${foldD}" transform="translate(0 ${F1(.12*u)}) scale(1 1)" style="fill:none;stroke:${RLD};stroke-width:${F1(.016*u)};stroke-linecap:round;opacity:${F1(softK*.4)}"/>` : "")
+            + (CP.def.back > .35 ? `<path d="M${F1(X + sd*.12*u)} ${F1(yh - .02*u + hp)} Q${F1(X + sd*wid*.55)} ${F1(yh + .04*u + hp)} ${F1(X + sd*wid*.88)} ${F1(yh + .24*u + hp)}" style="fill:none;stroke:${RLG};stroke-width:${F1(.04*u)};stroke-linecap:round;opacity:${F1((CP.def.back - .35)*.8)}"/>` : "")
+            + (thin > .4 || sag > .75 ? [0, 1, 2].map(k => `<path d="M${F1(X + sd*(.08 + k*.03)*u)} ${F1(fold + (.05 + k*.055)*u)} q${F1(sd*wid*.28)} ${F1(.035*u)} ${F1(sd*wid*(.5 - k*.08))} ${F1(-.02*u)}" style="fill:none;stroke:${RLD};stroke-width:${F1(.014*u)};stroke-linecap:round;opacity:${F1(clamp(thin*.5 + (sag - .6)*.5, 0, .6))}"/>`).join("") : "");
+          if(cell > .05){ const rc2 = seeded(parseInt(c.cid, 10)*37 + sd + 5); for(let k = 0; k < Math.round(cell*34); k++){ const x = X + sd*wid*(.3 + rc2()*.62), y = yh + .14*u + rc2()*(fold - yh - .1*u); glL += E(x, y, (.012 + rc2()*.012)*u, (.009 + rc2()*.008)*u, RLD, .2 + cell*.3) + E(x - .01*u, y - .012*u, .012*u, .009*u, RLH, .12 + cell*.15); } }
+          glL += `</g>`; }
         // a rounded mass: lit on its upper curve, falling into shadow toward the fold and the cleft
         gs += `<radialGradient id="${cid2}r" cx="${F1(.5 - sd*.04)}" cy=".28" r=".86" fx="${F1(.5 + sd*.1)}" fy=".26"><stop offset="0" stop-color="${hi}" stop-opacity="${F1(.25 + vol*.2)}"/><stop offset=".45" stop-color="${skin}" stop-opacity="0"/><stop offset=".85" stop-color="${dk}" stop-opacity="${F1(.07 + vol*.07 + sag*.08)}"/><stop offset="1" stop-color="${dk}" stop-opacity="${F1(.18 + vol*.12 + sag*.12)}"/></radialGradient>`
           + `<path d="${D2}" style="fill:url(#${cid2}r)"/><clipPath id="${cid2}"><path d="${D2}"/></clipPath><g clip-path="url(#${cid2})">`
@@ -7892,9 +7959,9 @@ function bodyBackSvg(c, exam){
         gs += `<path d="M${F1(X + sd*.04*u)} ${F1(fold)} Q${F1(X + sd*wid*.42)} ${F1(fold + .05*u + sag*.03*u)} ${F1(X + sd*wid*(.78 + sag*.1))} ${F1(fold - .06*u)}" style="fill:none;stroke:${dk};stroke-width:${F1(lit ? (.02 + sag*.012)*u : .7 + sag*.9 + vol*.4)};stroke-linecap:round;opacity:${F1(lit ? .3 + sag*.25 : .35 + sag*.25)}" ${lit ? `filter="url(#${id}rv)"` : ""}/>`
           + `<ellipse cx="${F1(X + sd*wid*.4)}" cy="${F1(fold + .06*u)}" rx="${F1(wid*.38)}" ry="${F1(.04*u + vol*.02*u)}" style="fill:${dk};opacity:${F1(.1 + vol*.1)}" filter="url(#${id}b)"/>`;
         if(starve > .45) gs += [0, 1].map(k => `<path d="M${F1(X + sd*.1*u)} ${F1(fold + .07*u + k*.07*u)} q${F1(sd*wid*.3)} ${F1(.04*u)} ${F1(sd*wid*.55)} ${F1(-.03*u)}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:${F1(starve*.35)}"/>`).join(""); }
-      s += (lit ? `<g style="opacity:.8">${gs}</g>` : gs) + (lit ? `<path d="M${X} ${F1(yh - .08*u)} Q${F1(X - .022*u)} ${F1((yh + yk)/2)} ${X} ${F1(yk + .12*u)} Q${F1(X + .022*u)} ${F1((yh + yk)/2)} ${X} ${F1(yh - .08*u)}Z" style="fill:${dk};opacity:.9" filter="url(#${id}b)"/>` : `<path d="M${X} ${F1(yh - .06*u)} L${X} ${F1(yk + .12*u)}" style="stroke:${dk};stroke-width:1.1;opacity:.55"/>`); }
+      s += (lit ? "" : gs) + (lit ? `<path d="M${X} ${F1(yh - .08*u)} Q${F1(X - .022*u)} ${F1((yh + yk)/2)} ${X} ${F1(yk + .12*u)} Q${F1(X + .022*u)} ${F1((yh + yk)/2)} ${X} ${F1(yh - .08*u)}Z" style="fill:${dk};opacity:.9" filter="url(#${id}b)"/>` : `<path d="M${X} ${F1(yh - .06*u)} L${X} ${F1(yk + .12*u)}" style="stroke:${dk};stroke-width:1.1;opacity:.55"/>`); }
     if(L.lleg.lv < 2 && L.rleg.lv < 2){ const lv2 = [L.lleg, L.rleg].sort((p1, p2) => p1.vs - p2.vs); s += thighContact(lv2[0].N, lv2[1].N, yk + .2*u, u, dk, hi, `${id}b`, parseInt(c.cid, 10) % 2 ? -1 : 1); }
-    { const cut = s.slice(hmMark).split(dk).join(RLD).split(hi).join(RLH).split(`url(#${id}b)`).join(`url(#${id}rv)`).split(`url(#${id}v)`).join(`url(#${id}rw)`); s = s.slice(0, hmMark); HM.torso += torsoRest({X, u, ys, yc, yw, yh, yk, S, Cw, W, Hp, f, id, soft:Math.max(CP.soft.back, CP.soft.flank*.9), bony:CP.bony.back, back:true, bulk:CP.bulk}) + cut;
+    { const cut = s.slice(hmMark).split(dk).join(RLD).split(hi).join(RLH).split(`url(#${id}b)`).join(`url(#${id}rv)`).split(`url(#${id}v)`).join(`url(#${id}rw)`); s = s.slice(0, hmMark); HM.torso += torsoRest({X, u, ys, yc, yw, yh, yk, S, Cw, W, Hp, f, id, soft:Math.max(CP.soft.back, CP.soft.flank*.9), bony:CP.bony.back, back:true, bulk:CP.bulk}) + glL + cut;
       // drawn over the lit skin: the cleft and each fold's line, cellulite and stretch marks
       s += gsV + `<path d="M${X} ${F1(yh - .05*u)} Q${F1(X - .009*u)} ${F1((yh + yk)/2 + .05*u)} ${X} ${F1(yk + .12*u)} Q${F1(X + .009*u)} ${F1((yh + yk)/2 + .05*u)} ${X} ${F1(yh - .05*u)}Z" style="fill:#6a3a30;mix-blend-mode:multiply;opacity:.75" filter="url(#${id}rv)"/>`;
       // skin grain, as on the front
@@ -7999,7 +8066,33 @@ function bodyBackSvg(c, exam){
     const tx = x < X ? Math.min(x - r - 12, X - S - .6*u) : Math.max(x + r + 12, X + S + .6*u);
     s += `<g data-fm="${n}">${g}<path d="M${F1(x)} ${F1(y)} L${F1(tx)} ${F1(y)}" style="stroke:var(--warn);stroke-width:.5;opacity:.55"/><circle cx="${F1(tx)}" cy="${F1(y)}" r="5.5" style="fill:var(--bg);stroke:var(--warn)"/><text x="${F1(tx)}" y="${F1(y + 2.6)}" text-anchor="middle" style="fill:var(--warn);font:700 7px var(--mono)">${n}</text></g>`;
   }
-  if(lit) s = s.replace(BODYTOK, `<mask id="${id}bcl" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><g style="fill:#fff">${CLs.replace(/fill:#000;?/g, "")}</g></mask><g filter="url(#${id}L)"><g mask="url(#${id}bcl)">${HM.behind}${HM.legs}<path d="${neckD}" transform="${hT}" style="fill:${RLB}"/><path d="${torsoD()}" style="fill:${RLB}"/>${HM.torso}${HM.arms}</g></g>`);
+  // What shows of the genitals from behind (adults): they sit forward of the thighs, so the buttocks and thighs hide all but what hangs or
+  // lies in the gap between the thighs. A man: the lower part of the scrotum, more of it the looser it hangs, each testis rounding it, the
+  // seam between, its darker skin and a few hairs. A woman: barely more than the lower ends of the outer lips with the cleft between them,
+  // darker than the thigh; the edge of long inner lips; hair if she keeps it; a trace of blood on a heavy day.
+  if(lit && !minor && c.rp && !excised(c)){ const pc = M.cmU(1), gb = `${id}gb`, E = (cx, cy, rx, ry, col, op) => op > .01 ? `<ellipse cx="${f3(cx)}" cy="${f3(cy)}" rx="${f3(rx)}" ry="${f3(ry)}" style="fill:${col};opacity:${F1(clamp(op, 0, .95))}"/>` : "", HCb = hairCol(c, 8), hl = !(done("dermal") || done("intake"));
+    let shp = "", over = "", overN = "";
+    if(!f){ const A = andOf(c), MG = maleGenes2(c), Gn = genGenes(c), Nw = andNow(c) || {ar:0}, D = c.rp.dx || {}, nT = c.rp.testes ?? 2, tv = [nT >= 1 ? A.tv[1] : 0, nT >= 2 ? A.tv[0] : 0], cremE = clamp(A.crem + (Nw.ar || 0)*.45, 0, 1), lax = clamp(1 - cremE*1.15 + clamp((c.age - 35)/70, 0, .5), 0, 1.25), hyd = D.hydro ? D.hydro.sev : 0, yb = yk - .02*u;
+      const sk = (.3 + cremE*.14)*MG.scr*pc, drop = (.35 + lax*1.5)*pc, T = [0, 1].map(i => { const v = tv[i], ex = hyd*1.3*pc, hw = (v ? 1.15*Math.cbrt(v)*pc : 1.1*pc)/2 + ex*.3, hh = (v ? 1.72*Math.cbrt(v)*pc : 1.4*pc)/2 + ex*.4, low = ((i === 0) === Gn.lowL ? .7*(.4 + lax*.6) : 0)*pc, sdT = i ? 1 : -1; return {v, hw, hh, sdT, cx:X + sdT*(hw*.9 + .04*pc), cy:yb + drop + low + hh, bot:yb + drop + low + 2*hh + sk, wid:hw*1.9 + .04*pc + sk}; });
+      const A_ = T[0], B_ = T[1], mB = Math.min(A_.bot, B_.bot) - .2*pc, sac = [[X - A_.wid*.5, yb], [X - A_.wid, A_.cy], [X - A_.wid*.8, A_.bot - sk - A_.hh*.25], [X - A_.wid*.45, A_.bot], [X, mB], [X + B_.wid*.45, B_.bot], [X + B_.wid*.8, B_.bot - sk - B_.hh*.25], [X + B_.wid, B_.cy], [X + B_.wid*.5, yb]]; shp = `M${ptS(sac[0])}${cmrSeg(sac, true)}Z`;
+      const qr = seeded(MG.mseed + 91); let wr = "", hp = "";
+      for(let k = 0, n = Math.round(5 + cremE*12); k < n; k++){ const t = qr() < .5 ? A_ : B_, yy = t.cy + (qr() - .2)*t.hh*1.3, x0 = X + t.sdT*t.wid*(.08 + qr()*.3), x1 = x0 + t.sdT*t.wid*(.25 + qr()*.35); wr += `<path d="M${f3(x0)} ${f3(yy)} Q${f3((x0 + x1)/2)} ${f3(yy + (qr() - .3)*.3*pc)} ${f3(x1)} ${f3(yy + (qr() - .5)*.2*pc)}" style="fill:none;stroke:${RLD};stroke-width:${f3(.06*pc)};stroke-linecap:round;opacity:${F1(.15 + cremE*.4)}"/>`; }
+      HM.behind += `<path d="${shp}" style="fill:${RLOW}"/><g filter="url(#${id}rv)">` + T.map(t => t.v ? E(t.cx, t.cy, t.hw, t.hh, RLH, .4) + E(t.cx, t.cy + t.hh*.15, t.hw*.6, t.hh*.6, RLH, .3) : "").join("") + `<path d="M${X} ${F1(yb)} V${F1(mB)}" style="stroke:${RLD};stroke-width:${F1(.16*pc)};opacity:.6"/>${wr}</g>`;
+      if(hl) for(let k = 0; k < 14; k++){ const t = qr() < .5 ? A_ : B_, x = X + t.sdT*t.wid*qr()*.9, y = t.cy + (qr() - .2)*t.hh*1.6, l = (.25 + qr()*.3)*pc; hp += `M${f3(x)} ${f3(y)} q${f3((qr() - .5)*l)} ${f3(l*.5)} ${f3((qr() - .5)*l*.8)} ${f3(l)} `; }
+      over = `<path d="${shp}" style="fill:${mixC("#ffffff", "#9a6a58", .3 + MG.scrPig*.4)};opacity:.8"/><path d="M${X} ${F1(yb)} V${F1(mB)}" style="stroke:#8a5a4c;stroke-width:${f3(.07*pc)};opacity:${F1(.3 + MG.raphe*.5)}"/>`; overN = hp ? `<path d="${hp}" style="fill:none;stroke:${HCb.base};stroke-width:${f3(.035*pc)};stroke-linecap:round;opacity:.6"/>` : ""; }
+    else { const v = vulvaGenes(c), R = c.rp, fatK = clamp((CP.t.abd - 4)/14, 0, 1.6), lw = (.028 + .018*clamp((v.majF || 1)*(.55 + fatK*.5), .3, 1.8))*u, y0 = yk + .04*u, y1 = yk + (.175 + .02*fatK)*u, ym = (y0 + y1)/2, prot = clamp(((v.lm ?? .4) - .5)*1.7, 0, 1), as = (v.majAsym || 0)*.02*u;
+      shp = `M${F1(X - lw*1.25)} ${F1(y0)} Q${F1(X - lw*1.38 + as)} ${F1(y1 - .01*u)} ${F1(X - lw*.25)} ${F1(y1 + .006*u)} Q${X} ${F1(y1 - .012*u)} ${F1(X + lw*.25)} ${F1(y1 + .006*u)} Q${F1(X + lw*1.38 + as)} ${F1(y1 - .01*u)} ${F1(X + lw*1.25)} ${F1(y0)}Z`;
+      const cl = `M${X} ${F1(y0)} Q${F1(X + as*.5)} ${F1(ym)} ${X} ${F1(y1 - .004*u)}`, flap = prot > .2 ? `M${f3(X - .004*u)} ${F1(y1 - .035*u)} q${f3(prot*.012*u)} ${f3(.03*u)} ${f3(.004*u)} ${f3(.036*u + prot*.014*u)} q${f3(-prot*.012*u)} ${f3(-.016*u)} ${f3(-.004*u)} ${f3(-.036*u - prot*.014*u)}Z` : "";
+      HM.behind += `<path d="${shp}" style="fill:${RLOW}"/><g filter="url(#${id}rv)">` + [-1, 1].map(sd => E(X + sd*lw*.62, ym + .01*u, lw*.55, (y1 - y0)*.55, RLH, .34) + E(X + sd*lw*.6, ym + .02*u, lw*.32, (y1 - y0)*.34, RLH, .3)).join("") + `<path d="${cl}" style="fill:none;stroke:${RLD};stroke-width:${F1(.02*u)};stroke-linecap:round;opacity:.9"/>` + (flap ? `<path d="${flap}" style="fill:${RLH};opacity:.7"/>` : "") + `</g>`;
+      const pig = clamp(.25 + (v.pig || 0)*.45 + clamp((M.pw || 0)/30, 0, 1)*.2, .1, .85), Mn = R.mens, cd = R.cd || 0, ml = Mn && Mn.plan && cd >= 1 && cd <= (Mn.days || Mn.plan.length) && !R.preg ? (Mn.plan[cd - 1] ?? 0) : 0, qh = seeded((v.mseed || 5) + 57), gK = v.groom === "trim" ? .5 : v.groom === "shaved" ? 0 : 1; let hp = "";
+      if(hl && gK) for(let k = 0, n = Math.round(10*gK*clamp(hairGenes(c).dens, .3, 1.3)); k < n; k++){ const sd = qh() < .5 ? -1 : 1, x = X + sd*lw*(.3 + qh()*.9), y = y0 + qh()*(y1 - y0)*.9, l = (.03 + qh()*.03)*u*gK; hp += `M${f3(x)} ${f3(y)} q${f3(sd*l*.4)} ${f3(l*.5)} ${f3(sd*l*.2)} ${f3(l)} `; }
+      over = `<path d="${shp}" style="fill:${mixC("#ffffff", "#a8705e", pig)};opacity:.85"/><path d="${cl}" style="fill:none;stroke:#5e2a26;stroke-width:${f3(.008*u)};stroke-linecap:round;opacity:.85"/>`
+        + (flap ? `<path d="${flap}" style="fill:${mixC("#ffffff", "#96525a", clamp(.5 + (v.pig || 0)*.3, 0, .9))}"/>` : ""); overN = "" + (ml >= 12 ? `<path d="M${X} ${F1(ym)} L${X} ${F1(y1)}" style="stroke:#9a1a1a;stroke-width:${f3(.007*u)};stroke-linecap:round;opacity:.7"><title>Menstrual blood</title></path>` : "")
+        + (hp ? `<path d="${hp}" style="fill:none;stroke:${HCb.base};stroke-width:${f3((.085 + .07*hairGenes(c).coarse)*.9)};stroke-linecap:round;opacity:.65"/>` : ""); }
+    // only where neither thigh nor buttock is in front of it
+    s += `<mask id="${gb}" maskUnits="userSpaceOnUse" x="${F1(X - u)}" y="${F1(yk - .3*u)}" width="${F1(2*u)}" height="${F1(1.2*u)}"><path d="${shp}" style="fill:#fff"/><g style="fill:#000">${CLs.replace(/fill:#000;?/g, "")}<path d="${torsoD()}"/></g></mask><g mask="url(#${gb})" style="mix-blend-mode:multiply">${over}</g><g mask="url(#${gb})">${overN}</g>`;
+    CLs += `<path d="${shp}"/>`; }
+  if(lit) s = s.replace(BODYTOK, LITD(`<mask id="${id}bcl" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><g style="fill:#fff">${CLs.replace(/fill:#000;?/g, "")}</g></mask>`) + LIT(id + "body", [X - 2.8*u, top - .05*u, 5.6*u, GY - top + .35*u], 4, `mask:${id}bcl`, `<g filter="url(#${id}L)"><g mask="url(#${id}bcl)">${HM.behind}${HM.legs}<path d="${neckD}" transform="${hT}" style="fill:${RLB}"/><path d="${torsoD()}" style="fill:${RLB}"/>${HM.torso}${HM.arms}</g></g>`));
   s += `</g>`;
   if(!alive) s += `<text x="${X}" y="${F1(top + 3.4*u)}" text-anchor="middle" transform="rotate(-18 ${X} ${F1(top + 3.4*u)})" style="fill:var(--crit);font:700 20px var(--mono);letter-spacing:3px;opacity:.85">${!c.alive ? "DECEASED" : "GONE"}</text>`;
   return {svg:s + `</svg>`, fnd};
@@ -8331,6 +8424,7 @@ function backNotes(c, M){
   if(FL.sacral > .25) out.push("Pitting oedema over the sacrum (fluid settles there in bed)");
   const pr = (c.inj ? activeInj(c) : []).filter(i => i.k === "pressure");
   for(const i of pr){ const st = i.sev > .7 ? 4 : i.sev > .45 ? 3 : i.sev > .25 ? 2 : 1; out.push(`Pressure ulcer, ${i.site}: stage ${st} (${["non-blanching redness","open sore through the skin","crater into the fat with yellow slough","down to muscle or bone, black eschar"][st - 1]})${i.inf > .3 ? ", infected" : ""}`); }
+  out.push(buttNote(c, M));
   if(c.age < 26) out.push("Acne on the upper back and shoulders");
   if(X.lice > .1) out.push("Bites and scratch lines across the back and waist (body lice)");
   return out;
@@ -8571,7 +8665,7 @@ function bzBox(base){ const [x0, y0, w, h] = base, k = BODYZ.k = clamp(BODYZ.k, 
 const BZ_FULL = ['x="-60" y="-60" width="450" height="600"', 'x="-50" y="-50" width="450" height="560"'];
 function bzRegion(vb){ const m = clamp(54 - 3.4*BODYZ.k, 18, 46); return BODYZ.k > 1.15 ? [vb[0] - m, vb[1] - m, vb[2] + 2*m, vb[3] + 2*m].map(v => Math.round(v*10)/10) : null; }
 const bzLabel = () => BODYZ.k > 1.001 ? `${BODYZ.k < 10 ? BODYZ.k.toFixed(1) : Math.round(BODYZ.k)}×` : "1×";
-function bodyZoomed(svg){ const m = svg.match(/viewBox="([^"]+)"/); if(!m) return svg; const base = m[1].trim().split(/\s+/).map(Number), vb = bzBox(base).map(bzRound);
+function bodyZoomed(svg){ svg = litSwap(svg); const m = svg.match(/viewBox="([^"]+)"/); if(!m) return svg; const base = m[1].trim().split(/\s+/).map(Number), vb = bzBox(base).map(bzRound);
   const rg = bzRegion(vb); svg = svg.replace(m[0], `viewBox="${vb.join(" ")}"`);
   if(rg) svg = svg.replace(/<rect data-gr="1" x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*"/g, a => { const q = a.match(/x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/).slice(1).map(Number), x0 = Math.max(q[0], vb[0] - 1), y0 = Math.max(q[1], vb[1] - 1), x1 = Math.min(q[0] + q[2], vb[0] + vb[2] + 1), y1 = Math.min(q[1] + q[3], vb[1] + vb[3] + 1);
     return `<rect data-gr="1" data-g0="${q.join(" ")}" x="${bzRound(x0)}" y="${bzRound(y0)}" width="${bzRound(Math.max(1, x1 - x0))}" height="${bzRound(Math.max(1, y1 - y0))}"`; }); if(rg){ const a = `x="${rg[0]}" y="${rg[1]}" width="${rg[2]}" height="${rg[3]}" data-bzr="1"`; for(const f of BZ_FULL) svg = svg.split(f).join(a); }
