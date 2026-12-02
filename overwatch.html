@@ -6579,9 +6579,11 @@ function litNext(){
   // the picture is left opaque over the whole of its box: the figure cuts it to shape itself, so its edge stays sharp at any zoom
   const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${j.bb}">${j.defs.replace(/<feComposite in="lit" in2="SourceAlpha" operator="in"\/>/g, "")}${j.inner}</svg>`, img = new Image();
   img.onload = () => { try { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").drawImage(img, 0, 0, W, H);
-      cv.toBlob(b => { if(!b){ fin(false); return; } const old = LITC.get(j.slot); LITC.delete(j.slot); LITC.set(j.slot, {key:j.key, bb:j.bb, url:URL.createObjectURL(b)}); if(old) setTimeout(() => URL.revokeObjectURL(old.url), 5000);
-        while(LITC.size > 28){ const k0 = LITC.keys().next().value, o = LITC.get(k0); LITC.delete(k0); URL.revokeObjectURL(o.url); }
-        fin(true); if(typeof bodyLive === "function" && !BODYG) bodyLive(true); }, "image/png"); }
+      // where the page may not show a picture from memory by its short address, the picture is carried in the address itself
+      const keep = url => { const old = LITC.get(j.slot); LITC.delete(j.slot); LITC.set(j.slot, {key:j.key, bb:j.bb, url}); const drop = o => { if(o && o.url.startsWith("blob:")) URL.revokeObjectURL(o.url); }; if(old) setTimeout(() => drop(old), 5000);
+        while(LITC.size > 28){ const k0 = LITC.keys().next().value, o = LITC.get(k0); LITC.delete(k0); drop(o); }
+        fin(true); if(typeof bodyLive === "function" && !BODYG) bodyLive(true); };
+      cv.toBlob(b => { if(!b){ fin(false); return; } const url = URL.createObjectURL(b), t = new Image(); t.onload = () => keep(url); t.onerror = () => { URL.revokeObjectURL(url); try { keep(cv.toDataURL("image/png")); } catch(e2){ fin(false); } }; t.src = url; }, "image/png"); }
     catch(err){ LITOFF = true; fin(false); } };
   img.onerror = () => fin(false);
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
