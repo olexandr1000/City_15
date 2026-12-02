@@ -6543,20 +6543,113 @@ function limbPart(N, a, b, fill, wm = 1, extra = ""){
   const st = (extra.match(/style="([^"]*)"/) || [])[1] || "";
   return `<path d="${d}" style="fill:${fill};${st}" ${extra.replace(/style="[^"]*"/, "")}/>`;
 }
-// a hand at the end of the forearm, palm toward the thigh: fingers loosely curled, the thumb in front on the body side
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// ---- lit skin: the bare body is painted as a height map and lit from one direction, so every form is shaded the same way ----
+// Inside a lit group the red channel is height (128 the skin's resting level, brighter raised, darker sunk), the green channel is
+// direct light (255 full; darker for contact shadow and deep creases) and the blue channel is blood showing through the skin.
+const RLB = "rgb(128,255,0)", RLA = "rgb(152,255,0)", RLA2 = "rgb(176,255,0)", RLOW = "rgb(96,255,0)", RLH = "#ffff00", RLD = "#00a000", RLG = "#00ff00";
+function skinLitDefs(id, u, skin, o = {}){
+  const f2 = v => v.toFixed(2);
+  const lum = hexRgb(skin).reduce((a, v) => a + v, 0)/765, lt = clamp((lum - .3)/.5, 0, 1);
+  // fair skin lets more light through, so its shadows stay lighter and redder; dark skin takes deeper shadow and a clearer sheen
+  const g = o.g ?? 2.1, g2 = o.g2 ?? 2.4, r = o.r ?? .5, rim = o.rim ?? .4, sh = o.sh || [.46 + lt*.2, .29 + lt*.15, .24 + lt*.14], hiM = o.hi ?? (.5 - lt*.14);
+  // what a given light level leaves of each colour: shadows keep their red longest, as light through skin does
+  const tab = k => Array.from({length:11}, (_, i) => { const v = i/10; if(v >= .5) return "1"; const t = v/.5, e = t*t*(3 - 2*t); return (sh[k] + (1 - sh[k])*e).toFixed(3); }).join(" ");
+  const hiT = Array.from({length:11}, (_, i) => { const v = i/10; return v <= .5 ? "0" : (Math.pow((v - .5)/.5, 1.3)*hiM).toFixed(3); }).join(" ");
+  const bl = hexRgb(mixC(skin, "#c2423a", .5)).map(v => (v/255).toFixed(3)), R = `x="-60" y="-60" width="450" height="600"`;
+  return `<filter id="${id}L" filterUnits="userSpaceOnUse" ${R} color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="h0"/>
+    <feGaussianBlur in="h0" stdDeviation="${f2(.026*u)}" result="ha"/><feGaussianBlur in="h0" stdDeviation="${f2(.1*u)}" result="hb"/><feGaussianBlur in="h0" stdDeviation="${f2(.23*u)}" result="hc"/>
+    <feComposite in="ha" in2="hb" operator="arithmetic" k1="0" k2=".55" k3=".45" k4="0" result="H"/>
+    <feOffset in="H" dx="${f2(.02*u)}" dy="${f2(.042*u)}" result="Ho"/>
+    <feComposite in="H" in2="Ho" operator="arithmetic" k1="0" k2="${g}" k3="${-g}" k4=".5" result="E1"/>
+    <feOffset in="hc" dx="${f2(.07*u)}" dy="${f2(.1*u)}" result="hco"/>
+    <feComposite in="hc" in2="hco" operator="arithmetic" k1="0" k2="${g2}" k3="${-g2}" k4=".5" result="E2"/>
+    <feComposite in="E1" in2="E2" operator="arithmetic" k1="0" k2="1" k3="1" k4="-.5" result="E3"/>
+    <feComposite in="hb" in2="hc" operator="arithmetic" k1="0" k2="${r}" k3="${-r}" k4=".5" result="D"/>
+    <feComposite in="E3" in2="D" operator="arithmetic" k1="0" k2="1" k3="1" k4="-.5" result="E3b"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="${f2(.085*u)}" result="ab"/>
+    <feComposite in="E3b" in2="ab" operator="arithmetic" k1="0" k2="1" k3="${rim}" k4="${-rim}" result="E4"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 1 0 0 0" result="g0"/>
+    <feComposite in="E4" in2="g0" operator="arithmetic" k1="0" k2="1" k3=".7" k4="-.7" result="E5"/>
+    <feColorMatrix in="E5" type="matrix" values="0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 0 1" result="grey"/>
+    <feComponentTransfer in="grey" result="mul"><feFuncR type="table" tableValues="${tab(0)}"/><feFuncG type="table" tableValues="${tab(1)}"/><feFuncB type="table" tableValues="${tab(2)}"/></feComponentTransfer>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 ${bl[0]}  0 0 0 0 ${bl[1]}  0 0 0 0 ${bl[2]}  0 0 .55 0 0" result="bld"/>
+    <feFlood flood-color="${skin}" result="sk"/><feComposite in="bld" in2="sk" operator="over" result="sk2"/>
+    <feBlend in="mul" in2="sk2" mode="multiply" result="shd"/>
+    <feColorMatrix in="E5" type="matrix" values="0 0 0 0 1  0 0 0 0 .97  0 0 0 0 .9  0 0 0 1 0" result="hl0"/>
+    <feComponentTransfer in="hl0" result="hl"><feFuncA type="table" tableValues="${hiT}"/></feComponentTransfer>
+    <feComposite in="hl" in2="shd" operator="over" result="lit"/>
+    <feComposite in="lit" in2="SourceAlpha" operator="in"/></filter>
+    <filter id="${id}rv" filterUnits="userSpaceOnUse" ${R}><feGaussianBlur stdDeviation="${f2(.026*u)}"/></filter><filter id="${id}rV" filterUnits="userSpaceOnUse" ${R}><feGaussianBlur stdDeviation="${f2(.075*u)}"/></filter><filter id="${id}rw" filterUnits="userSpaceOnUse" ${R}><feGaussianBlur stdDeviation="${f2(.045*u)}"/></filter>`;
+}
+// the bare shoulder down one side, as half-widths from the midline: the trapezius rising up the side of the neck and sloping to the
+// shoulder tip (higher and fuller on a muscled neck, slack on a wasted one), then the deltoid's round cap down toward the armpit
+function shoulderLine(o){ const {u, ys, S, nh, y0, trap = .5} = o, xn = nh*1.03, xs = S*.8, at = (f, dy) => [xn + (xs - xn)*f, ys + dy*u - (f < .6 ? trap*.05*u*(1 - f/.6) : 0)];
+  return [[0, y0], [nh*.6, y0 - .04*u], [nh*1.0, ys - (.3 + trap*.05)*u], at(.1, -.225), at(.28, -.155), at(.52, -.09), at(.78, -.038), at(1, 0), [S*.92, ys + .055*u], [S*.995, ys + .17*u], [S*1.02, ys + .34*u], [S*1.01, ys + .53*u]]; }
+// the forms every torso has at rest, whatever its build, as height: collarbones and the hollows above them, the plane of the chest, the
+// rib cage and the dip under the breastbone, the lower belly's roundness, the flanks, the points of the hips; from behind the shoulder
+// blades and their inner borders, the slope of the neck muscles, the small of the back and the flanks. Fat rounds the bones away and
+// fills the soft forms out; the build-specific anatomy (muscle definition, ribs, rolls) is drawn over this
+function torsoRest(o){ const {X, u, ys, yc, yw, yh, yk, S, Cw, W, Hp, f, id, soft = 0, bony = 0, back} = o, lean = clamp(1 - soft*.6, .25, 1);
+  let a = "", b = "";
+  const el = (x, y, rx, ry, col, op, rot = 0) => op > .01 ? `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot ? ` transform="rotate(${F1(rot)} ${F1(x)} ${F1(y)})"` : ""} style="fill:${col};opacity:${F1(clamp(op, 0, .9))}"/>` : "";
+  const ln = (pts, col, w, op) => op > .01 ? `<path d="${edgeD(pts)}" style="fill:none;stroke:${col};stroke-width:${F1(w)};stroke-linecap:round;opacity:${F1(clamp(op, 0, .9))}"/>` : "";
+  for(const sd of [-1, 1]){ const P = (dx, y) => [X + sd*dx, y];
+    if(!back){
+      a += ln([P(.08*u, ys + .1*u), P(S*.3, ys + .13*u), P(S*.6, ys + .075*u), P(S*.82, ys + .05*u)], RLH, .042*u, .3*lean + bony*.2)
+        + el(...P(S*.4, ys - .015*u), S*.17, .05*u, RLD, .16*lean + bony*.2) + el(...P(S*.78, ys + .2*u), .2*u, .24*u, RLH, .16)
+        + ln([P(S*.66, ys + .12*u), P(Cw*.96, yc - .3*u), P(Cw*.98, yc - .1*u)], RLD, .035*u, .22*lean);
+      b += (f ? "" : el(...P(Cw*.46, yc - .13*u), Cw*.4, .25*u, RLH, .16*lean + .04)) + el(...P(Cw*.52, yc + .36*u), Cw*.4, .28*u, RLH, .1*lean)
+        + el(...P(W*.92, yw - .02*u), .07*u, .22*u, RLD, .14) + el(...P(Hp*.7, yw + .42*u), .06*u, .075*u, RLH, .2*lean*lean + bony*.2)
+        + el(...P(Hp*.55, yh + .1*u), Hp*.34, .2*u, RLH, .1); }
+    else {
+      b += ln([P(.28*u, ys + .17*u), P(.26*u, yc - .02*u), P(.34*u, yc + .3*u)], RLG, .07*u, .16*lean + bony*.12);
+      a += ln([P(.3*u, ys + .2*u), P(S*.55, ys + .13*u), P(S*.82, ys + .07*u)], RLH, .045*u, .2*lean + bony*.15)
+        + el(...P(S*.78, ys + .22*u), .2*u, .24*u, RLH, .16);
+      b += el(...P(S*.52, ys + .44*u), S*.25, .28*u, RLH, .2*lean + .04, sd*12) + el(...P(S*.32, ys - .02*u), S*.3, .11*u, RLH, .16)
+        + el(...P(W*.86, yw + .2*u), .15*u, .2*u, RLH, .06 + soft*.2) + el(...P(W*.94, yw - .12*u), .06*u, .18*u, RLD, .12)
+        + el(...P(Cw*.7, yc + .3*u), Cw*.3, .3*u, RLH, .1*lean); } }
+  if(!back) b += el(X, yc + .42*u, .12*u, .15*u, RLD, .16*lean + bony*.1) + el(X, yw + .3*u, W*.6, .26*u, RLH, (f ? .2 : .14) + soft*.18) + el(X, yk - .2*u, .2*u, .13*u, RLH, .12)
+    + ln([[X, ys + .16*u], [X, yc + .25*u]], RLD, .04*u, .16*lean);
+  else b += el(X, yw + .02*u, .2*u, .3*u, RLD, .14) + el(X, yh - .02*u, .16*u, .14*u, RLD, .1);
+  return `<g filter="url(#${id}rv)">${a}</g><g filter="url(#${id}rV)">${b}</g>`; }
+// contact shadow inside a lit group: darkens the light channel only, leaving the height alone
+const hmShadow = (inner, fid, op = .5) => `<g style="mix-blend-mode:multiply;opacity:${op}" filter="url(#${fid})">${inner}</g>`;
+// blood under the skin inside a lit group (knees, elbows, knuckles, heels): raises the blue channel only
+const hmBlush = (cx, cy, rx, ry, op, fid) => `<ellipse cx="${F1(cx)}" cy="${F1(cy)}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:#0000ff;mix-blend-mode:screen;opacity:${F1(clamp(op, 0, 1))}" filter="url(#${fid})"/>`;
+// a hand at the end of the forearm, hanging a little turned in: the back of the hand with its knuckles, four fingers loosely curled,
+// each its own length, and the thumb lying in front on the body side; from behind, the fingers without nails and the thumb out of sight
 function handPath(N, sd, fill, o = {}){
   const w = N[2], e = N[3], H = N.hand || {pw:w.w*1.3, ww:w.w, len:Math.hypot(e.x - w.x, e.y - w.y)}, dx = e.x - w.x, dy = e.y - w.y, L0 = Math.hypot(dx, dy) || 1, ux = dx/L0, uy = dy/L0;
-  const len = H.len*(o.lost ? .62 : 1), hw = H.pw/2, ww = H.ww/2, P = (a, b) => [w.x + ux*a - uy*b*sd*-1, w.y + uy*a + ux*b*sd*-1];
+  const len = H.len, hw = H.pw/2, ww = H.ww/2, P = (a, b) => [w.x + ux*a + uy*b*sd, w.y + uy*a - ux*b*sd];
+  const sub = pts => `M${ptS(pts[0])}${cmrSeg(pts, true)}Z`, open = pts => `M${ptS(pts[0])}${cmrSeg(pts)}`;
   // a along the hand, b across it (positive toward the body midline)
-  const pts = [P(-.04*len, -ww*.98), P(.22*len, -hw*.98), P(.52*len, -hw), P(.78*len, -hw*.78), P(.94*len, -hw*.38), P(len, 0), P(.95*len, hw*.42), P(.78*len, hw*.74), P(.5*len, hw*.92), P(.2*len, hw*.95), P(-.04*len, ww*.98)];
-  // filled closed, outlined open, so no seam shows where the hand meets the wrist
-  let out = `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${o.op !== undefined ? `;opacity:${o.op}` : ""}"/>` + (o.stroke ? `<path d="M${ptS(pts[0])}${cmrSeg(pts)}" style="fill:none;stroke:${o.stroke};stroke-width:.5;stroke-opacity:.45"/>` : "");
+  const palm = [P(-.12*len, -ww*.8), P(-.02*len, -ww*.95), P(.1*len, -(ww*.75 + hw*.22)), P(.23*len, -(ww*.3 + hw*.66)), P(.37*len, -hw*.96), P(.47*len, -hw*.94), P(.53*len, -hw*.45), P(.56*len, hw*.1), P(.54*len, hw*.6), P(.49*len, hw*.96), P(.34*len, hw*.95), P(.2*len, (ww*.3 + hw*.66)), P(.08*len, (ww*.75 + hw*.22)), P(-.02*len, ww*.95), P(-.12*len, ww*.8), P(-.16*len, 0)];
+  // fingers from the little finger (outer side) to the index: where each starts, how long it is and how wide
+  const FB = [-.73, -.27, .2, .68], FA = [.43, .5, .525, .5], FL = [.31, .41, .45, .4], FWd = [.21, .235, .245, .245], curl = .86;
+  const fingers = o.lost ? [] : FB.map((b0, k) => { const b = b0*hw, a0 = (FA[k] - .04)*len, a1 = FA[k]*len + FL[k]*len*curl, fw = FWd[k]*hw, bt = b*.88 + hw*.03;
+    return {k, side:[P(a0, b - fw), P(a0 + (a1 - a0)*.55, b*.94 - fw*.98 + hw*.015), P(a1 - fw*.9, bt - fw*.8), P(a1 - fw*.15, bt - fw*.42), P(a1, bt), P(a1 - fw*.15, bt + fw*.42), P(a1 - fw*.9, bt + fw*.8), P(a0 + (a1 - a0)*.55, b*.94 + fw*.98 + hw*.015), P(a0, b + fw)],
+      kn:P(FA[k]*len, b), mid:P(a0 + (a1 - a0)*.56, b*.94 + hw*.015), tip:P(a1 - fw*.75, bt), fw, a1, bt}; });
+  const thumb = o.back ? null : (o.lost ? [P(.06*len, hw*.5), P(.2*len, hw*.62), P(.3*len, hw*.95), P(.26*len, hw*1.2), P(.12*len, hw*1.02)] : [P(.05*len, hw*.42), P(.22*len, hw*.52), P(.4*len, hw*.74), P(.52*len, hw*.88), P(.585*len, hw*1.06), P(.55*len, hw*1.26), P(.42*len, hw*1.24), P(.26*len, hw*1.12), P(.1*len, hw*.96)]);
+  const d = sub(palm) + fingers.map(f => sub(f.side)).join("") + (thumb ? sub(thumb) : "");
+  let out = o.noFill ? "" : `<path d="${d}" style="fill:${fill}${o.op !== undefined ? `;opacity:${o.op}` : ""}"/>`;
   if(o.detail === false) return out;
-  const ln = (a0, b0, a1, b1, op) => { const A = P(a0, b0), B = P(a1, b1); return `<path d="M${ptS(A)} L${ptS(B)}" style="stroke:${o.dk};stroke-width:.45;opacity:${op}"/>`; };
-  if(!o.lost) out += ln(.6*len, -hw*.4, .93*len, -hw*.22, .5) + ln(.58*len, 0, .97*len, hw*.03, .5) + ln(.6*len, hw*.42, .9*len, hw*.32, .45);
-  // the thumb lies along the front of the hand
-  if(!o.back){ const t = [P(.06*len, hw*.62), P(.3*len, hw*1.12), P(.5*len, hw*1.05), P(.56*len, hw*.78), P(.34*len, hw*.55)]; out += `<path d="M${ptS(t[0])}${cmrSeg(t)}" style="fill:${fill};stroke:${o.dk};stroke-width:.45;stroke-opacity:.5${o.op !== undefined ? `;opacity:${o.op}` : ""}"/>`; }
-  else out += [-.45, 0, .42].map(b => { const k = P(.5*len, hw*b); return `<ellipse cx="${F1(k[0])}" cy="${F1(k[1])}" rx="${F1(hw*.16)}" ry="${F1(hw*.1)}" style="fill:#fff;opacity:.18"/>`; }).join("");
+  if(o.rel){ // relief: the knuckles and the tendons fanning to them on the back of the hand, the grooves between the fingers, the thumb's own roundness
+    const bony = o.bony || 0, el = (p, rx, ry, col, op) => `<ellipse cx="${F1(p[0])}" cy="${F1(p[1])}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:${col};opacity:${F1(clamp(op, 0, 1))}"/>`;
+    let r = "";
+    for(const f of fingers){ r += `<path d="${open(f.side)}" style="fill:none;stroke:${o.dk};stroke-width:${F1(f.fw*.5)};opacity:.85"/>`
+      + `<path d="M${ptS(f.kn)} L${ptS(f.tip)}" style="stroke:${o.hi};stroke-width:${F1(f.fw*.9)};stroke-linecap:round;opacity:.5"/>`;
+      if(!o.back) r += el(f.kn, f.fw*.75, f.fw*.6, o.hi, .5 + bony*.4) + el(f.mid, f.fw*.6, f.fw*.4, o.hi, .3 + bony*.2)
+        + `<path d="M${ptS(P(.04*len, f.kn ? (FB[f.k]*hw*.35) : 0))} L${ptS(f.kn)}" style="stroke:${o.hi};stroke-width:${F1(f.fw*.45)};stroke-linecap:round;opacity:${F1(.12 + bony*.5)}"/>`; }
+    if(thumb){ r += `<path d="${open(thumb)}Z" style="fill:${o.hi};opacity:.42"/><path d="${open(thumb.slice(0, 5))}" style="fill:none;stroke:${o.dk};stroke-width:${F1(hw*.14)};opacity:.9"/>`; }
+    return out + `<g filter="url(#${o.fid})">${r}</g>` + (o.blush ? fingers.map(f => hmBlush(f.kn[0], f.kn[1], f.fw*1.1, f.fw*.9, .5*o.blush, o.fid)).join("") : ""); }
+  // drawn detail: the line of each finger against its neighbour, the nails, the thumb's edge
+  const lop = o.lop ?? .42;
+  for(const f of fingers){ out += `<path d="${open(f.side)}" style="fill:none;stroke:${o.dk};stroke-width:.4;stroke-linecap:round;opacity:${lop}"/>`;
+    if(!o.back && o.nail){ const a = Math.atan2(uy, ux)*180/Math.PI; out += `<rect x="${F1(-f.fw*.52)}" y="${F1(-f.fw*.62)}" width="${F1(f.fw*1.04)}" height="${F1(f.fw*1.05)}" rx="${F1(f.fw*.34)}" transform="translate(${F1(f.tip[0])} ${F1(f.tip[1])}) rotate(${F1(a - 90)})" style="fill:${o.nail};stroke:${o.dk};stroke-width:.2;stroke-opacity:.4;opacity:.55"/>`; } }
+  if(thumb){ out += `<path d="${open(thumb.slice(0, o.lost ? 4 : 6))}" style="fill:none;stroke:${o.dk};stroke-width:.45;stroke-linecap:round;opacity:${lop}"/>`;
+    if(o.nail && !o.lost){ const tp = P(.535*len, hw*1.1), a = Math.atan2(uy, ux)*180/Math.PI; out += `<rect x="${F1(-hw*.13)}" y="${F1(-hw*.15)}" width="${F1(hw*.26)}" height="${F1(hw*.28)}" rx="${F1(hw*.09)}" transform="translate(${F1(tp[0])} ${F1(tp[1])}) rotate(${F1(a - 90 - sd*22)})" style="fill:${o.nail};stroke:${o.dk};stroke-width:.2;stroke-opacity:.4;opacity:.8"/>`; } }
   return out;
 }
 // one edge of a limb from a to b: side +1 is the edge to the left of the limb's direction, -1 the right
@@ -6586,19 +6679,20 @@ function limbShade(N, a, b, dk, hi, fid){
   return o;
 }
 // surface anatomy, stronger on a lean or muscular body and lost under fat
-function limbAnatomy(P, dk, hi, u, def, fid, back, age = 35, fat = .2){
+function limbAnatomy(P, dk, hi, u, def, fid, back, age = 35, fat = .2, rel = null){
+  const amp = rel ? rel.amp || 1 : 1;
   const N = P.N, wAt = t => lerpN(N, t).w*(N.shape ? N.shape(t) : 1);
   let soft = "";
-  const ln = (pts, col, w, op, blur) => { const e = `<path d="${edgeD(pts)}" style="fill:none;stroke:${col};stroke-width:${F1(w)};stroke-linecap:round;opacity:${F1(Math.max(0, op))}"/>`; if(blur){ soft += e; return ""; } return e; };
+  const ln = (pts, col, w, op, blur) => { if(rel && !blur){ blur = true; op *= .5; w = Math.max(w, .02*u); } const e = `<path d="${edgeD(pts)}" style="fill:none;stroke:${col};stroke-width:${F1(w)};stroke-linecap:round;opacity:${F1(clamp(op*amp, 0, 1))}"/>`; if(blur){ soft += e; return ""; } return e; };
   const at = (t, f) => limbLine(N, t, t + .001, f)[0];
-  const blob = (t, f, rx, ry, col, op, blur = true) => { const q = at(t, f), e = `<ellipse cx="${F1(q[0])}" cy="${F1(q[1])}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:${col};opacity:${F1(Math.max(0, op))}"/>`; if(blur){ soft += e; return ""; } return e; };
+  const blob = (t, f, rx, ry, col, op, blur = true) => { const q = at(t, f), e = `<ellipse cx="${F1(q[0])}" cy="${F1(q[1])}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:${col};opacity:${F1(clamp(op*amp, 0, 1))}"/>`; if(blur){ soft += e; return ""; } return e; };
   let o = "";
   const bony = N.bony || 0;
   if(!P.isArm){ if(P.cut < 1.2) return "";
     // a wasted leg: the knee stands out as a knob between the thin thigh and shin, hollows above and below it, the shin bone's edge lit
     if(bony > .15){ o += blob(.99, 0, wAt(.99)*.34, .1*u, hi, bony*.22) + blob(.84, -.35, wAt(.84)*.16, .12*u, dk, bony*.16) + blob(.84, .4, wAt(.84)*.14, .1*u, dk, bony*.12)
       + blob(1.1, -.5, wAt(1.1)*.14, .08*u, dk, bony*.14) + ln(limbLine(N, 1.08, 1.85, -.2), hi, 1.4, bony*.18, true) + (back ? "" : ln([at(.92, -.5), at(.9, 0), at(.92, .5)], dk, .5, bony*.25)); }
-    soft += limbShade(N, .3, Math.min(P.cut, 1.96), dk, hi, fid);
+    if(!rel) soft += limbShade(N, .3, Math.min(P.cut, 1.96), dk, hi, fid);
     const kw = wAt(.97), sk = clamp((age - 40)/40, 0, 1)*.6 + clamp(fat*2 - .4, 0, .6);
     if(!back){
       // thigh: sartorius crossing from the outer hip to the inner knee, the groove of the iliotibial band on the outside, the inner-knee teardrop
@@ -6622,7 +6716,7 @@ function limbAnatomy(P, dk, hi, u, def, fid, back, age = 35, fat = .2){
         // the hollows either side of the Achilles tendon, down to the ankle bones
         + blob(1.9, .58, wAt(1.9)*.12, .12*u, dk, .1 + def*.12) + blob(1.88, -.58, wAt(1.88)*.12, .12*u, dk, .1 + def*.12); } }
   else { if(P.cut < 1.1) return "";
-    soft += limbShade(N, .15, Math.min(P.cut, 1.98), dk, hi, fid);
+    if(!rel) soft += limbShade(N, .15, Math.min(P.cut, 1.98), dk, hi, fid);
     // how far the elbow is bent, and which side of the arm is the inside of the bend
     const sA = N[0], eA = N[1], wA = N[2], ux = eA.x - sA.x, uy = eA.y - sA.y, fx = wA.x - eA.x, fy = wA.y - eA.y, Lu = Math.hypot(ux, uy) || 1, Lf = Math.hypot(fx, fy) || 1;
     const bend = Math.acos(clamp((ux*fx + uy*fy)/(Lu*Lf), -1, 1))*180/Math.PI, bx2 = fx/Lf - ux/Lu, by2 = fy/Lf - uy/Lu, p1 = at(1, 1), inF = ((p1[0] - eA.x)*bx2 + (p1[1] - eA.y)*by2) > 0 ? 1 : -1;
@@ -6665,6 +6759,7 @@ function thighContact(NL, NR, yTop, u, dk, hi, fid, lead){
 // the top of the foot sloping to a row of toes turned a little out, each with its nail; from behind, the Achilles tendon and the heel
 function footPath(N, sd, GY, u, fill, o = {}){
   const a = N[2], F = N.foot || {fw:a.w*1.4, aw:a.w}, lat = sd, fw = F.fw/2, aw = F.aw/2, cx = a.x, ya = a.y, out = lat*.03*u;
+  const hiC = o.hi || "#fff", rk = o.rel ? 5 : 1, fl = o.noFill ? "none" : fill;
   const eL = limbEdge(N, 1.72, 2, -sd), eM = limbEdge(N, 1.72, 2, sd), op = o.op !== undefined ? `;opacity:${o.op}` : "";
   if(o.back){
     // from behind: the slim Achilles between the two ankle bones (the inner one higher), the skin tucking in under each, then the
@@ -6673,34 +6768,34 @@ function footPath(N, sd, GY, u, fill, o = {}){
       [cx - lat*aw*.66, GY - .004*u], [cx - lat*aw*.84, GY - .06*u], [cx - lat*aw*.82, ya + .1*u], [cx - lat*aw*.94, ya + .02*u], ...eM.reverse()];
     let o2 = `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${op}"/>`;
     if(o.dk) o2 += ``
-      + `<ellipse cx="${F1(cx + lat*aw*.78)}" cy="${F1(ya + .03*u)}" rx="${F1(aw*.17)}" ry="${F1(aw*.24)}" style="fill:#fff;opacity:.06"/><ellipse cx="${F1(cx - lat*aw*.8)}" cy="${F1(ya - .03*u)}" rx="${F1(aw*.17)}" ry="${F1(aw*.24)}" style="fill:#fff;opacity:.08"/>`
-      + `<ellipse cx="${F1(cx)}" cy="${F1(GY - .07*u)}" rx="${F1(aw*.55)}" ry="${F1(.035*u)}" style="fill:#fff;opacity:.06"/>`
+      + `<ellipse cx="${F1(cx + lat*aw*.78)}" cy="${F1(ya + .03*u)}" rx="${F1(aw*.17)}" ry="${F1(aw*.24)}" style="fill:${hiC};opacity:${F1(Math.min(.9, .06*rk))}"/><ellipse cx="${F1(cx - lat*aw*.8)}" cy="${F1(ya - .03*u)}" rx="${F1(aw*.17)}" ry="${F1(aw*.24)}" style="fill:${hiC};opacity:${F1(Math.min(.9, .08*rk))}"/>`
+      + `<ellipse cx="${F1(cx)}" cy="${F1(GY - .07*u)}" rx="${F1(aw*.55)}" ry="${F1(.035*u)}" style="fill:${hiC};opacity:${F1(Math.min(.9, .06*rk))}"/>`
       + `<path d="M${F1(cx - lat*aw*.55)} ${F1(GY - .03*u)} Q${F1(cx)} ${F1(GY - .005*u)} ${F1(cx + lat*aw*.6)} ${F1(GY - .03*u)}" style="fill:none;stroke:${o.dk};stroke-width:.5;opacity:.22"/>`;
     return o2; }
   const top = o.boot ? GY - .07*u : GY - .045*u;
   const pts = [...eL, [cx + lat*aw*1.0, ya + .07*u], [cx + lat*(aw*.6 + fw*.4), ya + .2*u], [cx + lat*fw*.96 + out, top - .04*u], [cx + lat*fw*.9 + out, top + .015*u], [cx - lat*fw*.95 + out, top + .015*u], [cx - lat*fw*1.0 + out, top - .05*u], [cx - lat*(aw*.55 + fw*.45), ya + .17*u], [cx - lat*aw*1.0, ya + .02*u], ...eM.reverse()];
-  let s2 = `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${op}"/>`;
+  let s2 = o.noFill ? "" : `<path d="M${ptS(pts[0])}${cmrSeg(pts)}Z" style="fill:${fill}${op}"/>`;
   if(o.boot){ s2 += `<path d="M${F1(cx - lat*fw*1.02 + out)} ${F1(top)} Q${F1(cx + out)} ${F1(GY + .012*u)} ${F1(cx + lat*fw*1.0 + out)} ${F1(top)} L${F1(cx + lat*fw*.95 + out)} ${F1(GY)} L${F1(cx - lat*fw*.98 + out)} ${F1(GY)}Z" style="fill:${fill}${op}"/><path d="M${F1(cx - lat*fw*1.02 + out)} ${F1(GY - .012*u)} H${F1(cx + lat*fw*1.0 + out)}" style="stroke:#000;stroke-width:1.4;opacity:.4"/>`; return s2; }
   // toes: big toe on the inside, each smaller outward
   const TW = [.29, .18, .17, .16, .14], TH = [.055, .038, .036, .033, .03], nT = o.lostToes ? 3 : 5;
   let x0 = cx - lat*fw*.98 + out;
   for(let k = 0; k < 5; k++){ const w = TW[k]*fw*2*.95, h = TH[k]*u, x = x0 + lat*w/2, b0 = GY - k*.005*u; x0 += lat*(w + fw*.015); if(k >= nT) continue;
-    s2 += `<path d="M${F1(x - w/2)} ${F1(b0)} L${F1(x - w/2)} ${F1(b0 - h*.5)} Q${F1(x - w/2)} ${F1(b0 - h)} ${F1(x)} ${F1(b0 - h)} Q${F1(x + w/2)} ${F1(b0 - h)} ${F1(x + w/2)} ${F1(b0 - h*.5)} L${F1(x + w/2)} ${F1(b0)}Z" style="fill:${fill}${op}${o.dk ? `;stroke:${o.dk};stroke-width:.3;stroke-opacity:.35` : ""}"/>`;
-    if(o.dk && o.op === undefined) s2 += `<ellipse cx="${F1(x)}" cy="${F1(b0 - h*.7)}" rx="${F1(w*.22)}" ry="${F1(h*.16)}" style="fill:#fff;opacity:.22"/>`; }
-  if(o.dk && o.op === undefined){
+    s2 += `<path d="M${F1(x - w/2)} ${F1(b0)} L${F1(x - w/2)} ${F1(b0 - h*.5)} Q${F1(x - w/2)} ${F1(b0 - h)} ${F1(x)} ${F1(b0 - h)} Q${F1(x + w/2)} ${F1(b0 - h)} ${F1(x + w/2)} ${F1(b0 - h*.5)} L${F1(x + w/2)} ${F1(b0)}Z" style="fill:${fl}${op}${o.dk ? `;stroke:${o.dk};stroke-width:${o.rel ? F1(.022*u) : .3};stroke-opacity:${o.rel ? .95 : o.noFill ? .5 : .35}` : ""}"/>`;
+    if(o.dk && o.op === undefined) s2 += `<ellipse cx="${F1(x)}" cy="${F1(b0 - h*.7)}" rx="${F1(w*.22)}" ry="${F1(h*.16)}" style="fill:${hiC};opacity:${F1(Math.min(.9, .22*rk))}"/>`; }
+  if(o.dk && o.op === undefined && !o.noFill){
     // the ankle bones, the tendon to the big toe and the arch catching light, the outer side in shadow
-    s2 += `<ellipse cx="${F1(cx - lat*aw*.66)}" cy="${F1(ya + .02*u)}" rx="${F1(aw*.24)}" ry="${F1(aw*.3)}" style="fill:#fff;opacity:.13"/><ellipse cx="${F1(cx + lat*aw*.7)}" cy="${F1(ya + .08*u)}" rx="${F1(aw*.2)}" ry="${F1(aw*.26)}" style="fill:#fff;opacity:.09"/>`
-      + `<path d="M${F1(cx - lat*aw*.2)} ${F1(ya + .08*u)} Q${F1(cx - lat*fw*.45 + out)} ${F1(GY - .1*u)} ${F1(cx - lat*fw*.7 + out)} ${F1(top)}" style="fill:none;stroke:#fff;stroke-width:${F1(aw*.18)};opacity:.12"/>`
+    s2 += `<ellipse cx="${F1(cx - lat*aw*.66)}" cy="${F1(ya + .02*u)}" rx="${F1(aw*.24)}" ry="${F1(aw*.3)}" style="fill:${hiC};opacity:${F1(Math.min(.9, .13*rk))}"/><ellipse cx="${F1(cx + lat*aw*.7)}" cy="${F1(ya + .08*u)}" rx="${F1(aw*.2)}" ry="${F1(aw*.26)}" style="fill:${hiC};opacity:${F1(Math.min(.9, .09*rk))}"/>`
+      + `<path d="M${F1(cx - lat*aw*.2)} ${F1(ya + .08*u)} Q${F1(cx - lat*fw*.45 + out)} ${F1(GY - .1*u)} ${F1(cx - lat*fw*.7 + out)} ${F1(top)}" style="fill:none;stroke:${hiC};stroke-width:${F1(aw*.18)};opacity:${F1(.12*rk)}"/>`
       + `<path d="M${F1(cx + lat*aw*.75)} ${F1(ya + .14*u)} Q${F1(cx + lat*fw*.72 + out)} ${F1(GY - .1*u)} ${F1(cx + lat*fw*.75 + out)} ${F1(top)}" style="fill:none;stroke:${o.dk};stroke-width:${F1(aw*.3)};opacity:.12"/>`; }
   return s2;
 }
 // the torso's surface anatomy, front or back, drawn soft (one blurred group) with a few crisp accents.
 // def: muscle definition (lean, trained); bony: bones showing through (starvation, very low fat, great age); soft: fat padding
 function torsoAnatomy(o){
-  const {X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid, def, bony, soft, back, sh = {}, sco = 0, armMu = 1, age = 35, loose = 0} = o;
+  const {X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid, def, bony, soft, back, sh = {}, sco = 0, armMu = 1, age = 35, loose = 0, amp = 1} = o;
   let soft2 = "", out = "";
-  const pth = pts => edgeD(pts), op0 = v => F1(clamp(v, 0, .9));
-  const ln = (pts, col, w, op, blur = true) => { if(op <= .005) return; const e = `<path d="${pth(pts)}" style="fill:none;stroke:${col};stroke-width:${F1(w)};stroke-linecap:round;opacity:${op0(blur ? op*1.6 : op)}"/>`; if(blur) soft2 += e; else out += e; };
+  const pth = pts => edgeD(pts), op0 = v => F1(clamp(v*amp, 0, .95));
+  const ln = (pts, col, w, op, blur = true) => { if(op <= .005) return; if(amp !== 1 && !blur){ blur = true; op *= .45; w = Math.max(w, .022*u); } const e = `<path d="${pth(pts)}" style="fill:none;stroke:${col};stroke-width:${F1(w)};stroke-linecap:round;opacity:${op0(blur ? op*1.6 : op)}"/>`; if(blur) soft2 += e; else out += e; };
   const blob = (x, y, rx, ry, col, op, blur = true, rot = 0) => { if(op <= .005) return; const e = `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot ? ` transform="rotate(${F1(rot)} ${F1(x)} ${F1(y)})"` : ""} style="fill:${col};opacity:${op0(blur ? op*1.4 : op)}"/>`; if(blur) soft2 += e; else out += e; };
   const yo = sd => sh[sd > 0 ? "1" : "-1"] || 0;
   const lean = clamp(def + bony*.6 - soft*.5, 0, 1);
@@ -6806,6 +6901,10 @@ function bodyFigureSvg(c, exam){
   const swA = RMOTION ? 0 : Math.round(PS.sway*2)/2, trA = RMOTION ? 0 : Math.round(PS.trem*4)/4;
   s += `<g filter="url(#${id}g)" transform="rotate(${F1(PS.lean)} ${X} ${GY})">` + (swA ? `<animateTransform attributeName="transform" type="rotate" additive="sum" values="${-swA} ${X} ${GY};${swA} ${X} ${GY};${-swA} ${X} ${GY}" dur="${(4.5 - swA).toFixed(1)}s" repeatCount="indefinite"/>` : "")
     + `<g>` + (trA ? `<animateTransform attributeName="transform" type="translate" values="0 0;${F1(trA*.6)} 0;${F1(-trA*.6)} ${F1(trA*.2)};0 0" dur=".22s" repeatCount="indefinite"/>` : "");
+  // the bare body's height map: what goes behind the torso, the legs, the torso with everything on it, the arms; and the outline they add up to
+  const lit = !clothed, HM = {behind:"", legs:"", torso:"", arms:""}, RA = 1.35, BODYTOK = "\u0001BODY\u0001"; let CLs = "";
+  if(lit) s += `<defs>${skinLitDefs(id, u, skin)}</defs>`;
+  const nailC = mixC(skin, "#e6b4ac", .4);
   // ---- limbs: which length remains, and what replaces the rest
   const L = {}, sides = {rarm:-1, larm:1, rleg:-1, lleg:1};     // viewer's left is the subject's right
   for(const part in sides){ const lv = c.parts ? lostLvl(c, part) : -1, isArm = part.endsWith("arm");
@@ -6847,9 +6946,11 @@ function bodyFigureSvg(c, exam){
   // legs
   for(const P of parts.filter(p => !p.isArm)){
     const endT = M.stk && P.aid && P.aid.cyber ? P.cut : P.cut;
-    s += limbPart(P.N, 0, Math.min(endT, 2.02), `url(#${id}s)`);
-    if(!clothed) s += limbAnatomy(P, dk, hi, u, ldef, `${id}v`, false, visAge(c), M.fatP);
-    if(P.cut > 2.4 && !(P.aid && P.lv >= 1) && !clothed) s += footPath(P.N, P.sd, GY, u, `url(#${id}s)`, {dk, lostToes:P.lv === 0});
+    if(!lit) s += limbPart(P.N, 0, Math.min(endT, 2.02), `url(#${id}s)`);
+    else { const foot = P.cut > 2.4 && !(P.aid && P.lv >= 1);
+      HM.legs += limbPart(P.N, 0, Math.min(endT, 2.02), RLB) + (foot ? footPath(P.N, P.sd, GY, u, RLB, {dk:RLD, hi:RLH, rel:true, lostToes:P.lv === 0}) : "") + limbAnatomy(P, RLD, RLH, u, ldef, `${id}rv`, false, visAge(c), M.fatP, {amp:RA})
+        + (P.cut > 1.1 ? hmBlush(lerpN(P.N, .97).x, lerpN(P.N, .97).y, P.N[1].w*.3, P.N[1].w*.32, .3 + M.starve*.2, `${id}rv`) : "");
+      CLs += limbPart(P.N, 0, Math.min(endT, 2.02), "#000") + (foot ? footPath(P.N, P.sd, GY, u, "#000", {lostToes:P.lv === 0}) : ""); }
     if(clothed){ const pantEnd = cl.k === "gown" ? Math.min(P.cut, .95) : Math.min(P.cut, 1.96), pc = cl.k === "coat" ? cl.pants : col;
       s += limbPart(P.N, 0, pantEnd, cl.k === "coat" ? pc : `url(#${id}c)`, 1.08);
       if(cl.k === "cp" && P.cut > 1.4) s += limbPart(P.N, 1.4, Math.min(P.cut, 2.05), "#15191d", 1.14);
@@ -6869,7 +6970,8 @@ function bodyFigureSvg(c, exam){
   // torso
   const LN = M.leg(-1), legOut = [yk + .02*u, yk + .26*u, yk + .48*u].map(y => { const t = clamp((y - LN[0].y)/(LN[1].y - LN[0].y), 0, 1), q = lerpN(LN, t); return [y, X - q.x + q.w*LN.shape(t)/2 - .04*u]; });
   // bare: the trapezius rises up the side of the neck; clothed: a collar around it
-  const torsoD = (wm = 1, collar = false) => { const L = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : [[0, ys], [nh*.6, ys - .05*u], [nh*1.05, ys - .3*u], [nh*1.24, ys - .19*u], [nh*1.65, ys - .115*u]]), [S*.58, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw, ys + .75*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .06*u]];
+  const latK = f ? 1 : clamp(1.05 + M.mus*.05 + (bodyX(c).mu.arm - 1)*.12 - M.starve*.05, 1, 1.14);
+  const torsoD = (wm = 1, collar = false) => { const L = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : shoulderLine({u, ys, S, nh, y0:ys, trap:clamp(.5 + M.mus*.4 - M.starve*.5, 0, 1)})), ...(collar ? [[S*.58, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw, ys + .75*u], [(Cw + W)/2, yc + .45*u]] : [[Cw*latK, ys + .75*u], [Cw*latK*.985, yc + .08*u], [(Cw*latK + W)/2 + (latK - 1)*Cw*.4, yc + .45*u]]), [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .06*u]];
     // shoulders and hips at the heights the posture puts them
     const off = (sd, y) => (y < yc ? (PS.sh[sd] || 0)*clamp((yc - y)/(yc - ys + .3*u), 0, 1) : 0) + (y > yw ? (PS.hip[sd] || 0)*clamp((y - yw)/(yh - yw), 0, 1) : 0);
     const P = L.map(([dx, y]) => [X - dx*wm, y + off(-1, y)]).concat(L.slice(1, -1).reverse().map(([dx, y]) => [X + dx*wm, y + off(1, y)]));
@@ -6878,10 +6980,14 @@ function bodyFigureSvg(c, exam){
   s += `<g transform="translate(${F1(PS.head[0])} ${F1(PS.head[1])}) rotate(${F1(PS.head[2])} ${X} ${F1(ys)})">${headS}</g>`;
   // arms held behind the back show only at the elbows, so they go in behind the torso
   for(const P of parts.filter(p => p.isArm && p.lv < 2 && (PS.arms[p.sd < 0 ? "rarm" : "larm"] || {}).behind)){
-    s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + `<path d="${edgeD(limbEdge(P.N, .12, Math.min(P.cut, 2.04), -P.sd))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/>`;
+    if(lit){ HM.behind += limbPart(P.N, 0, Math.min(P.cut, 2.06), RLOW) + limbAnatomy(P, RLD, RLH, u, ldef, `${id}rv`, false, visAge(c), M.fatP, {amp:RA}); CLs += limbPart(P.N, 0, Math.min(P.cut, 2.06), "#000"); }
+    else s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + `<path d="${edgeD(limbEdge(P.N, .12, Math.min(P.cut, 2.04), -P.sd))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/>`;
     if(clothed && cl.k !== "none") s += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), `url(#${id}c)`, 1.12); }
-  s += `<path d="${torsoD()}" style="fill:url(#${id}s)${clothed ? "" : `;stroke:url(#${id}s);stroke-width:1.2;stroke-linejoin:round`}"/>`;
-  if(!clothed && L.rleg.lv < 2 && L.lleg.lv < 2){ const bx = bodyX(c), lead = bx.lim.lleg > bx.lim.rleg + .03 ? 1 : bx.lim.rleg > bx.lim.lleg + .03 ? -1 : (parseInt(c.cid, 10) % 2 ? 1 : -1); s += thighContact(L.rleg.N, L.lleg.N, yk + .02*u, u, dk, hi, `${id}b`, lead); }
+  if(lit){ s += BODYTOK; CLs += `<path d="${torsoD()}"/><path d="${neckD}"/>`;
+    // the fold of each groin, from the hip bone down to the pubis
+    HM.torso += `<g filter="url(#${id}rv)">` + [-1, 1].map(sd => `<path d="M${F1(X + sd*Hp*.86)} ${F1(yh - .02*u)} Q${F1(X + sd*Hp*.5)} ${F1(yh + (yk - yh)*.55)} ${F1(X + sd*.1*u)} ${F1(yk - .02*u)}" style="fill:none;stroke:${RLD};stroke-width:${F1(.035*u)};stroke-linecap:round;opacity:${F1(clamp(.3 + M.heavy*.3 - M.starve*.1, .1, .8))}"/>`).join("") + `</g>`; }
+  else s += `<path d="${torsoD()}" style="fill:url(#${id}s)"/>`;
+  if(!clothed && L.rleg.lv < 2 && L.lleg.lv < 2){ const bx = bodyX(c), lead = bx.lim.lleg > bx.lim.rleg + .03 ? 1 : bx.lim.rleg > bx.lim.lleg + .03 ? -1 : (parseInt(c.cid, 10) % 2 ? 1 : -1); HM.torso += thighContact(L.rleg.N, L.lleg.N, yk + .02*u, u, RLD, RLH, `${id}rv`, lead); }
   // neck landmarks: the two sternomastoid tendons meeting at the notch above the breastbone, the Adam's apple, bands that come with age
   { const yA2 = yJ + .06*u, ySt = ys - .02*u, op = clamp(.2 + M.mus*.08 + M.starve*.2 - M.heavy*.12, .06, .4);
     s += `<g style="fill:none;stroke:${dk};stroke-linecap:round">` + [-1, 1].map(sd => `<path d="M${F1(X + sd*nh*.88)} ${F1(yA2)} Q${F1(X + sd*nh*.62)} ${F1((yA2 + ySt)/2 + .04*u)} ${F1(X + sd*.06*u)} ${F1(ySt)}" style="stroke-width:.7;opacity:${F1(op)}"/>`).join("")
@@ -6889,16 +6995,27 @@ function bodyFigureSvg(c, exam){
       + `<ellipse cx="${X}" cy="${F1(ys - .01*u)}" rx="${F1(.07*u)}" ry="${F1(.035*u)}" style="fill:${dk};opacity:.3" filter="url(#${id}b)"/>`
       + (!f && c.age > 14 ? `<ellipse cx="${X}" cy="${F1(yAd)}" rx="${F1(.045*u)}" ry="${F1(.06*u)}" style="fill:${hi};opacity:.35" filter="url(#${id}b)"/><path d="M${F1(X - .03*u)} ${F1(yAd + .05*u)} q${F1(.03*u)} ${F1(.025*u)} ${F1(.06*u)} 0" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.3"/>` : ""); }
   // anatomy visible on the bare body
+  let tsoftN = 0;
   if(!clothed){
     { const X2t = bodyX(c), tdef = clamp(.2 + M.mus*.4 + (X2t.mu.core - 1)*.7 + (X2t.mu.arm - 1)*.3 - (M.fatP - (f ? .23 : .14))*2.6 + M.starve*.15, .02, .85);
-      const tbony = clamp(M.starve*1.05 + Math.max(0, (f ? .17 : .09) - M.fatP)*5 + clamp((visAge(c) - 72)/20, 0, .25), 0, 1), tsoft = clamp((M.fatP - (f ? .3 : .21))/.12, 0, 1.3);
-      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid:`${id}v`, def:tdef, bony:tbony, soft:tsoft, back:false, sh:PS.sh, age:visAge(c), loose:M.loose}); }
+      const tbony = clamp(M.starve*1.05 + Math.max(0, (f ? .17 : .09) - M.fatP)*5 + clamp((visAge(c) - 72)/20, 0, .25), 0, 1), tsoft = clamp((M.fatP - (f ? .3 : .21))/.12, 0, 1.3); tsoftN = tsoft;
+      HM.torso += torsoRest({X, u, ys, yc, yw, yh, yk, S, Cw, W, Hp, f, id, soft:tsoft, bony:tbony, back:false}) + torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk:RLD, hi:RLH, fid:`${id}rv`, def:tdef, bony:tbony, soft:tsoft, back:false, sh:PS.sh, age:visAge(c), loose:M.loose, amp:f ? .8 : 1.02}); }
     s += `<g style="fill:none;stroke:${dk};stroke-linecap:round">`;
-    if(!f) s += `<circle cx="${F1(X - .42*u)}" cy="${F1(yc + .05*u)}" r="1.1" style="fill:${dk};stroke:none;opacity:.6"/><circle cx="${F1(X + .42*u)}" cy="${F1(yc + .05*u)}" r="1.1" style="fill:${dk};stroke:none;opacity:.6"/>`;
-    s += `<circle cx="${F1(X)}" cy="${F1(yw + .12*u)}" r="1.3" style="fill:${dk};stroke:none;opacity:.6"/></g>`;
-    if(M.heavy > .3) s += `<path d="M${F1(X - W*.85)} ${F1(yw + .35*u)} Q${F1(X)} ${F1(yh + .2*u)} ${F1(X + W*.85)} ${F1(yw + .35*u)}" style="fill:none;stroke:${dk};stroke-width:1;opacity:${F1(M.heavy*.4)}"/>`;
+    if(!f){ const arC = mixC(skin, "#7a4034", .38), nx0 = Math.min(.44*u, Cw*.6), ny0 = yc + .06*u + tsoftN*.06*u;
+      for(const sd of [-1, 1]){ s += `<ellipse cx="${F1(X + sd*nx0)}" cy="${F1(ny0)}" rx="${F1(.034*u)}" ry="${F1(.028*u)}" style="fill:${arC};stroke:none;opacity:.75"/><circle cx="${F1(X + sd*nx0)}" cy="${F1(ny0)}" r="${F1(.011*u)}" style="fill:${mixC(arC, "#3a1c14", .45)};stroke:none;opacity:.8"/>`;
+        HM.torso += `<circle cx="${F1(X + sd*nx0)}" cy="${F1(ny0)}" r="${F1(.014*u)}" style="fill:${RLH};opacity:.55"/>`; } }
+    // the navel: a small hollow, taller than wide, its upper rim in shadow
+    HM.torso += `<ellipse cx="${F1(X)}" cy="${F1(yw + .12*u)}" rx="${F1(.03*u)}" ry="${F1(.042*u)}" style="fill:${RLD};opacity:.95" filter="url(#${id}rv)"/>`;
+    s += `<path d="M${F1(X - .018*u)} ${F1(yw + .105*u)} Q${F1(X)} ${F1(yw + .085*u)} ${F1(X + .018*u)} ${F1(yw + .105*u)} Q${F1(X)} ${F1(yw + .15*u)} ${F1(X - .018*u)} ${F1(yw + .105*u)}Z" style="fill:${mixC(skin, "#2a120c", .62)};stroke:none;opacity:.7"/></g>`;
+    if(M.heavy > .3) HM.torso += `<path d="M${F1(X - W*.85)} ${F1(yw + .35*u)} Q${F1(X)} ${F1(yh + .2*u)} ${F1(X + W*.85)} ${F1(yw + .35*u)}" style="fill:none;stroke:${RLG};stroke-width:${F1(.04*u)};opacity:${F1(clamp(M.heavy*.5, 0, .8))}" filter="url(#${id}rv)"/>`;
   }
   if(M.bump > 0){ const bw = W*.78 + M.bump*.17*u, bh = .3*u + M.bump*.27*u, by = yw + .12*u + M.bump*.13*u;
+    if(lit){ // the belly rounds forward as height: lit across the top, in its own shadow underneath
+      HM.torso += `<ellipse cx="${X}" cy="${F1(by)}" rx="${F1(bw)}" ry="${F1(bh)}" style="fill:${RLB}"/><g filter="url(#${id}rV)"><ellipse cx="${X}" cy="${F1(by)}" rx="${F1(bw*.92)}" ry="${F1(bh*.92)}" style="fill:${RLH};opacity:${F1(clamp(.25 + M.bump*.5, 0, .85))}"/><ellipse cx="${X}" cy="${F1(by + bh*.1)}" rx="${F1(bw*.6)}" ry="${F1(bh*.6)}" style="fill:${RLH};opacity:${F1(clamp(M.bump*.4, 0, .6))}"/></g>`
+        + `<ellipse cx="${X}" cy="${F1(by - bh*.05)}" rx="${F1(.03*u)}" ry="${F1(.03*u)}" style="fill:${M.bump > .7 ? RLH : RLD};opacity:.8" filter="url(#${id}rv)"/>`;
+      CLs += `<ellipse cx="${X}" cy="${F1(by)}" rx="${F1(bw)}" ry="${F1(bh)}"/>`;
+      s += `<circle cx="${X}" cy="${F1(by - bh*.05)}" r="1.2" style="fill:${dk};opacity:.4"/>`; }
+    else
     // the belly rounds forward: shadow under it, darker flanks, light across the front
     s += `<ellipse cx="${X}" cy="${F1(by + bh*.92)}" rx="${F1(bw*.8)}" ry="${F1(bh*.18)}" style="fill:${clothed ? "#000" : dk};opacity:${F1(.25 + M.bump*.3)}" filter="url(#${id}b)"/>`
       + `<ellipse cx="${X}" cy="${F1(by)}" rx="${F1(bw)}" ry="${F1(bh)}" style="fill:${clothed ? `url(#${id}c)` : `url(#${id}s)`}"/>`
@@ -6907,10 +7024,10 @@ function bodyFigureSvg(c, exam){
       + (!clothed ? `<circle cx="${X}" cy="${F1(by - bh*.05)}" r="1.4" style="fill:${dk};opacity:.5"/>` : ""); }
   // a heavy belly folds over the groin; ascites stretches the belly tight and shiny, pushes the navel out and, in liver failure, swells the veins around it
   if(!clothed && M.belly > .55 && M.bump < .2){ const bw = W*.95, by = yh - .12*u - M.belly*.05*u;
-    s += `<path d="M${F1(X - bw)} ${F1(by - .1*u)} Q${X} ${F1(by + .14*u + M.belly*.06*u)} ${F1(X + bw)} ${F1(by - .1*u)}" style="fill:none;stroke:${dk};stroke-width:${F1(1 + M.belly)};opacity:${F1(.2 + M.belly*.15)}" filter="url(#${id}b)"/><ellipse cx="${F1(X - W*.2)}" cy="${F1(yw + .05*u)}" rx="${F1(W*.5)}" ry="${F1(.3*u)}" style="fill:${hi};opacity:${F1(M.belly*.15)}" filter="url(#${id}b)"/>`; }
+    HM.torso += `<path d="M${F1(X - bw)} ${F1(by - .1*u)} Q${X} ${F1(by + .14*u + M.belly*.06*u)} ${F1(X + bw)} ${F1(by - .1*u)}" style="fill:none;stroke:${RLG};stroke-width:${F1(.045*u + M.belly*.015*u)};opacity:${F1(clamp(.3 + M.belly*.2, 0, .7))}" filter="url(#${id}rv)"/><ellipse cx="${F1(X - W*.2)}" cy="${F1(yw + .05*u)}" rx="${F1(W*.5)}" ry="${F1(.3*u)}" style="fill:${RLH};opacity:${F1(clamp(M.belly*.3, 0, .6))}" filter="url(#${id}rv)"/>`; }
   if(!clothed && M.asc > .2){ const bw = W*.8, by = yw + .2*u;
-    s += `<ellipse cx="${F1(X - bw*.25)}" cy="${F1(by - .15*u)}" rx="${F1(bw*.35)}" ry="${F1(.18*u)}" style="fill:#fff;opacity:${F1(M.asc*.2)}" filter="url(#${id}b)"/>`
-      + (M.asc > .45 ? `<circle cx="${X}" cy="${F1(yw + .12*u)}" r="${F1(.035*u)}" style="fill:${hi};stroke:${dk};stroke-width:.5"/>` : "")
+    HM.torso += `<ellipse cx="${F1(X - bw*.25)}" cy="${F1(by - .15*u)}" rx="${F1(bw*.35)}" ry="${F1(.18*u)}" style="fill:${RLH};opacity:${F1(clamp(M.asc*.5, 0, .7))}" filter="url(#${id}rv)"/>`
+; s += "" + (M.asc > .45 ? `<circle cx="${X}" cy="${F1(yw + .12*u)}" r="${F1(.035*u)}" style="fill:${hi};stroke:${dk};stroke-width:.5"/>` : "")
       + ((c.org || {}).liver < 30 ? [-1, 1].map(sd => `<path d="M${F1(X + sd*.05*u)} ${F1(yw + .1*u)} q${F1(sd*.15*u)} ${F1(-.1*u)} ${F1(sd*.3*u)} ${F1(-.05*u)} M${F1(X + sd*.05*u)} ${F1(yw + .15*u)} q${F1(sd*.12*u)} ${F1(.1*u)} ${F1(sd*.25*u)} ${F1(.18*u)}" style="fill:none;stroke:#4a5a8a;stroke-width:.6;opacity:.45"/>`).join("") : ""); }
   // underwear or clothes over the torso
   if(!clothed && cl.k !== "none" && c.age < 18){ const uw = "#c9c4b8";
@@ -6923,13 +7040,16 @@ function bodyFigureSvg(c, exam){
       const d = `M${F1(bx - rw*.95)} ${F1(t0 + r*.1)} C${F1(bx - rw*1.05)} ${F1(by + r*.55)} ${F1(bx - rw*.45)} ${F1(by + r*.95)} ${F1(bx)} ${F1(by + r*.92)} C${F1(bx + rw*.5)} ${F1(by + r*.95)} ${F1(bx + rw*1.05)} ${F1(by + r*.55)} ${F1(bx + rw*.95)} ${F1(t0 + r*.1)} C${F1(bx + rw*.6)} ${F1(t0 - r*.25)} ${F1(bx - rw*.6)} ${F1(t0 - r*.25)} ${F1(bx - rw*.95)} ${F1(t0 + r*.1)}Z`;
       const nx = bx + sd*rw*.18, ny = by + r*.3 + Bq.sag*r*.22;
       const lowP = `M${F1(bx - rw*1.0)} ${F1(by + r*.15)} C${F1(bx - rw*.95)} ${F1(by + r*.65)} ${F1(bx - rw*.45)} ${F1(by + r*.95)} ${F1(bx)} ${F1(by + r*.92)} C${F1(bx + rw*.5)} ${F1(by + r*.95)} ${F1(bx + rw*.95)} ${F1(by + r*.65)} ${F1(bx + rw*1.0)} ${F1(by + r*.15)} C${F1(bx + rw*.6)} ${F1(by + r*.6)} ${F1(bx - rw*.6)} ${F1(by + r*.6)} ${F1(bx - rw*1.0)} ${F1(by + r*.15)}Z`;
-      s += `<ellipse cx="${F1(bx + sd*rw*.05)}" cy="${F1(by + r*.98)}" rx="${F1(rw*.88)}" ry="${F1(r*(.14 + Bq.sag*.08))}" style="fill:${dk};opacity:${F1(.35 + Bq.size*.12)}" filter="url(#${id}b)"/>`
-        + `<path d="${d}" style="fill:url(#${id}s)"/>`
-        + `<clipPath id="${id}bc${sd + 1}"><path d="${d}"/></clipPath><g clip-path="url(#${id}bc${sd + 1})"><path d="${lowP}" style="fill:${dk};opacity:${F1(.3 + Bq.size*.14 + Bq.sag*.1)}" filter="url(#${id}v)"/>`
-        + `<ellipse cx="${F1(bx + sd*rw*.62)}" cy="${F1(by + r*.3)}" rx="${F1(rw*.32)}" ry="${F1(r*.55)}" style="fill:${dk};opacity:${F1(.14 + Bq.size*.08)}" filter="url(#${id}v)"/>`
-        + `<ellipse cx="${F1(bx - sd*rw*.12)}" cy="${F1(by + r*.05 - Bq.sag*r*.1)}" rx="${F1(rw*.5)}" ry="${F1(r*.4)}" style="fill:${mixC(skin, "#ffffff", .35)};opacity:${F1(.22 + (1 - Bq.sag)*.1)}" filter="url(#${id}v)"/></g>`
-        + `<path d="M${F1(bx + sd*rw*.92)} ${F1(t0 + r*.2)} Q${F1(bx + sd*rw*1.08)} ${F1(by + r*.5)} ${F1(bx + sd*rw*.5)} ${F1(by + r*.92)}" style="fill:none;stroke:${dk};stroke-width:1.1;opacity:.32" filter="url(#${id}b)"/>`
-        + (Bq.size > .5 && sd < 0 ? `<path d="M${X} ${F1(t0 + r*.35)} Q${F1(X + .01*u)} ${F1(by + r*.4)} ${X} ${F1(by + r*.7)}" style="fill:none;stroke:${dk};stroke-width:${F1(.6 + Bq.size*.8)};opacity:${F1(.15 + Bq.size*.15)}" filter="url(#${id}b)"/>` : "")
+      // each breast is height on the chest: the mound, fuller low down, the fold beneath it, the nipple; the light does the rest
+      { const vol = clamp(.35 + Bq.size*.5, 0, 1), up = `M${F1(bx - rw*.9)} ${F1(by + r*.2)} C${F1(bx - rw*.8)} ${F1(t0 - r*.5)} ${F1(bx + rw*.8)} ${F1(t0 - r*.5)} ${F1(bx + rw*.9)} ${F1(by + r*.2)} C${F1(bx + rw*.5)} ${F1(by + r*.75)} ${F1(bx - rw*.5)} ${F1(by + r*.75)} ${F1(bx - rw*.9)} ${F1(by + r*.2)}Z`;
+        // the slope down from the chest wall (broad and soft), the mound itself, the fullness low down and toward the outside, the fold
+        // under it, deeper the more the breast hangs, and the nipple
+        HM.torso += `<path d="${d}" style="fill:${RLB}"/><g filter="url(#${id}rV)"><path d="${up}" style="fill:${RLH};opacity:${F1(vol*.55)}"/></g>`
+          + `<g filter="url(#${id}rw)"><path d="${d}" style="fill:${RLH};opacity:${F1(vol*.6)}"/><path d="${lowP}" style="fill:${RLH};opacity:${F1(clamp(vol*.55 + Bq.sag*.2, 0, .9))}"/><ellipse cx="${F1(bx + sd*rw*.12)}" cy="${F1(by + r*.32)}" rx="${F1(rw*.5)}" ry="${F1(r*.46)}" style="fill:${RLH};opacity:${F1(vol*.5)}"/></g>`
+          + `<path d="M${F1(bx - rw*.84)} ${F1(by + r*.7)} Q${F1(bx)} ${F1(by + r*1.16)} ${F1(bx + rw*.84)} ${F1(by + r*.7)}" style="fill:none;stroke:${RLD};stroke-width:${F1(.03*u)};stroke-linecap:round;opacity:${F1(clamp(Bq.size*.4 + Bq.sag*.5 - .1, 0, .9))}" filter="url(#${id}rv)"/>`
+          + `<circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(.022*u + Bq.lact*.008*u)}" style="fill:${RLH};opacity:.6"/>`; }
+      CLs += `<path d="${d}"/>`;
+      s += ""
         + (Bq.pg > .3 || Bq.lact > .3 ? `<path d="M${F1(bx + sd*rw*.55)} ${F1(t0 + r*.05)} q${F1(-sd*rw*.12)} ${F1(r*.3)} ${F1(-sd*rw*.05)} ${F1(r*.55)} m${F1(sd*rw*.04)} ${F1(-r*.28)} l${F1(sd*rw*.16)} ${F1(r*.16)}M${F1(bx - sd*rw*.3)} ${F1(t0 + r*.1)} q${F1(sd*rw*.08)} ${F1(r*.25)} ${F1(sd*rw*.02)} ${F1(r*.45)}" style="fill:none;stroke:${mixC(skin, "#2a3a6a", .4)};stroke-width:.45;opacity:${F1(.18 + Math.max(Bq.pg, Bq.lact)*.12)}"/>` : "")
         + `<path d="M${F1(bx - rw*.82)} ${F1(by + r*.58)} Q${F1(bx)} ${F1(by + r*1.06)} ${F1(bx + rw*.82)} ${F1(by + r*.58)}" style="fill:none;stroke:${dk};stroke-width:.8;opacity:${F1(.25 + Bq.sag*.2)}"/>`
         + (c.rp && c.rp.dx && c.rp.dx.mastitis && sd === (Bq.asym > 0 ? 1 : -1) ? `<path d="M${F1(nx)} ${F1(ny)} L${F1(bx + sd*rw*.9)} ${F1(t0 + r*.2)} Q${F1(bx + sd*rw*1.05)} ${F1(by + r*.5)} ${F1(bx + sd*rw*.5)} ${F1(by + r*.85)}Z" style="fill:#d04a3a;opacity:${F1(.2 + c.rp.dx.mastitis.sev*.3)}" filter="url(#${id}b)"/>` : "") + `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(Bq.ar)}" ry="${F1(Bq.ar*.92)}" style="fill:${mixC(skin, "#6a3a2a", .28 + Bq.dark*.35)};stroke:${mixC(skin, "#6a3a2a", .18 + Bq.dark*.2)};stroke-width:${F1(Bq.ar*.25)};stroke-opacity:.6"/><circle cx="${F1(nx)}" cy="${F1(ny)}" r="${F1(.024*u + Bq.lact*.01*u)}" style="fill:${mixC(skin, "#4a2820", .5 + Bq.dark*.2)}"/><circle cx="${F1(nx - .006*u)}" cy="${F1(ny - .008*u)}" r="${F1(.008*u)}" style="fill:#fff;opacity:.25"/>`
@@ -6965,6 +7085,11 @@ function bodyFigureSvg(c, exam){
       s += strandField(HG.seed, 2800, r => [X - .8*u + 1.6*u*r(), navel - .08*u + (yk + .2*u - navel)*r()], dens,
         {len:(.03 + .018*HG.curl)*u*HG.len*grow, w:.18 + .14*HG.coarse, curl:HG.curl*.6, jit:1, ang, cols, grey:HC.grey, greyC:"#cfcac2", op:.75});
     }
+    // ---- GENITAL SLOT (front view) ----
+    // Everything the standing front view shows of the genitals is drawn by this one function, from the same body state the
+    // rest of the figure uses (X, yk, yh, u, skin, M, Gn, the hair values above). It returns SVG laid over the lit skin; a
+    // reworked version can also add height to HM.torso so the light falls on it like the rest of the body.
+    const genitalSlot = () => { let s = "";
     const pelvInj = activeInj(c).find(i => i.part === "torso" && /pelvis|hip/.test(i.site) && i.sev > .35 && ["contusion","crush","fracture","gsw","stab"].includes(i.k));
     const gc = mixC(skin, "#6a4034", .2), gd = mixC(skin, "#3a2018", .4), RD = (c.rp && c.rp.dx) || {};
     const syphSore = RD.syph && (RD.syph.days ?? 0) < 60;   // primary chancre: a firm painless ulcer for the first weeks
@@ -7015,6 +7140,8 @@ function bodyFigureSvg(c, exam){
       if(tear && tear.heal < .8) s += [0, 1, 2].map(k => `<path d="M${F1(X - .025*u)} ${F1(cb - .005*u + k*.012*u)} h${F1(.05*u)}" style="stroke:#222;stroke-width:.4;opacity:${F1(.7*(1 - tear.heal))}"/>`).join("");
       if(syphSore) s += `<ellipse cx="${F1(X + .035*u)}" cy="${F1(mid)}" rx="${F1(.022*u)}" ry="${F1(.018*u)}" style="fill:#9a3a32;stroke:#c86a5a;stroke-width:.4"/>`;
     }
+      return s; };
+    s += genitalSlot();
   }
   if(cl.k === "none" && !exam) s += `<path d="M${F1(X - Hp*.9)} ${F1(yh - .1*u)} L${F1(X + Hp*.9)} ${F1(yh - .1*u)} L${F1(X + .35*u)} ${F1(yk + .5*u)} L${F1(X - .35*u)} ${F1(yk + .5*u)}Z" style="fill:#5b6268;stroke:#2c3135"/>`;
   if(clothed){
@@ -7035,6 +7162,30 @@ function bodyFigureSvg(c, exam){
   // arms over the torso
   for(const P of parts.filter(p => p.isArm)){
     if(P.lv < 2 && (PS.arms[P.sd < 0 ? "rarm" : "larm"] || {}).behind) continue;
+    const posedA = PS.arms[P.sd < 0 ? "rarm" : "larm"] && P.lv < 2, hasHand = P.lv <= 0 && !(P.aid && P.lv >= 1);
+    if(lit){ // the arm joins the body's height map: level with the shoulder at its top and standing a little proud of the body by the elbow,
+      // so it grows out of the deltoid without a seam and still reads as in front of the hip; a crease where it lies against the side
+      const ag = `${id}ag${P.sd + 1}`, tA = Math.min(P.cut, 2.06), e0 = P.N[0], e1 = P.N[1];
+      const grad = (gid, top) => `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${F1(e0.x)}" y1="${F1(e0.y)}" x2="${F1(e1.x)}" y2="${F1(e1.y)}"><stop offset=".15" stop-color="${RLB}"/><stop offset="1" stop-color="${top}"/></linearGradient>`;
+      const relief = limbAnatomy(P, RLD, RLH, u, ldef, `${id}rv`, false, visAge(c), M.fatP, {amp:RA*1.5}) + (P.cut > 1.1 ? hmBlush(e1.x, e1.y, e1.w*.4, e1.w*.4, .22, `${id}rv`) : "");
+      const hand = col => hasHand ? handPath(P.N, P.sd, col, {rel:true, dk:RLD, hi:RLH, fid:`${id}rv`, lost:P.lv === 0, bony:P.N.bony || 0, blush:.6}) : "";
+      const shN = Object.assign(P.N.map(n => ({...n, x:n.x + .025*u, y:n.y + .05*u})), {shape:P.N.shape, off:P.N.off, lat:P.N.lat});
+      if(!posedA){
+        HM.arms += hmShadow(limbPart(shN, .7, tA, "#ff30ff", 1.04) + (hasHand ? `<g transform="translate(${F1(.025*u)} ${F1(.05*u)})">${handPath(P.N, P.sd, "#ff30ff", {detail:false})}</g>` : ""), `${id}rv`, .5)
+          + grad(ag, RLA) + limbPart(P.N, .17, tA, `url(#${ag})`) + hand(RLA) + relief
+          + `<path d="${edgeD(limbEdge(P.N, .36, Math.min(P.cut, 1.95), P.sd))}" style="fill:none;stroke:${RLD};stroke-width:${F1(.035*u)};stroke-linecap:round;opacity:.75" filter="url(#${id}rv)"/>`;
+        CLs += limbPart(P.N, .17, tA, "#000") + (hasHand ? handPath(P.N, P.sd, "#000", {detail:false}) : ""); }
+      else { // an arm held across the body: the upper arm stays part of the body's height map; the forearm and hand are lit on their own,
+        // over everything drawn on the torso, and fade in around the elbow so the two meet without a seam
+        const tU = Math.min(tA, 1.12), uc = `${id}au${P.sd + 1}`, fc = `${id}af${P.sd + 1}`, q0 = lerpN(P.N, .78), q1 = lerpN(P.N, 1.06), mk0 = `${id}am${P.sd + 1}`;
+        HM.arms += grad(ag, RLA) + limbPart(P.N, .17, tU, `url(#${ag})`) + `<clipPath id="${uc}">${limbPart(P.N, .17, tU, "#000")}</clipPath><g clip-path="url(#${uc})">${relief}</g>`;
+        CLs += limbPart(P.N, .17, tU, "#000");
+        if(tA > .9) s += `<radialGradient id="${mk0}g" gradientUnits="userSpaceOnUse" cx="${F1(q0.x)}" cy="${F1(q0.y)}" r="${F1(Math.hypot(q1.x - q0.x, q1.y - q0.y)*1.15)}"><stop offset=".25" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="${mk0}" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:url(#${mk0}g)"/></mask>`
+          + `<clipPath id="${fc}">${limbPart(P.N, .74, tA, "#000")}${hasHand ? handPath(P.N, P.sd, "#000", {detail:false}) : ""}</clipPath>`
+          + `<g clip-path="url(#${id}bcl)">${limbPart(shN, .95, tA, dk, 1.06, `style="opacity:.45" filter="url(#${id}bu)"`)}${hasHand ? `<g transform="translate(${F1(.025*u)} ${F1(.05*u)})" style="opacity:.4" filter="url(#${id}bu)">${handPath(P.N, P.sd, dk, {detail:false})}</g>` : ""}</g>`
+          + `<g mask="url(#${mk0})"><g filter="url(#${id}L)"><g clip-path="url(#${fc})">${limbPart(P.N, .74, tA, RLA2)}${hand(RLA2)}${relief}</g></g></g>`; }
+      if(hasHand) s += handPath(P.N, P.sd, "none", {noFill:true, dk, nail:nailC, lost:P.lv === 0});
+    } else {
     // an arm held across the body casts a soft shadow and keeps its outline against the torso
     if(PS.arms[P.sd < 0 ? "rarm" : "larm"] && P.lv < 2) s += limbPart(Object.assign(P.N.map(n => ({...n, x:n.x + .02*u, y:n.y + .04*u})), {shape:P.N.shape, off:P.N.off, lat:P.N.lat}), .6, Math.min(P.cut, 2.06), dk, 1.05, `style="opacity:.35" filter="url(#${id}bu)"`);
     // the arm grows out from under the deltoid: outlined only on its outer edge and on its inner edge below the armpit, with a soft fold there
@@ -7042,8 +7193,8 @@ function bodyFigureSvg(c, exam){
       s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`)
         + `<path d="${edgeD(limbEdge(P.N, posed ? .3 : .12, tE, -P.sd))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/>`
         + `<path d="${edgeD(limbEdge(P.N, posed ? .3 : .45, tE, P.sd))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/>`
-        + (posed ? "" : `<path d="${edgeD(limbEdge(P.N, .32, .75, P.sd))}" style="fill:none;stroke:${dk};stroke-width:2.4;opacity:.2" filter="url(#${id}b)"/>`) + (!clothed ? limbAnatomy(P, dk, hi, u, ldef, `${id}v`, false, visAge(c), M.fatP) : ""); }
-    if(P.lv <= 0 && !(P.aid && P.lv >= 1)) s += handPath(P.N, P.sd, `url(#${id}s)`, {dk, stroke:dk, lost:P.lv === 0});
+        + (posed ? "" : `<path d="${edgeD(limbEdge(P.N, .32, .75, P.sd))}" style="fill:none;stroke:${dk};stroke-width:2.4;opacity:.2" filter="url(#${id}b)"/>`) + ""; }
+    if(P.lv <= 0 && !(P.aid && P.lv >= 1)) s += handPath(P.N, P.sd, `url(#${id}s)`, {dk, stroke:dk, lost:P.lv === 0}); }
     if(clothed){ const slv = cl.k === "gown" ? .55 : 1.96;
       if(cl.k !== "none") s += limbPart(P.N, 0, Math.min(P.cut, slv), `url(#${id}c)`, 1.12);
       if(cl.k === "cp" && P.lv < 0) s += limbPart(P.N, 1.92, 2.06, "#15191d", 1.06) + handPath(P.N, P.sd, "#15191d", {dk:"#000", stroke:"#3c4650"});
@@ -7052,6 +7203,7 @@ function bodyFigureSvg(c, exam){
     if(P.lv >= 1) s += stump(P);
     s += prosth(P);
   }
+  if(lit) for(const P of parts.filter(p => !p.isArm)) if(P.cut > 2.4 && !(P.aid && P.lv >= 1)) s += footPath(P.N, P.sd, GY, u, "none", {noFill:true, dk, hi:nailC, lostToes:P.lv === 0});
   // where an injury sits on the body (also used for the scars it leaves)
   const injAt = i => { let x, y, onLimb = null, t = 0, sd = /left/.test(i.site) ? 1 : /right/.test(i.site) ? -1 : (hashOff(i.id || 1, 2) < .5 ? -1 : 1);
     if(L[i.part]){ onLimb = L[i.part]; sd = onLimb.sd; t = (i.k === "amputation" || i.k === "stump") ? onLimb.cut : tOf(onLimb.isArm ? ARM_T : LEG_T, i.site); if(t > onLimb.cut + .02) return null; const p = lerpN(onLimb.N, t); x = p.x; y = p.y; }
@@ -7076,7 +7228,7 @@ function bodyFigureSvg(c, exam){
     const goose = clamp(Pp && Pp.temp < 35.8 ? (35.8 - Pp.temp)/1.5 : 0, 0, 1) + clamp(((c.fear || 0) - 70)/30, 0, .6);
     const mott = clamp(Pp && Pp.temp < 35 ? (35 - Pp.temp)/3 : 0, 0, 1) + (Pp && Pp.map < 60 ? .5 : 0) + clamp((age - 70)/25, 0, .4), grime = clamp((35 - (c.hyg ?? 60))/35, 0, 1);
     s += `<clipPath id="${id}sk"><path d="${torsoD()}"/><path d="${neckD}"/>${parts.map(P => limbPart(P.N, 0, P.isArm ? Math.min(P.cut, 2.06) : Math.min(P.cut, 2.02), "#000") + (P.isArm ? (P.lv <= 0 ? handPath(P.N, P.sd, "#000", {detail:false}) : "") : P.cut > 2.4 ? footPath(P.N, P.sd, GY, u, "#000") : "")).join("")}</clipPath><g clip-path="url(#${id}sk)">`
-      + `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}n)" style="opacity:${F1(.12 + .06*SG.rough + clamp((age - 50)/40, 0, 1)*.1 + goose*.25)}"/>`
+      + `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}n)" style="opacity:${F1((.12 + .06*SG.rough + clamp((age - 50)/40, 0, 1)*.1 + goose*.25)*.5)}"/>`
       + (mott > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}m)" style="opacity:${F1(clamp(mott, 0, 1)*.4)}"/>` : "")
       + (grime > .05 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1(grime*.45)}"/>` : "")
       + ((1 - attrGenes(c).skin) > .3 ? `<rect x="${F1(X - 3*u)}" y="${F1(top + .9*u)}" width="${F1(6*u)}" height="${F1(GY - top)}" filter="url(#${id}d)" style="opacity:${F1((1 - attrGenes(c).skin - .3)*.25)}"/>` : "") + `</g>`;
@@ -7084,8 +7236,11 @@ function bodyFigureSvg(c, exam){
     const Xb = bodyX(c), RD2 = c.dx || {}, LkS = lookOf(c);
     // tan lines: hands, and forearms for canal workers who roll their sleeves, and a V at the collar
     if(Xb.sun > .08){ const tanC = mixC(skin, "#6a3a1a", .35*(1 - LkS.skin/9)), op = clamp(Xb.sun, 0, 1)*.6, t0 = c.job === "canal" ? 1.45 : 2.3;
-      for(const P of parts.filter(p => p.isArm)) if(P.cut > t0 + .05){ mk += limbPart(P.N, t0, Math.min(P.cut, 2.06), tanC, 1, `style="opacity:${F1(op)}"`); if(P.lv <= 0) mk += handPath(P.N, P.sd, tanC, {detail:false, op:F1(op)}); }
-      mk += `<path d="M${F1(X - nh*1.1)} ${F1(ys - .2*u)} L${F1(X + nh*1.1)} ${F1(ys - .2*u)} L${X} ${F1(ys + .3*u)}Z" style="fill:${tanC};opacity:${F1(op*.7)}" filter="url(#${id}b)"/>`; }
+      // a tan darkens the skin without flattening it, and fades out up the arm rather than ending in a line
+      const tanM = mixC("#ffffff", "#b07848", .8*(1 - LkS.skin/9*.7)); let tn = "";
+      for(const P of parts.filter(p => p.isArm)) if(P.cut > t0 + .05){ tn += limbPart(P.N, t0, Math.min(P.cut, 2.06), tanM, 1); if(P.lv <= 0) tn += handPath(P.N, P.sd, tanM, {detail:false}); }
+      tn += `<path d="M${F1(X - nh*1.1)} ${F1(ys - .2*u)} L${F1(X + nh*1.1)} ${F1(ys - .2*u)} L${X} ${F1(ys + .3*u)}Z" style="fill:${tanM};opacity:.7"/>`;
+      mk += `<g clip-path="url(#${id}sk)" style="mix-blend-mode:multiply;opacity:${F1(op*1.3)}"><g filter="url(#${id}bu)">${tn}</g></g>`; }
     // thin old skin bruises at a touch: purple patches on the forearms (senile purpura)
     const va = visAge(c);
     if(va > 70){ const r = seeded(SG.seed + 31), n = Math.min(6, Math.floor((va - 70)/5) + (RD2.scurvy ? 2 : 0));
@@ -7258,6 +7413,11 @@ function bodyFigureSvg(c, exam){
     const tx = x < X ? Math.min(x - r - 12, X - S - .6*u) : Math.max(x + r + 12, X + S + .6*u);
     s += `<g data-fm="${n}">${g}<path d="M${F1(x)} ${F1(y)} L${F1(tx)} ${F1(y)}" style="stroke:var(--warn);stroke-width:.5;opacity:.55"/><circle cx="${F1(tx)}" cy="${F1(y)}" r="5.5" style="fill:var(--bg);stroke:var(--warn)"/><text x="${F1(tx)}" y="${F1(y + 2.6)}" text-anchor="middle" style="fill:var(--warn);font:700 7px var(--mono)">${n}</text></g>`;
   }
+  if(lit){ const nT = ys - .16*u, nF = Math.min(nT - .1*u, yJ + .1*u);
+    s = s.replace(BODYTOK, `<linearGradient id="${id}nmg" gradientUnits="userSpaceOnUse" x1="0" y1="${F1(nF)}" x2="0" y2="${F1(nT)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
+      + `<mask id="${id}nm" maskUnits="userSpaceOnUse" x="-60" y="-60" width="450" height="600"><rect x="-60" y="-60" width="450" height="600" style="fill:#fff"/><rect x="${F1(X - nh*1.0)}" y="-60" width="${F1(nh*2.0)}" height="${F1(nT + 60)}" style="fill:url(#${id}nmg)"/></mask>`
+      + `<clipPath id="${id}bcl">${CLs}</clipPath>`
+      + `<g mask="url(#${id}nm)"><g filter="url(#${id}L)"><g clip-path="url(#${id}bcl)">${HM.behind}${HM.legs}<path d="${neckD}" style="fill:${RLB}"/><path d="${torsoD()}" style="fill:${RLB}"/>${HM.torso}${HM.arms}</g></g></g>`); }
   s += `</g></g>`;
   if(!alive) s += `<text x="${X}" y="${F1(top + 3.4*u)}" text-anchor="middle" transform="rotate(-18 ${X} ${F1(top + 3.4*u)})" style="fill:var(--crit);font:700 20px var(--mono);letter-spacing:3px;opacity:.85">${!c.alive ? "DECEASED" : "GONE"}</text>`;
   if(ms.s === "bedbound" && alive) s += `<text x="${X}" y="${GY + 14}" text-anchor="middle" style="fill:var(--warn);font:600 8px var(--mono)">BEDBOUND · ${esc((ms.why || "").toUpperCase())}</text>`;
@@ -7282,6 +7442,9 @@ function bodyBackSvg(c, exam){
   s += `<rect x="0" y="${GY}" width="330" height="18" style="fill:var(--bg)"/><text x="304" y="${F1(top - 3)}" text-anchor="end" style="fill:var(--dim);font:600 9px var(--mono)">POSTERIOR · L ◂ ▸ R</text>`;
   const swA = RMOTION ? 0 : Math.round(PS.sway*2)/2;
   s += `<g filter="url(#${id}g)" transform="rotate(${F1(-PS.lean)} ${X} ${GY})">` + (swA ? `<animateTransform attributeName="transform" type="rotate" additive="sum" values="${-swA} ${X} ${GY};${swA} ${X} ${GY};${-swA} ${X} ${GY}" dur="${(4.5 - swA).toFixed(1)}s" repeatCount="indefinite"/>` : "");
+  // the bare body's height map, as in the front view, so both are lit the same way
+  const lit = !clothed, HM = {behind:"", legs:"", torso:"", arms:""}, RA = 1.35, BODYTOK = "\u0001BODY\u0001"; let CLs = "", gsV = "";
+  if(lit) s += `<defs>${skinLitDefs(id, u, skin)}</defs>`;
   // limbs from the model, posed, then mirrored: from behind the subject's left is on the viewer's left
   const L = {};
   for(const [part, sd] of Object.entries({rarm:-1, larm:1, rleg:-1, lleg:1})){ const lv = c.parts ? lostLvl(c, part) : -1, isArm = part.endsWith("arm"), cut = lv < 0 ? 3 : isArm ? [2.62, 2, 1.42, .45][lv] : [2.65, 2, 1.45, .5][lv];
@@ -7290,35 +7453,43 @@ function bodyBackSvg(c, exam){
   for(const P of Object.values(L)){ const bn = P.N.bony, sh = P.N.shape, hd = P.N.hand, ft = P.N.foot, of = P.N.off; P.N = P.N.map(n => ({...n, x:2*X - n.x})); P.N.shape = sh; P.N.bony = bn; P.N.hand = hd; P.N.foot = ft; P.N.off = of; P.vs = -P.sd; P.N.lat = -P.vs; }
   const front = P => P.isArm && PS.arms[P.part] && !PS.arms[P.part].behind && P.lv < 2;    // an arm held across the front is hidden behind the body
   const ldef = clamp(.25 + M.mus*.35 + ((X2.mu.leg + X2.mu.arm)/2 - 1)*.6 - (M.fatP - (f ? .22 : .14))*2.2 + M.starve*.3, .03, .75);
-  for(const P of Object.values(L).filter(p => !p.isArm)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.02), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(P.cut > 2.4) s += footPath(P.N, P.vs, GY, u, clothed ? (cl.k === "cp" ? "#15191d" : "#2a2a2a") : `url(#${id}s)`, {back:true, dk:clothed ? null : dk});
+  if(lit) for(const P of Object.values(L).filter(p => !p.isArm)){ const foot = P.cut > 2.4;
+    HM.legs += limbPart(P.N, 0, Math.min(P.cut, 2.02), RLB) + (foot ? footPath(P.N, P.vs, GY, u, RLB, {back:true, dk:RLD, hi:RLH, rel:true}) : "") + limbAnatomy(P, RLD, RLH, u, ldef, `${id}rv`, true, visAge(c), M.fatP, {amp:RA})
+      + (foot ? hmBlush(P.N[2].x, GY - .06*u, P.N[2].w*.5, .06*u, .5, `${id}rv`) : "");
+    CLs += limbPart(P.N, 0, Math.min(P.cut, 2.02), "#000") + (foot ? footPath(P.N, P.vs, GY, u, "#000", {back:true}) : ""); }
+  else for(const P of Object.values(L).filter(p => !p.isArm)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.02), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(P.cut > 2.4) s += footPath(P.N, P.vs, GY, u, clothed ? (cl.k === "cp" ? "#15191d" : "#2a2a2a") : `url(#${id}s)`, {back:true, dk:clothed ? null : dk});
     if(clothed){ const pe = cl.k === "gown" ? Math.min(P.cut, .95) : Math.min(P.cut, 1.96); s += limbPart(P.N, 0, pe, cl.k === "coat" ? cl.pants : `url(#${id}c)`, 1.08); if(cl.k === "cp" && P.cut > 1.4) s += limbPart(P.N, 1.4, Math.min(P.cut, 2.05), "#15191d", 1.14); } }
-  for(const P of Object.values(L).filter(front)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(clothed) s += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), `url(#${id}c)`, 1.12); }
+  if(lit) for(const P of Object.values(L).filter(front)){ HM.behind += limbPart(P.N, 0, Math.min(P.cut, 2.06), RLOW) + limbAnatomy(P, RLD, RLH, u, ldef, `${id}rv`, true, visAge(c), M.fatP, {amp:RA}); CLs += limbPart(P.N, 0, Math.min(P.cut, 2.06), "#000"); }
+  else for(const P of Object.values(L).filter(front)){ s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(clothed) s += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), `url(#${id}c)`, 1.12); }
   // neck, torso
   const sc = u/57, b = bmi(c), FG = faceGenes(c), FBb = faceBody(c), heavy = FBb.heavy, starve = FBb.starve, O = c.org || {};
   const skw = FG.skw ?? (.94 + seeded(parseInt(c.cid, 10)*577 + 3)()*.12), tis = FBb.tis;
   const rx = (f ? 17.8 : 19)*skw + tis*.45, ry = (f ? 24 : 25.5)*FG.len, chin = 58 + ry + heavy*3, nwP = rx*(f ? .5 : .56) + heavy*2 - starve*1.2 + (O.muscle ? clamp((O.muscle - 70)*.03, -.8, 1.2) : 0);
   const pX = px => X + (px - 60)*sc, pY = py => top + (py - 27)*sc, nh = nwP*sc;
   const hT = `translate(${F1(PS.head[0])} ${F1(PS.head[1]*.7)}) rotate(${F1(-PS.head[2])} ${X} ${F1(ys)})`;
-  s += `<g transform="${hT}"><path d="M${F1(X - nh)} ${F1(pY(chin - 14))} C${F1(X - nh)} ${F1(ys - .3*u)} ${F1(X - nh*1.05)} ${F1(ys - .25*u)} ${F1(X - nh*1.08)} ${F1(ys - .15*u)} L${F1(X - nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.08)} ${F1(ys - .15*u)} C${F1(X + nh*1.05)} ${F1(ys - .25*u)} ${F1(X + nh)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1(pY(chin - 14))}Z" style="fill:url(#${id}s)"/></g>`;
+  const neckD = `M${F1(X - nh)} ${F1(pY(chin - 14))} C${F1(X - nh)} ${F1(ys - .3*u)} ${F1(X - nh*1.05)} ${F1(ys - .25*u)} ${F1(X - nh*1.08)} ${F1(ys - .15*u)} L${F1(X - nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.1)} ${F1(ys + .12*u)} L${F1(X + nh*1.08)} ${F1(ys - .15*u)} C${F1(X + nh*1.05)} ${F1(ys - .25*u)} ${F1(X + nh)} ${F1(ys - .3*u)} ${F1(X + nh)} ${F1(pY(chin - 14))}Z`;
+  if(lit) CLs += `<path d="${neckD}" transform="${hT}"/>`; else s += `<g transform="${hT}"><path d="${neckD}" style="fill:url(#${id}s)"/></g>`;
   const LN = M.leg(-1), legOut = [yk + .02*u, yk + .26*u, yk + .48*u].map(y => { const t = clamp((y - LN[0].y)/(LN[1].y - LN[0].y), 0, 1), q = lerpN(LN, t); return [y, X - q.x + q.w*LN.shape(t)/2 - .04*u]; });
-  const torsoD = (wm = 1, collar = false) => { const Lp = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : [[0, ys - .05*u], [nh*.6, ys - .08*u], [nh*1.05, ys - .3*u], [nh*1.24, ys - .19*u], [nh*1.65, ys - .115*u]]), [S*.58, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw*.97, ys + .75*u], [(Cw + W)/2, yc + .45*u], [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .1*u]];
+  const latK = f ? 1 : clamp(1.05 + M.mus*.05 + (X2.mu.arm - 1)*.12 - M.starve*.05, 1, 1.14);
+  const torsoD = (wm = 1, collar = false) => { const Lp = [...(collar ? [[0, ys - .1*u], [nh*1.25, ys - .15*u], [nh*1.65, ys - .13*u]] : shoulderLine({u, ys, S, nh, y0:ys - .05*u, trap:clamp(.5 + M.mus*.4 - M.starve*.5, 0, 1)})), ...(collar ? [[S*.58, ys - .07*u], [S*.82, ys + .04*u], [S*.97, ys + .21*u], [S*.95, ys + .43*u], [Cw*.97, ys + .75*u], [(Cw + W)/2, yc + .45*u]] : [[Cw*latK, ys + .75*u], [Cw*latK*.985, yc + .08*u], [(Cw*latK + W)/2 + (latK - 1)*Cw*.4, yc + .45*u]]), [W, yw], [(W + Hp)/2*1.03, (yw + yh)/2], [Hp, yh + .05*u], ...legOut.map(([y, dx]) => [Math.min(Hp, dx), y]), [Math.min(Hp, legOut[2][1]) - .16*u, legOut[2][0] + .04*u], [.2*u, yk + .26*u], [0, yk + .1*u]];
     const off = (sd, y) => (y < yc ? (PS.sh[sd] || 0)*clamp((yc - y)/(yc - ys + .3*u), 0, 1) : 0) + (y > yw ? (PS.hip[sd] || 0)*clamp((y - yw)/(yh - yw), 0, 1) : 0);
     const P = Lp.map(([dx, y]) => [X - dx*wm, y + off(1, y)]).concat(Lp.slice(1, -1).reverse().map(([dx, y]) => [X + dx*wm, y + off(-1, y)]));
     return `M${ptS(P[0])}${cmrSeg(P, true)}Z`; };
-  s += `<path d="${torsoD()}" style="fill:url(#${id}s)${clothed ? "" : `;stroke:url(#${id}s);stroke-width:1.2`}"/>`;
+  if(lit){ s += BODYTOK; CLs += `<path d="${torsoD()}"/>`; } else s += `<path d="${torsoD()}" style="fill:url(#${id}s)"/>`;
   const fnd = [];
+  const hmMark = s.length;
   if(!clothed){
     const sco = clamp(X2.sco/40, 0, 1)*X2.scoS, ky = clamp((X2.kyph - 30)/35, 0, 1), mus = clamp(((O.muscle ?? 70) - 70)/40, -1, 1);
     // the spine: a groove between the long back muscles, curved by scoliosis; the bump of C7 at the neck
     const sp = `M${X} ${F1(ys)} C${F1(X + sco*.35*u)} ${F1(yc + .1*u)} ${F1(X - sco*.22*u)} ${F1(yw - .1*u)} ${X} ${F1(yh - .02*u)}`;
-    s += `<path d="${sp}" style="fill:none;stroke:${dk};stroke-width:${F1(1.2 + mus*.6)};opacity:${F1(.3 + mus*.1)}" filter="url(#${id}b)"/>`
-      + [-1, 1].map(sd => `<path d="M${F1(X + sd*.09*u)} ${F1(yc - .1*u)} C${F1(X + sco*.35*u + sd*.1*u)} ${F1(yc + .2*u)} ${F1(X - sco*.22*u + sd*.1*u)} ${F1(yw)} ${F1(X + sd*.08*u)} ${F1(yh - .1*u)}" style="fill:none;stroke:${hi};stroke-width:${F1(2 + mus*2)};opacity:.18" filter="url(#${id}b)"/>`).join("")
-      + `<ellipse cx="${X}" cy="${F1(ys + .02*u)}" rx="${F1(.035*u)}" ry="${F1(.03*u)}" style="fill:${hi};opacity:.5"/>`;
+    s += `<path d="${sp}" style="fill:none;stroke:${dk};stroke-width:${F1(lit ? .05*u : 1.2 + mus*.6)};opacity:${F1(lit ? clamp(.5 + mus*.25 - M.heavy*.15, .2, .9) : .3 + mus*.1)}" filter="url(#${id}b)"/>`
+      + [-1, 1].map(sd => `<path d="M${F1(X + sd*.09*u)} ${F1(yc - .1*u)} C${F1(X + sco*.35*u + sd*.1*u)} ${F1(yc + .2*u)} ${F1(X - sco*.22*u + sd*.1*u)} ${F1(yw)} ${F1(X + sd*.08*u)} ${F1(yh - .1*u)}" style="fill:none;stroke:${hi};stroke-width:${F1(lit ? (.11 + mus*.03)*u : 2 + mus*2)};opacity:${F1(lit ? clamp(.2 + mus*.2 - M.heavy*.08, .06, .5) : .18)}" filter="url(#${id}${lit ? "v" : "b"})"/>`).join("")
+      + `<ellipse cx="${X}" cy="${F1(ys + .02*u)}" rx="${F1(.04*u)}" ry="${F1(.035*u)}" style="fill:${hi};opacity:${lit ? .4 : .5}" ${lit ? `filter="url(#${id}b)"` : ""}/>`;
     // a rounded upper back: the hump catches the light, a shadow below it
     if(ky > .1) s += `<ellipse cx="${X}" cy="${F1(ys + .32*u)}" rx="${F1(S*.6)}" ry="${F1(.28*u)}" style="fill:${hi};opacity:${F1(ky*.35)}" filter="url(#${id}v)"/><path d="M${F1(X - S*.55)} ${F1(yc + .25*u)} Q${X} ${F1(yc + .1*u)} ${F1(X + S*.55)} ${F1(yc + .25*u)}" style="fill:none;stroke:${dk};stroke-width:1.2;opacity:${F1(ky*.3)}" filter="url(#${id}b)"/>`;
     { const tdef = clamp(.2 + M.mus*.4 + (X2.mu.core - 1)*.7 + (X2.mu.arm - 1)*.3 - (M.fatP - (f ? .23 : .14))*2.6 + M.starve*.15, .02, .85);
       const tbony = clamp(M.starve*1.05 + Math.max(0, (f ? .17 : .09) - M.fatP)*5 + clamp((va - 72)/20, 0, .25), 0, 1), tsoft = clamp((M.fatP - (f ? .3 : .21))/.12, 0, 1.3);
-      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk, hi, fid:`${id}v`, def:tdef, bony:tbony, soft:tsoft, back:true, sh:{"1":PS.sh["-1"] || 0, "-1":PS.sh["1"] || 0}, sco, armMu:X2.mu.arm, age:va, loose:M.loose}); }
+      s += torsoAnatomy({X, u, ys, yc, yw, yh, S, Cw, W, Hp, f, dk:lit ? RLD : dk, hi:lit ? RLH : hi, fid:lit ? `${id}rv` : `${id}v`, amp:lit ? .8 : 1, def:tdef, bony:tbony, soft:tsoft, back:true, sh:{"1":PS.sh["-1"] || 0, "-1":PS.sh["1"] || 0}, sco, armMu:X2.mu.arm, age:va, loose:M.loose}); }
     // buttocks, drawn as anatomy: each side's volume comes from gluteofemoral fat and the gluteal muscle of that leg; age, heavy fat,
     // weak muscle and recent weight loss let them drop; starvation flattens them, hollows the sides and leaves loose folds of skin
     { const fk = (c.fat ?? 0)*X2.gyn, gf = clamp(fk/(f ? 6 : 3.5), 0, 3), w90 = c.wh && c.wh.length > 30 ? c.wh[0] : c.w, lost = clamp((w90 - c.w)/w90*6, 0, .6);
@@ -7343,15 +7514,18 @@ function bodyBackSvg(c, exam){
           // the hollow on the outer side: deep on a lean, muscular or starved body
           + `<ellipse cx="${F1(X + sd*wid*.93)}" cy="${F1(yh + .22*u + hp)}" rx="${F1(wid*.14)}" ry="${F1(.18*u)}" style="fill:${dk};opacity:${F1(clamp(.08 + starve*.3 + Math.max(0, mF - 1)*.2 - gf*.05, 0, .4))}" filter="url(#${id}v)"/>`;
         // cellulite: dimpled fat over the lower and outer buttock, commoner in women and with age
-        if(cell > .05){ const rc = seeded(parseInt(c.cid, 10)*31 + sd + 2); for(let k = 0; k < Math.round(cell*60); k++){ const x = X + sd*wid*(.35 + rc()*.6), y = yh + .1*u + rc()*(fold - yh - .1*u); gs += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(.4 + rc()*.45)}" ry="${F1(.3 + rc()*.3)}" style="fill:${dk};opacity:${F1(.03 + cell*.05)}"/><ellipse cx="${F1(x - .3)}" cy="${F1(y - .3)}" rx="${F1(.35)}" ry="${F1(.25)}" style="fill:${hi};opacity:${F1(.04 + cell*.05)}"/>`; } }
-        if(M.stretch > .1) gs += [0, 1, 2].map(k => `<path d="M${F1(X + sd*wid*(.6 + k*.1))} ${F1(yh - .05*u + k*.05*u)} q${F1(sd*.08*u)} ${F1(.02*u)} ${F1(sd*.14*u)} ${F1(.08*u)}" style="fill:none;stroke:${mixC(skin, "#e8e0e0", .4)};stroke-width:.6;opacity:${F1(M.stretch*.5)}"/>`).join("");
+        if(cell > .05){ const rc = seeded(parseInt(c.cid, 10)*31 + sd + 2); for(let k = 0; k < Math.round(cell*60); k++){ const x = X + sd*wid*(.35 + rc()*.6), y = yh + .1*u + rc()*(fold - yh - .1*u); gsV += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(.4 + rc()*.45)}" ry="${F1(.3 + rc()*.3)}" style="fill:${dk};opacity:${F1(.03 + cell*.05)}"/><ellipse cx="${F1(x - .3)}" cy="${F1(y - .3)}" rx="${F1(.35)}" ry="${F1(.25)}" style="fill:${hi};opacity:${F1(.04 + cell*.05)}"/>`; } }
+        if(M.stretch > .1) gsV += [0, 1, 2].map(k => `<path d="M${F1(X + sd*wid*(.6 + k*.1))} ${F1(yh - .05*u + k*.05*u)} q${F1(sd*.08*u)} ${F1(.02*u)} ${F1(sd*.14*u)} ${F1(.08*u)}" style="fill:none;stroke:${mixC(skin, "#e8e0e0", .4)};stroke-width:.6;opacity:${F1(M.stretch*.5)}"/>`).join("");
         gs += `</g>`;
         // the fold itself, its cast shadow on the thigh, and loose skin below a starved, emptied buttock
         gs += `<path d="M${F1(X + sd*.04*u)} ${F1(fold)} Q${F1(X + sd*wid*.42)} ${F1(fold + .05*u + sag*.03*u)} ${F1(X + sd*wid*(.78 + sag*.1))} ${F1(fold - .06*u)}" style="fill:none;stroke:${dk};stroke-width:${F1(.7 + sag*.9 + vol*.4)};opacity:${F1(.35 + sag*.25)}"/>`
           + `<ellipse cx="${F1(X + sd*wid*.4)}" cy="${F1(fold + .06*u)}" rx="${F1(wid*.38)}" ry="${F1(.04*u + vol*.02*u)}" style="fill:${dk};opacity:${F1(.1 + vol*.1)}" filter="url(#${id}b)"/>`;
         if(starve > .45) gs += [0, 1].map(k => `<path d="M${F1(X + sd*.1*u)} ${F1(fold + .07*u + k*.07*u)} q${F1(sd*wid*.3)} ${F1(.04*u)} ${F1(sd*wid*.55)} ${F1(-.03*u)}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:${F1(starve*.35)}"/>`).join(""); }
-      s += gs + `<path d="M${X} ${F1(yh - .06*u)} L${X} ${F1(yk + .12*u)}" style="stroke:${dk};stroke-width:1.1;opacity:.55"/>`; }
+      s += (lit ? `<g style="opacity:.8">${gs}</g>` : gs) + `<path d="M${X} ${F1(yh - .06*u)} L${X} ${F1(yk + .12*u)}" style="stroke:${dk};stroke-width:1.1;opacity:.55"/>`; }
     if(L.lleg.lv < 2 && L.rleg.lv < 2){ const lv2 = [L.lleg, L.rleg].sort((p1, p2) => p1.vs - p2.vs); s += thighContact(lv2[0].N, lv2[1].N, yk + .2*u, u, dk, hi, `${id}b`, parseInt(c.cid, 10) % 2 ? -1 : 1); }
+    { const cut = s.slice(hmMark).split(dk).join(RLD).split(hi).join(RLH).split(`url(#${id}b)`).join(`url(#${id}rv)`).split(`url(#${id}v)`).join(`url(#${id}rw)`); s = s.slice(0, hmMark); HM.torso += torsoRest({X, u, ys, yc, yw, yh, yk, S, Cw, W, Hp, f, id, soft:clamp((M.fatP - (f ? .3 : .21))/.12, 0, 1.3), bony:clamp(M.starve*1.05, 0, 1), back:true}) + cut;
+      // drawn over the lit skin: the cleft and each fold's line, cellulite and stretch marks
+      s += gsV + `<path d="M${X} ${F1(yh - .04*u)} L${X} ${F1(yk + .12*u)}" style="stroke:${mixC(skin, "#2a120c", .6)};stroke-width:.8;stroke-linecap:round;opacity:.5"/>`; }
     if(minor) s += `<path d="M${F1(X - W*1.0)} ${F1(yw + .4*u)} Q${X} ${F1(yw + .5*u)} ${F1(X + W)} ${F1(yw + .4*u)} L${F1(X + Hp*1.02)} ${F1(yh)} L${F1(X + Hp*.98)} ${F1(yk + .3*u)} Q${X} ${F1(yk + .4*u)} ${F1(X - Hp*.98)} ${F1(yk + .3*u)} L${F1(X - Hp*1.02)} ${F1(yh)}Z" style="fill:#c9c4b8;stroke:#8e8a80;stroke-width:.6"/>`;
     // skin: back moles (the back carries many), acne in the young, a birthmark over the sacrum, lice bites, sacral oedema in bed
     let mk = ""; const r = seeded(SG.seed + 61), nb = Math.round(SG.nevi.length*.7);
@@ -7390,7 +7564,18 @@ function bodyBackSvg(c, exam){
     if(cl.k === "coat") s += `<path d="M${X} ${F1(yh)} V${F1(yn - .2*u)}" style="stroke:#aab1b6;stroke-width:1"/>`;
   }
   // arms hanging behind (drawn over the back) unless held across the front
-  for(const P of Object.values(L).filter(p => p.isArm && !front(p))){ const tE = Math.min(P.cut, 2.04); s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + `<path d="${edgeD(limbEdge(P.N, .12, tE, -P.vs))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/><path d="${edgeD(limbEdge(P.N, .45, tE, P.vs))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/>` + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(P.lv <= 0) s += handPath(P.N, P.vs, `url(#${id}s)`, {dk, stroke:dk, back:true, lost:P.lv === 0});
+  for(const P of Object.values(L).filter(p => p.isArm && !front(p))){ const tE = Math.min(P.cut, 2.04);
+    if(lit){ const posedA = !!PS.arms[P.part] && P.lv < 2, hasHand = P.lv <= 0, ag = `${id}ag${P.vs + 1}`, tA = Math.min(P.cut, 2.06), e0 = P.N[0], e1 = P.N[1];
+      const shN = Object.assign(P.N.map(n => ({...n, x:n.x + .025*u, y:n.y + .05*u})), {shape:P.N.shape, off:P.N.off, lat:P.N.lat});
+      HM.arms += hmShadow(limbPart(shN, posedA ? .45 : .7, tA, "#ff30ff", 1.04) + (hasHand ? `<g transform="translate(${F1(.025*u)} ${F1(.05*u)})">${handPath(P.N, P.vs, "#ff30ff", {detail:false, back:true})}</g>` : ""), `${id}rv`, posedA ? .75 : .5)
+        + `<linearGradient id="${ag}" gradientUnits="userSpaceOnUse" x1="${F1(e0.x)}" y1="${F1(e0.y)}" x2="${F1(e1.x)}" y2="${F1(e1.y)}"><stop offset=".15" stop-color="${RLB}"/><stop offset="1" stop-color="${posedA ? RLA2 : RLA}"/></linearGradient>`
+        + limbPart(P.N, posedA ? 0 : .17, tA, `url(#${ag})`) + (hasHand ? handPath(P.N, P.vs, posedA ? RLA2 : RLA, {rel:true, back:true, dk:RLD, hi:RLH, fid:`${id}rv`, lost:P.lv === 0}) : "")
+        + limbAnatomy(P, RLD, RLH, u, ldef, `${id}rv`, true, visAge(c), M.fatP, {amp:RA*1.5})
+        + (posedA ? "" : `<path d="${edgeD(limbEdge(P.N, .36, Math.min(P.cut, 1.95), P.vs))}" style="fill:none;stroke:${RLD};stroke-width:${F1(.035*u)};stroke-linecap:round;opacity:.75" filter="url(#${id}rv)"/>`)
+        + (P.cut > 1.1 ? hmBlush(e1.x, e1.y, e1.w*.42, e1.w*.42, .2, `${id}rv`) : "");
+      CLs += limbPart(P.N, posedA ? 0 : .17, tA, "#000") + (hasHand ? handPath(P.N, P.vs, "#000", {detail:false, back:true}) : "");
+      if(hasHand) s += handPath(P.N, P.vs, "none", {noFill:true, back:true, dk, lost:P.lv === 0}); }
+    else { s += limbPart(P.N, 0, Math.min(P.cut, 2.06), `url(#${id}s)`) + `<path d="${edgeD(limbEdge(P.N, .12, tE, -P.vs))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/><path d="${edgeD(limbEdge(P.N, .45, tE, P.vs))}" style="fill:none;stroke:${dk};stroke-width:.6;opacity:.4"/>` + (clothed ? "" : limbAnatomy(P, dk, hi, u, ldef, `${id}v`, true, visAge(c), M.fatP)); if(P.lv <= 0) s += handPath(P.N, P.vs, `url(#${id}s)`, {dk, stroke:dk, back:true, lost:P.lv === 0}); }
     if((PS.arms[P.part] || {}).k === "cuff" && P.lv <= 0){ const a = lerpN(P.N, 1.97), b = lerpN(P.N, 2.03); s += `<path d="M${F1(a.x)} ${F1(a.y)} L${F1(b.x)} ${F1(b.y)}" style="stroke:#7d8489;stroke-width:${F1(a.w*1.15)};opacity:.95"/><path d="M${F1(a.x)} ${F1(a.y)} L${F1(b.x)} ${F1(b.y)}" style="stroke:#c8ccd0;stroke-width:${F1(a.w*.5)};opacity:.35"/>`; }
     if(clothed && cl.k !== "none") s += limbPart(P.N, 0, Math.min(P.cut, cl.k === "gown" ? .55 : 1.96), `url(#${id}c)`, 1.12); }
   // the head from behind: ears, the back of the skull under the hair, the nape hairline; long hair falls over the upper back
@@ -7441,6 +7626,7 @@ function bodyBackSvg(c, exam){
     const tx = x < X ? Math.min(x - r - 12, X - S - .6*u) : Math.max(x + r + 12, X + S + .6*u);
     s += `<g data-fm="${n}">${g}<path d="M${F1(x)} ${F1(y)} L${F1(tx)} ${F1(y)}" style="stroke:var(--warn);stroke-width:.5;opacity:.55"/><circle cx="${F1(tx)}" cy="${F1(y)}" r="5.5" style="fill:var(--bg);stroke:var(--warn)"/><text x="${F1(tx)}" y="${F1(y + 2.6)}" text-anchor="middle" style="fill:var(--warn);font:700 7px var(--mono)">${n}</text></g>`;
   }
+  if(lit) s = s.replace(BODYTOK, `<clipPath id="${id}bcl">${CLs}</clipPath><g filter="url(#${id}L)"><g clip-path="url(#${id}bcl)">${HM.behind}${HM.legs}<path d="${neckD}" transform="${hT}" style="fill:${RLB}"/><path d="${torsoD()}" style="fill:${RLB}"/>${HM.torso}${HM.arms}</g></g>`);
   s += `</g>`;
   if(!alive) s += `<text x="${X}" y="${F1(top + 3.4*u)}" text-anchor="middle" transform="rotate(-18 ${X} ${F1(top + 3.4*u)})" style="fill:var(--crit);font:700 20px var(--mono);letter-spacing:3px;opacity:.85">${!c.alive ? "DECEASED" : "GONE"}</text>`;
   return {svg:s + `</svg>`, fnd};
