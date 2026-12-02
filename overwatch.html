@@ -10081,7 +10081,7 @@ function gynVulva(c, o = {}){
   // The relief of the whole field is painted as a height map while the colour art is drawn (red: height, 128 the resting skin; green: direct
   // light, lower where a fold shuts the light out; blue: how much fine skin texture the surface carries) and, lit, is laid over the colour.
   // The layers are kept by how soft their edges are: hmA broad forms, hmB, hmC, hmD, then hmE the crisp detail; hV1..hV5 the vulva itself in order
-  let hmA = "", hmB = "", hmC = "", hmD = "", hmE = "", hV1 = "", hV2 = "", hV3 = "", hV4 = "", hV5 = "", cut0 = -1, cut1 = -1, clD = ""; const wetD = [], thinD = [];
+  let hmA = "", hmB = "", hmC = "", hmD = "", hmE = "", hV1 = "", hV2 = "", hV3 = "", hV4 = "", hV5 = "", cut0 = -1, cut1 = -1, clD = "", HK = ""; const wetD = [], thinD = [];
   const rl = (h, g = 255, t = 0) => `rgb(${Math.round(clamp(h, 0, 255))},${Math.round(clamp(g, 0, 255))},${Math.round(clamp(t, 0, 255))})`, G4 = (k, x) => x ? `<g filter="url(#${id}${k})">${x}</g>` : "";
   // what was just painted in colour, again as relief: the same shapes at one height
   const reliefOf = (frag, h, g = 255) => frag.replace(/<title>[^<]*<\/title>/g, "").replace(/ (filter|class)="[^"]*"/g, "").replace(/style="([^"]*)"/g, (m, st) => `style="${st.replace(/(fill|stroke):(?!none)[^;"]+/g, `$1:${rl(h, g)}`)}"`);
@@ -10641,7 +10641,7 @@ function gynVulva(c, o = {}){
   if(o.info){ o.info.gh = ghText(c); o.info.cyc = cyc === 1 ? `about ovulation (cycle day ${R.cd}): the lips a little fuller and pinker, the lining wetter` : cyc === 2 ? `the days before a period (cycle day ${R.cd}): the lips congested and a little swollen` : S.men ? `menstruating, day ${R.cd}` : ""; } if(shut && o.info) o.info.shut = true; else if(shut) o.info = {shut:true};
   // the relief, lit, over everything painted on the skin so far; what lies wet on that surface goes back on top of it
   { const fl = cut0 >= 0 && cut1 >= cut0 ? s.slice(cut0, cut1) : "", vulRel = `${hV1}${hV2}${G4("h0", hV3)}${hV4}${hV5}`; if(fl) s = s.slice(0, cut0) + s.slice(cut1);
-    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}"`}><g filter="url(#${id}E)" data-hfh="1"${!MALE && hfOn() ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}</g></g>`;
+    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}" data-hk="@@HK@@"`}><g filter="url(#${id}E)" data-hfh="1"${!MALE && hfOn() ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}</g></g>`;
     // The lining and the inner lips are moist, and a wet surface glints: the same relief is lit once more for its highlights only and laid
     // over those surfaces, faint on dry atrophic skin, bright when she is wet
     if(wetD.length && !MALE && !shut){ const gk = at ? .12 : clamp(.4 + wet*.6 + (flowK ? .15 : 0) + (cyc === 1 ? .12 : 0), 0, 1), wx = cx - 74, wy = majTop - 14, ww = 148, wh = majBot - majTop + 30;
@@ -10677,8 +10677,46 @@ function gynVulva(c, o = {}){
       if(y < majBot){ const inner = cleft + 3 + (shut ? 4 : v.lm*3), outer = cleft + majW*1.2; return dx > inner && dx < outer ? .75*(1 - (y - majTop)/(majBot - majTop)*.45) : dx >= outer ? (.3 + hairy*.4)*spread*fo(outer, (6 + hairy*24)*spread)*clamp(1 - (y - majTop - 60 - hairy*70)/60, 0, 1) : 0; }
       if(y < ay + 22) return dx > 6 ? (.2 + hairy*.45)*fo(18 + hairy*10, 6 + hairy*10) : 0;
       return hairy > .7 && dx > 4 && dx < 16 ? (hairy - .6)*.5 : 0; };
-    s += strandField(HG.seed + 77, Math.round(3800*clamp(dens + .15 + hairy*.25, .2, 1.6)), r => [cx + (r() - .5)*(W - 16), escTop - 8 + r()*(ay + 80 - escTop)], (x, y) => inHair(x, y)*clamp(dens + hairy*.15, 0, 1.2),
-      {len:(7 + HG.len*5 + hairy*3)*short*(HG.curl > .6 ? .75 : 1), w:clamp(.6*HG.coarse*(groom === "shaved" ? 1.2 : 1), .4, 1.1), curl:groom === "shaved" ? .05 : HG.curl, jit:groom === "shaved" ? .4 : 1, ang:(x, y) => y < majTop ? Math.PI/2 + (x < cx ? .55 : -.55) : Math.PI/2 + (x < cx ? -.35 : .35), cols:[HC.base, mixC(HC.base, "#000000", .3), mixC(HC.base, "#ffffff", .08)], grey:HC.grey, greyC:"#d8d2ca", op:groom === "shaved" ? .75 : .9});
+    // ---- the hair itself ----
+    { const HP = hairPat(c), hN = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, hs2 = (a2, b2) => { const t = Math.sin(a2*127.1 + b2*311.7 + HP.pseed)*43758.5453; return t - Math.floor(t); }, u = fx*fx*(3 - 2*fx), w2 = fy*fy*(3 - 2*fy); return (hs2(xi, yi)*(1 - u) + hs2(xi + 1, yi)*u)*(1 - w2) + (hs2(xi, yi + 1)*(1 - u) + hs2(xi + 1, yi + 1)*u)*w2; };
+      const tW = triW*({triangle:1, wide:1.28, narrow:.62, diamond:.95, sparse:.9}[HP.shape] || 1), taper = HP.shape === "wide" ? .4 : HP.shape === "narrow" ? .35 : .55, lipT = {}, lipAt = y => lipT[Math.round(y/3)] || 0;
+      for(const Pm of minP) if(Pm) for(const q of Pm){ const k = Math.round(q[1]/3), d = Math.abs(q[0] - cx); for(const kk of [k - 1, k, k + 1]) if(!(lipT[kk] >= d)) lipT[kk] = d; }
+      // how thickly hair grows at a point
+      const hDen = (x, y) => { const dx0 = x - cx, dx = Math.abs(dx0)*(1 + Math.sign(dx0)*HP.asym), patchK = 1 - HP.patch*.65*clamp((hN(x*.045 + 9, y*.045 + 3) - .45)*4, 0, 1);
+        if(!MALE && y > hy - 6 && y < majBot + 2 && dx < Math.max(cleft + 2.5, lipAt(y) + 1.2, y < hy + hl ? hw + 1.5 : 0)) return 0;   // never on the inner lips, the lining or the hood
+        let d = 0; const top = topB + (hN(x*.07, 2.3) - .5)*16*HP.top + dx0*HP.topC*.12;
+        if(y < top){ const lw = 2.5 + (HP.line + hairy*.5)*7 + (HP.shape === "diamond" ? (1 - clamp((top - y)/(top - escTop + 30), 0, 1))*tW*.5 : 0);
+          d = y > escTop - HP.line*60 && dx < lw ? (HP.line*.8 + hairy*.3 + (HP.shape === "diamond" ? .5 : 0))*clamp(1 - dx/lw, 0, 1) : 0; if(y > top - 5 && dx < tW*.95) d = Math.max(d, .45*(1 - (top - y)/5)); }
+        else if(y < majTop + 40){ const fall = (y - top)/(majTop + 40 - top), half = tW*(1 - clamp(fall, 0, 1)*taper); d = dx < half ? 1 : Math.exp(-(dx - half)/Math.max(3, 4 + (HP.thigh*26 + hairy*18)*spread))*(.45 + HP.thigh*.4 + hairy*.3); }
+        else if(MALE && y < majBot) d = dx < MSC.half*.9 ? .08 + hairy*.12 : (.45 + hairy*.3)*Math.exp(-(dx - MSC.half*.9)/(8 + hairy*20));
+        else if(y < majBot){ const t = (y - majTop)/(majBot - majTop), outer = cleft + majW*1.15; d = dx < outer ? HP.lipDen*clamp((HP.lips + .15 - t)/.2, 0, 1)*(1 - t*.3) : Math.exp(-(dx - outer)/Math.max(3, 3 + (HP.crease*8 + HP.thigh*22 + hairy*16)*spread))*(.25 + HP.crease*.35 + HP.thigh*.3 + hairy*.3)*clamp(1 - (t - .35 - HP.thigh*.5 - hairy*.3)/.3, 0, 1); }
+        else if(y < ay - anR*1.6) d = dx > 1.2 && dx < 14 ? (HP.peri*.55 + hairy*.3)*clamp(1 - dx/14, 0, 1) : 0;
+        else { const ra = Math.hypot(dx0, (y - ay)*1.1); d = ra > anR*1.5 && ra < anR*1.5 + 16 ? (HP.anal*.6 + hairy*.35)*clamp(1 - (ra - anR*1.5)/16, 0, 1) : 0; if(y > ay + anR*2 && dx < 10) d = Math.max(d, (HP.cleft*.5 + hairy*.25)*clamp(1 - (y - ay - anR*2)/70, 0, 1)*clamp(1 - dx/10, 0, 1)); }
+        return d*patchK*(HP.shape === "sparse" ? .5 : 1); };
+      // which way it lies: on the mons it sweeps toward the cleft or away from it by her own parting, down the lips, outward round the anus; a whorl turns it
+      const hAng = (x, y) => { const dx0 = x - cx; let a2 = Math.PI/2; if(y < majTop + 40) a2 += clamp(dx0/tW, -1, 1)*(-.75 + HP.part*.9); else if(y < majBot) a2 += Math.sign(dx0)*(.25 + HP.part*.5); else if(y > ay - anR*1.6) a2 = Math.atan2(y - ay, dx0)*.6 + Math.PI*.2;
+        if(HP.whorl){ const wx = cx + HP.whorl*tW*.45, wy = topB + 26, dd = Math.hypot(x - wx, y - wy); if(dd < 26) a2 += (1 - dd/26)*2.2*HP.whorl; } return a2 + (hN(x*.11 + 5, y*.11) - .5)*.9; };
+      // what is wetting or has dried in the hair, and where
+      const wz = [], midY = (majTop + majBot)/2; if(GH.sw > .5) wz.push([cx, midY + 10, 80, 130, (GH.sw - .4)*.8, "sweat"]);
+      if(!MALE && !shut){ if(wet > .5) wz.push([cx, majBot - 30, 16, 40, wet*.8, "wet"]); if(flowK >= 2) wz.push([cx, majBot - 16, 9 + flowK*3, 34 + flowK*9, .5 + flowK*.12, "blood"]); if(pp && S.ppd < 10) wz.push([cx, majBot - 16, 14, 50, .8, "blood"]);
+        if(GH.bl > .3) wz.push([cx, midY + 24, 24, 76, GH.bl, "dblood"]); if(GH.dc > .4) wz.push([cx, majBot - 34, 17, 44, GH.dc*.8, "ddisc"]); if(STR && D.sui) wz.push([cx, midY + 10, 9, 50, .6, "wet"]); }
+      if(FS.ext && FS.ext.tr > .05) wz.push([cx, my + 16, mw*.8, 34, FS.ext.lv > .05 ? .5 + FS.ext.lv*.5 : FS.ext.tr*.8, FS.ext.lv > .05 ? "semen" : "dsemen"]);
+      const wetAt = (x, y) => { let a2 = 0, k = ""; for(const z of wz){ const v2 = z[4]*(1 - ((x - z[0])/z[2])**2 - ((y - z[1])/z[3])**2); if(v2 > a2){ a2 = v2; k = z[5]; } } return {a:Math.min(1, a2), k}; };
+      const NS = Math.round((CL ? 5600 : 4400)*clamp(dens + .15 + hairy*.25, .2, 1.6)), hr = seeded(HG.seed + 77), ST = [], ct = groom === "shaved" ? .05 : HG.curl, Lmax = (9 + HG.len*7 + hairy*3)*(ct > .75 ? .6 : ct > .5 ? .8 : 1);
+      const cols = [HC.base, mixC(HC.base, "#000000", .3), mixC(HC.base, "#ffffff", .1), mixC(HC.base, "#7a3a1a", .15)].map(hexRgb), gC = hexRgb("#d8d2ca"), y0s = escTop - 70*HP.line - 8, ySpan = Math.min(BK.yLow, ay + 100) - y0s;
+      for(let i = 0; i < NS; i++){ const x = cx + (hr() - .5)*(W + 40), y = y0s + hr()*ySpan, d0 = hDen(x, y)*clamp(dens + hairy*.15, 0, 1.2); if(hr() > d0) continue;
+        const wz0 = wetAt(x, y), edge = d0 < .3, len = Lmax*short*(.55 + hr()*.9)*(edge ? .6 : 1)*(y > majBot ? .6 : 1)*(1 - HP.lenVar*hr()*.5), m = short < .14 ? 2 : 8, seg = len/m;
+        let a2 = hAng(x, y), px0 = x, py0 = y; const Pp = [Math.round(x*10)/10, Math.round(y*10)/10], ph = hr()*6.283, cf = ct > .75 ? 2.6 + hr() : ct > .5 ? 1.5 + hr()*.6 : ct > .25 ? .8 + hr()*.4 : .25, ca = (ct > .75 ? 1.5 : ct > .5 ? 1 : ct > .25 ? .5 : .12)*(1 - wz0.a*.6), turn = (hr() - .5)*.25;
+        for(let j = 1; j <= m; j++){ a2 += Math.sin(ph + j*cf)*ca + turn + (Math.PI/2 - a2)*.06*j/m; px0 += Math.cos(a2)*seg; py0 += Math.sin(a2)*seg; Pp.push(px0, py0); }
+        // wet hair gathers into locks, its tips drawn together; dry hair does so a little by itself
+        { const clK = Math.max(wz0.a, HP.clumpN*.25), gs = 7, ex = Pp[m*2], ey = Pp[m*2 + 1], gx = (Math.floor(ex/gs) + .5)*gs + (hN(Math.floor(ex/gs)*1.7, Math.floor(ey/gs)*1.3) - .5)*gs*.6, gy = (Math.floor(ey/gs) + .6)*gs; if(clK > .05) for(let j = 1; j <= m; j++){ const f2 = clK*Math.pow(j/m, 1.6)*.8; Pp[j*2] += (gx - Pp[j*2])*f2; Pp[j*2 + 1] += (gy - Pp[j*2 + 1])*f2; } }
+        for(let j = 2; j < Pp.length; j++) Pp[j] = Math.round(Pp[j]*10)/10;
+        ST.push({p:Pp, w:clamp(.6*HG.coarse*(.7 + hr()*.6)*(edge ? .55 : 1)*(short < .14 ? 1.2 : 1), .22, 1.2), c:hr() < HC.grey ? gC : cols[Math.floor(hr()*cols.length)], wet:wz0.a, k:wz0.k, b:hr() < .45 ? 1 : 0}); }
+      HK = `${c.cid}.${ST.length}.${Math.round(short*60)}.${CL ? 1 : 0}.${hfHash(JSON.stringify(wz))}`; HFH.delete(HK); HFH.set(HK, {S:ST, shine:HP.shine}); while(HFH.size > 30) HFH.delete(HFH.keys().next().value);
+      if(o.info) o.info.hair = hairText(c, o.info.hair || "") + (wz.some(z => z[5] === "dblood" || z[5] === "ddisc" || z[5] === "dsemen") ? "; matted where fluid has dried in it" : wz.some(z => z[5] !== "sweat") ? "; wet and clumped near the lips" : "");
+      // until the lit picture is there (and where it cannot be made) the same strands as plain lines
+      if(MALE || !hfOn()){ const by = new Map(); for(const st of ST){ const k = st.c.join(","); let d = `M${st.p[0]} ${st.p[1]}`; for(let j = 1; j < st.p.length/2; j++) d += `L${st.p[j*2]} ${st.p[j*2 + 1]}`; by.set(k, (by.get(k) || "") + d); }
+        s += `<g data-hfx="1">${[...by].map(([k, d]) => `<path d="${d}" style="fill:none;stroke:rgb(${k});stroke-width:${F1(.5*HG.coarse)};stroke-linecap:round;stroke-linejoin:round;opacity:.9"/>`).join("")}</g>`; } }
     if(GH.pl > .12 && HH.len > .15){ const lq = seeded(cidN*281 + 3), k = GH.pl;
       for(let j = 0; j < Math.round(2 + k*9); j++){ const x = cx + (lq() - .5)*triW*1.5, y = topB + 6 + lq()*(majTop + 70 - topB), a2 = lq()*180; s += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx=".85" ry=".65" transform="rotate(${F1(a2)} ${F1(x)} ${F1(y)})" style="fill:#8a7a62;stroke:#4a3c2a;stroke-width:.18;opacity:.92">${j ? "" : "<title>Crab lice clinging at the roots of the pubic hair</title>"}</ellipse><path d="M${F1(x - .9)} ${F1(y - .4)} l-.5 -.4 M${F1(x + .9)} ${F1(y - .4)} l.5 -.4 M${F1(x - .9)} ${F1(y + .4)} l-.5 .4 M${F1(x + .9)} ${F1(y + .4)} l.5 .4" style="fill:none;stroke:#4a3c2a;stroke-width:.15"/>`; }
       for(let j = 0; j < Math.round(k*34); j++){ const x = cx + (lq() - .5)*triW*1.6, y = topB + 4 + lq()*(majTop + 90 - topB); s += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx=".3" ry=".45" transform="rotate(${F1(lq()*180)} ${F1(x)} ${F1(y)})" style="fill:#f4efe2;stroke:#b8ae98;stroke-width:.1">${j ? "" : "<title>Eggs (nits) glued to the hairs</title>"}</ellipse>`; }
@@ -10698,7 +10736,7 @@ function gynVulva(c, o = {}){
       s += wetS ? fluBead(x, y, w, hgt, "#efe9da", {op:.6 + sv.lv*.32, gloss:.85, edge:.2, rot, ttl:tS}) + (q() < .6 ? fluRun(`M${F1(x)} ${F1(y + hgt*.6)} q${F1((q() - .5)*3)} ${F1(3 + q()*4)} ${F1((q() - .5)*2)} ${F1(6 + q()*9)}`, .9 + q()*.6, "#efe9da", {op:.55 + sv.lv*.3, gloss:.8, edge:.2}) : "")
         : `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(w)}" ry="${F1(hgt)}" transform="rotate(${F1(rot)} ${F1(x)} ${F1(y)})" style="fill:#e6e0d0;stroke:#b4ac96;stroke-width:.3;opacity:${F1(sv.tr*.45)}">${tS}</ellipse>`; } }
   if(FR) s = s.replace(/viewBox="[^"]*"/, `viewBox="${FR.map(F1).join(" ")}"`).replace('aria-label="The vulva, perineum, buttocks and thighs as examined"', 'aria-label="The vulva, perineum and anus, close"');
-  return s.replace("@@Y@@", -TOPm).replace("@@H@@", Hd + TOPm) + `</svg>`;
+  return s.replace("@@HK@@", HK).replace("@@Y@@", -TOPm).replace("@@H@@", Hd + TOPm) + `</svg>`;
 }
 // 5. the wet mount: what the microscope sees
 function gynFlora(c){
@@ -10820,6 +10858,30 @@ async function hfDo(g){ g.setAttribute("data-hfd", "1"); const svg = g.ownerSVGE
     HFSTAT.n++; HFSTAT.ms = Math.round(performance.now() - t0); hfPut(g, e); done(e); }
   catch(err){ HFSTAT.fail++; HFSTAT.err = String(err && err.message || err); if(HFSTAT.fail > 2) HFOFF = true; back(); done(null); }
   HFP.delete(key); }
+// Where pubic hair grows is each person's own: the shape of the patch on the mons (an inverted triangle, broad to the groins, a narrow strip,
+// rising in a line toward the navel, or sparse), how ragged and how lopsided its upper border is, how far down the outer lips it runs and
+// how thickly, whether it spreads into the groin creases and onto the thighs, over the perineum, round the anus and up the cleft, how
+// patchy it is, whether there is a whorl, which way it sweeps, how readily it gathers into locks, and how much it shines. It never grows
+// on the inner lips, the lining or the hood.
+function hairPat(c){ const Lk = lookOf(c); if(Lk.hp) return Lk.hp; const r = seeded(parseInt(c.cid, 10)*6311 + 53), q = r(), f = isF(c);
+  return Lk.hp = {shape:f ? (q < .46 ? "triangle" : q < .64 ? "wide" : q < .8 ? "narrow" : q < .92 ? "diamond" : "sparse") : (q < .75 ? "diamond" : "triangle"), top:r(), topC:r() - .5, lips:clamp(.3 + r()*.85, 0, 1), lipDen:.4 + r()*.6, crease:r(), thigh:Math.pow(r(), 1.6), peri:Math.pow(r(), 1.3), anal:Math.pow(r(), 1.2), cleft:Math.pow(r(), 2), line:Math.pow(r(), f ? 2.4 : .8),
+    patch:r(), pseed:Math.floor(r()*1e4), whorl:r() < .18 ? (r() < .5 ? -1 : 1) : 0, part:r(), asym:(r() - .5)*.3, clumpN:r(), shine:r(), lenVar:.2 + r()*.5}; }
+function hairText(c, groomTxt){ const HP = hairPat(c), HG = hairGenes(c), ct = HG.curl, o = [`${ct > .75 ? "tightly coiled" : ct > .5 ? "curly" : ct > .25 ? "wavy" : "straight"}${HG.coarse > 1.15 ? ", coarse" : HG.coarse < .85 ? ", fine" : ""}`];
+  o.push(`${{triangle:"an inverted triangle", wide:"a broad triangle reaching the groins", narrow:"a narrow strip", diamond:"rising in a line toward the navel", sparse:"sparse and thin"}[HP.shape]}${HP.top > .7 ? " with a ragged upper edge" : ""}, ${HP.lips > .75 ? "down the whole of the outer lips" : HP.lips > .45 ? "over the upper half of the outer lips" : "hardly on the outer lips"}${HP.thigh > .45 ? ", spreading onto the thighs" : ""}${HP.anal > .5 ? ", and round the anus" : ""}${HP.whorl ? ", with a whorl" : ""}`);
+  if(groomTxt) o.push(groomTxt); return o.join("; "); }
+// Hair drawn into the finished picture: first each strand's shadow on the skin under it, then the strands in two depths, each tapering from
+// root to tip, darker at the root, with a band of sheen along its middle; wet hair is darker and glints, matted hair takes the colour of what dried in it
+function hfHair(ctx, hs, R, px){ const S = hs.S, X = x => (x - R[0])*px, Y = y => (y - R[1])*px, path = (P, ox, oy, a, b) => { ctx.beginPath(); ctx.moveTo(X(P[a*2]) + ox, Y(P[a*2 + 1]) + oy); for(let j = a + 1; j <= b; j++) ctx.lineTo(X(P[j*2]) + ox, Y(P[j*2 + 1]) + oy); ctx.stroke(); };
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.globalCompositeOperation = "multiply"; ctx.strokeStyle = "rgba(96,58,46,.15)";
+  for(const st of S){ const m = st.p.length/2 - 1; ctx.lineWidth = Math.max(1, st.w*px*2.1); path(st.p, px*.3, px*.55, 0, m); }
+  ctx.globalCompositeOperation = "source-over"; const KT = {blood:[120, 20, 20], dblood:[70, 26, 20], ddisc:[214, 204, 160], dsemen:[220, 214, 196], semen:[236, 232, 220]};
+  for(const layer of [1, 0]) for(const st of S){ if(st.b !== layer) continue; const P = st.p, m = P.length/2 - 1, dk = layer ? .7 : 1, wk = 1 - st.wet*.3, t = KT[st.k], tk = t ? st.wet*.55 : 0, c = st.c.map((v, i) => (v*(1 - tk) + (t ? t[i] : 0)*tk)*dk*wk), w = st.w*px;
+    if(m < 3){ ctx.strokeStyle = `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},.85)`; ctx.lineWidth = Math.max(.7, w); path(P, 0, 0, 0, m); continue; }
+    const a1 = Math.round(m*.38), a2 = Math.round(m*.72), sh = 1 + hs.shine*.3 + .12 + st.wet*.3;
+    ctx.strokeStyle = `rgb(${c[0]*.8 | 0},${c[1]*.8 | 0},${c[2]*.8 | 0})`; ctx.lineWidth = Math.max(.7, w); path(P, 0, 0, 0, a1);
+    ctx.strokeStyle = `rgb(${Math.min(255, c[0]*sh + 14) | 0},${Math.min(255, c[1]*sh + 12) | 0},${Math.min(255, c[2]*sh + 10) | 0})`; ctx.lineWidth = Math.max(.6, w*.78); path(P, 0, 0, a1, a2);
+    ctx.strokeStyle = `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},.8)`; ctx.lineWidth = Math.max(.45, w*.45); path(P, 0, 0, a2, m);
+    if((st.wet > .4 && !t) || st.k === "blood" || st.k === "semen"){ ctx.strokeStyle = `rgba(255,255,255,${(.2*st.wet).toFixed(2)})`; ctx.lineWidth = Math.max(.4, w*.3); path(P, -w*.2, -w*.2, a1, a2); } } }
 function hfScan(){ if(HFOFF || typeof document === "undefined") return; for(const g of document.querySelectorAll("g[data-hf]:not([data-hfd])")) hfDo(g); }
 if(typeof MutationObserver !== "undefined" && typeof document !== "undefined") new MutationObserver(() => { if(!HFOFF && document.querySelector("g[data-hf]:not([data-hfd])")) hfScan(); }).observe(document.documentElement, {childList:true, subtree:true});
 // the vulva view is shown whole, or close: the vulva, perineum and anus enlarged, drawn with a finer relief and the fine detail of the skin
