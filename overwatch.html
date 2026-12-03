@@ -423,6 +423,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .ybar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.ybar s{display:block;height:100%;text-decoration:none}.ybar b{font-weight:500;text-align:right}
 .pacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}.pact{text-align:left;white-space:normal}.pact.on{outline:2px solid var(--accent)}.pact[data-off]{opacity:.62}
 .ytl{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:10px;height:10px}.ytl i{display:block;border-radius:2px;outline:1px solid rgba(255,255,255,.06)}
+.pxhd{font-size:13px;color:var(--accent);margin-bottom:8px}.pxg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}@media (max-width:600px){.pxg{grid-template-columns:1fr}}.pxlog{margin-top:10px;font-size:12.5px;max-height:220px;overflow:auto;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.pxlog div{padding:2px 0}
 .crbody .bodyzoom,.youfig .bodyzoom{display:none}.crgen .gyv,.crgen svg{width:100%;height:auto;max-height:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
 body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 </style>
@@ -17792,21 +17793,28 @@ const LIFEV = ["you", "city", "citizens", "graves", "reports", "manual"];
 // how hard an hour of each activity works the body, as a multiple of the resting rate: sleep a little below it; a shift by the job,
 // sized so that the job's whole-day activity level comes out right for a ten-hour shift, eight hours' sleep and six hours about the home
 function lifeMET(c, act){ const J = JOBS[c.job] || {act:1.4}; return {sleep:.95, bed:1, home:1.2, social:1.5, care:1.8, queue:1.6, cmu:1.3, trade:1.8, scavenge:3.2, wander:2.5, drink:1.3, hide:1.2, steal:2.2,
-  work:Math.max(1.6, (J.act*24 - 15.4)/10)}[act] ?? 1.3; }
+  work:Math.max(1.6, (J.act*24 - 15.4)/10), street:1.4}[act] ?? 1.3; }
 const PACTS = [["sleep", "Sleep", "Sleep (the body burns a little below its resting rate)"], ["home", "Rest at home", "Stay in the apartment and rest"], ["work", "Work your shift", "Your job, in its shift hours: you earn ration tokens"],
   ["queue", "Ration queue", "Stand in line at the ration terminal: you are only given a ration if you are there when it is handed out"], ["social", "Visit neighbours", "Company eases loneliness"],
   ["cmu", "Go to the clinic", "Wait at the CMU for treatment"], ["trade", "Black market", "Trade ration tokens for food, in the evening; Civil Protection may see you"], ["scavenge", "Scavenge", "Search for food: hard work, and at night it breaks curfew"],
-  ["wander", "Go for a walk", "Out of the apartment; after 22:00 it breaks curfew"]];
+  ["wander", "Go for a walk", "Out of the apartment; after 22:00 it breaks curfew"], ["street", "Sell sex", "Wait on the street for clients, paid in ration tokens; Civil Protection may stop you, and after 22:00 it breaks curfew"]];
+LACT.street = {n:"Selling sex on the street", col:"#d06b9e", out:true, ill:"market"};
 // a shift only runs in its hours; the market only in the evening, and only with a token to trade
 function lifeCan(c, act, h){ const shift = JOBS[c.job] && c.job !== "none" && c.job !== "exempt" && h >= (c.job === "ration" ? 7 : 8) && h < (c.job === "ration" ? 19 : c.job === "cmu" ? 20 : 18);
   if(act === "work") return shift ? "" : c.job === "none" || c.job === "exempt" ? "you have no work assignment" : `your shift is ${c.job === "ration" ? "07:00–19:00" : c.job === "cmu" ? "08:00–20:00" : "08:00–18:00"}`;
+  if(act === "street") return (h >= 17 || h < 3) ? "" : "clients come after 17:00";
   if(act === "trade") return !(h >= 17 || h < 2) ? "the market runs from 17:00" : ((c.ag || {}).tok || 0) < 1 ? "you have no ration tokens" : "";
   return ""; }
 function playerHour(c, h){ const A = c.ag, bed = c.mob === "bedbound" || (c.ph && c.ph.gcs < 12) || (c.sick && c.sev > .75);
   let want = bed ? (curfewH(h) ? "sleep" : "bed") : G.pAct || "home"; if(!bed && lifeCan(c, want, h)) want = "home";
   const opts = citizenOptions(c, h), o = opts[want] || {v:0, terms:[], sec:want === "queue" ? "S2" : want === "cmu" ? "S1" : want === "scavenge" ? (curfewH(h) ? "S6" : "S5") : "S3"};
   setAct(c, want, {...o, terms:[[bed ? "too ill to get up" : "your choice", 10]]}); doAct(c, h);
-  c._burn = (c._burn || 0) + bmr(c)/24*lifeMET(c, A.act); lifeAlerts(c, h); }
+  c._burn = (c._burn || 0) + bmr(c)/24*lifeMET(c, A.act); lifeAlerts(c, h);
+  G.pInv = G.pInv || {condom:0};
+  if(A.act === "trade" && (A.tok || 0) >= 1 && chance(.2)){ A.tok--; G.pInv.condom++; logLine("YOU", "Traded a ration token for a condom.", ""); }
+  if(A.act === "cmu" && chance(.12)){ G.pInv.condom += 2; logLine("YOU", "The CMU gave you two condoms.", ""); }
+  if(A.act === "street" && !PX) pxClientHour(c, h);
+  else if(!PX && !PX_OFFER && !PX_ASKER && h >= 19 && h <= 23 && ["home", "sleep"].includes(A.act)){ const [o] = pxPartnerHere(c); if(o && chance(.035*desire(o)*(sxQ(o, c)/60))){ if(G.speed) setSpeed(0); pxBeAsked(o); } } }
 // what needs you: time drops to real time and a note says why (each kind at most twice a day)
 function lifeAlert(k, msg, every = 720){ const P = G.pAl = G.pAl || {}; if(P[k] && G.t - P[k] < every) return; P[k] = G.t; toast(msg, true); logLine("YOU", msg, "x"); if(G.speed) setSpeed(0); }
 function lifeAlerts(c, h){ const E = c.emo || {}, nx = (h + 1) % 24;
@@ -17905,7 +17913,7 @@ function lcRender(){ const c = LC.c; if(!c) return; const v = LC.view, z = BODYZ
 const litSig = () => LITC.size + ":" + [...LITC.values()].map(e => e.key.slice(-5)).join("");
 function lcBegin(){ const S = LC, c = S.c; if(!c) return;
   if(!G.citizens.includes(c)){ const i = G.citizens.findIndex(x => x.alive && !x.cp && x.block === c.block && !(x.rel || []).length && !G.inc.some(n => n.cid === x.cid)); if(i >= 0) G.citizens.splice(i, 1, c); else G.citizens.push(c); c.arrived = G.t - rnd(30, 2000)*1440; }
-  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
+  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pInv = {condom:rnd(0, 2)}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
   logLine("YOU", `You are ${c.name}, ${c.age}, ${JOBS[c.job].n.toLowerCase()}, Block ${c.block}.`, "ow"); location.hash = "#you"; enter(); save(); }
 document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-lc]"); if(!el || !LC) return; const k = el.dataset.lc, f = LC.f, v = el.value;
   if(k === "sex"){ f.sex = v; f.h = undefined; if(LC.mode === "sandbox") f.h = v === "M" ? 176 : 163; } else if(k === "eth"){ f.eth = v; delete f.hairC; delete f.eye; delete f.curl; } else if(k === "name") f.name = v.trim() || undefined;
@@ -17943,10 +17951,182 @@ function youStat(c){ const E = c.emo || {}, A = c.ag || {}, h = Math.floor(G.t %
 function youAct(c){ const A = c.ag || {}, h = Math.floor(G.t % 1440/60), tl = A.tl || [];
   setHTML($("#youact"), `<p style="margin:0 0 8px">Now: <b>${esc((LACT[A.act] || {n:"At home"}).n)}</b>${A.act !== G.pAct && G.pAct ? ` <span class="dim">(you chose ${esc(PACTS.find(p => p[0] === G.pAct)[1].toLowerCase())}: ${esc(lifeCan(c, G.pAct, h) || "from the next hour")})</span>` : ""}</p>
     <div class="pacts">${PACTS.map(([k, n, t]) => { const why = lifeCan(c, k, h); return `<button class="btn sm pact${G.pAct === k ? " on" : ""}" data-pact="${k}" title="${esc(t)}${why ? `: ${esc(why)}` : ""}"${why ? ' data-off="1"' : ""}>${n}${why ? `<small>${esc(why)}</small>` : ""}</button>`; }).join("")}</div>
+    <div class="lbl" style="margin-top:10px">Intimacy</div><div class="pacts">${(() => { const [o, why] = pxPartnerHere(c), home = ["home", "sleep", "bed"].includes(A.act), sw = c.sw ? ` · ${c.sw.n} client${c.sw.n === 1 ? "" : "s"} so far` : "";
+      return `<button class="btn sm pact" data-pxa="solo"${home && !c.det ? "" : ' data-off="1"'}>Masturbate${home && !c.det ? "" : "<small>only in private, at home</small>"}</button><button class="btn sm pact" data-pxa="ask"${o ? "" : ' data-off="1"'}>${o ? `Ask ${esc(o.name.split(" ")[0])}` : "Your partner"}${o ? "" : `<small>${esc(why)}</small>`}</button><span class="dim" style="align-self:center;font-size:12px">Condoms: ${(G.pInv || {}).condom || 0}${sw}</span>`; })()}</div>
     <div class="ytl" title="Today, hour by hour">${Array.from({length:24}, (_, i) => `<i style="background:${tl[i] && LACT[tl[i]] ? LACT[tl[i]].col : "transparent"}" title="${pad(i)}:00 ${tl[i] && LACT[tl[i]] ? esc(LACT[tl[i]].n) : ""}"></i>`).join("")}</div>`, `ya${c.cid}`); }
-document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pact],[data-yv],[data-yexam]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pact],[data-yv],[data-yexam],[data-pxa]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
   if(t.dataset.pact){ G.pAct = t.dataset.pact; const h = Math.floor(G.t % 1440/60); if(c.ag && !lifeCan(c, G.pAct, h)) setAct(c, G.pAct, {terms:[["your choice", 10]], sec:G.pAct === "queue" ? "S2" : G.pAct === "cmu" ? "S1" : "S3"}); dirty = true; youAct(c); }
+  else if(t.dataset.pxa){ if(t.dataset.off) return; if(t.dataset.pxa === "solo") pxStart("solo"); else pxAsk(); }
   else if(t.dataset.yv !== undefined){ YOUV = +t.dataset.yv; YOUT = 0; youFig(c); } else if(t.hasAttribute("data-yexam")) openBody(c); });
+
+// ---- life mode: intimacy as you choose it (masturbation, a partner, selling sex) ----
+// What you do with your own body and with another person is yours to choose, minute by minute; what they do is theirs. Every
+// encounter needs their yes and keeps needing it: they can ask you to change what you are doing or to stop, and when they stop, it
+// stops. It runs on the same physiology as everyone's encounters: arousal builds with the right touch and fades with pain, fear and
+// fatigue; lubrication decides whether penetration is comfortable or tears (the vagina wets with arousal, less after the menopause;
+// the anus not at all); orgasm, and for a man ejaculation and the refractory period after it; erection fails more often with erectile
+// dysfunction; premature and delayed ejaculation and anorgasmia change the timing. Infections pass act by act (sxSti), semen inside the
+// vagina can make a pregnancy (spermIn), forced friction tears, and the record goes into both people's files.
+let PX = null;
+const PXL = {self:"Touching yourself", hands:"Touching each other", oralG:"You go down on them", oralR:"They go down on you", vag:"Vaginal sex", analI:"Anal sex (you penetrate)", analR:"Anal sex (they penetrate you)"};
+const pxHasV = x => isF(x) && !excised(x), pxHasP = x => !isF(x) && !excised(x);
+function pxActs(P){ const p = P.p, o = P.o; if(!o) return ["self"]; const L = ["hands"]; if(!excised(o)) L.push("oralG"); if(!excised(p)) L.push("oralR");
+  if((pxHasV(p) && pxHasP(o)) || (pxHasP(p) && pxHasV(o))) L.push("vag"); if(pxHasP(p)) L.push("analI"); if(pxHasP(o)) L.push("analR"); return P.agreed ? L.filter(k => P.agreed.includes(k)) : L; }
+// who is stimulated how much by a minute of each act, at a steady pace (arousal, 0 to 1 at climax)
+function pxStim(P, k, x){ const me = x === P.p, ko = q => kv(x, q);
+  return {self:.11, hands:.06, oralG:me ? .02 + ko("oral")*.02 : .1, oralR:me ? .1 : .02 + ko("oral")*.02, vag:isF(x) ? .045 : .1, analI:me ? .1 : .02 + ko("anal")*.05, analR:me ? .02 + ko("anal")*.05 : .1}[k] || 0; }
+const pxPen = k => k === "vag" || k === "analI" || k === "analR";
+const pxIns = (P, k) => k === "vag" ? (isF(P.p) ? P.o : P.p) : k === "analI" ? P.p : k === "analR" ? P.o : null;
+const pxRec = (P, k) => k === "vag" ? (isF(P.p) ? P.p : P.o) : k === "analI" ? P.o : k === "analR" ? P.p : null;
+function pxSide(x){ const SD = sdOf(x) || {}, R = x.rp || {}; return {x, ar:clamp(.08 + desire(x)*.12 + (R.arous || 0)*.2, 0, .45), pain:0, painT:0, br:0, or:[], ej:null, done:false, cf:.8, ref:0, hard:false, SD, lub:0}; }
+function pxStart(kind, o, o2 = {}){ const p = playerOf(); if(!p || PX) return; const solo = kind === "solo";
+  PX = {kind, p, o:solo ? null : o, t0:G.t, min:0, act:solo ? "self" : null, pace:"steady", spit:0, condom:false, cond:o2.condom || false, finish:"out", log:[], mins:{}, agreed:o2.agreed || null, price:o2.price || 0, where:o2.where || (solo ? "at home" : "at home"), init:o2.init || "you", S:{}, eid:G.seq++, prevAct:G.pAct, broke:false, pe:[], why:o2.why || ""};
+  PX.S[p.cid] = pxSide(p); if(!solo) PX.S[o.cid] = pxSide(o); if(kind === "client") PX.S[o.cid].cf = .65;
+  if(PX.cond && (G.pInv || {}).condom > 0){ PX.condom = true; } if(G.speed) setSpeed(0);
+  pxLog(solo ? "You have the apartment to yourself." : kind === "client" ? `${pxHe(o, true)} follows you to ${PX.where}.` : `${o.name.split(" ")[0]} ${PX.init === "you" ? "says yes" : "reaches for you"}.`);
+  $(".sheet").classList.add("wide"); openModal(solo ? "Alone" : kind === "client" ? "A client" : `With ${o.name.split(" ")[0]}`, `<div id="pxbox"></div>`); pxRender(); }
+const pxHe = (x, cap) => { const s = isF(x) ? "she" : "he"; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
+function pxLog(t){ PX.log.unshift(`${PX.min ? `${PX.min} min · ` : ""}${t}`); if(PX.log.length > 40) PX.log.pop(); }
+// one minute
+function pxMinute(){ const P = PX; if(!P || P.ended) return; const k = P.act, sides = [P.p, P.o].filter(Boolean), pace = {gentle:.8, steady:1, hard:1.22}[P.pace];
+  P.min++; step(); P.mins[k || "pause"] = (P.mins[k || "pause"] || 0) + 1; P.noPen = 0;
+  P.spit = Math.max(0, P.spit*.82);
+  // erection: needed to penetrate; it comes with arousal and fails more with erectile dysfunction, fear and pain
+  if(pxPen(k)){ const x = pxIns(P, k), X = P.S[x.cid], E = x.emo || {}, A = andOf(x) || {ef:.9}, ok = X.ar > .22 && X.ref <= 0 && chance(clamp((A.ef ?? .9)*1.05 - (E.pain ?? 0)/200 - (x.fear || 0)/300, .05, .99));
+    if(!ok){ P.noPen = 1; if(!X.soft && X.ar > .22) pxLog(x === P.p ? "Your erection fades." : `${pxHe(x, true)} loses ${isF(x) ? "her" : "his"} erection.`); else if(!X.soft) pxLog(x === P.p ? "You are not hard yet." : `${pxHe(x, true)} is not hard yet.`); X.soft = 1; } else X.soft = 0; }
+  for(const x of sides){ const X = P.S[x.cid], E = x.emo || {}, SD = X.SD, m = !isF(x);
+    if(X.ref > 0){ X.ref--; X.ar = Math.max(.05, X.ar - .05); }
+    let st = k ? pxStim(P, k, x) : 0;
+    if(m && pxPen(k) && pxIns(P, k) === x && P.noPen) st *= .45;   // not hard enough yet: touch still arouses
+    if(m && P.condom && pxIns(P, k) === x) st *= .85;
+    const f = clamp(desire(x)/1.2, .5, 1.4)*(1 - stressOf(x)*.4)*(1 - X.pain/150)*(1 - (SD.hsdd || 0)*.5)*(m ? (1 + (SD.pe || 0)*1.4)*(1 - (SD.de || 0)*.55) : 1);
+    X.ar = clamp(X.ar + st*f*pace*(.85 + Math.random()*.3) - (k ? 0 : .03), 0, 1.05);
+    // lubrication and pain for whoever is penetrated
+    if(pxPen(k) && pxRec(P, k) === x && !P.noPen){ const vagS = k === "vag", R = x.rp || {}, nat = vagS ? X.ar*.85*(R.dx && R.dx.meno ? .5 : 1)*((R.E2 ?? 80) < 30 ? .6 : 1) : 0, lub = nat + P.spit, need = vagS ? .42 : .72;
+      const dp = Math.max(0, need - lub)*({gentle:.6, steady:1, hard:1.7}[P.pace])*16 + (X.ar < .25 ? 4 : 0) + (P.pace === "hard" && kv(x, "rough") < .25 ? 3 : 0); X.pain = clamp(X.pain + dp - 1.5, 0, 100); X.painT += dp;
+      if(dp > 6 && x !== P.p) pxLog(`${pxHe(x, true)} winces.`); else if(dp > 6) pxLog("It hurts."); if(dp > 0) P.pe.push({w:x.cid, at:P.min, v:Math.round(Math.min(100, dp*4)), d:2}); }
+    else X.pain = Math.max(0, X.pain - 2);
+    X.br = clamp(X.br + (k ? (pace > 1 ? 3 : 2) : -2), 0, 100);
+    // climax
+    if(X.ar >= 1 && X.ref <= 0){ const can = isF(x) ? chance(1 - (SD.an || 0)*.8) : true;
+      if(!can){ X.ar = .93; continue; } X.or.push(P.min);
+      if(m){ let where = "outside";
+        if(pxPen(k) && pxIns(P, k) === x){ if(P.condom && !P.broke) where = "in the condom"; else { const want = x === P.p ? P.finish : (P.ask === "out" ? (chance(P.kind === "client" ? .8 : .95) ? "out" : "in") : "in"); where = want === "out" ? (chance(.85) ? "pulled out" : "late pulling out") : "inside"; } }
+        else if((k === "oralR" && x === P.p) || (k === "oralG" && x === P.o)) where = P.ask === "out" && chance(.9) ? "outside" : "in the mouth";
+        X.ej = {where, k, at:P.min}; X.ar = .15; X.ref = 12 + Math.round(Math.max(0, x.age - 25)*.6); const A = andOf(x); if(A) A.lastEj = G.t; if(x.rp) x.rp.ejT = G.t;
+        pxLog(x === P.p ? `You come (${where}).` : `${pxHe(x, true)} comes (${where}).`); if(pxPen(k) && pxIns(P, k) === x){ P.act = null; } }
+      else { X.ar = .62; pxLog(x === P.p ? "You come." : `${pxHe(x, true)} comes.`); } }
+  }
+  // condoms break now and then (about one in a hundred acts of intercourse)
+  if(P.condom && pxPen(k) && !P.noPen && !P.broke && chance(.0006)){ P.broke = true; pxLog("The condom breaks."); }
+  // the other person: comfort, what they want, and their right to stop
+  if(P.o){ const o = P.o, O = P.S[o.cid], kk = k ? (k === "oralG" || k === "oralR" ? "oral" : k.startsWith("anal") ? "anal" : null) : null;
+    O.cf = clamp(O.cf + (k ? .01 : -.01) + (kk && kv(o, kk) >= .4 ? .015 : kk && kv(o, kk) < .15 ? -.05 : 0) - O.pain*.004 - (P.pace === "hard" && kv(o, "rough") < .2 ? .03 : 0) + (O.or.length ? .02 : 0) - O.br/4000, 0, 1);
+    if(O.ej && O.ref > 0 && !P.saidDone){ P.saidDone = 1; if(P.kind === "client"){ pxLog("He is finished."); } }
+    if(O.cf < .12 || O.br > 92 || (P.kind === "client" && O.ej && P.min > O.ej.at + 2)){ pxLog(O.cf < .12 ? `${pxHe(o, true)} wants to stop. You stop.` : P.kind === "client" ? "He dresses and goes to pay." : `${pxHe(o, true)} is spent.`); return pxEnd(O.cf < .12 ? "they stopped" : "done"); }
+    if(k && O.cf < .3 && !P.askedChange){ P.askedChange = 1; pxLog(`${pxHe(o, true)} asks you to stop ${PXL[k].toLowerCase().replace("you go down on them", "that").replace("they go down on you", "that")}.`); P.act = null; }
+    else if(O.cf > .45) P.askedChange = 0;
+    // a client may ask for more than agreed, for more tokens
+    if(P.kind === "client" && !P.pushed && P.min > 3 && chance(.06)){ const extra = pxActs({...P, agreed:null}).filter(a => !P.agreed.includes(a) && a !== "hands"); if(extra.length){ P.pushed = pick(extra); P.pushPay = rnd(1, 3); pxLog(`He wants ${PXL[P.pushed].toLowerCase()} too, for ${P.pushPay} more token${P.pushPay > 1 ? "s" : ""}.`); } } }
+  if(P.min >= 120) return pxEnd("done"); pxRender(); }
+function pxEnd(why){ const P = PX; if(!P || P.ended) return; P.ended = true; const p = P.p, o = P.o, S = P.S, me = S[p.cid], ot = o ? S[o.cid] : null, outP = [], outO = [];
+  // what was done, for infection, conception and the record
+  const acts = [], kinds = [];
+  for(const [k, n] of Object.entries(P.mins)) if(k !== "pause" && n > 0){
+    if(k === "vag"){ const m = isF(p) ? o : p, f = isF(p) ? p : o; acts.push({k:"vaginal", ins:m, rec:f}); kinds.push("vaginal"); }
+    else if(k === "analI" || k === "analR"){ const ins = pxIns(P, k), rec = pxRec(P, k); acts.push({k:"anal", ins, rec}); kinds.push("anal"); }
+    else if(k === "oralG"){ acts.push({k:"oral", mouth:p, gen:o}); kinds.push("oral"); } else if(k === "oralR"){ acts.push({k:"oral", mouth:o, gen:p}); kinds.push("oral"); } }
+  const penM = Object.entries(P.mins).filter(([k]) => pxPen(k)).reduce((s, [, n]) => s + n, 0), prot = P.condom && !P.broke ? "condom" : "none";
+  if(P.condom && penM){ G.pInv.condom = Math.max(0, (G.pInv.condom || 0) - (P.cond === "his" ? 0 : 1)); }
+  if(o && acts.length) sxSti(p, o, prot, outP, outO, acts, null);
+  // semen in the vagina
+  const vagM = [p, o].filter(Boolean).find(x => !isF(x) && S[x.cid].ej && S[x.cid].ej.k === "vag" && /inside|late/.test(S[x.cid].ej.where) || (!isF(x) && P.broke && S[x.cid].ej && S[x.cid].ej.k === "vag"));
+  if(vagM){ const f = vagM === p ? o : p, A = andOf(vagM), vol = A ? clamp((andLive(vagM).vol || 3)/3, .15, 2) : 1; spermIn(f, vagM, S[vagM.cid].ej.where === "late pulling out" ? vol*.15 : vol, P.eid, P.kind === "partner" ? coupleWant(isF(p) ? p : o, isF(p) ? o : p) : -.6); }
+  // tears where friction was forced
+  for(const x of [p, o].filter(Boolean)){ const X = S[x.cid]; if(X.painT > 38 && chance(clamp((X.painT - 30)/80, .1, .85))){ const site = Object.keys(P.mins).some(k => (k === "analI" || k === "analR") && pxRec(P, k) === x) ? "anus" : "vagina";
+      try { addInjury(x, "laceration", "torso", clamp((X.painT - 25)/160, .05, .35), `${site === "anus" ? "Anal" : "Vaginal"} tear during sex`, "intimate", site); } catch(e){} (x === p ? outP : outO).push(`${site === "anus" ? "Anal" : "Vaginal"} tear`); } }
+  // feelings, satisfaction, payment
+  const E = p.emo, gotO = me.or.length > 0, theyO = ot ? ot.or.length > 0 : false;
+  if(P.kind === "solo"){ E.despair = clamp(E.despair + (E.despair > 65 && chance(.3) ? 2 : -3), 0, 100); E.hope = clamp(E.hope + 1, 0, 100); if(gotO) E.fatigue = clamp(E.fatigue - 3, 0, 100); }
+  else if(P.kind === "partner"){ const good = (ot.cf > .5 ? 1 : 0) + (gotO ? 1 : 0) + (theyO ? 1 : 0) - (ot.painT > 30 ? 1 : 0); sxQAdd(p, o, good*1.5 - 1); E.hope = clamp(E.hope + good*1.5, 0, 100); E.despair = clamp(E.despair - good, 0, 100); if(p.ag) p.ag.soc = Math.max(0, (p.ag.soc || 0) - 20); }
+  else if(P.kind === "client"){ const fin = !!(ot && ot.ej), stiff = chance(o.cp ? .15 : .07), angry = !fin && why === "you stopped" && chance(.15);
+    let pay = fin ? P.price : why === "you stopped" ? Math.floor(P.price*clamp(P.min/12, 0, 1)*.6) : P.price; if(stiff){ pay = 0; outP.push(o.cp ? "He walked off without paying; you could not argue with a uniform" : "He ran off without paying"); }
+    if(angry){ try { injure(p, 6, "assault", "Hit by a client who did not get what he paid for", "assault"); } catch(e){} outP.push("He hit you"); }
+    if(pay > 0){ p.ag.tok = (p.ag.tok || 0) + pay; outP.push(`Paid ${pay} ration token${pay > 1 ? "s" : ""}`); }
+    p.sw = p.sw || {since:G.t, n:0}; p.sw.n++; P.paid = pay; E.despair = clamp(E.despair + 3 + (me.painT > 20 ? 3 : 0), 0, 100); E.hope = clamp(E.hope - 1, 0, 100); if(o.cp) p.fear = clamp((p.fear || 0) + 3, 0, 100); }
+  if(p.rp) p.rp.arous = 0; if(o && o.rp) o.rp.arous = 0; E.fatigue = clamp(E.fatigue + me.br/12, 0, 100);
+  // the record, in both files
+  const nm = {[p.cid]:p.name.split(" ")[0]}; if(o) nm[o.cid] = o.cp && unitOf(o) ? unitOf(o).des : o.name.split(" ")[0];
+  const ph = []; let t0 = 0; for(const [k, n] of Object.entries(P.mins)){ if(k === "pause" || !n) continue; const ins = pxIns(P, k), rec = pxRec(P, k);
+    ph.push({k:k === "self" ? "selfstim" : k === "hands" ? "fore" : k.startsWith("oral") ? "oral" : k === "vag" ? "vaginal" : "anal", min:n, t0, a:(ins || (k === "oralG" ? o : p) || p).cid, b:(rec || (k === "oralG" ? p : o) || p).cid, n:PXL[k]}); t0 += n; }
+  const st0 = x => ({d:Math.round(desire(x)*100)/100, lib:Math.round((x.rp || {}).lib ?? 50), hope:Math.round(x.emo.hope ?? 0), desp:Math.round(x.emo.despair ?? 0), fat:Math.round(x.emo.fatigue ?? 0), pain:Math.round(x.emo.pain ?? 0), fear:Math.round(x.fear || 0), intox:[], hr0:x.ph ? Math.round(x.ph.hr) : 74, age:x.age, f:isF(x) ? 1 : 0, a0:.25, a1:.6});
+  const ej = [p, o].filter(Boolean).map(x => S[x.cid].ej).filter(Boolean).map(e => e.where).join("; ");
+  const sim = {solo:P.kind === "solo" ? 1 : 0, fore:P.mins.hands || 0, ph, inj:[], or:Object.fromEntries([p, o].filter(Boolean).map(x => [x.cid, S[x.cid].or[0] || 0])), or2:Object.fromEntries([p, o].filter(Boolean).map(x => [x.cid, S[x.cid].or.slice(1)])), nm, prot:prot === "condom" ? "condom" : "none", br:P.broke ? 1 : 0, ej, ex:[], tot:P.min, st:Object.fromEntries([p, o].filter(Boolean).map(x => [x.cid, st0(x)])), pe:P.pe.slice(0, 40), tr:[], fe:[], why:{}};
+  const kind = P.kind === "solo" ? "solo" : P.kind === "client" ? "paid" : "partner", why2 = P.why || (P.kind === "solo" ? "Your choice" : P.kind === "client" ? "Selling sex" : P.init === "you" ? "You asked" : "They asked");
+  const rec = (x, other, out) => { const R = x.rp; R.sx = R.sx || []; R.sx.unshift({id:P.eid, t:P.t0, w:other ? other.cid : null, n:other ? nm[other.cid] : "Alone", kind, dur:P.min, why:why2, prot:prot === "condom" ? "condom" : "none", where:P.where, out:[gotO || (x !== p && theyO) ? "Reached orgasm" : "No orgasm", ...out], acts:kinds, sim, sat:x === p ? me.cf : ot ? ot.cf : 0}); if(R.sx.length > 60) R.sx.pop(); sxTrim(R); if(kind === "solo"){ R.sxS = (R.sxS || 0) + 1; R.sxSoloT = G.t; } else { R.sxN = (R.sxN || 0) + 1; R.sxLast = G.t; } };
+  if(P.min > 0){ rec(p, o, outP); if(o) rec(o, p, outO); }
+  if(P.kind === "client" && P.prevAct === "street") G.pAct = "street";
+  const sum = `<p>${P.min} minute${P.min === 1 ? "" : "s"}${why && why !== "done" ? ` (${esc(why)})` : ""}. ${gotO ? "You came." : "You did not come."}${o ? ` ${theyO ? `${pxHe(o, true)} came.` : `${pxHe(o, true)} did not come.`}` : ""}</p>${outP.length ? `<p>${esc(outP.join("; "))}.</p>` : ""}<p class="dim">The record is in your file, under Reproductive, Sexual activity.</p><div class="row"><button class="btn pri" data-px="close">Close</button></div>`;
+  PX.endHtml = sum; pxRender(); }
+function pxRender(){ const P = PX, box = $("#pxbox"); if(!P || !box) return; const p = P.p, o = P.o, me = P.S[p.cid], ot = o ? P.S[o.cid] : null;
+  if(P.ended){ box.innerHTML = `<div class="pxlog">${P.log.slice(0, 12).map(t => `<div>${esc(t)}</div>`).join("")}</div>${P.endHtml}`; return; }
+  const bar = (n, v, c2) => `<div class="ybar"><span>${n}</span><i><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${c2}"></s></i><b>${Math.round(v)}</b></div>`;
+  const cue = ot ? (ot.ej && ot.ref > 0 ? "spent" : ot.or.length && ot.ar < .7 ? "glowing, catching breath" : ot.ar < .3 ? "not much aroused yet" : ot.ar < .6 ? "breathing faster" : ot.ar < .9 ? "close" : "on the edge") + (ot.pain > 25 ? ", wincing" : "") + (ot.cf < .35 ? ", uneasy" : ot.cf > .75 ? ", relaxed" : "") : "";
+  const A = pxActs(P), penNow = pxPen(P.act), maleIns = penNow && pxIns(P, P.act) === p, canCondom = A.some(pxPen) && (pxHasP(p) || pxHasP(o || p));
+  box.innerHTML = `<div class="pxhd">${esc(P.where)} · ${P.min} min${P.kind === "client" ? ` · agreed: ${P.agreed.map(a => PXL[a].toLowerCase()).join(", ")} for ${P.price} token${P.price > 1 ? "s" : ""}` : ""}</div>
+    <div class="pxg"><div><div class="lbl">You</div>${bar("Arousal", me.ar*100, "var(--accent)")}${bar("Pain", me.pain, "#e05050")}${bar("Breath", me.br, "#c9a227")}</div>${o ? `<div><div class="lbl">${esc(o.name.split(" ")[0])}</div><p style="margin:4px 0">${esc(cue)}</p></div>` : ""}</div>
+    <div class="lbl" style="margin-top:8px">What you do</div><div class="pacts">${A.map(k => `<button class="btn sm pact${P.act === k ? " on" : ""}" data-px="act" data-v="${k}">${esc(PXL[k])}</button>`).join("")}<button class="btn sm pact${!P.act ? " on" : ""}" data-px="act" data-v="">Pause</button></div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${["gentle", "steady", "hard"].map(v => `<button class="btn sm${P.pace === v ? " on" : ""}" data-px="pace" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}
+      ${penNow || A.some(pxPen) ? `<button class="btn sm" data-px="spit" title="Saliva: a little lubrication that dries in minutes">Spit (${Math.round(P.spit*100)})</button>` : ""}
+      ${canCondom ? (P.condom ? `<span class="pill">condom on${P.broke ? " (broken)" : ""}</span>` : `<button class="btn sm" data-px="condom"${(G.pInv || {}).condom > 0 ? "" : " disabled"}>Condom (${(G.pInv || {}).condom || 0})</button>`) : ""}
+      ${pxHasP(p) && o ? `<button class="btn sm${P.finish === "in" ? " on" : ""}" data-px="finish" data-v="in">Finish inside</button><button class="btn sm${P.finish === "out" ? " on" : ""}" data-px="finish" data-v="out">Pull out</button>` : ""}
+      ${o && pxHasP(o) ? `<button class="btn sm${P.ask === "out" ? " on" : ""}" data-px="ask" title="Ask ${pxHe(o)} not to come inside you">Ask ${pxHe(o) === "she" ? "her" : "him"} to pull out</button>` : ""}</div>
+    ${P.pushed ? `<div class="row" style="gap:6px;margin-top:8px"><span>${esc(PXL[P.pushed])} for ${P.pushPay} more?</span><button class="btn sm" data-px="push" data-v="1">Agree</button><button class="btn sm" data-px="push" data-v="0">Refuse</button></div>` : ""}
+    <div class="row" style="gap:6px;margin-top:10px"><button class="btn pri" data-px="go" data-v="1">1 minute</button><button class="btn" data-px="go" data-v="5">5 minutes</button><button class="btn" data-px="stop">Stop</button></div>
+    <div class="pxlog">${P.log.slice(0, 10).map(t => `<div>${esc(t)}</div>`).join("")}</div>`; }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-px]"); if(!t || !PX) return; const P = PX, a = t.dataset.px, v = t.dataset.v;
+  if(a === "close"){ PX = null; closeModal(); dirty = true; return; } if(P.ended) return;
+  if(a === "act"){ P.act = v || null; if(v && pxPen(v) && P.cond && !P.condom && (G.pInv || {}).condom > 0) P.condom = true; pxLog(v ? `${PXL[v]}.` : "You pause."); }
+  else if(a === "pace") P.pace = v; else if(a === "spit"){ P.spit = Math.min(.35, P.spit + .3); pxLog("Spit for lubrication."); }
+  else if(a === "condom"){ if((G.pInv || {}).condom > 0){ P.condom = true; pxLog("A condom on."); } } else if(a === "finish") P.finish = v; else if(a === "ask"){ P.ask = P.ask === "out" ? null : "out"; pxLog(P.ask ? `You ask ${pxHe(P.o) === "she" ? "her" : "him"} not to come inside you.` : "You take it back."); }
+  else if(a === "push"){ if(v === "1"){ P.agreed.push(P.pushed); P.price += P.pushPay; pxLog("You agree."); } else { pxLog("You refuse."); P.S[P.o.cid].cf -= .1; } P.pushed = null; }
+  else if(a === "go"){ for(let i = 0; i < +v && PX && !PX.ended; i++) pxMinute(); return; } else if(a === "stop"){ pxLog("You stop."); return pxEnd("you stopped"); }
+  pxRender(); });
+// closing the window ends it as stopping
+{ const cm = closeModal; closeModal = function(){ if(PX && !PX.ended){ pxLog("You stop."); pxEnd("you stopped"); return; } if(PX && PX.ended) PX = null; cm(); }; $("#mclose").onclick = closeModal; }
+
+// asking, and being asked: either may say no, and no is the answer
+function pxPartnerHere(p){ const o = partnerOf(p); if(!o || !o.alive || o.gone || o.det || o.age < 18 || isPlayer(o)) return [null, "You have no partner in the city."];
+  const A = o.ag || {}; if(!["home", "sleep", "social", "care", "bed"].includes(A.act) || o.block !== p.block) return [null, `${o.name.split(" ")[0]} is not at home (${(LACT[A.act] || {n:"out"}).n.toLowerCase()}).`]; return [o, ""]; }
+function pxAsk(){ const p = playerOf(); if(!p || PX) return; const [o, why] = pxPartnerHere(p); if(!o){ toast(why, true); return; }
+  const E = o.emo || {}, pp = o.rp && o.rp.pp && G.t - o.rp.pp.t < 42*1440, yes = !pp && chance(clamp(.15 + desire(o)*.35 + (sxQ(o, p) - 50)/120 - (E.fatigue ?? 0)/250 - (E.pain ?? 0)/150 - (o.ag && o.ag.act === "sleep" ? .25 : 0), .03, .92));
+  if(!yes){ const r = pp ? "the baby is too new" : (E.fatigue ?? 0) > 60 ? "too tired" : (E.pain ?? 0) > 40 ? "in pain" : o.ag && o.ag.act === "sleep" ? "asleep, and stays asleep" : "not in the mood"; logLine("YOU", `${o.name.split(" ")[0]}: not tonight (${r}).`, ""); toast(`${o.name.split(" ")[0]} says not tonight: ${r}.`); return; }
+  pxStart("partner", o, {init:"you", where:"at home"}); }
+// a partner who wants you asks; you answer
+function pxBeAsked(o){ openModal(`${o.name.split(" ")[0]}`, `<p>${esc(o.name.split(" ")[0])} wants to be with you tonight.</p><div class="row"><button class="btn pri" data-pxq="yes">Yes</button><button class="btn" data-pxq="no">Not tonight</button></div>`); PX_ASKER = o.cid; }
+let PX_ASKER = null;
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pxq]"); if(!t || !PX_ASKER) return; const o = byCid(PX_ASKER), p = playerOf(); PX_ASKER = null; closeModal(); if(!o || !p) return;
+  if(t.dataset.pxq === "yes") pxStart("partner", o, {init:"them", where:"at home"}); else { sxQAdd(p, o, -.5); logLine("YOU", `You told ${o.name.split(" ")[0]} not tonight.`, ""); } });
+// selling sex: an hour on the street, and whoever stops
+function pxClientHour(p, h){ const night = h >= 20 || h < 3, pr = clamp(.22*swDemand(p)*(night ? 1.4 : 1)*({STABLE:1, MARGINAL:.9, UNREST:.75, JW:.5, AJ:.35}[G.alert] || 1), 0, .8); if(!chance(pr) || PX) return;
+  const L = G.citizens.filter(c => c !== p && sxOk(c) && c.age >= 18 && desire(c) > .3 && sxCompat(c, p) && !(c.rel || []).some(r => r.cid === p.cid)); if(!L.length) return;
+  const o = wpick(Object.fromEntries(L.slice(0, 60).map((c, i) => [i, desire(c) + (c.cp ? .3 : 0)]))), cl = L[+o]; if(!cl) return;
+  const P0 = {p, o:cl}, acts = pxActs(P0).filter(a => a !== "hands"), want = [];
+  if(acts.includes("oralG") && chance(.55 + kv(cl, "oral")*.3)) want.push("oralG"); if(acts.includes("vag") && chance(.6)) want.push("vag"); if(acts.includes("analR") && chance(.08 + kv(cl, "anal")*.4)) want.push("analR"); if(acts.includes("analI") && !want.length && chance(.5)) want.push("analI");
+  if(!want.length) want.push(acts.includes("oralG") ? "oralG" : "hands");
+  const drunk = cl.drugFx && cl.drugFx.until > G.t && (cl.drugFx.k || []).includes("moonshine"), price = Math.max(1, Math.round((1 + want.length*1.5 + (want.some(a => a.startsWith("anal")) ? 2 : 0))*clamp(swDemand(p), .5, 1.8)*(cl.cp ? 1.5 : 1))), condomOK = chance(drunk ? .3 : .55);
+  PX_OFFER = {cid:cl.cid, want, price, condomOK, his:chance(.3)};
+  if(G.speed) setSpeed(0);
+  openModal("Someone stops", `<p>${cl.cp && unitOf(cl) ? `A Civil Protection officer (${esc(unitOf(cl).des)})` : `${isF(cl) ? "A woman" : "A man"}, about ${Math.round(cl.age/5)*5}`}${drunk ? ", smelling of moonshine," : ","} stops by you.</p>
+    <p>${pxHe(cl, true)} wants: ${want.map(a => PXL[a].toLowerCase()).join(", ")}. ${pxHe(cl, true)} offers ${price} ration token${price > 1 ? "s" : ""}${condomOK ? "" : ", and would rather not use a condom"}.</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn pri" data-pxo="yes">Agree</button><button class="btn" data-pxo="more">Ask for more</button><button class="btn" data-pxo="condom">Only with a condom</button><button class="btn" data-pxo="no">Turn ${isF(cl) ? "her" : "him"} away</button></div><p class="dim" id="pxonote"></p>`); }
+let PX_OFFER = null;
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pxo]"); if(!t || !PX_OFFER) return; const O = PX_OFFER, cl = byCid(O.cid), a = t.dataset.pxo, note = $("#pxonote"); if(!cl){ PX_OFFER = null; closeModal(); return; }
+  if(a === "no"){ PX_OFFER = null; closeModal(); return; }
+  if(a === "more"){ if(chance(.45)){ O.price += rnd(1, 2); if(note) note.textContent = `${pxHe(cl, true)} grumbles and agrees to ${O.price}.`; } else { PX_OFFER = null; closeModal(); toast(`${pxHe(cl, true)} walks off.`); } return; }
+  if(a === "condom"){ const have = (G.pInv || {}).condom > 0 || O.his; if(!have){ if(note) note.textContent = "You have no condom, and neither does the client."; return; } if(!O.condomOK && !chance(.5)){ PX_OFFER = null; closeModal(); toast(`${pxHe(cl, true)} will not use one, and walks off.`); return; } O.condom = true; if(note) note.textContent = `${pxHe(cl, true)} agrees to a condom. Agree to the rest?`; return; }
+  PX_OFFER = null; closeModal(); pxStart("client", cl, {agreed:[...O.want, "hands"], price:O.price, condom:!!O.condom, where:pick(["a stairwell in your block", "a doorway by the canal", "a back room off the market", "the shell of a gutted shop"])});
+  if(PX && O.condom && O.his && !((G.pInv || {}).condom > 0)){ PX.condom = true; PX.cond = "his"; } });
 
 /* ---------------- end states ---------------- */
 function summary(){
