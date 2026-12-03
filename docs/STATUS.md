@@ -5,11 +5,12 @@ Update this file at the end of every task (newest first in "Recent work"). It is
 ## Published
 
 - Artifact: https://claude.ai/artifact/QgncBs7LTuKfVXriaAtNeY (private to the user; updated in place).
-- Current version: **v112** (v106: memory fixes; v107: exam age gate and handover docs; v108: four quirks fixed; v109: sandbox "field never on"; v110: shaving and trimming simulated; v111: grooming styles, sex workers styling, dull edges common; v112: Live as a citizen, test).
+- Current version: **v113** (v106: memory fixes; v107: exam age gate and handover docs; v108: four quirks fixed; v109: sandbox "field never on"; v110: shaving and trimming simulated; v111: grooming styles, sex workers styling, dull edges common; v112: Live as a citizen, test; v113: genital view on the creation screen).
 - Branch: `claude/metro-police-hl2-database-vhi4rl`.
 
 ## Recent work (newest first)
 
+- **v113:** the creation screen gets a "Genitals" view: the lit external view from the reproductive file, whole or close up, hers at rest or lips parted, his soft or hard. Test `dev/tests/life_gen.js`.
 - **v112: Live as a citizen (test)** (SYSTEMS part G). Reworked start menu; character creation for Hardcore (random resident, reroll), Normal (sex, ethnicity) and Sandbox (everything, incl. breasts, vulva, penis, pubic style); the player's hourly choices replace the AI; calories burned follow activities; alerts slow time to real; automatic dispatcher; player kept out of encounters, sex work, assault, drugs and partner grooming requests for now (the user is to decide later how those reach the player, e.g. as prompts). In a test week a diligent factory worker ate 1,800 and burned about 2,100–2,800 kcal a day (losing 0.5–1.3 kg); a careless one ate nothing and lost 1.6–2.1 kg, starving and exhausted. Not yet: player-chosen grooming, drinking and washing as actions, prompts for intimate and social events, a child-ration allowance, life-mode game-over polish.
 - The style-visibility rework (denser kept hair, uneven edges) was dropped at the user's request; a patch was kept in that session's scratchpad only.
 - **v111: grooming styles and dull edges.** Styles (landing strip, triangle, small patch, bikini line, bare, trimmed; men trim-and-shave) per person, partner requests for styles, sex workers style for work, dull razors and kitchen knives common so people shave with what they have (rougher, sometimes leaving the hard places unshaved). Closeness curve changed: a half-dull razor still cuts to about 1.5 mm. Partner agreement tuned to about a third to a half of requests.

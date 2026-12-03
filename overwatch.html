@@ -423,7 +423,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .ybar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.ybar s{display:block;height:100%;text-decoration:none}.ybar b{font-weight:500;text-align:right}
 .pacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}.pact{text-align:left;white-space:normal}.pact.on{outline:2px solid var(--accent)}.pact[data-off]{opacity:.62}
 .ytl{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:10px;height:10px}.ytl i{display:block;border-radius:2px;outline:1px solid rgba(255,255,255,.06)}
-.crbody .bodyzoom,.youfig .bodyzoom{display:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
+.crbody .bodyzoom,.youfig .bodyzoom{display:none}.crgen .gyv,.crgen svg{width:100%;height:auto;max-height:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
 body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 </style>
 <!--HEAD-END-->
@@ -463,7 +463,7 @@ body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 <div id="create" class="create" hidden>
   <div class="crhead"><button class="btn sm" id="crback">&larr; Menu</button><h2 id="crtitle" style="margin:0">A new life</h2></div>
   <div class="crgrid">
-    <div class="panel"><div class="panel-h"><span class="lbl">Who you will be</span><span class="row" style="gap:4px"><button class="btn sm" data-crv="0">Clothed</button><button class="btn sm" data-crv="1">Unclothed</button><button class="btn sm" data-crv="3">Back</button><button class="btn sm" data-crv="2">Face</button></span></div><div class="panel-b"><div id="crsvg" class="crsvg"></div></div></div>
+    <div class="panel"><div class="panel-h"><span class="lbl">Who you will be</span><span class="row" style="gap:4px"><button class="btn sm" data-crv="0">Clothed</button><button class="btn sm" data-crv="1">Unclothed</button><button class="btn sm" data-crv="3">Back</button><button class="btn sm" data-crv="2">Face</button><button class="btn sm" data-crv="4">Genitals</button></span></div><div class="panel-b"><div id="crsvg" class="crsvg"></div></div></div>
     <div class="panel"><div class="panel-h"><span class="lbl">Your character</span></div><div class="panel-b"><div id="crctl" class="crctl"></div><div id="crsum" class="cond" style="margin-top:10px"></div>
       <div class="row" style="margin-top:12px"><button class="btn" id="crroll">Someone else</button><button class="btn pri" id="crgo">Begin this life</button></div></div></div>
   </div>
@@ -17891,9 +17891,16 @@ function lcSum(c){ const dx = Object.keys(c.dx || {}).filter(k => DX[k]).map(k =
     <div><span>Work</span><span>${esc(JOBS[c.job].n)} · Block ${esc(c.block)} ${esc(c.apt)}</span></div><div><span>Civil status</span><span>${esc(c.status)}</span></div>
     <div><span>Health</span><span>${[...ch, ...dx].length ? esc([...ch, ...dx].join(", ")) : "nothing known"}${c.sick ? `; ill now` : ""}</span></div>${rd.length ? `<div><span>Reproductive</span><span>${esc(rd.join(", "))}</span></div>` : ""}${c.rp && c.rp.preg ? `<div><span>Pregnant</span><span>about ${Math.floor(gaW(c.rp.preg))} weeks</span></div>` : ""}
     <div><span>Family</span><span>${rel.length ? esc(rel.join(", ")) : "none in the city"}</span></div>`; }
+// The external genitals as the reproductive file shows them, for the person being made: whole or close up; hers at rest or with the
+// lips parted naturally, his soft or hard. The view is wrapped as a reproductive file of its own (data-cid) so the lighting keeps it.
+function lcGen(c){ const F = isF(c), o = LC.gz || (LC.gz = {close:false, pose:"rest", ar:0}), keep = EXTV, cut = excised(c); let s = "";
+  if(!F) EXTV = {cid:c.cid, ar:o.ar};
+  try { s = gynVulva(c, F ? {close:o.close, pose:cut ? "rest" : o.pose} : {close:o.close}); } catch(e){ s = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { EXTV = keep; }
+  const b = (k, v, n) => `<button class="btn sm${o[k] === v ? " on" : ""}" data-lcg="${k}" data-v="${v}">${n}</button>`;
+  return `<div class="row" style="gap:4px;margin-bottom:6px">${b("close", false, "Whole")}${b("close", true, "Close up")}${cut ? "" : F ? b("pose", "rest", "At rest") + b("pose", "part", "Lips parted") : b("ar", 0, "Soft") + b("ar", 1, "Hard")}</div><div class="rpview" data-cid="${esc(c.cid)}"><div class="gyp" data-gyp="lc">${s}</div></div>`; }
 function lcRender(){ const c = LC.c; if(!c) return; const v = LC.view, z = BODYZ; BODYZ = {k:1, x:.5, y:.5}; let svg = "";
-  try { svg = v === 2 ? faceCloseHtml(c) : bodyZoomed((v === 3 ? bodyBackSvg(c, true) : bodyFigureSvg(c, v === 1)).svg); } catch(e){ svg = `<p class="dim">The figure could not be drawn (${esc(String(e.message || e))}).</p>`; } finally { BODYZ = z; }
-  $("#crsvg").innerHTML = `<div class="crmug">${portraitSvg(c)}</div><div class="crbody">${svg}</div>`; $("#crsum").innerHTML = lcSum(c); lcVals(); LC.lsig = litSig();
+  try { svg = v === 4 ? lcGen(c) : v === 2 ? faceCloseHtml(c) : bodyZoomed((v === 3 ? bodyBackSvg(c, true) : bodyFigureSvg(c, v === 1)).svg); } catch(e){ svg = `<p class="dim">The figure could not be drawn (${esc(String(e.message || e))}).</p>`; } finally { BODYZ = z; }
+  $("#crsvg").innerHTML = v === 4 ? `<div class="crbody crgen">${svg}</div>` : `<div class="crmug">${portraitSvg(c)}</div><div class="crbody">${svg}</div>`; $("#crsum").innerHTML = lcSum(c); lcVals(); LC.lsig = litSig();
   for(const b of document.querySelectorAll("[data-crv]")) b.classList.toggle("on", +b.dataset.crv === v); }
 const litSig = () => LITC.size + ":" + [...LITC.values()].map(e => e.key.slice(-5)).join("");
 function lcBegin(){ const S = LC, c = S.c; if(!c) return;
@@ -17905,11 +17912,12 @@ document.addEventListener("change", e => { const el = e.target.closest && e.targ
   else if(["job", "hairC", "eye", "bshape", "majSh", "groom"].includes(k)) f[k] = v; else if(k === "circ") f.circ = v === "1"; else f[k] = +v;
   lcBuild(); if(k === "sex" || k === "eth") lcCtl(); lcRender(); });
 document.addEventListener("input", e => { const el = e.target.closest && e.target.closest('input[type="range"][data-lc]'); if(!el || !LC) return; LC.f[el.dataset.lc] = +el.value; lcBuild(); lcVals(); clearTimeout(LC.tm); LC.tm = setTimeout(lcRender, 160); });
-document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-crv],#crroll,#crgo,#crback,[data-life]"); if(!t) return;
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-crv],#crroll,#crgo,#crback,[data-life],[data-lcg]"); if(!t) return;
+  if(t.dataset.lcg && LC){ const k = t.dataset.lcg, v = t.dataset.v; LC.gz[k] = k === "close" ? v === "true" : k === "ar" ? +v : v; lcRender(); return; }
   if(t.dataset.life){ lifeStart(t.dataset.life); return; } if(!LC) return;
   if(t.id === "crroll"){ lcRoll(); lcCtl(); lcRender(); } else if(t.id === "crgo") lcBegin(); else if(t.id === "crback"){ LC = null; G = null; $("#create").hidden = true; showStart(); } else { LC.view = +t.dataset.crv; lcRender(); } });
 // the lit skin is drawn off screen a moment after the figure: redraw the preview when it is ready
-setInterval(() => { if(LC && !$("#create").hidden && LC.lsig !== litSig() && !LITRUN && !LITQ.length) lcRender(); }, 700);
+setInterval(() => { if(LC && !$("#create").hidden && LC.view !== 4 && LC.view !== 2 && LC.lsig !== litSig() && !LITRUN && !LITQ.length) lcRender(); }, 700);
 
 // ---- your screen ----
 let YOUV = 0, YOUT = 0, YOUS = "";
