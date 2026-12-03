@@ -3628,12 +3628,22 @@ function ghDay(c){ if(c.age < 12) return; const g = ghOf(c), P = G.policy, f = i
 // Positions on the skin are kept as (u, v): u across the hair from -1 (her or his right) to 1, v from the top of the mons (0) down to the
 // perineum (1). Everything here runs daily from ghDay; decisions are made by adults only.
 const GTOOL = {issue:{n:"a Civil Protection issue razor", sh:1, nk:0, deep:0}, razor:{n:"an old safety razor", sh:1, nk:0, deep:0}, blade:{n:"a loose used razor blade", sh:1, nk:.35, deep:.1},
-  straight:{n:"an old straight razor", sh:1, nk:.25, deep:.25}, shard:{n:"a shard of glass", sh:1, nk:.9, deep:.45}, scissors:{n:"scissors", sh:0, nk:.03, deep:0}};
-function groomPref(c){ const g = ghOf(c); if(g.gp) return g.gp; const v = isF(c) ? vulvaGenes(c) : maleVV(c), r = seeded(parseInt(c.cid, 10)*8243 + 131), T = c.traits || {};
-  return g.gp = {ideal:v.groom === "shaved" ? "shaved" : v.groom === "trim" ? "trim" : "natural", fuss:clamp(r()*.6 + (T.conformity ?? .5)*.4 + (v.groom === "shaved" ? .2 : 0), 0, 1), sens:clamp(r()*.8 + (lookOf(c).skin <= 2 ? .2 : 0), 0, 1), rg:Math.round(62 + r()*34), hand:.35 + r()*.3}; }
+  straight:{n:"an old straight razor", sh:1, nk:.25, deep:.25}, knife:{n:"a kitchen knife", sh:1, nk:.55, deep:.2}, shard:{n:"a shard of glass", sh:1, nk:.9, deep:.45}, scissors:{n:"scissors", sh:0, nk:.03, deep:0}};
+// Styles. Where on the skin each keeps the hair bare (shaved), short (trimmed) or as it grows, by position (u across, v down; see above).
+// Most people who groom at all keep to plain trimming or shaving; a few, who care about the look and like to try things, shape it; sex
+// workers do so far more often, because clients expect it. Men who shape it mostly trim above and shave the scrotum and the base of the shaft.
+const GSTY = {natural:{n:"natural", z:() => "keep"}, trim:{n:"trimmed short", z:() => "trim"}, bikini:{n:"natural, the bikini line shaved", z:(u, v) => Math.abs(u) > .62 - v*.25 && v < .55 ? "bare" : "keep"},
+  triangle:{n:"a neat trimmed triangle, bare around it", z:(u, v) => v < .45 && Math.abs(u) < .6*(1 - v/.5) ? "trim" : "bare"}, strip:{n:"a landing strip", z:(u, v) => v < .42 && Math.abs(u) < .13 ? "trim" : "bare"},
+  stamp:{n:"a small trimmed patch left on the mons", z:(u, v) => v < .2 && Math.abs(u) < .22 ? "trim" : "bare"}, bare:{n:"shaved bare", z:() => "bare"},
+  manscape:{n:"trimmed above, the scrotum and the base of the shaft shaved", z:(u, v) => v > .42 ? "bare" : "trim"}};
+const styShaves = s => s !== "natural" && s !== "trim", styOf = k => k === "shaved" ? "bare" : k;
+function groomPref(c){ const g = ghOf(c); if(g.gp && g.gp.work) return g.gp; const v = isF(c) ? vulvaGenes(c) : maleVV(c), r = seeded(parseInt(c.cid, 10)*8243 + 131), T = c.traits || {};
+  const ideal = v.groom === "shaved" ? "shaved" : v.groom === "trim" ? "trim" : "natural", vain = clamp(r()*.7 + (c.att ? (c.att.pct || 50)/100*.3 : .15), 0, 1), q = r(), f = isF(c);
+  const style = ideal === "natural" ? "natural" : ideal === "trim" ? (f ? (q < .78 - vain*.3 ? "trim" : "bikini") : (q < .75 ? "trim" : "manscape")) : f ? (q < .6 - vain*.35 ? "bare" : q < .78 - vain*.15 ? "strip" : q < .92 ? "triangle" : "stamp") : (q < .55 ? "bare" : "manscape");
+  return g.gp = {ideal:styOf(style), fuss:clamp(r()*.6 + (T.conformity ?? .5)*.4 + (v.groom === "shaved" ? .2 : 0), 0, 1), sens:clamp(r()*.8 + (lookOf(c).skin <= 2 ? .2 : 0), 0, 1), rg:Math.round(62 + r()*34), hand:.35 + r()*.3, vain, work:f ? (q < .42 ? "bare" : q < .68 ? "strip" : q < .86 ? "triangle" : "stamp") : (q < .6 ? "bare" : "manscape")}; }
 // what a person starts with: their own, or the household's
 function groomTools(c){ const g = ghOf(c); if(g.tools) return g.tools; const r = seeded(parseInt(c.cid, 10)*8243 + 151), canal = c.gone && c.canal, q = r();
-  const cut = c.cp ? {k:"issue", e:.9, t:G.t, rust:0} : canal ? (q < .3 ? {k:"shard", e:.4 + r()*.15, t:G.t, rust:.4} : null) : q < .04 ? {k:"straight", e:.5 + r()*.25, t:G.t, rust:.1} : q < .19 ? {k:"razor", e:.18 + r()*.38, t:G.t, rust:.2 + r()*.3} : null;
+  const cut = c.cp ? {k:"issue", e:.9, t:G.t, rust:0} : canal ? (q < .3 ? {k:"shard", e:.4 + r()*.15, t:G.t, rust:.4} : q < .45 ? {k:"knife", e:.1 + r()*.15, t:G.t, rust:.5} : null) : q < .04 ? {k:"straight", e:.5 + r()*.25, t:G.t, rust:.1} : q < .27 ? {k:"razor", e:.12 + r()*.4, t:G.t, rust:.2 + r()*.3} : q < .72 ? {k:"knife", e:.08 + r()*.17, t:G.t, rust:.15} : null;
   return g.tools = {cut, sc:!canal && r() < .42}; }
 // the hair as it is: lazily set up from the person's starting state, then kept by the daily step
 function groomInit(c, g){ const v = isF(c) ? vulvaGenes(c) : maleVV(c), r = seeded(parseInt(c.cid, 10)*8243 + 97), lapse = (c.hyg ?? 60) < 38;
@@ -3641,33 +3651,36 @@ function groomInit(c, g){ const v = isF(c) ? vulvaGenes(c) : maleVV(c), r = seed
   else if(v.groom === "shaved"){ g.cut = G.t - Math.round((lapse ? 12 + r()*40 : r()*(2 + v.stub*7))*1440); g.L = clamp(.03 + (G.t - g.cut)/1440/75, 0, 1); g.lk = "shave"; }
   else if(v.groom === "trim"){ g.cut = G.t - Math.round((lapse ? 30 + r()*40 : r()*22)*1440); g.L = clamp(.32 + (G.t - g.cut)/1440/75, 0, 1); g.lk = "trim"; }
   else { g.cut = G.t - 400*1440; g.L = 1; g.lk = null; }
-  g.cutTo = g.lk === "shave" ? 0 : g.lk === "trim" ? .32 : 1; g.close = g.lk === "shave" ? .03 : .32; g.ev = g.lk ? .25 + r()*.35 : 0;
+  g.cutTo = g.lk === "shave" ? 0 : g.lk === "trim" ? .32 : 1; g.close = g.lk === "shave" ? .03 : .32; g.sty = g.lk === "shave" ? (groomPref(c).ideal === "shaved" ? "bare" : groomPref(c).ideal) : g.lk === "trim" ? "trim" : "natural"; if(g.sty === "trim" && g.lk === "shave") g.sty = "bare";
+  g.Lk = styShaves(g.sty) && g.sty !== "bare" && g.sty !== "bikini" ? clamp(.28 + (G.t - g.cut)/1440/75, 0, 1) : g.sty === "bikini" ? 1 : g.L; g.ev = g.lk ? .25 + r()*.35 : 0;
   g.pat = g.lk === "shave" && r() < .4 ? [{u:(r() - .5)*1.6, v:.55 + r()*.4, r:.08 + r()*.08, L:Math.min(1, g.L + .3)}] : []; g.nk = []; g.ing = g.ing || []; g.hx = g.hx || []; }
-function ghHair(c){ const g = ghOf(c); if(g.L === undefined) groomInit(c, g);
+function ghHair(c){ const g = ghOf(c); if(g.L === undefined) groomInit(c, g); if(g.sty === undefined){ g.sty = g.lk === "shave" ? "bare" : g.lk === "trim" ? "trim" : "natural"; g.Lk = g.L; }
   const d = (G.t - g.cut)/1440, HG = c.cid ? hairGenes(c) : {coarse:1, curl:.5}, sh = g.lk === "shave", pat = g.pat || [];
   const itch = clamp((sh ? Math.exp(-(((d - 3.5)/2.4)**2))*(.35 + (HG.coarse - .6)*.4 + HG.curl*.3)*(1 - Math.min(1, (g.close || 0)*6)) : g.lk === "trim" ? Math.exp(-(((d - 2)/2)**2))*.25 : 0) + (g.fol && G.t - g.fol.t < g.fol.d*1440 ? g.fol.s*.4 : 0) + (g.pl || 0)*.6, 0, 1);
   const nicks = (g.nk || []).map(n => ({...n, ag:(G.t - n.t)/1440})).filter(n => n.ag < (n.inf ? 14 : 7) + n.d*6);
   const fol = g.fol ? clamp(g.fol.s*(1 - (G.t - g.fol.t)/(g.fol.d*1440)), 0, 1) : 0;
-  return {len:g.L, lenMax:Math.max(g.L, ...pat.map(q => q.L)), d, lk:g.lk, ing:g.ing || [], burn:g.burn !== undefined && G.t - g.burn < (g.burnD || 2)*1440 ? (g.burnS || .6)*(1 - (G.t - g.burn)/((g.burnD || 2)*1440)) : 0,
+  return {len:g.L, lenK:g.Lk ?? g.L, sty:g.sty || "natural", zone:(u, v) => (GSTY[g.sty] || GSTY.natural).z(u, v), lenMax:Math.max(g.L, g.Lk ?? 0, ...pat.map(q => q.L)), d, lk:g.lk, ing:g.ing || [], burn:g.burn !== undefined && G.t - g.burn < (g.burnD || 2)*1440 ? (g.burnS || .6)*(1 - (G.t - g.burn)/((g.burnD || 2)*1440)) : 0,
     nick:nicks.some(n => n.ag < 3), nicks, pat, ev:g.ev || 0, close:g.close ?? 1, fol, itch, scr:g.scr && G.t - g.scr < 3*1440 ? 1 - (G.t - g.scr)/4320 : 0,
-    sig:`${pat.map(q => `${Math.round(q.u*20)},${Math.round(q.v*20)},${Math.round(q.L*20)}`).join(";")}|${Math.round((g.ev || 0)*10)}` }; }
+    sig:`${g.sty || ""}${Math.round((g.Lk ?? 0)*20)}|${pat.map(q => `${Math.round(q.u*20)},${Math.round(q.v*20)},${Math.round(q.L*20)}`).join(";")}|${Math.round((g.ev || 0)*10)}` }; }
 // the kind of grooming the views draw: what the hair looks like now, not what the person would like
-function groomNow(c){ const H = ghHair(c); return {k:H.len < .13 ? "shaved" : H.len < .6 && H.lk ? "trim" : "natural", len:H.len, H}; }
+function groomNow(c){ const H = ghHair(c), part = H.lk && H.sty !== "bare" && H.sty !== "trim" && H.sty !== "natural";
+  return {k:H.len < .13 && !part ? "shaved" : (H.len < .6 || part) && H.lk ? "trim" : "natural", len:part ? clamp(H.len*.6 + H.lenK*.4, .1, 1) : H.len, H}; }
 // the best edge to hand: their own, their partner's, a neighbour's (borrowed), or none
 function groomEdge(c){ const T = groomTools(c); if(T.cut && T.cut.e > .05) return {...T.cut, own:true};
   const pr = partnerOf(c); if(pr && pr.alive && !pr.gone === !c.gone){ const P = groomTools(pr); if(P.cut && P.cut.e > .05) return {...P.cut, own:false, from:pr.cid}; }
   if(!c.gone && chance(.18)){ const nb = G.citizens.filter(o => o !== c && o.alive && !o.gone && o.block === c.block && o.gh && o.gh.tools && o.gh.tools.cut && o.gh.tools.cut.e > .1); if(nb.length){ const o = pick(nb); return {...o.gh.tools.cut, own:false, from:o.cid, nb:true}; } }
   return null; }
 // a partner's own wish about how the other keeps it (seeded per couple), and whether there is anything to ask
-function groomWish(pr, c){ const r = seeded(parseInt(pr.cid, 10)*131 + parseInt(c.cid, 10)*7 + 17)(), own = groomPref(pr).ideal, w = r < .28 + (own === "shaved" ? .15 : 0) ? "shaved" : r < .45 + (own === "shaved" ? .1 : 0) ? "trim" : null;
-  return w && w !== groomPref(c).ideal ? w : null; }
+function groomWish(pr, c){ const rr = seeded(parseInt(pr.cid, 10)*131 + parseInt(c.cid, 10)*7 + 17), r = rr(), r2 = rr(), own = groomPref(pr).ideal, sh = r < .28 + (own !== "natural" && own !== "trim" ? .15 : 0);
+  const w = sh ? (isF(c) ? (r2 < .62 ? "shaved" : r2 < .82 ? "strip" : r2 < .94 ? "triangle" : "stamp") : (r2 < .6 ? "shaved" : "manscape")) : r < .45 + (own !== "natural" ? .1 : 0) ? "trim" : null;
+  return w && styOf(w) !== groomPref(c).ideal ? w : null; }
 function groomLog(c, x){ const g = ghOf(c); (g.hx = g.hx || []).unshift({t:G.t, x}); if(g.hx.length > 12) g.hx.length = 12; }
 function ghHairDay(c, g){ if(g.L === undefined) groomInit(c, g);
   const HG = hairGenes(c), gp = groomPref(c), E = c.emo || {}, P = G.policy, R = c.rp || {}, f = isF(c), she = f ? "she" : "he", her = f ? "her" : "his", bm = bmi(c);
   // regrowth, at the person's own rate; hunger and low hormones slow it
   const drv = clamp(hairDrive(c, {starve:clamp((18.5 - bm)/4, 0, 1)}).pubic, .15, 1.3), gr = drv/gp.rg;
-  g.L = Math.min(1, g.L + gr); for(const q of g.pat || []) q.L = Math.min(1, q.L + gr); g.pat = (g.pat || []).filter(q => q.L - g.L > .12);
-  if(g.lk && g.L > .9){ g.lk = null; g.ev = 0; }
+  g.L = Math.min(1, g.L + gr); g.Lk = Math.min(1, (g.Lk ?? g.L) + gr); for(const q of g.pat || []) q.L = Math.min(1, q.L + gr); g.pat = (g.pat || []).filter(q => q.L - g.L > .12);
+  if(g.lk && g.L > .9){ g.lk = null; g.ev = 0; g.sty = "natural"; g.Lk = Math.max(g.Lk, g.L); }
   g.ing = (g.ing || []).filter(x => G.t - x.t < 40*1440); g.nk = (g.nk || []).filter(n => G.t - n.t < 20*1440);
   const d2 = (G.t - g.cut)/1440, H = ghHair(c), dirty = clamp((g.sw || 0)*.5 + (g.fa || 0)*.6 + (g.ur || 0)*.3 + Math.max(0, 50 - (c.hyg ?? 60))/60, 0, 1.5);
   // close-shaved curly or coarse hair curls back into the skin as it comes up
@@ -3683,23 +3696,26 @@ function ghHairDay(c, g){ if(g.L === undefined) groomInit(c, g);
   if(c.age < 18 || !c.alive) return;
   // a partner's wish, asked now and then; agreeing or not is the person's own decision
   const pr = partnerOf(c), canAsk = pr && pr.alive && pr.age >= 18 && !pr.det && !c.det && !pr.gone === !c.gone;
-  if(g.want && g.want.by && g.want.by !== "lice" && (!pr || pr.cid !== g.want.by)){ g.want = null; groomLog(c, `With that relationship over, ${she} keeps it ${her} own way again.`); }
+  if(g.want && g.want.by && g.want.by !== "lice" && g.want.by !== "work" && (!pr || pr.cid !== g.want.by)){ g.want = null; groomLog(c, `With that relationship over, ${she} keeps it ${her} own way again.`); }
   if(g.want && g.want.by === "lice" && G.t > g.want.until) g.want = null;
-  if(canAsk){ const w = groomWish(pr, c), cur = g.want ? g.want.k : gp.ideal, A = g.ask && g.ask.by === pr.cid ? g.ask : null;
-    if(w && w !== cur && (!A || (A.ans !== "yes" && A.n < 3 && G.t - A.t > 50*1440)) && chance(.02)){
-      const sat = (typeof sxQ === "function" ? sxQ(c, pr) : 60)/100, Tr = c.traits || {}, tr = typeof trOf === "function" ? ((trOf(c) || {}).lvl || 0) : 0, far = gp.ideal === "natural" ? (w === "shaved" ? .3 : .12) : gp.ideal === "trim" && w === "shaved" ? .12 : 0;
-      const yes = chance(clamp(.1 + sat*.45 + (Tr.empathy ?? .5)*.2 + (Tr.conformity ?? .5)*.1 - far - tr*.3 - (g.bad || 0)*.08 - gp.sens*.12, .03, .9));
-      g.ask = {by:pr.cid, k:w, t:G.t, n:(A ? A.n : 0) + 1, ans:yes ? "yes" : "no"}; const pn = pr.name.split(" ")[0], ks = w === "shaved" ? "shaved" : "trimmed";
+  if(canAsk){ const w = groomWish(pr, c), cur = styOf(g.want ? g.want.k : gp.ideal), A = g.ask && g.ask.by === pr.cid ? g.ask : null;
+    if(w && styOf(w) !== cur && (!A || (A.ans !== "yes" && A.n < 3 && G.t - A.t > 50*1440)) && chance(.02)){
+      const sat = (typeof sxQ === "function" ? sxQ(c, pr) : 60)/100, Tr = c.traits || {}, tr = typeof trOf === "function" ? ((trOf(c) || {}).lvl || 0) : 0, far = (gp.ideal === "natural" ? (styShaves(styOf(w)) ? .2 : .08) : gp.ideal === "trim" && styShaves(styOf(w)) ? .12 : 0) + (styOf(w) !== "bare" && styShaves(styOf(w)) ? .05 : 0);
+      const yes = chance(clamp(.3 + sat*.45 + (Tr.empathy ?? .5)*.2 + (Tr.conformity ?? .5)*.1 - far - tr*.3 - (g.bad || 0)*.08 - gp.sens*.12, .03, .9));
+      g.ask = {by:pr.cid, k:w, t:G.t, n:(A ? A.n : 0) + 1, ans:yes ? "yes" : "no"}; const pn = pr.name.split(" ")[0], ks = w === "shaved" ? "shaved" : w === "trim" ? "trimmed" : `as ${GSTY[w].n}`;
       if(yes){ g.want = {k:w, by:pr.cid, t:G.t}; if(typeof sxQAdd === "function") sxQAdd(c, pr, 1); groomLog(c, `${pn} asked ${her === "her" ? "her" : "him"} to keep it ${ks}; ${she} agreed.`); journal(c, w === "shaved" ? `${pn} wants me shaved. I said I would. Finding a blade is another thing.` : `${pn} asked me to keep it trimmed. Fine.`); }
       else { groomLog(c, `${pn} asked ${her === "her" ? "her" : "him"} to keep it ${ks}; ${she} said no.`); journal(c, `${pn} wanted me ${ks}. I said no. It's my body, and there's nothing to do it with anyway.`); } } }
   // too many bad shaves for someone else's sake, and the agreement is taken back
-  if(g.want && g.want.by && g.want.by !== "lice" && (g.bad || 0) >= 2 && chance(.04)){ const o = byCid(g.want.by); g.want = null; g.ask = {...(g.ask || {}), ans:"withdrawn", t:G.t}; groomLog(c, `After ${g.bad} bad shaves ${she} told ${o ? o.name.split(" ")[0] : "her partner"} ${she} would not do it any more.`); g.bad = 0; }
+  if(g.want && g.want.by && g.want.by !== "lice" && g.want.by !== "work" && (g.bad || 0) >= 2 && chance(.04)){ const o = byCid(g.want.by); g.want = null; g.ask = {...(g.ask || {}), ans:"withdrawn", t:G.t}; groomLog(c, `After ${g.bad} bad shaves ${she} told ${o ? o.name.split(" ")[0] : "her partner"} ${she} would not do it any more.`); g.bad = 0; }
+  // sex work: clients expect it shaped or bare
+  if(c.sw && (!g.want || g.want.by === "work" || !g.want.by) && (!g.want || g.want.by !== "lice")){ if(!g.want || g.want.by !== "work"){ g.want = {k:gp.work, by:"work", t:G.t}; groomLog(c, `Keeps it ${GSTY[gp.work].n} for the work.`); } }
+  else if(!c.sw && g.want && g.want.by === "work") g.want = null;
   // crab lice: shave it all off
-  if((g.pl || 0) > .2 && (!g.want || g.want.k !== "shaved") && chance(.15)) g.want = {k:"shaved", by:"lice", until:G.t + 30*1440, t:G.t};
+  if((g.pl || 0) > .2 && (!g.want || styOf(g.want.k) !== "bare") && chance(.15)) g.want = {k:"shaved", by:"lice", until:G.t + 30*1440, t:G.t};
   // the will, the time and the means today
-  const goal = g.want ? g.want.k : gp.ideal; let need = 0;
-  if(goal === "shaved") need = clamp((H.len - (.02 + (1 - gp.fuss)*.06))/(.05 + (1 - gp.fuss)*.25), 0, 1);
-  else if(goal === "trim") need = clamp((H.len - .42 - (1 - gp.fuss)*.15)/.25, 0, 1);
+  const goalS = styOf(g.want ? g.want.k : gp.ideal), goal = styShaves(goalS) ? "shaved" : goalS === "trim" ? "trim" : "natural", fz = g.want && g.want.by === "work" ? Math.max(gp.fuss, .8) : gp.fuss; let need = 0;
+  if(goal === "shaved") need = Math.max(clamp((H.len - (.02 + (1 - fz)*.06))/(.05 + (1 - fz)*.25), 0, 1), goalS !== g.sty ? .8 : 0, goalS !== "bare" && goalS !== "bikini" ? clamp((H.lenK - .45)/.25, 0, 1)*.6 : 0);
+  else if(goal === "trim") need = clamp((H.len - .42 - (1 - fz)*.15)/.25, 0, 1);
   if(!need) return;
   const ag = c.ag || {}, worked = Math.max(ag.wh || 0, ag.whY || 0), baby = R.lact || (G.infants || []).some(n => n.alive && n.mom === c.cid && (G.t - n.born)/1440 < 365), mob = c.mob || "walking";
   const means = !c.det && !c.conv && !c.stk && !c.sick && (E.pain ?? 0) < 70 && mob !== "bedbound" && (mob !== "housebound" || chance(.3));
@@ -3712,25 +3728,29 @@ function ghHairDay(c, g){ if(g.L === undefined) groomInit(c, g);
   let tool = goal === "shaved" ? groomEdge(c) : null;
   if(goal === "shaved" && !tool){
     const tok = ag.tok || 0;
-    if(!c.gone && tok >= 4 && chance(.012*(G.bm ?? 20)/20)){ ag.tok = tok - 4; T.cut = {k:"blade", e:.55 + Math.random()*.3, t:G.t, rust:.05}; tool = {...T.cut, own:true}; groomLog(c, `Traded 4 ration tokens for a used razor blade on the black market.`); }
+    if(!c.gone && tok >= 4 && chance(.012*(G.bm ?? 20)/20*(c.sw ? 4 : 1))){ ag.tok = tok - 4; T.cut = {k:"blade", e:.55 + Math.random()*.3, t:G.t, rust:.05}; tool = {...T.cut, own:true}; groomLog(c, `Traded 4 ration tokens for a used razor blade on the black market.`); }
     else if(c.gone && c.canal && chance(.05)){ T.cut = {k:"shard", e:.35 + Math.random()*.2, t:G.t, rust:.5}; tool = {...T.cut, own:true}; }
     else if(!c.gone && chance(.003)){ T.cut = {k:"shard", e:.4, t:G.t, rust:.3}; tool = {...T.cut, own:true}; }
     if(!tool){ if(T.sc && H.len > .5) return groomTrim(c, g, gp, HG); if(!g.noBlade || G.t - g.noBlade > 20*1440){ g.noBlade = G.t; groomLog(c, `Wanted to shave but had nothing sharp to do it with.`); if(g.want && g.want.by && g.want.by !== "lice") journal(c, "I promised to shave and there isn't a blade in the building I can borrow."); } return; } }
   if(goal === "trim"){ if(T.sc || (!c.gone && chance(.3))) return groomTrim(c, g, gp, HG); return; }
-  groomShave(c, g, gp, HG, tool, dirty, worked); }
-function groomTrim(c, g, gp, HG){ const ev = clamp(.35 + (1 - gp.hand)*.4 + Math.random()*.2, 0, 1); g.cut = G.t; g.lk = "trim"; g.cutTo = g.close = clamp(.22 + Math.random()*.15, .15, .4); g.L = Math.min(g.L, g.close); g.ev = ev; g.pat = [];
+  groomShave(c, g, gp, HG, tool, dirty, worked, goalS); }
+function groomTrim(c, g, gp, HG){ const ev = clamp(.35 + (1 - gp.hand)*.4 + Math.random()*.2, 0, 1); g.cut = G.t; g.lk = "trim"; g.sty = "trim"; g.cutTo = g.close = clamp(.22 + Math.random()*.15, .15, .4); g.L = Math.min(g.L, g.close); g.Lk = Math.min(g.Lk ?? 1, g.close); g.ev = ev; g.pat = [];
   if(chance(.04)) g.nk.push({t:G.t, u:(Math.random() - .5)*1.6, v:Math.random()*.9, d:.1, inf:0}); groomLog(c, "Trimmed it short with scissors."); }
-function groomShave(c, g, gp, HG, tool, dirty, worked){
+function groomShave(c, g, gp, HG, tool, dirty, worked, sty = "bare"){
   const P = G.policy, E = c.emo || {}, R = c.rp || {}, TT = GTOOL[tool.k], canal = c.gone && c.canal, she = isF(c) ? "she" : "he";
   const water = canal ? .35 : ({open:.75, restricted:.45, shut:.12})[P.water] ?? .45, dry = water < .3 || chance(1 - water), soap = chance(c.cp ? .9 : .22), e = clamp(tool.e - (tool.rust || 0)*.25, .02, 1);
   const skill = clamp(gp.hand + (g.nS || 0)*.02 + (c.age > 25 ? .08 : 0), .2, .95), hurry = clamp((E.fatigue ?? 30)/100*.5 + (worked >= 10 ? .2 : 0) + ((E.hunger ?? 30) > 60 ? .15 : 0), 0, 1);
   const long = g.L > .25 && !(groomTools(c).sc), fold = clamp((fatPct(c) - 28)/20, 0, 1) + (R.preg && R.preg.d > 190 ? .6 : 0);
   // how close, how even, what was missed
-  const close = clamp(.012 + (1 - e)*.09 + (dry ? .02 : 0) + (HG.coarse - 1)*.02 + hurry*.015 + gauss(0, .006), .008, .16);
+  const close = clamp(.008 + (1 - e)*(1 - e)*.085 + (dry ? .012 : 0) + (HG.coarse - 1)*.015 + hurry*.012 + gauss(0, .005), .006, .16);   // a dull edge still cuts, but drags and leaves more behind
   const ev = clamp((1 - e)*.55 + hurry*.3 + (1 - skill)*.3 + (dry ? .1 : 0) + gauss(0, .07), 0, 1);
   const prev = g.L, nP = Math.min(5, Math.floor(-Math.log(Math.max(1e-6, Math.random()))*(.25 + (1 - e)*1.3 + hurry*1.1 + (1 - skill)*.8 + fold*.6 + (long ? .6 : 0)) ));
   g.pat = Array.from({length:nP}, () => ({u:(Math.random() - .5)*1.8, v:Math.min(.98, .3 + Math.pow(Math.random(), .6)*.7), r:.05 + Math.random()*.12, L:Math.max(close + .05, prev*(.5 + Math.random()*.5))})).filter(q => q.L - close > .12);
-  g.cut = G.t; g.lk = "shave"; g.cutTo = 0; g.close = close; g.L = close; g.ev = ev; g.nS = (g.nS || 0) + 1;
+  // with a very dull edge, or no patience left, the hard places (the folds, low down, round the anus) are given up on
+  if(e < .3 && chance(.35 + (.3 - e) + hurry*.3)) g.pat.push({u:(Math.random() - .5)*.6, v:.82 + Math.random()*.14, r:.2 + Math.random()*.12, L:Math.max(close + .1, prev*.9), gave:1});
+  // the kept hair of a shaped style is trimmed to shape with the same edge (or scissors)
+  if(sty !== "bare" && sty !== "bikini") g.Lk = Math.min(g.Lk ?? 1, clamp(.28 + Math.random()*.14 + (1 - e)*.06, .2, .5)); else if(sty === "bikini") g.Lk = g.Lk ?? 1; else g.Lk = close;
+  g.cut = G.t; g.lk = "shave"; g.sty = sty; g.cutTo = 0; g.close = close; g.L = close; g.ev = ev; g.nS = (g.nS || 0) + 1;
   // nicks and cuts, razor burn, infected follicles
   const lam = .1 + (1 - e)*1.1 + TT.nk*1.4 + hurry*.6 + (1 - skill)*.5 + (long ? .4 : 0) + fold*.3, nN = Math.min(6, Math.floor(-Math.log(Math.max(1e-6, Math.random()))*lam));
   const sharedRisk = tool.own ? 0 : .06, nicks = [];
@@ -3748,22 +3768,22 @@ function groomShave(c, g, gp, HG, tool, dirty, worked){
   // the blade dulls with every shave, faster on coarse hair and dry skin
   const T = groomTools(c), src = tool.own ? T.cut : tool.from ? (byCid(tool.from) || {}).gh?.tools?.cut : null; if(src) src.e = Math.max(.02, src.e - (.04 + (HG.coarse - 1)*.04 + (dry ? .03 : 0) + (long ? .03 : 0)));
   const bad = nicks.some(n => n.inf) || burnS > .7 || nN >= 3 || g.fol && g.fol.t === G.t; if(bad) g.bad = (g.bad || 0) + 1; else if(g.bad) g.bad = Math.max(0, g.bad - .5);
-  const res = [close < .02 ? "close and smooth" : close < .05 ? "a fair shave" : "rough stubble left", ev > .55 ? "uneven" : "", g.pat.length ? `${g.pat.length} patch${g.pat.length > 1 ? "es" : ""} missed` : "", nN ? `${nN} nick${nN > 1 ? "s" : ""}${nicks.some(n => n.d > .85) ? ", one deep" : ""}` : "", burnS > .5 ? "razor burn" : ""].filter(Boolean).join(", ");
-  const why = g.want ? (g.want.by === "lice" ? " to be rid of crab lice" : g.want.by ? ` for ${(byCid(g.want.by) || {name:"a partner"}).name.split(" ")[0]}` : "") : "";
+  const res = [sty !== "bare" ? GSTY[sty].n : "", close < .02 ? "close and smooth" : close < .05 ? "a fair shave" : close < .09 ? "rough stubble left" : "only cut down to a rough stubble", g.pat.some(q => q.gave) ? "the hard places low down left unshaved" : "", ev > .55 ? "uneven" : "", g.pat.length ? `${g.pat.length} patch${g.pat.length > 1 ? "es" : ""} missed` : "", nN ? `${nN} nick${nN > 1 ? "s" : ""}${nicks.some(n => n.d > .85) ? ", one deep" : ""}` : "", burnS > .5 ? "razor burn" : ""].filter(Boolean).join(", ");
+  const why = g.want ? (g.want.by === "lice" ? " to be rid of crab lice" : g.want.by === "work" ? " for work" : g.want.by ? ` for ${(byCid(g.want.by) || {name:"a partner"}).name.split(" ")[0]}` : "") : "";
   groomLog(c, `Shaved${why} with ${GTOOL[tool.k].n}${tool.k !== "issue" && tool.e < .4 ? " gone dull" : ""}${tool.from ? (tool.nb ? ", borrowed from a neighbour" : ", shared with a partner") : ""}${dry ? ", dry" : soap ? ", with soap and water" : ", with water"}: ${res}.`);
   if(nicks.some(n => n.d > .85)) journal(c, `Cut myself shaving with ${GTOOL[tool.k].n}. It wouldn't stop bleeding.`);
-  if((g.pl || 0) > 0 && g.L < .13 && !g.pat.some(q => q.L > .13)) g.pl = 0; }
+  if((g.pl || 0) > 0 && g.L < .13 && g.Lk < .13 && !g.pat.some(q => q.L > .13)) g.pl = 0; }
 // in words, for the file and the examination
 function groomText(c, brief){ const H = ghHair(c), g = ghOf(c), gp = groomPref(c), L = H.len, o = [];
   if(!H.lk){ o.push(gp.ideal === "natural" ? "natural, left to grow" : "natural, grown out"); }
-  else { const dd = Math.floor(H.d); o.push(`${H.lk === "shave" ? "shaved" : "trimmed"} ${dd < 1 ? "today" : dd < 2 ? "yesterday" : `${dd} days ago`}`);
+  else { const dd = Math.floor(H.d); o.push(`${H.lk === "shave" ? "shaved" : "trimmed"} ${dd < 1 ? "today" : dd < 2 ? "yesterday" : `${dd} days ago`}${H.lk === "shave" && H.sty !== "bare" && GSTY[H.sty] ? ` to ${GSTY[H.sty].n}${H.len > .3 ? " (the shape growing out)" : ""}` : ""}`);
     o.push(L < .02 ? "the skin smooth" : L < .06 ? "dark stubble" : L < .13 ? "short bristly regrowth" : L < .35 ? "growing back in" : L < .7 ? "half grown out" : "almost grown out");
     if(H.lk === "shave" && L < .35 && H.ev > .5) o.push("uneven, longer in places"); if(H.pat.length && L < .5) o.push(`${H.pat.length === 1 ? "a patch" : `${H.pat.length} patches`} missed, the hair there long`); }
   if(!brief){ const fresh = H.nicks.filter(n => n.ag < 2).length, heal = H.nicks.length - fresh, inf = H.nicks.filter(n => n.inf).length;
     if(fresh) o.push(`${fresh} fresh nick${fresh > 1 ? "s" : ""}`); if(heal) o.push(`${heal} healing nick${heal > 1 ? "s" : ""}${inf ? `, ${inf} festering` : ""}`);
     if(H.burn > .15) o.push(H.burn > .5 ? "angry razor burn" : "razor burn fading"); if(H.fol > .1) o.push("red, pus-headed bumps round the follicles (folliculitis)");
     const ing = H.ing.filter(x => G.t - x.t < 9*1440).length; if(ing) o.push(`${ing} ingrown hair${ing > 1 ? "s" : ""}`); if(H.itch > .4) o.push(H.scr > .3 ? "itching, with scratch marks" : "itching");
-    if(g.want && g.want.by && g.want.by !== "lice"){ const p = byCid(g.want.by); o.push(`kept ${g.want.k} at ${p ? p.name.split(" ")[0] + "'s" : "a partner's"} wish, which ${isF(c) ? "she" : "he"} agreed to`); } }
+    if(g.want && g.want.by === "work") o.push("kept that way for sex work"); else if(g.want && g.want.by && g.want.by !== "lice"){ const p = byCid(g.want.by); o.push(`kept ${g.want.k === "shaved" ? "shaved" : g.want.k === "trim" ? "trimmed" : `as ${GSTY[g.want.k] ? GSTY[g.want.k].n : g.want.k}`} at ${p ? p.name.split(" ")[0] + "'s" : "a partner's"} wish, which ${isF(c) ? "she" : "he"} agreed to`); } }
   return o.join("; "); }
 function ghText(c){ const g = ghOf(c), d = (G.t - g.w)/1440, o = [d < 1 ? "washed today" : d < 2 ? "washed yesterday" : `not washed for ${Math.floor(d)} days`], f = isF(c), lv = (x, a, b) => x > .7 ? b : x > .35 ? a : "";
   [f ? lv(g.sm, "some smegma under the hood", "smegma thick under the hood and between the lips") : "", f ? lv(g.dc, "dried discharge on the inner lips", "discharge crusted on the lips and hair") : "", lv(g.bl, "traces of dried blood", "dried menstrual blood caked on the lips and thighs"), lv(g.sw, "the folds damp with sweat", "the folds wet with sweat, the skin white and soggy"), lv(g.fa, "a little soiling round the anus", "faeces left round the anus and in the cleft"), lv(g.irr, "the skin reddened", "the skin red, sore and beginning to break down")].filter(Boolean).forEach(x => o.push(x));
@@ -11873,7 +11893,7 @@ function gynVulva(c, o = {}){
   // colour and grey; a hairy body carries it onto the thighs, the perineum and around the anus; kept natural, trimmed, or shaved
   if(!hairless && c.age >= 12){ const HG = hairGenes(c), HD = hairDrive(c, {starve}), HC = hairCol(c, 8), BH = bodyHairDrive(c), csD = R.csT ? (G.t - R.csT)/1440 : 1e9, opD = shut ? dCas : 1e9;
     const dens = clamp(HD.pubic*HG.dens, 0, 1.4)*(CG.cais ? .06 : CG.turner ? .35 : 1), spread = HG.spread, hairy = clamp((dens - .7)*1.2 + (spread - 1)*.8 + (BH.th || 0)*.6 + (BH.pcos || 0)*.8 + (CG.cah ? .7 : CG.ncah ? .35 : 0), 0, 1.6);
-    const HH = ghHair(c), groom = opD < 90 || csD < 60 ? "regrow" : HH.len < .13 ? "shaved" : HH.len < .6 && HH.lk ? "trim" : "natural", short = Math.round((groom === "regrow" ? clamp(Math.min(opD, csD)/75, .08, 1) : clamp(HH.len, .07, 1))*80)/80;
+    const HH = ghHair(c), groom = opD < 90 || csD < 60 ? "regrow" : HH.len < .13 && (HH.sty === "bare" || !HH.lk) ? "shaved" : HH.len < .6 && HH.lk ? "trim" : "natural", short = Math.round((groom === "regrow" ? clamp(Math.min(opD, csD)/75, .08, 1) : clamp(HH.len, .07, 1))*80)/80;
     if(o.info) o.info.hair = groom === "regrow" ? "" : groomText(c);
     const escTop = my - mh*.75 - HD.escL*70 - hairy*10 - (MALE ? 58 + HD.escL*60 : 0), topB = my - mh*.62 - (MALE ? 58 : 0), triW = (mw + 24 + (spread - 1)*36 + hairy*14)*(groom === "trim" ? .82 : 1);
     const inHair = (x, y) => { const dx = Math.abs(x - cx);
@@ -11934,7 +11954,8 @@ function gynVulva(c, o = {}){
       const NS = Math.round((CL ? 5600 : 4400)*(MALE ? 1.55 : 1)*clamp(dens + .15 + hairy*.25, .2, 1.6)), hr = seeded(HG.seed + 77), ST = [], ct = groom === "shaved" ? .05 : HG.curl, Lmax = (9 + HG.len*7 + hairy*3)*(ct > .75 ? .6 : ct > .5 ? .8 : 1);
       const cols = [HC.base, mixC(HC.base, "#000000", .3), mixC(HC.base, "#ffffff", .1), mixC(HC.base, "#7a3a1a", .15)].map(hexRgb), gC = hexRgb("#d8d2ca"), y0s = escTop - 70*HP.line - 8, ySpan = Math.min(BK.yLow, ay + 100) - y0s;
       // the length at a point: a missed patch keeps its hair long, a dull blade leaves the stubble uneven
-      const vSp = majTop + (MALE ? 60 : 110) - topB, sAt = (x, y) => { let L = short; if(groom === "shaved" || groom === "trim"){ const u = (x - cx)/(triW*.8), v2 = (y - topB)/vSp;
+      const vSp = majTop + (MALE ? 60 : 110) - topB, sAt = (x, y) => { let L = short; if(groom === "shaved" || groom === "trim" || HH.lk){ const u = (x - cx)/(triW*.8), v2 = (y - topB)/vSp, zz = HH.lk ? HH.zone(u, v2) : "bare";
+          if(zz === "keep") return clamp(HH.lenK, .02, 1); if(zz === "trim") L = clamp(HH.lenK, .02, 1); else L = HH.len;
           for(const q of HH.pat){ const d2 = ((u - q.u)**2 + (v2 - q.v)**2)/(q.r*q.r); if(d2 < 1) L = Math.max(L, q.L*(d2 < .6 ? 1 : 1 - (d2 - .6)*1.2)); }
           if(L < .3 && HH.ev > .05) L *= 1 + HH.ev*(hN(x*.9, y*.9) - .5)*1.8; } return clamp(L, .02, 1); };
       for(let i = 0; i < NS; i++){ const x = cx + (hr() - .5)*(W + 40), y = y0s + hr()*ySpan, d0 = hDen(x, y)*clamp(dens + hairy*.15, 0, 1.2); if(hr() > d0) continue;
