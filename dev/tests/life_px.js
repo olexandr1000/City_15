@@ -1,4 +1,4 @@
-// life mode intimacy: masturbation, a partner encounter (asked, condom, acts chosen minute by minute), a client from the street
+// life mode intimacy: masturbation (the solo session itself is tested in life_ms.js), a partner encounter (asked, condom, acts chosen minute by minute), a client from the street
 // (offer, agreement, payment), and a man finishing inside without a condom (conception path); records in both files, viewer opens
 const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html'), __OUT=require('path').resolve(__dirname,'../out')+'/'; require('fs').mkdirSync(__OUT,{recursive:true});
 const {chromium,devices}=require('playwright');
@@ -8,9 +8,9 @@ const setup=async sex=>p.evaluate(sex=>{ newGame('sandbox'); const c=G.citizens.
 const run=async(plan)=>{ for(const [act, n] of plan){ if(act) await p.evaluate(a=>{ const b=document.querySelector(`[data-px="act"][data-v="${a}"]`); if(b) b.click(); }, act); for(let i=0;i<n;i++){ const ended=await p.evaluate(()=>!PX||PX.ended); if(ended) return; await p.evaluate(()=>document.querySelector('[data-px="go"][data-v="1"]').click()); } } };
 // 1. alone
 let s=await setup('F'); await p.waitForTimeout(600); await p.click('[data-pxa="solo"]'); await p.waitForTimeout(200);
-await p.evaluate(()=>document.querySelector('[data-px="pace"][data-v="steady"]').click()); await run([[null, 25]]); 
-if(await p.evaluate(()=>PX&&!PX.ended)) await p.evaluate(()=>document.querySelector('[data-px="stop"]').click());
-console.log('solo', await p.evaluate(()=>{ const r=playerOf().rp.sx[0]; return JSON.stringify({kind:r.kind, dur:r.dur, out:r.out, sim:!!r.sim}); })); await p.evaluate(()=>document.querySelector('[data-px="close"]').click());
+if(await p.evaluate(()=>!MS)) await p.evaluate(()=>msStart()); await p.evaluate(()=>document.querySelector('[data-ms="begin"]').click()); for(let i=0;i<25;i++){ if(await p.evaluate(()=>MS.stage!=='on')) break; await p.evaluate(()=>document.querySelector('[data-ms="go"]').click()); }
+if(await p.evaluate(()=>MS.stage==='on')) await p.evaluate(()=>document.querySelector('[data-ms="stop"]').click()); await p.evaluate(()=>document.querySelector('[data-ms="end"]').click());
+console.log('solo', await p.evaluate(()=>{ const r=playerOf().rp.sx[0]; return JSON.stringify({kind:r.kind, dur:r.dur, out:r.out, sim:!!r.sim}); })); await p.evaluate(()=>document.querySelector('[data-ms="close"]').click());
 // 2. her partner: ask (retry until yes), touch, then vaginal with a condom
 let yes=false; for(let i=0;i<30 && !yes;i++){ await p.evaluate(()=>pxAsk()); yes=await p.evaluate(()=>!!PX); }
 console.log('partner said yes', yes);
