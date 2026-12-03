@@ -1,0 +1,612 @@
+# Systems reference
+
+Each system: what it models, its entry points, the state it keeps, when it runs, and what to watch for when changing it.
+
+Line numbers are approximate; `docs/FUNCTIONS.md` has current ones. Runtime order (what runs per minute, hour and day) is in `docs/ARCHITECTURE.md` §2. Notation: `c` is a citizen, `R = c.rp` (reproductive state), `A = andOf(c)` (the male organ state), `G` is the game.
+
+---
+
+## A. The person
+
+### A1. Helpers (about line 477)
+- **DOM and text:** `$`, `$$`, `esc`.
+- **Maths and randomness:** `clamp`, `rnd(a,b)` (inclusive integer), `pick`, `chance(p)`, `gauss(m,s)`, `wpick({k:w})`, `shuffle`.
+- **Formatting:** `pad`, `fmtT`, `fmtDur`, `n0`/`n1`/`r1`/`rd2`/`rd3`, `F1`.
+- **US display units:** `lbs`, `ftIn`, `degF`, `flOz`, `lbOz`, `mgdl`.
+- **Seeded randomness:** `seeded(n)`.
+- **Logs and diagnoses:**
+  - `hist(c,x)` writes `c.mh` (cap 30); `rhx(c,x)` writes `R.hx` (cap 40) and also calls `hist`.
+  - `journal(c,text,force)` writes `c.journal` (cap 12, at most once every 2 days unless forced).
+  - `setDx(c,k,sev)` sets `c.dx[k]` (key must be in `DX`); `rset(c,k,sev,quiet)` sets `R.dx[k]` (key must be in `RDX`).
+
+### A2. Metabolism and body composition (about lines 604 and 1308)
+- **Energy:**
+  - `bmr` uses Mifflin-St Jeor.
+  - `tdee(c)` is BMR × an activity factor (job, detention, bedbound, aided). It is adjusted for adaptive thermogenesis, implants, indoor cold, pregnancy and lactation (`reproKcal`), and the food the person gives their children (`c._kidK`).
+  - `waterNeed(c)` gives daily water.
+- **`updateBody(c,intake,need)`** (daily) partitions gains and losses into fat (9400 kcal/kg) and lean (1800 kcal/kg), Forbes-style. 85% of a loss comes from lean once fat is near the essential level.
+- **`updateOrgans(c)`** (daily) moves each of the 11 organs (`c.org`, 0-100) toward a target. The targets come from age, starvation, hydration, nutrients, fever, injuries, sleep, cold and fear.
+- **`calcHealth(c)`** = 0.7 × weighted organ mean + 0.3 × min(heart, brain, lungs, kidneys), minus pain, injury and sickness. The result is `c.health`.
+
+### A3. Trauma (about lines 662-769 and 956-1305)
+- **Injuries** live in `c.inj[]`: `{id, k, part, sev 0-1, heal, inf, bleed, site, cause, tx{clean,close,splint,surg,abx,amp,...}, open, mangled, gang, osteo, tq...}`.
+- **Tables:**
+  - `INJ`: injury kinds.
+  - `MECH`: weighted kinds per mechanism.
+  - `DISAB`: disability penalties.
+  - `PROC`: CMU procedures and their costs.
+- **`injure(c, amt, kind, cause, cat)`** is the general entry point, with more than 30 callers. It splits the damage into 1-3 injuries.
+- **`addInjury`** adds one injury and its cascades:
+  - skull → TBI; rib → pneumothorax; spine; torso penetration → internal bleeding; amputation → `loseLimb`;
+  - organ hits, disability, and `reproTrauma` in pregnancy;
+  - it compacts `c.inj` past 30 entries, moving scars to `c.scars`.
+- **Daily:**
+  - `healParts`.
+  - `injuryDaily` (from `dailyHealth`): infection, osteomyelitis, gangrene, tetanus, sepsis.
+  - `accidentsDaily`: job accidents and frostbite.
+  - `fightsDaily` → `fight`: grudges in `c.grudge` decay by ×.95 a day.
+- **Hourly, `bleedHourly`:**
+  - Tourniquets come from CP, guards, a first-aid bystander, or a neighbour's belt.
+  - `bloodVol` falls with bleeding: below 70 the person goes into shock and a collapse incident is raised; below 22 they die.
+- **Care:**
+  - `injuryNeeds`, `applyProc`, `cmuTrauma(points)` (daily triage by `G.policy.triage`), `emergencyCare`, `firstAid`, `helixTreat` (officers).
+  - Surgeons = CMU staff / 2, plus an idle HELIX unit. They share `G.today.surgUsed` with deliveries.
+- **Deaths:** `injuryDeaths`.
+
+### A4. Limb loss and mobility (about line 770)
+- **Limbs:** four amputation levels per limb (`AMP`). `loseLimb` removes the limb's mass and has a 55% chance of phantom pain.
+- **Aids:** `c.aids[]` = `{k: crutch|chair|leg|hook, q, wear, src}`.
+- **`mobState(c)`** returns walking, aided, housebound or bedbound. It accounts for legs, aids, the floor the person lives on, and whether anyone can carry them. `refreshMob` writes `c.mob`.
+- **`mobilityDaily`:**
+  - Carers (`findCarer`: kin first, then empathetic neighbours) gain fatigue.
+  - Bedbound people lose muscle and bone and get pressure sores.
+  - Aids wear out; improvised aids appear.
+- **Issuing and visits:** `issueAidsDaily` follows `policy.aids`; `homeVisits`.
+- **`disabFx(c)`** returns `{work, mob, cog, pain, acc}`.
+
+### A5. Deep health (about lines 1337-1412 and 3536-3697)
+- **Tables:**
+  - `NUTR`: nutrient depletion rates.
+  - `FORMS`: ration formulations.
+  - `HEAT`: indoor temperature.
+  - `CHRONIC`: t1d, t2d, htn, asthma, epilepsy, copd, cad, each with medication every `per` days.
+  - `DX`: physical and psychiatric diagnoses.
+- **Daily nutrition:**
+  - `updateNutrients`: reserves in `c.nut` from the ration form, supplements and other food. Iron losses come from periods, bleeding and pregnancy.
+  - `refeedCheck`: low phosphate when intake jumps after starvation.
+- **`dailyHealth(c)`** runs, in order:
+  1. genital hygiene (`ghDay`) and general hygiene;
+  2. cold;
+  3. deficiency diagnoses: scurvy, beriberi, Wernicke, pellagra, anaemia, osteomalacia, marasmus, kwashiorkor;
+  4. fevers (typhus and leptospirosis via `c.xinf`), retained foreign bodies, injuries;
+  5. sepsis;
+  6. `chronicDay`: missed doses lead to DKA, seizures, MI and stroke;
+  7. `reproDaily`, `bodyDaily`.
+- **Deaths:** `healthDeaths`.
+- **Weather:** `updateWeather` sets `G.wx` (outdoor temperature is seasonal).
+
+### A6. The body over time (about lines 1413-1707)
+- **`bodyX(c)` → `c.bx`:**
+  - muscle by region (from job load), limb wasting, cortisol;
+  - visceral or gynoid fat pattern, biological-age wear, height loss, kyphosis, scoliosis;
+  - sun exposure, trench foot, chilblains, tinea, alopecia, lice and scabies;
+  - nail lines, days at each job, self-harm count;
+  - outdoor and wet hours, accumulated hourly.
+  - Note: `c.bx.wh` (wet hours) is not `c.wh` (weight history).
+- **`bodyDaily`** adapts the body. It covers type 2 diabetes from visceral fat, vertebral fractures, tanning, nail signs, diabetic feet, scalp hair loss (androgens), self-harm (14+), frailty and hip fractures.
+- **`bodyCityDaily`:** birthdays (`c.bdoy`), scabies and lice spreading through blocks, cells and camps, and delousing.
+- **Helpers used when rendering:** `gripKg`, `frailty` (Fried), `bioAge`/`visAge`, `fluidOf` (oedema), `bodyPose(c, M)` (posture, gestures, tremor), `bruiseC` (bruise colour by age).
+
+### A7. Hourly physiology and the bedside monitor (about lines 3218-3535 and 12673)
+- **`physAll()`** (hourly) runs `physHourly(c, quiet)` on everyone; canal people run quiet.
+- **`c.ph`:**
+  - circulation: `hr`, `sys`/`dia`/`map`, `sv`, `co`, `svr`;
+  - breathing and gases: `rr`, `spo2`, `pao2`, `co2`;
+  - temperature;
+  - metabolism: glucose, glycogen, insulin, ketones, lactate;
+  - acid-base, electrolytes and kidneys: pH, HCO₃, K, Na, creatinine, GFR, urine output;
+  - GCS, Hb, AF, ischaemia;
+  - perfusion and damage maps;
+  - a 48-hour trend and timers.
+- **How it is solved:**
+  - Blood volume → sympathetic drive.
+  - The baroreflex is solved by bisection to a target MAP.
+  - Organ perfusion.
+  - Ventilation → CO₂ → oxygenation → lactate.
+  - Thermoregulation, glucose control, kidneys and electrolytes.
+  - Accumulated organ damage caps `c.org`.
+- **`physEvents`:** AF, stroke (hemiparesis), MI, seizures, and VF/PEA arrest (`phArrest`). Survival depends on witnesses, CPR and HELIX.
+- **Resuscitation:** `resus` and `cmuResus`.
+- **The monitor:** canvas `.bmon`, driven by `monLoop` via `requestAnimationFrame` (not game time).
+  - The ECG reflects AF, potassium (T waves), hypothermic J waves, and ST elevation within 2 days of an MI.
+  - Pleth and capnograph traces; numbers update every second in `[data-mon]`.
+
+### A8. Genital and anal hygiene (about line 3561)
+- **State:** `c.gh` holds build-up of smegma, discharge, urine, sweat, blood and faeces; irritation; crab lice; boils; grooming (cut, burn, nicks, ingrowns).
+- **`ghDay`** (12+, the first step of `dailyHealth`):
+  - Washing depends on water policy, detention or camp.
+  - It also applies congenital anomalies once (MRKH, CAIS, Turner, imperforate hymen, septum), lichen sclerosus and molluscum.
+- **Grooming and text:** `ghHair`/`ghHairDay` (14+) handle grooming; `ghText` writes the exam text.
+
+### A9. Psyche and relationships (about lines 3698-3982)
+- **`updatePsyche(c, A, r)`** (daily) moves emotions (`c.emo`), sleep, fatigue, resentment, fear, trauma, and drug withdrawal (`c.dep` ×.88 a day).
+- **`psychDx`** uses onset counters in `c.mc`: depression, anxiety, PTSD, helplessness, insomnia, grief. Psychosis raises a `mental` incident.
+- **Relationships:**
+  - `buildRelations` creates `c.rel[{cid, t: partner|kin|friend}]`.
+  - `notifyRel(c, kind)` spreads grief and fear to relatives, and moral injury to CP.
+- **Readouts:** `cognition`, `labs`, `vitalSigns`, `mood`.
+- **Thoughts:** `THOUGHTS` / `dailyThought` → `journal`.
+
+---
+
+## B. Reproduction
+
+### B1. Hormones and the suppression field (about lines 1708 and 3196)
+- **`gnrh(c)`** = Π(1 − factor). The factors are the field, energy availability, stress, illness, opioids, alcohol, lactation and CP implants.
+  - Under the full field (`G.fieldLvl` .93) H ≤ .07: no cycles, low testosterone, few sperm.
+- **`fieldDaily`** moves `G.fieldLvl` toward `FIELD[policy.field]`. It also costs confidence each day.
+  - `G.aware` rises when women cycle; contraception only applies once `aware ≥ .4`.
+- **Background findings:** `CASE_BG` marks findings that are expected under the field (amenorrhoea, hypogonadism, azoospermia).
+
+### B2. `initRepro` and the daily cycle (about lines 1708-2069 and 14960-15075)
+- **`c.rp` fields:**
+  - shared: `org`, `dx`, `hx`, `lib` (libido), `H`, `seed`;
+  - women: menopause age, cycle length `cl` and day `cd`, ovarian reserve, uterus, tubes, gravida/para, hormones (`E2/P4/LH/FSH/PRL/T/AMH/hCG`), Rh, `cycling`, `supp`;
+  - men: baseline sperm count `scB` and current `sc`, motility, morphology, `testes`, `T`/`LH`/`FSH`;
+  - baseline conditions: PCOS, endometriosis, fibroids, cervical cancer, menopause, varicocele, BPH, prostate cancer, STIs by age.
+- **`reproDaily(c)`** (from `dailyHealth`) runs `reproF` or `reproM`, then `stiDaily`, then the organ dailies (12+).
+- **`reproF`, in order:**
+  1. libido;
+  2. embryos (`embDaily`);
+  3. pregnancy (`pregDaily`, which returns early);
+  4. postpartum, lactation (`R.lact`), mastitis, menopause;
+  5. under suppression: amenorrhoea and bone loss;
+  6. otherwise the cycle:
+     - `cycleHormones` and `ovDaily` (follicle, lining, mucus quality, sperm survival);
+     - `mensDay` (period volume by day, products: pads, cloth or rags; leaks; iron loss; toxic shock from rags) and `cycDay` (ovulation pain, spotting, PMS, a 60-day diary `R.clog`);
+     - on the follicle day: `ovulate` and `conceiveCheck`. `conceiveCheck` only records trying; conception itself is mechanistic (B3).
+- **`reproM`:** testosterone and gonadotropins, scrotal heat, a 74-day sperm pipeline (`R.spq`, DNA fragmentation `R.dfi`), motility, and diagnoses (hypogonadism, azoospermia, oligospermia, ED, BPH, prostate cancer, torsion).
+- **The living vaginal organ, `vgOf(c)` / `vgDaily(c)`** (women, 12+, physiology only):
+  - lactobacilli, anaerobes and yeast compete, which sets pH and the Nugent score; BV at Nugent ≥ 7, thrush at yeast > .35;
+  - atrophy, inflammation, discharge (`R.vg.dis`);
+  - cervix position, adenomyosis, polyps, Bartholin's cyst;
+  - basal temperature `R.bbt`.
+
+### B3. Conception, pregnancy, labour (about lines 1878-2412)
+- **Conception:**
+  1. The encounter engine calls `spermIn(f, m, v, eid, want)`, which pushes sperm cohorts into `R.spm`; their survival depends on the mucus.
+  2. `ovulate` creates `R.egg` (twin chance `R.dz`).
+  3. `fertilise` creates embryos (`R.emb`), with aneuploidy by maternal age.
+  4. `embDaily`: ectopic implantation at day 4, implantation at day 8 scaled by `receptivity`.
+  5. `startPregnancy`.
+- **`R.preg`:**
+  - `d` = days since conception; `n`; `fw` = fetal weight in g;
+  - `comp{pe, gdm, ecl}`; `fet[]{sex, pos, bw}`; placenta `pl`;
+  - `afi`, `bp`, `hb`, `fhr`, `iugr`, `abrupt`, `rh`, `lab`;
+  - gestational age `gaW = d/7 + 2`.
+- **`pregDaily`** handles recognition (and terminations by `policy.terms`; unsafe abortion is in G4), ectopic rupture, hyperemesis, growth, miscarriage, chromosomal outcomes, GDM, pre-eclampsia/eclampsia, abruption, praevia, rhesus, stillbirth and labour onset.
+- **`endPreg(c, kind)`** ends a pregnancy. `seedPregnancies` runs at new game.
+- **Labour:**
+  - `startLabour` creates `p.lab` and a `labour` incident.
+  - **`labourHour(c)`** runs hourly via `reproHourly`: a Zhang-curve cervix, station, contractions, waters, cord prolapse, obstruction, fetal hypoxia → FHR class, oxytocin, scar rupture, and the CMU's choice of caesarean or vacuum.
+  - **`deliver(c)`** (or `canalDeliver`) puts the babies into `G.infants` with genotype from `inherit`.
+    - `birthMother` handles tear degree, sphincter injury, pelvic floor `R.pf`, and blood loss → PPH.
+    - `nbExtra` handles Apgar, HIE, Erb's palsy and meconium aspiration.
+    - `labRecord` writes `R.labs`; `partoSvg` draws the partogram.
+
+### B4. Infants, children, inheritance (about lines 2881-3195)
+- **Infants** in `G.infants` are not citizens: `{id, cid, sex, mom, dad, born, ga, bw, w, feed, gen, ...}`.
+- **`infantDaily`:**
+  - Feeding: breast, wet nurse, formula, or household food from 6 months.
+  - `childGrow` follows the WHO medians (`GT`), with z-scores, catch-up growth and stunting. Puberty is arrested under a strong field.
+  - Neonatal illness and mortality.
+  - `childToCitizen` at 18.
+- **UI:** `childFigureSvg`, `growthChartSvg`, `openChild` (`[data-child]`).
+- **Inheritance:**
+  - `gtOf(c)` infers a founder's genotype from their looks.
+  - `inherit(mo, fa)` gives Mendelian ABO, Rh, eye colour and red hair, plus blended polygenic traits (skin, melanin, menopause age, cycle length, libido, face, body shape).
+  - `applyGenes` writes them at 18.
+  - Identical twins share `gen`.
+
+### B5. STIs and other genital infections (about lines 2501-2593 and 14940)
+- **`stiDaily`** runs each infection's course: chlamydia, gonorrhoea, syphilis (stages, neurosyphilis), herpes outbreaks, trichomoniasis, HIV (CD4 decline, no antiretrovirals).
+  - Also PID and orchitis, UTI.
+  - CMU cure via `careOK`, with screening, partner notification, and contact tracing into the Resistance intel.
+- **HPV and hepatitis B:** `hpvDaily` (warts, clearance, cervical cancer) and `hbvDaily` (acute, fulminant, chronic, cirrhosis).
+- **Transmission** is per act, in the encounter engine (`stiP`): by route, adjusted for BV, menstruation, ulcers, HIV stage, condoms and force.
+- **`careOK(c, amt)` spends medical supplies when it returns true.** Call it only when actually treating.
+
+### B6. Reproductive organs (about lines 2594-2880)
+- **`organF`:** tubes and hydrosalpinx, fibroids, CIN 1-3 → smear/LLETZ → cervical insufficiency, ovarian cysts and torsion, caesarean niche, pelvic floor (`pfOf`) → incontinence and prolapse, breast lumps and cancer.
+- **`organM`:** torsion, testicular cancer, Peyronie's, gynaecomastia.
+- **`andOf(c)` / `andDaily`: the male organ state `R.an`.**
+  - Testes: volume `tv[2]` (Prader mL), scrotal temperature, cremaster.
+  - Stores: epididymal store `res`, seminal vesicle fill `svF`, volume.
+  - Prostate: volume, PSA, Qmax, residual, IPSS, nocturia.
+  - Erectile function `ef`, nocturnal erections.
+  - Semen: pH, liquefaction, vitality, agglutination, white and red cells.
+  - Ejaculations: `ej[]` (last 30), `lastEj`, `refU` (refractory until).
+  - Conditions: hernia, hydrocele, balanitis → phimosis → circumcision, prostatitis, haemospermia, retrograde ejaculation, ejaculatory duct obstruction (`R.dx.edo`).
+- **`andNow` / `andNowText`:** current arousal, and what recent sex left on him (render only).
+
+---
+
+## C. Sexual life (adults only)
+
+Everything here is gated by `sxOk(c)`: alive, in the city, has a body and reproductive state, **age 18 or over**, not detained, not in conversion.
+
+### C1. Desire, orientation, preferences, function (about lines 14670-14940)
+- **`desire(c)`** returns 0-1.9 from libido, cycle phase, pregnancy, postpartum, diagnoses, fear, drugs, recent arousal, low desire and trauma.
+- **`sxOri(c)`** is seeded: 90% heterosexual, 4% homosexual, 6% bisexual. `sxCompat(a,b)` checks two people match.
+- **Satisfaction** is per partner, in `R.sxq[cid]`.
+- **`kinkOf(c)` → `R.kk`:** preference strengths, a role (dom, sub or switch), a fetish, and escalation. `kinkDaily` lets interests grow with very high desire.
+  - Injuries from objects (`objHarm`, `fbodyDaily` for anything retained).
+- **`sdOf(c)` → `R.sd`:**
+  - performance anxiety, premature ejaculation (`pe`), delayed ejaculation (`de`), anorgasmia, pain on penetration (`gpp`), low desire (`hsdd`);
+  - treatments.
+  - **The first call can seed an infection** (HPV, BV or hepatitis B, at background rates).
+  - `sdDaily` drifts these values.
+  - Remedies: `edBuy` (black-market ED pills), `priapism`, `penFracCare`.
+- **`trOf(c)` → `R.tr`** (16+): sexual trauma level and type (freeze, flash, avoid, risk), and triggers. It fades slowly, but not while detained.
+- **`cpOf(c, o)` → `R.cpl[cid]`:** couples over time (novelty, how well they know each other, conflict, asking).
+  - `coupleAsk(hi, lo)` returns "yes", "reluct", "no" or "forced". "forced" is an assault and goes to C5.
+
+### C2. The encounter engine (about lines 15076-15780)
+- **`sxEncounter(a, b, kind, ctx)`** is the entry point. `kind` is partner, casual, affair, paid or group. In order it:
+  1. chooses acts (`sxActs`) and protection;
+  2. runs `sxSim`;
+  3. handles pain findings, cystitis and conception (`spermIn`);
+  4. handles STIs (`sxSti`);
+  5. updates mood and the relationship;
+  6. handles payment and patrols;
+  7. writes the records.
+- **`sxSim(a, b, kind, acts, pk, ctx)`** steps every 0.5 min. It covers:
+  - arousal, drugs, foreplay and preferences;
+  - breath play, which can be fatal (`rec.death`);
+  - trauma triggers (a caring partner may stop), vaginismus;
+  - ejaculation latency (log-normal, median 5.4 min);
+  - penile fracture, tears, condom breakage;
+  - orgasms and the refractory period, where he ejaculated;
+  - heart strain.
+- **Records** go to both people's `R.sx[]`: `{id, t, w, n, kind, dur, why, prot, where, out[], acts, sim, sat}`, format `rec.v = 3`. `sxTrim` keeps 40 records, with full simulations on the newest 6.
+- **UI:** `openSxRecord` (modal), `sxRecordHtml`, `sxCurves`/`sxTimeline`/`sxChart`, `sxOverview`, `sxList`, `sxSection` (in the reproductive file).
+
+### C3. Who has sex, and attractiveness (about lines 15782-16100)
+- **`attrCalc(c)` → `c.att`** (18+): face, body, presence and youth, minus illness and smell penalties, turned into a percentile.
+  - `attrSeen(o, t)` is one observer's view of another, seeded per pair.
+  - `attractDaily` sets `R.arous` from seeing attractive people nearby.
+- **`sexDaily`:**
+  - The couple rate is intimacy × time together × desire, scaled by alert level and satisfaction, then decided by `coupleAsk`.
+  - Also affairs, singles meeting, breakups, and solo activity (`sxSolo`).
+- **Groups:** `groupDaily` / `runGroup`.
+- **`swDaily`:** city sex work (`c.sw`). Officers are excluded. Each sale is `sxEncounter(..., "paid")`.
+
+### C4. The ejaculation simulation
+See E7. A visual simulation of one ejaculation of one man; it only changes him when "Counts" is on.
+
+### C5. Sexual assault, castration (about lines 16951-17105)
+- **Risk:** `saRisk` (empathy, temper, desire, drugs, history; officers higher).
+- **Sources:**
+  - `crimeDaily` (both people 18+);
+  - `custodyDaily` (detainees 18+; castrated officers and OTA excluded);
+  - `coupleAsk` "forced";
+  - canal violence and canal sex work.
+- **`saEvent(p, v, where)`:**
+  - injuries, resistance, forced acts with no lubrication;
+  - STI exposure (`prot = "force"`), pregnancy odds;
+  - trauma and PTSD, pain on penetration, grudges;
+  - reporting (much less likely from detainees, sex workers, or victims of a partner or an officer) → forensic care or an investigation.
+- **The record** is `kind: "assault"` in both files.
+- **Invariant:** assaults never go through `sxSim` and never store arousal or orgasm. The record says "No arousal or orgasm is recorded."
+  - Known nuance: in the assault chart (`sxCurves`) the *perpetrator's* line is a synthetic arousal curve. The victim's line shows fear.
+- **Castration:**
+  - `castrate(c, kind: court|aug|cell, why)` applies it; `excised(c)` checks for it.
+  - Routes: `sentenceCastration` (courts), the `castration` implant, and the cell punishment (`castrateDetainee`).
+  - Excised men have no external view or ejaculation. The views draw the scar.
+
+---
+
+## D. The city
+
+### D1. Units, incidents and dispatch (about lines 4104-4393 and 12771-14290)
+- **Units:**
+  - Fields: `id`, `des`, `rank`, `div`, `post`, `loc`, `duty`, `task`, `hp`, `pid` (their person), `aug`, `afx`, `skills`, `cond` (conditioning), `moral` (moral injury), `merit`, `squad`, `corrupt`.
+  - Tasks: move, work, recover, interrogate, train, surgery, room.
+  - Helpers: `moveUnit`, `unitFit`, `strength`; `hurt(u,d)` (OTA take ×.3 damage, armour reduces it, death costs confidence).
+- **Incidents:**
+  - `addInc(type, o)` builds `{id, type, sec, cid, t, exp, diff, threat, posture, workEnd}` from the `IT` table, and auto-pauses at severity ≥ 3.
+  - `postures(i)`: medical types allow only medical; lethal only at the JW or AJ alert levels.
+  - `successP` adds unit strength, HELIX, leadership, squad cohesion and pair ties.
+  - `dispatch()` (units may refuse) → on arrival, `work` → `resolveInc`.
+  - `expireInc`: an assembly becomes a riot, a collapse kills critical cases, a body seeds disease, xenian becomes zombie.
+  - `riotTick`.
+- **Sources:**
+  - the living city (curfew, theft, assembly, escape);
+  - `generate()` (collapse, ambush, xenian);
+  - ration riots, medical events, Resistance actions;
+  - dossier buttons (arrest, raid).
+- **Command view:** `vCommand` → `drawMap`, `drawQueue`, `drawDispatch`, `drawOps`.
+- **Units view:** `vUnits`; unit profile tabs (`unitTab`).
+- **Careers:** ranks `PROMO`, `promote`/`demote`, courses `COURSES`, `audit`, discharge, defection.
+- **Officers:** `makeOfficer`; `officerDaily` (fixed 2600 kcal, implants, psych, corruption).
+- **Recruitment:** `recruitDaily` (applicants 18-45).
+- **Squads:**
+  - `G.squads`, with ties in `G.ties`.
+  - `unitSocialDaily` covers affinity, mentoring, fights, corruption spreading down from a corrupt leader, and squads refusing to deploy.
+  - `familyDaily`: officers divert rations to hungry relatives.
+
+### D2. The living city (about lines 4472-4755)
+- **An hourly utility AI** for every person.
+  - `initAgent(c)` → `c.ag` holds the current activity, timelines, ration tokens, loneliness, suspicions, affinities and a daily goal.
+  - `lifeHour(h)`: `citizenOptions` scores every activity as a sum of named reasons, then `decide` takes the best plus noise. `doAct` applies it: work, social contact, trade, theft, scavenging, informing, protest, meetings, resistance operations, escape.
+  - `exposed()` is the detection roll.
+- **Policing:** when someone is caught, an officer on the spot may deal with it through `cpDiscretion`, according to `policy.discretion`.
+- **Officers:** `officerHour` (patrol styles: vigilant, predatory, lax).
+- **Daily:** `lifeDaily` handles tokens, absences and goals.
+- **Dependencies:** production and ration collection depend on the hour's activity.
+
+### D3. Economy, rations, confidence (about lines 4984 and 5020-5230; views at 5561-5740)
+- **Rations:** `distribute()` serves people in status order at the policy times. Capacity comes from ration workers and escorts; extra rations go to pregnant and lactating women under the maternal policy.
+- **Stability:** `computeStability()`.
+- **Ledger:** a daily allocation, unit upkeep, water, heating and supplements. Production adds credits hourly.
+- **Confidence (`dc`):** the quota ratio, stability, scrutiny, deaths, open incidents, Resistance actions, deficit, generous rations, alert level.
+  - The game ends at `conf ≤ 0` ("relieved") or with fewer than 25 alive ("collapse"). Neither happens in sandbox.
+- **Disease:** `DIS` (flu, dysentery, TB), SIR spread per block, `cmuCapacity`.
+- **Views:** City status (`vCity`, sparklines from `G.hist`); Rations (`vRations`, which writes `G.policy` on every input and saves).
+
+### D4. Detention and interrogation (about lines 5232-5286 and 12816-13248)
+- **Detention:**
+  - `detain()` (10 cells), `release`, `relocate` (Nova Prospekt), `amputate` (execution).
+  - `castrateDetainee` (18+).
+  - `startInterrogation` (a unit task: JURY 90 min, others 150).
+- **The interrogation room:** `openRoom` → `startRoom` (sets real time).
+  - Each action costs game minutes, and the city advances with them.
+  - `roomAsk` → `respond`. Whether the answer is true, made up or a lie comes from `pTalk`, `pTrue` and `pFab`.
+  - Substances: `SUBST` (fictional compounds) and `dose`, with `acute()` arrests.
+  - `endRoom`.
+- **State:** `IS`; `G.leads[]` (each lead's `real` flag is hidden from the player); `c.know`, `c.falseConf`. `actOnLead` turns a lead into an incident.
+- **Cells view:** `vCells` / `drawCells`, which also hosts the conversion panel.
+
+### D5. Augmentation (about lines 13278-13700)
+- **Tables:**
+  - `AUGS`: about 60 Combine implants. Each has a procedure, minimum rank, cost, decay, immune load, neural load, faults, effects, reversibility and prerequisites.
+  - `PROCT`: procedure types. `CX`: complications. `FAULTS`. `AUG_COMBOS`.
+- **Surgery:** `installAug` / `explantAug` → a surgery task → `finishSurgery`. Death on the table and complications are both possible.
+- **Daily, `augDaily(u, p)`:** integrity decay, rejection, faults (seizures, strokes, arrest), HELIX maintenance, neural overload.
+  - It writes `u.afx` and `p.augPh`, which feed physiology.
+- **Capacity:** neural capacity is 3 + brain/40 (7 for OTA). Without any HELIX unit nothing is maintained.
+- **The Division Leader kit** (`DVL_KIT`) includes castration and is refitted daily.
+
+### D6. Conversion: the Stalker programme (about lines 4756-4963)
+- **Sentencing:** `sentenceConv` → `c.conv` (build, purpose, staged plan). `convDaily` → `convStage`, which waits for health, credits and supplies.
+  - Each stage risks death and complications.
+  - Body changes include `loseLimb` and actuators.
+- **Completion:** `convComplete` either sends the person to the Citadel or makes them a Stalker (`c.stk`).
+- **Effects:** `G.stkEff` feeds factory output, water safety, sensors, medical capacity, and fear.
+- **UI:** in Cells (`convPanel`).
+
+### D7. Street drugs (about lines 16122-16240)
+- **Drugs:** `STREET` lists moonshine, morphium, redline, lullium, canal weed, dreamshade, glow and ardor.
+- **Daily:** `drugsDaily` → `drugPerson` (peer effects by block) → `useDrug`. Covered:
+  - dependence, tolerance, withdrawal;
+  - overdose, much higher for stacked depressants or after a lapse;
+  - injection abscesses and HIV;
+  - bad trips and psychosis.
+- **State:**
+  - `c.drug[k]`, `c.druglog`;
+  - `c.drugFx` (read by the sex engine);
+  - `c.dep`;
+  - `c.bac` (blood alcohol, read by the ejaculation plan).
+- **Gate:** `drugOk` = 18+ and in the city. Canal people use `canalDrugs`.
+
+### D8. The canals and the Resistance (about lines 16222-16933)
+- **Canal people:** `c.gone` with `c.canal = {camp, role, ...}`.
+  - Camps: `CAMPS0` (four camps). Roles: `CROLE`.
+  - `resInit()` creates `G.res` lazily.
+- **`resDaily(day)`, in order:**
+  1. Contacts and the railroad.
+  2. Per camp: scavenging (Xen attacks, patrols), food sharing, disease, medics, Vortigaunts.
+  3. Canal sex work, couples, drugs, violence.
+  4. Per person: births, physiology, death, psyche.
+  5. Morale and leadership.
+  6. Resistance operations, intel, uprising.
+- **Unsafe abortion** (`ABM`, in the canals and the city's black market): poisoning, perforation, retained tissue, bleeding, infection, Asherman's syndrome, emergency hysterectomy.
+- **City contacts:** `resContactsInit` creates 1-2 city contacts; everyone else with Resistance leanings is a sympathiser. `contactDaily` moves supplies and extracts people by rail.
+- **Railroad:** four stations; `railDaily` moves people one station a night. They can be caught, killed or delayed, end in a camp, or go on to the Outlands.
+- **Fog of war:** `intelAdd(kind, id, conf, src)` → `G.res.intel`. Camps become `found` at confidence ≥ .6; contacts are revealed at ≥ .7. `known()` is always true in sandbox.
+- **Network actions:** `resOpsDaily` chooses among depot raids, sabotage, ambushes, Nexus rescues, freeing Vortigaunts and killing collaborators.
+- **Uprising:** `uprisingDaily` builds pressure. A rising needs fed, healthy camps.
+- **Overwatch's side:** sweeps, camp raids, the checkpoint, informants. `resResolve` and `resExpire` handle the outcomes.
+- **View:** `vRes` (camps, people, rail, intel, log). `turnDouble(c)` sends a captured outsider back as a double agent.
+
+### D9. Death records: the Graveyard (about lines 17197-17357)
+- **`deathManner`** classifies the cause text.
+- **`deathRecord(c, cause)`** is written at the moment of death: the chain of causes, contributing factors, injuries, organs, last vitals, survivors, and where the body went.
+- **Storage:** `G.graves` (cap 600; the 60 newest keep the full file), via `compactDead`.
+- **Fog of war:** canal deaths are listed only if seen.
+- **View:** `vGraves`.
+
+### D10. Case engine and the diagnostic examination (about lines 14292-14670)
+- **`CASE_DX`:** about 100 hidden-diagnosis entries `{k, n, sys, p: c => severity, ex: (c,s) => findings, t: tests}`, evaluated against the live simulation by `caseTruth(c, mode)`.
+  - The general case-trainer UI is gone. The engine now serves the reproductive file's **diagnostic examination** (`reproExamTab`, reached by "Begin diagnostic examination"; `RSUB`).
+  - That screen shows history (`reproHistory`), the focused exam (`reproExam`), investigations (`reproTestResult`, seeded so a repeated test gives the same result) and an impression.
+- **Gates:** the exam is adults only (button and tab). `reproInspection(c)` writes the pre-inspection note; genitalia are "Not examined" under 18.
+
+---
+
+## E. Rendering systems
+
+Conventions are in ARCHITECTURE §8.
+
+### E1. Conventions for anatomical art
+- **Ids per view and person:**
+  - body figure: `fb` front, `bb` back, `sb` side (disabled);
+  - `hf`: hands and feet (not height-field; the prefix collides);
+  - `v`: vulva and male external view; `x`: speculum;
+  - `af`, `au`, `am`: andrology front, ultrasound, microscope;
+  - `ra`: internal anatomy.
+- **Per-person "genes"** are cached on `lookOf(c)`:
+  - `bd` frame, `gd` genitals, `sg` skin, `hg` hair, `bh` body hair, `brg` breasts, `hn` hands;
+  - `hp` pubic pattern, `vv` vulva, `nav` navel;
+  - `ejk` ejaculate volume factor, `pfm` pelvic floor and propulsion.
+
+  Versioned generators upgrade old saves in place (`maleGenes2` v2/v3, `vulvaGenes` v2-v4).
+- **Scale:**
+  - Body figure: `bodyModel` (`K` = 5 px per inch of height; `M.cmU(cm)`).
+  - External views: **19 view units = 1 cm**.
+  - `andFront`: 9 px/cm.
+  - Ejaculation: `EJU = 1900` units/m, `EJML = 19³` units³ per mL.
+- **Height-map paint:** red = height (128 is resting skin), green = direct light (creases lower), blue = blood (body) or fine texture (exam views).
+- **Filters:**
+  - `skinLitDefs` (`${id}L`): finished lit skin on the body figure.
+  - `reliefDefs` (`${id}E`): grey hard-light relief. It is the exam views' fallback until the height-field picture exists, and permanently if `HFOFF`.
+
+### E2. Body figure (about lines 6297-8827)
+- **Entry points:**
+  - `openBody(c)` opens the modal (`BODYX`: 0 clothed, 1 exam, 2 face, 3 back, 4 hands and feet).
+  - `bodyHtml`, `bodyFigureSvg(c, exam)` → `{svg, fnd}`, `bodyBackSvg`, `handsFeetSvg` (state from `hfState`).
+  - `bodyModel(c)` holds the geometry.
+- **Inputs:** `c.ph`, `c.org`, `c.inj`, `c.rp`, `c.conv`, implants, mobility, hygiene, fat, weight and height.
+- **Supporting pieces:**
+  - skin markings (`skinGenes`), body hair (`strandField`, `hairGenes`/`hairDrive`, Dupertuis escutcheon types);
+  - breasts (`breastGenes`, `breastSag`, `ptosisGrade`, `breastArt`);
+  - composition (`bodyComp`, `torsoAnatomy`, `limbAnatomy`);
+  - injury markers (`data-fm`/`data-fi`).
+- **Genitals on the standing figure:** `genFrontMale` (its own LIT slot, from `andOf`/`andNow`/`andPenisGeo`) and `genFrontFemale` (a fine patch, LIT slot `${id}V`).
+  - Under 18 the figure wears underwear.
+- **Zoom and pan:** `BODYZ`, `bzBind` (wheel, pinch, drag); `bodyZoomed` runs `litSwap` and crops filter regions; `bodyLive` patches once a second.
+- **The side view is disabled.** `bodySideSvg`, `sideModel` and `sideNotes` are still in the file, unused. Leave them alone.
+
+### E3. Examination views (about lines 9150-11861)
+- **`gynVulva(c, o)`** draws both the vulva view and the male external view (`MALE`, `LITM`, `LITB` flags). Options:
+  - `pose`: rest, part, strain, wide;
+  - `close`: close-up;
+  - `ej`: the ejaculation framing, with the belly above;
+  - `info`: an out-parameter for findings;
+  - `wz`: extra wet hair zones.
+
+  It builds the height maps (`hmA`…, `hV1`…), the material map, conditions by stage, fluids (into the material map once lighting works: `SURF`), the buttocks in lithotomy, and hair strands into `HFH`.
+  - For a man with `o.ej` it writes `o.info.ej` (the frame, tip, shaft axis `axs`, outlines `poly`/`polyD`/`polyS`, the glans path, the navel, fat, hair, `Lcm`, the scrotum bounds and the anus).
+- **Male view:**
+  - `andShow(c)` gives arousal and tumescence: live, or forced by `EXTV = {cid, ar, tum?, post?}`.
+  - `andPenisGeo(c, tum, fatHide)` gives centimetre measures: grower or shower, foreskin coverage, phimosis, cremaster and cold.
+  - `andPenisSvg` returns the outline polygons, tip, direction and shaft axis; `andScrotumSvg`; `andCastrSvg` (scar).
+  - `extCtl` provides the buttons: Now / Soft / Erect, Ejaculate, Slow motion, Counts.
+  - `extPre` prefetches the other state and the ejaculation framing.
+- **Female views:**
+  - `gynState(c)`.
+  - `gynFront` (to-scale cutaway with animation), `gynSide` (sagittal).
+  - `gynSpeculum` (height-field lighting with the exam lamp, `data-hfl`).
+  - `gynFlora` (microscope), `gynCycle`.
+  - The vulva model: `vulvaGenes*`, `fluidState`, `anusGenes`/`anusState`.
+- **Andrology:** `andFront`, `andSide`, `andTestis` (ultrasound), `andMicro` (semen at ×400), `andChart`, `andFindings`.
+
+### E4. The reproductive file (about lines 11862-12648)
+- **View state:**
+  - `RVIEW` (default "front"; "vulva" and "ext" swap between the sexes);
+  - `GYV` and `AGV` (view lists);
+  - `VVZ` (close-up), `VVP` (pose), `EXV` (wide or speculum).
+- **`rpSvg(c, k)`** dispatches the views. It has side effects for the male `ext` view: it sets `EXTV` from `EJV.st` and sets `EJGEO`, and when `EJV` is his it wraps the view in the ejaculation markup.
+- **Layout:** `reproLayout` (sections with a sticky nav `data-rpgo`); `reproTab`; internal anatomy (`pelvisSvg`, `fetusSvg`, `femAnat`, `maleAnat`).
+- **Probably dead:** `maleAnatV1` and `reproAnatomy` have no callers.
+
+### E5. Height-field lighting (about lines 11869-12048)
+- **Markup:**
+  - `<g data-hf data-rx data-hk data-hfv data-hfk [data-hfb] [data-hfl]>` around a hidden height map (`data-hfh`), plus a material map (`data-hfm`: R = wet, G = thin tissue, B = fluid depth).
+  - `data-hfk` is the hash of the final SVG, so **builders must be deterministic**; otherwise every refresh relights.
+- **Preparation:** `hfTight` gives each blur a tight filter region, because full-size regions killed phones. While lighting works, the live filters are made inert (`data-hff`).
+- **Pipeline:**
+  1. A `MutationObserver` runs `hfScan` → `hfDo` on visible groups.
+  2. Hits come from `HFC`; otherwise the slot's last picture is shown while a job is queued.
+  3. `hfPump` runs one job at a time and remakes a slot at most every 2.5 s.
+  4. `hfOne` rasterises the maps and colour, runs `hfShade` (async, yields every 12 ms) and `hfHair`, and exports a JPEG blob into `HFC` with its owner CID.
+- **Failure:** `HFOFF` after 3 failures restores the filter relief for the session.
+- **Caps:** `HFC` 16, `HFL` 10, `HFH` 30, pool 14. Person-scoped by `hfScope`.
+- **Diagnosis:** `HFSTAT`.
+
+### E6. LIT: the body figure's lighting (about lines 6616-6652)
+- `LIT(slot, bb, px, cl, inner)` and `LITD(defs)` mark groups. `litSwap` (called by `bodyZoomed`) swaps in cached pictures **only when the box `bb` matches**.
+- `litQueue` / `litNext` rasterise one at a time to PNG blobs (canvas zeroed after). `LITC` is capped at 28.
+- Failure: `LITOFF`; a failed key goes into `LITBAD`.
+
+### E7. The ejaculation simulation (about lines 9238-9745)
+**What it is.** One ejaculation of one man lying on his back, simulated and drawn in real time over his lit external view. It is different every time but always within what that man can do. "Counts" (`EJK`) makes it real for him: his stores empty, it goes in his record, and he has a refractory period. Otherwise it is a demonstration that changes nothing.
+
+- **The plan:**
+  - `ejProfile(c)` (null for women, under 18, or excised) sets out what he can do:
+    - volume (from `andLive` × `ejK`, his own factor; about 1 in 30 men have hyperspermia), and days since he last came;
+    - pelvic floor and propulsion (`pfMale`), force, elevation;
+    - thickness, pus, blood;
+    - BPH, prostatitis, retrograde ejaculation, ejaculatory duct obstruction, testosterone.
+  - `ejComp` gives the composition: pre-ejaculate, prostatic fluid, seminal-vesicle gel and sperm. It is set per man and changes spurt by spurt (prostatic early, vesicular late), and it fixes the gel strength and liquefaction time.
+  - `ejPlan(c, seed)` (a random seed per run) makes 5-16 contractions about 0.6 s apart, each gap 0.1 s longer, wet ones then dry. Each wet pulse gets a volume, speed, angle and composition. The plateau (`tB`) and emission (`tE`) phases come first.
+  - `ejAdjust` changes the timing and strength for premature or delayed ejaculation, opioids and alcohol.
+  - `ejLook` sets colour, opacity and blood.
+- **The run:** `ejStart(cid, slow)` creates `EJRUN` (R) and drives `ejFrame` with `requestAnimationFrame`. Each frame:
+  1. `ejFit` sizes the fields: settled height `hS`, moving `hD`, blood `pS`, gel `gS`, clear `qS`, plus per-tile flags. They are 1.2-2× the view.
+  2. `ejGround` builds the surface the fluid lies on. A lean belly is hollow and a fat belly is a dome; there are the navel pit, the penis ridge, the scrotum dome and hair density. The result is cached in `EJC` per lit picture.
+  3. It waits for the lit picture, the overlays (`ejOver`) and the plate (`ejPlate` inpaints the skin behind the penis with `ejFill`, pull-push).
+  4. `ejMotion` handles pulses, the urethral wave, anal and perineal contraction, testes and breathing. `ejPen`, `ejLow` and `ejBelly` displace the mesh.
+  5. `ejStep` runs 4 ms substeps:
+     - pre-ejaculate beads at the tip;
+     - ballistic ropes (gravity `EJG`) that break up by viscosity, with satellites;
+     - landing as ribbons, skid, splash and run-off;
+     - fluid running down the shaft, into the navel, into the hair, and down to the perineum.
+  6. `ejRelax` is a budgeted thin-film flow, pinned by gel and held by surface tension.
+  7. `ejShade` draws the fluid (`data-ejf`) and its wet darkening (`data-ejm`, multiply), with colour by gel, clarity, blood and lumps, plus highlights and drying cracks.
+  8. `ejWarp` copies the lit picture into `data-ejw` and moves the penis, scrotum, perineum and belly on mesh grids. The penis is clipped to its outline and drawn over the plate, so the skin behind it never moves. It redraws only the changed boxes.
+  9. `ejAir` draws the ropes in the air and their shadows on `data-eja` (at most 800 px wide; it wipes only the box drawn last frame), plus the opening at the tip (`ejMeatus`).
+  10. `ejChart` draws the side trajectories, the landings seen from above with body landmarks, and the contraction timeline (`data-ejc`). `ejText` writes the account.
+- **When it is done:** `ejCount` runs if counting is on (`A.res`, the `A.ej` record, `A.lastEj`, `A.refU` from `ejRefr`; a counted run is refused while `G.t < A.refU`). The afterwards buttons are enabled.
+- **Afterwards, `ejAfter(cid, T)`** with T in `EJT` = 1, 5, 20 or 60 min:
+  1. A veil snapshot (`data-ejs`) is taken.
+  2. `ejAdvance` fast-forwards liquefaction (`ejLiq`), flow and drying (`dS`, solids `sol`).
+  3. `ejState` gives two-stage detumescence. `ejZonesAt` gives the wet, then matted, hair.
+  4. The view is re-rendered at the new state, and `ejRemap` carries the fluid on the penis to its new shape.
+  5. `ejPre` prefetches the next step. The veil fades when the new picture is ready.
+- **Lifecycle and memory:**
+  - `ejWatch` (every second) runs `ejPurge` once his external view has been off screen for 2 checks (another view, tab, person or screen). `ejPurge` stops the run, zeroes every canvas, clears `EJC`, `EJV` and `EJGEO` and his hidden panes, and empties `#hfpre`.
+  - `ejStart` drops the previous run's detached canvases (`ejDrop`). `ejFit` does the same when the pane's canvases are replaced.
+  - Pressing Ejaculate sets real time.
+  - Nothing about the run is saved, except the counted record.
+- **Globals:**
+  - `EJV` = UI mode `{cid, slow, txt, st, wz}`;
+  - `EJRUN`, `EJGEO`, `EJERR` (the last error that stopped a run);
+  - `EJK` (Counts, global);
+  - `EJC` (cap 2), `EJGONE`.
+- **Tests:** `e_rob`, `e_after4`, `e_mem`, `e_trail`, `e_multi`, `e_prof`.
+
+### E8. Event handling in the reproductive file (about line 12160)
+One delegated click handler, in this order:
+- **`data-gyv`:** switch view (lazy render).
+- **`data-exv2`:** wide or speculum.
+- **`data-vvp`:** pose.
+- **`data-vvz`:** close-up; purges the ejaculation.
+- **`data-eaf`:** afterwards step.
+- **`data-ejk`:** Counts toggle.
+- **`data-ejv`:** "1" Ejaculate, "2" slow motion:
+  1. refused during the refractory period when counting;
+  2. purges another man's run;
+  3. sets real time;
+  4. frees old canvases;
+  5. re-renders, then `ejStart`.
+- **`data-extv`:** Now / Soft / Erect; purges the ejaculation.
+- **`data-rpgo`:** section navigation.
+
+The diagnostic exam buttons (`data-rexam`, `data-rtest`, and others) have their own handler. In the body modal, `data-bz` controls zoom and `data-bx` switches the view.
+
+---
+
+## F. Known quirks found while documenting (not yet fixed)
+
+Ask the user before changing behaviour here.
+
+- `RDX` has the key `hydro` twice. Hydrosalpinx (women) is overwritten by Hydrocele (men), so a woman with hydrosalpinx shows "Hydrocele".
+- Testicular torsion is rolled in both `reproM` and `organM`.
+- The comment above `excised` says women's external anatomy is left intact, but `castrate` and `reproInspection` describe closing the vulva with urinary diversion.
+- In the assault chart, the perpetrator's arousal line is synthetic (see C5).
+- `canalSti` seeds background STIs from age 16; `trOf` (trauma profile) and the railroad take people from 16. These are non-sexual paths, but worth knowing.
+- In `cpDiscretion`, the beating weight `(1 - guilt*-.3)` grows with guilt; the sign may be unintended. In `doAct`'s meeting, `1.5*n/n` is always 1.5.
+- `byCid` and `free()` are called inside per-person loops (O(n²)); this is fine at 72 people.
+- Unused code: `WOUND_KIND`, `rhDraw`, `maleAnatV1`, `reproAnatomy`, the general case-trainer UI, and the body side view (disabled on purpose).
+- `save()` runs on every ration-slider input event, and every 3 game hours (about every 0.75 s at 8×).

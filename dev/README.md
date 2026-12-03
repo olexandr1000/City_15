@@ -23,6 +23,7 @@ Age gates (must pass after any change to anatomy, reproduction or sexual content
 - `d_minor` body figure genitals and breasts at 12/16/17 vs adult (front view).
 - `g_back_minor` the same for the back view.
 - `x_minor` the reproductive file's female views and examination under 18.
+- `rexam_minor` the diagnostic examination button and tab under 18 (none) and at 30 (both).
 - `mx_minor` the male reproductive views under 18 (and present at 18). `e_rob` also checks that a minor has no ejaculation controls, plan or profile.
 
 Systems (each runs days of game time and checks the system's output and the UI it feeds):

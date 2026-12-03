@@ -12146,7 +12146,7 @@ function reproLayout(c, P){
     ${views.map(([k]) => `<div class="gyp" data-gyp="${k}"${k === cur ? "" : " hidden"}>${k === cur ? svgFor(k) : ""}</div>`).join("")}
 </div>
     <div class="cond rpf">${F.map(([k, v, cl]) => `<div><span>${esc(k)}</span><span class="${cl || ""}">${esc(v)}</span></div>`).join("")}</div>`;
-  const insp = `<div class="sxcard"><div class="sxch">Pre-inspection</div><div class="cond">${reproInspection(c)}</div><div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn pri sm" data-rexam>Begin diagnostic examination</button></div></div>`;
+  const insp = `<div class="sxcard"><div class="sxch">Pre-inspection</div><div class="cond">${reproInspection(c)}</div><div class="row" style="margin-top:8px;justify-content:flex-end">${c.age >= 18 ? `<button class="btn pri sm" data-rexam>Begin diagnostic examination</button>` : ""}</div></div>`;
   const dxH = P.dxs.length ? `<div class="rpdx">${P.dxs.map(([k, d]) => `<div class="sxcard"><div class="sxch ${RDX[k].sti || ["pid", "cxca", "prca", "orchitis", "mastitis", "brca", "tca"].includes(k) ? "bad" : ""}">${esc(RDX[k].n)}${d.known ? "" : ` <span class="dim">· undiagnosed</span>`}</div><p class="dim" style="margin:0 0 6px;font-size:12px">${esc(RDX[k].sx)}</p>${d.sev ? `<span class="sxbar" style="width:100%"><i style="width:${Math.round(d.sev*100)}%;background:${d.sev > .6 ? "var(--crit)" : d.sev > .3 ? "var(--warn)" : "var(--ok)"}"></i></span>` : ""}</div>`).join("")}</div>` : `<p class="ok">None.</p>`;
   const S2 = (id, h, body) => `<section class="sxsec rpsec" id="rp-${id}"><h3>${h}</h3>${body}</section>`;
   return `<div class="rpw"><div class="sxnav rpnav" role="navigation" aria-label="Sections">${sec.map(([k, n]) => `<button class="btn sm" data-rpgo="${k}">${n}</button>`).join("")}</div>
@@ -14643,6 +14643,7 @@ function reproInspection(c){
   return out.join("");
 }
 function reproExamTab(c){
+  if(c.age < 18) return `<p class="dim">Not examined under 18.</p>`;
   const cs = rexamCase(c), f = isF(c), R = c.rp || {};
   const okT = RTESTS.filter(k => f ? !["semen","psa"].includes(k) : !["hcg","progD21","hvs","smear","ctg"].includes(k));
   const tests = okT.map(k => { const d = cs.tests.includes(k); return `<div class="ctest${d ? " done" : ""}"><button class="btn sm" data-rtest="${k}" ${d ? "disabled" : ""}>${esc(CTEST[k].n)}</button>${d ? `<div class="ctres">${reproTestResult(c, cs, k)}</div>` : ""}</div>`; }).join("");
