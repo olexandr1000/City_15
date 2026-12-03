@@ -28,6 +28,7 @@ Age gates (must pass after any change to anatomy, reproduction or sexual content
 
 Systems (each runs days of game time and checks the system's output and the UI it feeds):
 - `rexam_test` reproductive examination; `anat_test` internal anatomy views; `pose_test` body poses from state; `skin_test` skin markings and hair; `health_ui` health tabs and vitals; `live_test` live file patching and the bedside monitor (injury, bleeding); `hf_test` the body view with injuries, pressure sores and spinal curvature; `sandbox_test` sandbox start state; `child_test` growth to adulthood; `trauma_test` injuries, healing, disability; `aug_test` Civil Protection augmentation; `castr2` castration in the cells; `conv_test` the Stalker conversion programme; `res_ui` and `sel_test` the Resistance tab after 25 days; `man_chk` the manual's sections; `rec_all` and `sxsim_test` encounter engine and records over 15-25 days; `custody_test` detention over 30 days; `sti_ui` STIs in the UI; `vv_state` vulva view state over days.
+- `quirks` the fixes from documenting: hydrosalpinx labelled correctly (and fixed in old saves), one torsion roll at the real rate, the attacker's arousal line from their state (victim: fear only, no orgasm); screenshot of an assault record to `dev/out`.
 - `b_nan` scans every body card for NaN/undefined; `h_nan` scans every reproductive view of every adult (several positions, close and wide) for NaN/undefined; output `bad [...]` must be empty.
 
 Renderer and phone behaviour:

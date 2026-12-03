@@ -5,11 +5,12 @@ Update this file at the end of every task (newest first in "Recent work"). It is
 ## Published
 
 - Artifact: https://claude.ai/artifact/QgncBs7LTuKfVXriaAtNeY (private to the user; updated in place).
-- Current version: **v107** (v106: memory fixes for the ejaculation view and person-scoped lighting cache; v107: the diagnostic examination gated to adults, and these docs).
+- Current version: **v108** (v106: memory fixes; v107: exam age gate and handover docs; v108: four quirks fixed).
 - Branch: `claude/metro-police-hl2-database-vhi4rl`.
 
 ## Recent work (newest first)
 
+- **v108: quirks fixed (user asked).** Hydrosalpinx had the same diagnosis key as Hydrocele, so women were labelled "Hydrocele": now `hsalp`, with `keyFix` renaming it in old saves. Testicular torsion was rolled twice a day (one roll at about 4% a year): now one roll at about 4.5 per 100,000 a year up to 25. The comment on female excision now matches the code (vulva closed, urinary tube). In the assault chart, the attacker's line was a fixed ramp; at the user's request it now shows their real arousal level from their recorded state (`saArous`); the victim's line stays fear only and no orgasm is recorded. Test: `dev/tests/quirks.js`.
 - **v107: handover docs and an age gate.** Added `CLAUDE.md`, `docs/` (architecture, systems, generated function index, this status file) and `dev/` (syntax check, test runner, 38 tests with portable paths, artifact build). While documenting, found that the reproductive file's "Begin diagnostic examination" button and its tab had no under-18 check of their own (only reachable if a minor had a reproductive file); both are now adults only. Other quirks found are listed in `docs/SYSTEMS.md` part F, unfixed.
 - **v106: memory and caching.** After three or so men's ejaculations the phone slowed and nearly crashed: each run's canvases (fluid, wet shadow, moving picture, air, the still behind the penis) were left for the browser to free, and iOS frees canvases slowly. Now every canvas is zeroed as it leaves the page (`ejFree`, `ejDrop`), the air layer is at most 800 px wide and only its last-drawn box is wiped, a once-a-second watchdog (`ejWatch`) purges the whole ejaculation state (`ejPurge`) two seconds after his external view is no longer on screen, and the examination's lit pictures/hair (`HFC`, `HFL`, `HFH`) are tagged with their owner's CID and evicted when that person's file is closed (`hfScope`). Pressing Ejaculate switches the clock to real time (`setSpeed(0)` with a toast). Measured: live canvas pixels flat at ~8 MPx per man (was growing 9.7→19 MPx over four men), 1.4 MPx after leaving. Added CLAUDE.md, docs/, dev/.
 - **v105: ejaculation EJ1-EJ6.** Semen composition per man and per spurt (pre-ejaculate, prostatic fluid, seminal-vesicle gel, sperm; thickness drives flight, breakup, pooling, flow); plateau with breathing and pre-ejaculate; belly topography and navel with gravity-driven thin-film flow; afterwards time-lapse (detumescence in two stages, liquefaction ~20 min, drying, wet then matted hair); "Counts" mode (his stores empty, record, refractory period with refusal); medications and conditions (premature/delayed ejaculation, opioids, alcohol, ejaculatory duct obstruction, hyperspermia).
@@ -21,7 +22,7 @@ Update this file at the end of every task (newest first in "Recent work"). It is
 
 ## Known limits and things to watch
 
-- Quirks found while documenting (a duplicate diagnosis key that labels women's hydrosalpinx "Hydrocele", a double torsion roll, a misleading comment on castration, a synthetic perpetrator arousal line in the assault chart, and others) are in `docs/SYSTEMS.md` part F. Ask the user before changing behaviour.
+- The remaining quirks found while documenting (unused code, an odd sign in `cpDiscretion`, O(n²) lookups, frequent saves) are in `docs/SYSTEMS.md` part F. Ask the user before changing behaviour.
 - Phones (iOS Safari) are the tightest target: canvas and decoded-image memory, not JS heap, is what runs out. Any new canvas layer must be zeroed when it leaves the page and sized within a budget.
 - Leaving a man's ejaculation view discards it entirely (by design, at the user's request); coming back to someone relights their views (a second or two each).
 - The body figure's own lighting cache (`LITC`, 28 slots) is not person-scoped; it is small and capped.

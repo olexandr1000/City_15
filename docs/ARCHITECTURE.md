@@ -184,7 +184,7 @@ Check with `dev/tests/e_multi.js`: `cvMPx` (live canvas megapixels) must stay fl
 - **Age gates.** Gated at 18+: all anatomical and sexual views, the ejaculation, encounters (`sxOk`), preferences (`kinkOf`), sexual function (`sdOf`), attractiveness (`attrCalc`), drugs (`drugOk`), and the diagnostic exam.
   - Physiology-only systems start earlier: the vaginal flora and periods from 12, hygiene from 12, grooming from 14, the trauma profile from 16.
   - Conception requires both partners to be 18 or older.
-  - Sexual assault is a crime record. It never runs through the encounter simulator and never stores arousal or orgasm.
+  - Sexual assault is a crime record. It never runs through the encounter simulator and never stores an orgasm; the victim's line in its chart is fear. The chart shows the attacker's arousal level from their recorded state (`saArous`, the user's decision).
 - **Units.** The model is metric. The UI shows US customary units through `ftIn`, `lbs`, `degF`, `flOz`, `lbOz` and `mgdl`.
 - **Text.** UI text and code comments are plain English prose. Comments explain the real physiology or behaviour behind the numbers.
 - **Logs are capped:** `G.log` 400, `c.mh` 30, `rp.hx` 40, `c.journal` 12, `G.hist` and `G.reports` 120, `G.graves` 600.

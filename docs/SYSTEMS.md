@@ -226,7 +226,7 @@ Line numbers are approximate; `docs/FUNCTIONS.md` has current ones. Runtime orde
   - Erectile function `ef`, nocturnal erections.
   - Semen: pH, liquefaction, vitality, agglutination, white and red cells.
   - Ejaculations: `ej[]` (last 30), `lastEj`, `refU` (refractory until).
-  - Conditions: hernia, hydrocele, balanitis → phimosis → circumcision, prostatitis, haemospermia, retrograde ejaculation, ejaculatory duct obstruction (`R.dx.edo`).
+  - Conditions: hernia, hydrocele (`dx.hydro`; a woman's hydrosalpinx is `dx.hsalp`), balanitis → phimosis → circumcision, prostatitis, haemospermia, retrograde ejaculation, ejaculatory duct obstruction (`R.dx.edo`).
 - **`andNow` / `andNowText`:** current arousal, and what recent sex left on him (render only).
 
 ---
@@ -297,8 +297,8 @@ See E7. A visual simulation of one ejaculation of one man; it only changes him w
   - trauma and PTSD, pain on penetration, grudges;
   - reporting (much less likely from detainees, sex workers, or victims of a partner or an officer) → forensic care or an investigation.
 - **The record** is `kind: "assault"` in both files.
-- **Invariant:** assaults never go through `sxSim` and never store arousal or orgasm. The record says "No arousal or orgasm is recorded."
-  - Known nuance: in the assault chart (`sxCurves`) the *perpetrator's* line is a synthetic arousal curve. The victim's line shows fear.
+- **Invariant:** assaults never go through `sxSim` and never store an orgasm. The victim's line in the chart is fear, never arousal.
+  - The attacker's line is their arousal level (the user asked for it to show), from the state snapshot `S.st[cid]` taken at the time: desire, intoxicants (`STREET[k].mult.desire`), fatigue, pain, age and castration. It rises and holds, and falls away after ejaculation (`saArous`). The Why section says so.
 - **Castration:**
   - `castrate(c, kind: court|aug|cell, why)` applies it; `excised(c)` checks for it.
   - Routes: `sentenceCastration` (courts), the `castration` implant, and the cell punishment (`castrateDetainee`).
@@ -599,12 +599,10 @@ The diagnostic exam buttons (`data-rexam`, `data-rtest`, and others) have their 
 
 ## F. Known quirks found while documenting (not yet fixed)
 
+Fixed in v108: the shared `hydro` key (hydrosalpinx is now `hsalp`; `keyFix` renames it in old saves), the double torsion roll (one roll, at the published rate), the comment on female excision, and the attacker's arousal line (now from their state).
+
 Ask the user before changing behaviour here.
 
-- `RDX` has the key `hydro` twice. Hydrosalpinx (women) is overwritten by Hydrocele (men), so a woman with hydrosalpinx shows "Hydrocele".
-- Testicular torsion is rolled in both `reproM` and `organM`.
-- The comment above `excised` says women's external anatomy is left intact, but `castrate` and `reproInspection` describe closing the vulva with urinary diversion.
-- In the assault chart, the perpetrator's arousal line is synthetic (see C5).
 - `canalSti` seeds background STIs from age 16; `trOf` (trauma profile) and the railroad take people from 16. These are non-sexual paths, but worth knowing.
 - In `cpDiscretion`, the beating weight `(1 - guilt*-.3)` grows with guilt; the sign may be unintended. In `doAct`'s meeting, `1.5*n/n` is always 1.5.
 - `byCid` and `free()` are called inside per-person loops (O(n²)); this is fine at 72 people.
