@@ -1,0 +1,36 @@
+# dev/: tools and tests
+
+Everything here is for working on `overwatch.html`; none of it ships. Output (logs, screenshots, the built artifact) goes to `dev/out/`, which is git-ignored.
+
+| Script | What it does |
+|---|---|
+| `bash dev/check.sh` | Syntax check of the page's main `<script>` (`node --check`). Run after **every** edit; prints `SYNTAX_OK`. |
+| `python3 dev/map.py` | Regenerates `docs/FUNCTIONS.md` (every section, function and global with its line number). Run after every edit that adds, removes or moves functions. |
+| `bash dev/run_tests.sh [ej\|all]` | Regression suite in headless Chromium (Playwright). Log in `dev/out/tests.log`, summary line at the end. |
+| `bash dev/build_artifact.sh` | Builds `dev/out/overwatch-dispatch.html`, the page that is published as the claude.ai artifact. |
+
+Requirements: Node 18+ and Playwright with Chromium (`npm i playwright && npx playwright install chromium`; in Claude's cloud sessions both are pre-installed, do not reinstall).
+
+## How the tests work
+
+Each test is a standalone Node script: it opens `overwatch.html` in headless Chromium, starts a sandbox game (`#diff` = `sandbox`, `#begin`), drives the page through `page.evaluate` (calling the page's own globals: `G`, `step()` = one game minute, `setSpeed()`, `refresh(true)`, `CSEL`/`CTAB`, `window.__ow.fast(days)`), and prints a compact result. Page errors are collected and printed as `errors [...]` or `pageerrors N`. Run one with `node dev/tests/<name>.js [args]`.
+
+**Passing looks like:** `SYNTAX_OK`; every `errors []` empty and `pageerrors 0`; no `bad [[...]]` (NaN/undefined scans list offenders there); age-gate tests show no anatomy for ages 12/16/17 (`Not examined under 18.`, all flags `false`) and anatomy only at 18+; no `PAGE CRASHED`. Timings vary with the machine; compare against the previous run, not absolute numbers.
+
+## The tests
+
+Age gates (must pass after any change to anatomy, reproduction or sexual content):
+- `d_minor` body figure genitals and breasts at 12/16/17 vs adult (front view).
+- `g_back_minor` the same for the back view.
+- `x_minor` the reproductive file's female views and examination under 18.
+- `mx_minor` the male reproductive views under 18 (and present at 18). `e_rob` also checks that a minor has no ejaculation controls, plan or profile.
+
+Systems (each runs days of game time and checks the system's output and the UI it feeds):
+- `rexam_test` reproductive examination; `anat_test` internal anatomy views; `pose_test` body poses from state; `skin_test` skin markings and hair; `health_ui` health tabs and vitals; `live_test` live file patching and the bedside monitor (injury, bleeding); `hf_test` the body view with injuries, pressure sores and spinal curvature; `sandbox_test` sandbox start state; `child_test` growth to adulthood; `trauma_test` injuries, healing, disability; `aug_test` Civil Protection augmentation; `castr2` castration in the cells; `conv_test` the Stalker conversion programme; `res_ui` and `sel_test` the Resistance tab after 25 days; `man_chk` the manual's sections; `rec_all` and `sxsim_test` encounter engine and records over 15-25 days; `custody_test` detention over 30 days; `sti_ui` STIs in the UI; `vv_state` vulva view state over days.
+- `b_nan` scans every body card for NaN/undefined; `h_nan` scans every reproductive view of every adult (several positions, close and wide) for NaN/undefined; output `bad [...]` must be empty.
+
+Renderer and phone behaviour:
+- `m_tab <width>` male reproductive tab, every view, screenshots to `dev/out`; `v2_shot 390` vulva views at phone width; `m_sw` male view switching (pictures made/abandoned); `h_sw [phone]` rapid switching between external views and the examination (stalls, memory); `m_many <N> <F|M>` walks N people's views and reports what accumulates (DOM nodes, heap, renderer stores).
+
+Ejaculation and memory:
+- `e_rob` robustness: leaving mid-run, switching views, another man, a minor, refusal; `e_after4` the afterwards time-lapse (5/20/60 min) timing; `e_mem` real-time switch on Ejaculate and the purge when his view, tab, person or screen is left; `e_trail` the air layer leaves no stale pixels; `e_multi <N>` N men in turn on phone emulation: start time, fps, heap, canvas pixels alive (`cvMPx` must stay flat from man to man and fall when leaving), cache sizes; `e_prof` per-frame cost of each stage.

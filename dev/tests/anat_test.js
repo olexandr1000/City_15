@@ -1,0 +1,27 @@
+const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html'), __OUT=require('path').resolve(__dirname,'../out')+'/'; require('fs').mkdirSync(__OUT,{recursive:true});
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:1000}, deviceScaleFactor:1.5});
+const errs=[];p.on('pageerror',e=>errs.push(e.stack||e.message));
+await p.goto(__PAGE);await p.click('#begin');
+const out=await p.evaluate(()=>{ setSpeed(0);
+  const cl=(c,tag)=>{ const x=JSON.parse(JSON.stringify(c)); x.cid=c.cid; x.look=JSON.parse(JSON.stringify(lookOf(c))); x.cid=c.cid; return x; };
+  const cards=[]; const add=(c,label,ex=1)=>cards.push(`<div style="width:190px;font:11px var(--sans);color:var(--fg)">${bodyFigureSvg(c,!!ex).svg}<div>${label}</div></div>`);
+  const W=free().filter(c=>c.sex==='F'), Mn=free().filter(c=>c.sex==='M');
+  W.slice(0,5).forEach(c=>{ const bd=bodyGenes(c); add(c,`F ${c.age} · BMI ${n1(bmi(c))} · fat ${Math.round(c.fat/c.w*100)}% · p${(c.rp&&c.rp.p)||0} · bs ${bd.bs.toFixed(2)}`); });
+  Mn.slice(0,3).forEach(c=>add(c,`M ${c.age} · BMI ${n1(bmi(c))}`));
+  const base=W.find(c=>c.age>=22&&c.age<32)||W[0];
+  let x=cl(base); x.rp=x.rp||{}; x.rp.p=0; x.rp.pp=null; x.rp.lact=null; x.rp.preg=null; add(x,'Same woman, no births');
+  x=cl(base); x.rp.preg={d:140,n:1}; x.rp.p=0; add(x,'20 wk pregnant');
+  x=cl(base); x.rp.preg={d:252,n:1}; x.rp.p=0; add(x,'36 wk pregnant');
+  x=cl(base); x.rp.preg=null; x.rp.p=1; x.rp.pp={t:G.t-14*1440}; x.rp.lact={supply:.9}; add(x,'2 wk after birth, nursing');
+  x=cl(base); x.rp.preg=null; x.rp.p=3; x.rp.pp=null; x.rp.lact=null; add(x,'Years later, 3 births');
+  x=cl(base); x.age=62; x.rp.p=3; x.rp.dx=Object.assign({},x.rp.dx,{meno:{sev:.5}}); x.rp.preg=null; x.rp.lact=null; x.rp.pp=null; add(x,'Same at 62, menopause');
+  x=cl(base); x.w=x.h*x.h/10000*15; x.fat=x.w*.08; add(x,'Same, starving');
+  x=cl(base); x.w=x.h*x.h/10000*33; x.fat=x.w*.42; add(x,'Same, obese');
+  x=cl(base); x.rp.preg={d:200,n:1}; add(x,'Pregnant, clothed',0);
+  for(const src of [Mn[0], base]){ x=cl(src); x.conv={done:['intake','compliance','vocal','sterile','gut','arms','legs','apparatus','dermal','pain','harness'],plan:[],des:'STK',state:'complete',p:'citadel'}; x.stk={p:'citadel',sec:'S1',q:.9,des:'STK'}; x.inj=[]; x.disab=[]; ['larm','rarm','lleg','rleg'].forEach(pt=>loseLimb(x,pt,3,'conv')); x.inj=[]; x.aids=['larm','rarm','lleg','rleg'].map(pt=>({k:pt.endsWith('arm')?'hook':'leg',part:pt,q:1,wear:0,cyber:true})); add(x,'Stalker '+x.sex); }
+  document.body.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:var(--bg)">${cards.join('')}</div>`;
+  return W.slice(0,5).map(c=>JSON.stringify(bodyGenes(c))).join('\n'); });
+console.log(out);
+await p.waitForTimeout(400); await p.screenshot({path:'anat.png', fullPage:true});
+console.log('errors',errs.filter(e=>!/reading 'hidden'/.test(e)).slice(0,5)); await b.close();})();

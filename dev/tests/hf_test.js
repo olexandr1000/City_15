@@ -1,0 +1,24 @@
+const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html'), __OUT=require('path').resolve(__dirname,'../out')+'/'; require('fs').mkdirSync(__OUT,{recursive:true});
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1500,height:1000}, deviceScaleFactor:1});
+const errs=[];p.on('pageerror',e=>errs.push(e.stack||e.message));
+await p.goto(__PAGE);await p.click('#begin');
+await p.evaluate(()=>{ setSpeed(0); const c=free().find(x=>x.age>30&&x.sex==='F'); CSEL=c.cid; c.bx=bodyX(c); c.bx.sco=28; c.bx.kyph=48; c.inj=c.inj||[]; addInjury(c,'pressure','torso',.6,'Pressure ulcer from lying in one position','immob','sacrum'); addInjury(c,'contusion','torso',.5,'Beaten','violence','lower back'); location.hash='#citizens'; });
+await p.waitForTimeout(900); await p.click('#dossier svg.mug[data-cid]'); await p.waitForTimeout(400);
+await p.click('[data-bx="3"]'); await p.waitForTimeout(500); await p.screenshot({path:'back_view.png'});
+await p.click('[data-bx="4"]'); await p.waitForTimeout(500); await p.screenshot({path:'hands_view.png'});
+// a gallery of hand and foot conditions
+const notes=await p.evaluate(()=>{ document.querySelector('#modal') && (document.querySelector('#modal').hidden=true);
+  const cl=c=>{ const x=JSON.parse(JSON.stringify(c)); x.cid=c.cid+'_'+Math.floor(Math.random()*1e6); x.look=JSON.parse(JSON.stringify(lookOf(c))); bodyX(x); x.ph=Object.assign({hb:14,map:90,spo2:98,rr:14,gcs:15,temp:37},x.ph||{}); return x; };
+  const cards=[], out=[]; const add=(c,label)=>{ cards.push(`<div style="width:360px;font:11px var(--sans);color:var(--fg)">${handsFeetSvg(c)}<div>${label}</div></div>`); const N=handsFeetNotes(c); out.push(label+': '+[...N.nails,...N.hands,...N.feet].join(' | ')); };
+  const base=free().find(x=>x.age>25&&x.age<45);
+  let x=cl(base); add(x,'Baseline');
+  x=cl(base); x.bx.club=.9; x.ph.spo2=84; x.bx.ill=[{t:G.t-60*1440},{t:G.t-130*1440}]; add(x,'Clubbing, cyanosis, Beau lines');
+  x=cl(base); x.bx.koil=.9; x.dx.anaemia={sev:.8}; x.nut.protein=15; add(x,'Koilonychia, anaemia, Muehrcke');
+  x=cl(base); x.org.liver=15; add(x,'Liver failure: Terry nails, palmar erythema');
+  x=cl(base); x.bx.jd={canal:1400}; x.job='canal'; x.bx.sun=.8; x.bx.trench=.7; x.bx.tinea=.8; x.hyg=25; add(x,'Canal veteran: calluses, tan, trench foot, tinea, dirt');
+  x=cl(base); x.age=74; x.bx.wear=4; x.look.hn={...lookOf(base).hn||handGenes(base), oaOn:50, bun:.9, dup:60}; x.bx.chil=.7; x.bx.scab=.6; add(x,'74: OA nodes, bunion, Dupuytren, chilblains, scabies');
+  document.body.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:var(--bg)">${cards.join('')}</div>`; return out; });
+console.log(notes.join('\n'));
+await p.waitForTimeout(400); await p.screenshot({path:'hf_gallery.png', fullPage:true});
+console.log('errors', errs.filter(e=>!/hidden/.test(e)).slice(0,3)); await b.close();})();

@@ -1,0 +1,16 @@
+const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html'), __OUT=require('path').resolve(__dirname,'../out')+'/'; require('fs').mkdirSync(__OUT,{recursive:true});
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1500,height:950}});
+const errs=[];p.on('pageerror',e=>errs.push(e.stack||e.message));
+await p.goto(__PAGE);await p.click('#begin');
+await p.evaluate(()=>{ setSpeed(0); const c=free().find(x=>x.age>=18&&x.sex==='M'); detain(c,'C15-1'); window.__cx=c.cid; VIEW='cells'; refresh(true); });
+await p.waitForTimeout(400);
+const cid=await p.evaluate(()=>window.__cx);
+console.log('inCell', await p.evaluate(()=>inCell(byCid(window.__cx))), 'btn', await p.$$eval(`[data-x="castr"][data-c="${cid}"]`, e=>e.map(x=>x.disabled)), 'med', await p.evaluate(()=>G.med));
+await p.click(`[data-x="castr"][data-c="${cid}"]`); await p.waitForTimeout(300);
+console.log('toast', await p.evaluate(()=>document.querySelector('#toast').textContent), 'modal hidden', await p.evaluate(()=>document.querySelector('#modal').hidden));
+await p.screenshot({path:'castr_modal.png'});
+await p.click('#cx-g'); await p.waitForTimeout(400);
+console.log(JSON.stringify(await p.evaluate(()=>{ const c=byCid(window.__cx); BODYX=1; return {castr:c.castr, testes:c.rp&&c.rp.testes, det:c.det, alive:c.alive, btn:document.querySelector(`[data-x="castr"][data-c="${c.cid}"]`)?.disabled, exam:(bodyHtml(c).match(/[^>]{0,40}castration[^<]{0,60}/g)||[]).slice(0,2), log:G.log?G.log.slice(-2):null}; })));
+await p.screenshot({path:'castr_cells.png'});
+console.log('errors', errs.slice(0,3)); await b.close();})();
