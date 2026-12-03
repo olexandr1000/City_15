@@ -76,7 +76,7 @@ Some `const`s are defined later in the file than functions that use them (for ex
 ## 3. Boot and a new game
 
 - `showStart()` runs last in the script and offers Resume when `loadSave()` finds a save that is not over.
-- `#begin` → `newGame(diff, {noField})` → `enter()`. `noField` (sandbox only) makes a city that never had the suppression field; see SYSTEMS B1.
+- `#begin` → `newGame(diff, {noField})` → `enter()`. The "Live as a citizen" buttons go through the character creation screen instead (`lifeStart` → `lcBegin` → `enter()`, SYSTEMS part G); `G.mode === "life"` changes the tick speeds (`LSPEEDS`), the views on offer (`LIFEV`, default `#you`) and hides the dispatcher header. `noField` (sandbox only) makes a city that never had the suppression field; see SYSTEMS B1.
   - `enter()` shows `#app`, clears stale interrogation-room tasks, sets speed 1, and calls `route()`.
 - `newGame` builds `G`:
   - Scalars: `v: 8` (schema version), `t`, `speed`, `credits`, `conf`, `alert`, `stab`, `med`, `bm`, `quota`, `seq` (the id counter for incidents, injuries and more), `fieldLvl` (suppression field strength, .93 = full), `aware`, `hunger`, `sandbox`.

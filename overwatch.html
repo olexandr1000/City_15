@@ -409,6 +409,22 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 @media (min-width:901px) and (max-width:1150px){.rpnav{top:var(--toph,64px)}}
 .rpdx{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
 @container (max-width:560px){ .rpw .cond div{grid-template-columns:minmax(0,1fr)} .rpw .cond div span:first-child{font-size:11px;letter-spacing:.06em;text-transform:uppercase} .rptab>div,.rptab.rpej>div{grid-template-columns:repeat(3,minmax(0,1fr))} .rpkpi{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.menu2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}@media (max-width:820px){.menu2{grid-template-columns:1fr}}
+.mcard{border:1px solid var(--line,#2a3a4a);border-radius:8px;padding:12px 14px;background:rgba(255,255,255,.02)}.mcard h3{margin:0 0 8px}
+.lmodes{display:grid;gap:8px;margin-top:8px}.lmodes button{text-align:left;display:block;width:100%;white-space:normal}
+.lmodes small,.pact small{display:block;opacity:.7;font-size:11px;text-transform:none;letter-spacing:0;font-weight:400;margin-top:2px}
+.create{max-width:1200px;margin:0 auto;padding:14px 16px}.crhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.crgrid,.yougrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}@media (max-width:900px){.crgrid,.yougrid{grid-template-columns:1fr}}
+.crsvg{display:flex;gap:10px;align-items:flex-start}.crmug{flex:0 0 92px}.crmug svg{width:92px;height:auto}.crbody{flex:1;min-width:0}
+.crbody svg,.youfig svg{width:100%;height:auto;max-height:72vh;display:block}
+.lcrow,.lcr{display:grid;grid-template-columns:118px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0;font-size:13px}.lcrow{grid-template-columns:118px minmax(0,1fr)}
+.lcr b{font-weight:500;font-size:12px;min-width:64px;text-align:right}.lcr input{width:100%}.lcsec{margin:14px 0 4px;font-weight:600;color:var(--accent)}
+.ycol{display:grid;gap:12px;align-content:start}.ybar{display:grid;grid-template-columns:80px minmax(0,1fr) 32px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+.ybar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.ybar s{display:block;height:100%;text-decoration:none}.ybar b{font-weight:500;text-align:right}
+.pacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}.pact{text-align:left;white-space:normal}.pact.on{outline:2px solid var(--accent)}.pact[data-off]{opacity:.62}
+.ytl{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:10px;height:10px}.ytl i{display:block;border-radius:2px;outline:1px solid rgba(255,255,255,.06)}
+.crbody .bodyzoom,.youfig .bodyzoom{display:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
+body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 </style>
 <!--HEAD-END-->
 </head>
@@ -420,21 +436,38 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><circle cx="32" cy="32" r="11"/></g><circle cx="32" cy="32" r="4" fill="var(--accent)"/></svg>
       <div><h1>Overwatch Dispatch</h1><div class="lbl">City 15 · Sector administration terminal</div></div>
     </div>
+    <div class="menu2"><section class="mcard"><h3>Overwatch Dispatch</h3>
     <div class="brief">
-      <p>You are <b>Overwatch Dispatch</b> for City 15. Civil Protection units are yours to deploy, the ration supply is yours to set, and every citizen in the residential blocks is yours to keep fed, working and compliant.</p>
+      <p>You are <b>Overwatch Dispatch</b> for City 15. Civil Protection units are yours to deploy, the ration supply is yours to set, and every citizen in the residential blocks is yours to keep fed, working and compliant.</p><details><summary>How the city is judged</summary>
       <p>Each citizen is simulated: weight, metabolism, water, micronutrients, illness, fear and resentment. Rations cost credits. Workers fill the Factory 3 quota, and hungry or sick workers produce less. Cut rations and you save credits today, then pay for it in collapses, epidemics and unrest. Use too much force and resentment turns into resistance cells.</p>
       <p>The Civil Administration measures you by one number, <b>Overwatch confidence</b>. If it reaches zero you are relieved of duty and given a permanent off-world assignment. There is no end date: the city runs for as long as you keep it going. In <b>sandbox</b> mode credits and medical supplies never run out and nothing ends the game: for testing, or just to watch the city.</p>
-    </div>
+    </details></div>
     <div class="row">
       <div class="f" style="min-width:220px;flex:1"><label class="lbl" for="diff">Quota pressure</label>
         <select class="inp" id="diff"><option value="standard">Standard: quota +3 units per day</option><option value="harsh">Harsh: quota +6 units per day, fewer credits</option><option value="sandbox">Sandbox: unlimited credits and supplies, no term end</option></select></div>
     </div>
     <div class="row" id="nofieldrow" hidden><label class="chk"><input type="checkbox" id="nofield"> <span>Suppression field never on: for testing, a city where it was never installed. No one has ever been affected by it: periods, fertility, hormones and puberty are as they would be without it, couples have used contraception all along, and the children born over the years are growing up in the city.</span></label></div>
-    <div class="row"><button class="btn pri" id="begin">Begin a new city</button><button class="btn" id="resume" hidden>Resume</button></div>
+    <div class="row"><button class="btn pri" id="begin">Begin a new city</button></div>
+    </section>
+      <section class="mcard"><h3>Live as a citizen <span class="pill">test</span></h3>
+        <p>Become one person in City 15 and survive. The city runs around you as it does for Overwatch; you choose what you do each hour. Work earns ration tokens, rations are only handed out to those in the queue, and everything you do burns what you eat.</p>
+        <div class="lmodes"><button class="btn" data-life="hardcore">Hardcore<small>A resident chosen at random: their body, history, illnesses and family as they are.</small></button>
+          <button class="btn" data-life="normal">Normal<small>Choose sex and ethnicity; the rest is theirs.</small></button>
+          <button class="btn" data-life="sandbox">Sandbox<small>Choose everything: age 18 to 70, height, build, hair, eyes, breasts, vulva or penis, pubic hair.</small></button></div></section>
+    </div>
+    <div class="row"><button class="btn" id="resume" hidden>Resume</button></div>
     <p class="disclaim">Fan-made game in the Half-Life 2 setting. Not affiliated with Valve. Progress is saved in this browser.</p>
   </div>
 </div>
 
+<div id="create" class="create" hidden>
+  <div class="crhead"><button class="btn sm" id="crback">&larr; Menu</button><h2 id="crtitle" style="margin:0">A new life</h2></div>
+  <div class="crgrid">
+    <div class="panel"><div class="panel-h"><span class="lbl">Who you will be</span><span class="row" style="gap:4px"><button class="btn sm" data-crv="0">Clothed</button><button class="btn sm" data-crv="1">Unclothed</button><button class="btn sm" data-crv="3">Back</button><button class="btn sm" data-crv="2">Face</button></span></div><div class="panel-b"><div id="crsvg" class="crsvg"></div></div></div>
+    <div class="panel"><div class="panel-h"><span class="lbl">Your character</span></div><div class="panel-b"><div id="crctl" class="crctl"></div><div id="crsum" class="cond" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="crroll">Someone else</button><button class="btn pri" id="crgo">Begin this life</button></div></div></div>
+  </div>
+</div>
 <div id="app" hidden>
   <header class="top"><div class="top-in">
     <div class="brand">
@@ -607,7 +640,7 @@ const bmi = c => c.w / ((c.h/100)**2);
 const bmr = c => 10*c.w + 6.25*c.h - 5*c.age + (c.sex === "M" ? 5 : -161);
 function tdee(c){
   const act = c.det ? 1.2 : c.mob === "bedbound" ? 1.15 : c.mob === "housebound" ? 1.3 : JOBS[c.job].act*(c.mob === "aided" ? 1.08 : 1);
-  let e = bmr(c) * act; const b = bmi(c);
+  let e = c._burnDay && isPlayer(c) ? c._burnDay : bmr(c) * act; const b = bmi(c);   // your day's need is what your hours burned
   if(b < 18.5) e *= 1 - Math.min(.15, (18.5-b)*.05);   // adaptive thermogenesis
   if(c.cp){ const u = unitOf(c); if(u && u.afx) e *= 1 + clamp(u.afx.kcal || 0, -.3, .6); }
   if(c.fat !== undefined){ const ind = indoorTemp(c); if(ind < 18) e *= 1 + (18 - ind)*.008*(1 - Math.min(.5, c.fat/c.w*100/60)); }
@@ -3693,7 +3726,7 @@ function ghHairDay(c, g){ if(g.L === undefined) groomInit(c, g);
   // blades rust in the damp, and a straight razor can be stropped
   const T = groomTools(c); if(T.cut){ if(c.gone && c.canal) T.cut.rust = Math.min(1, (T.cut.rust || 0) + .004); if(T.cut.k === "straight" && T.cut.e < .6 && chance(.05)) T.cut.e = Math.min(.65, T.cut.e + .05);
     if(T.cut.k === "issue" && c.cp && G.t - T.cut.t > 30*1440) Object.assign(T.cut, {e:.9, t:G.t, rust:0}); }
-  if(c.age < 18 || !c.alive) return;
+  if(c.age < 18 || !c.alive || isPlayer(c)) return;
   // a partner's wish, asked now and then; agreeing or not is the person's own decision
   const pr = partnerOf(c), canAsk = pr && pr.alive && pr.age >= 18 && !pr.det && !c.det && !pr.gone === !c.gone;
   if(g.want && g.want.by && g.want.by !== "lice" && g.want.by !== "work" && (!pr || pr.cid !== g.want.by)){ g.want = null; groomLog(c, `With that relationship over, ${she} keeps it ${her} own way again.`); }
@@ -4634,6 +4667,7 @@ function hourly(){
   reproHourly();
   physAll();
   generate(hr);
+  if(G.mode === "life"){ autoDispatch(); lifeCheck(); }
   for(const i of [...G.inc]){
     if(i.exp && G.t >= i.exp && !i.workEnd && !G.units.some(u => u.task && u.task.inc === i.id)) expireInc(i);
     else if(i.type === "riot") riotTick(i);
@@ -4900,6 +4934,7 @@ function lifeHour(h){
     if(c.conv){ c.ag.act = "conv"; c.ag.sec = "S1"; c.ag.tl[h] = "conv"; continue; }
     if(c.det){ c.ag.act = "home"; c.ag.sec = "S1"; c.ag.tl[h] = "det"; continue; }
     const A = c.ag;
+    if(isPlayer(c)){ playerHour(c, h); continue; }   // the citizen you live as does what you chose
     const bedbound = c.mob === "bedbound" || (c.ph && c.ph.gcs < 12) || (c.sick && c.sev > .75);
     if(bedbound){ setAct(c, curfewH(h) ? "sleep" : "bed", null); A.sec = "S3"; doAct(c, h); continue; }
     if(A.lock > G.t && LACT[A.act]){ doAct(c, h); continue; }
@@ -5251,6 +5286,7 @@ function mortalityOf(c){
 }
 function daily(){
   const P = G.policy, day = Math.floor(G.t/1440); // day just completed = day
+  if(G.mode === "life") lifeDayStart();
   // a Division Leader without the Overwatch package (newly promoted, or from an older save) has it fitted
   for(const u of G.units) if(u.alive && !u.gone && u.rank === "DvL" && !(u.aug && u.aug.castration)){ const pc = person(u); if(pc && pc.alive) dvlKit(u, pc, false); }
   const F = free(), L = living();
@@ -5469,7 +5505,8 @@ function amputate(c){ c.det = false; blockFx(c.block, 12, c.res ? 5 : 9); G.conf
 /* ---------------- persistence ---------------- */
 // numbers are stored to five decimals: long games stay inside the browser's storage limit
 const saveNum = (k, v) => typeof v === "number" && v % 1 ? Math.round(v*1e5)/1e5 : v;
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(G, saveNum)); G.saveErr = 0; }catch(e){ if(!G.saveErr){ G.saveErr = 1; if(typeof toast === "function") toast("The save is too large for this browser's storage; progress since the last save may be lost.", true); } } }
+let NOSAVE = false;
+function save(){ if(NOSAVE) return; try{ localStorage.setItem(KEY, JSON.stringify(G, saveNum)); G.saveErr = 0; }catch(e){ if(!G.saveErr){ G.saveErr = 1; if(typeof toast === "function") toast("The save is too large for this browser's storage; progress since the last save may be lost.", true); } } }
 function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = JSON.parse(r); if(d && d.citizens && d.v >= 1 && d.v <= 8) return keyFix(upgradeSave(d)); } }catch(e){} return null; }
 
 /* =====================================================================
@@ -5510,16 +5547,16 @@ function vitals(){
   else if(pinned || !$("#tick").textContent || G.t - (G.ambT||0) >= 240){ pinned = null; G.ambT = G.t; $("#tick").textContent = AMBIENT[amb++ % AMBIENT.length]; $("#tick").className = ""; }
 }
 
-const VIEWS = [["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["res","Resistance"],["graves","Graveyard"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
+const VIEWS = [["you","You"],["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["res","Resistance"],["graves","Graveyard"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(inCell).length], reports:[G.reports.length]};
-  const html = VIEWS.map(([k,l]) => `<a href="#${k}" class="${k===VIEW?"on":""}">${l}${cnt[k] ? `<em class="tab${cnt[k][1]?" hot":""}">${cnt[k][0]}</em>` : ""}</a>`).join("");
+  const html = VIEWS.filter(([k]) => G.mode === "life" ? LIFEV.includes(k) : k !== "you").map(([k,l]) => `<a href="#${k}" class="${k===VIEW?"on":""}">${l}${cnt[k] ? `<em class="tab${cnt[k][1]?" hot":""}">${cnt[k][0]}</em>` : ""}</a>`).join("");
   if($("#nav").innerHTML !== html) $("#nav").innerHTML = html;
 }
 function route(){
-  const h = (location.hash || "#command").slice(1);
-  VIEW = VIEWS.some(([k]) => k === h) ? h : "command";
+  const life = G && G.mode === "life", h = (location.hash || (life ? "#you" : "#command")).slice(1);
+  VIEW = VIEWS.some(([k]) => k === h) && (life ? LIFEV.includes(h) : h !== "you") ? h : life ? "you" : "command";
   renderNav(); RENDER[VIEW](true); lastRefresh = performance.now(); dirty = false;
 }
 window.addEventListener("hashchange", () => { if(G && !$("#app").hidden) route(); });
@@ -12945,7 +12982,7 @@ function drawDossier(){
         ${alive ? `<div class="hscore" style="text-align:right"><span class="lbl">Health</span><div class="mono" style="font:600 26px/1 var(--mono);color:${hcol(c.health)}">${Math.round(c.health)}</div></div>` : `<div class="critbox hscore">${esc(c.cause || "Deceased")}${c.died !== null ? ` · ${fmtT(c.died)}` : ""}</div>`}
       </div>
       ${tgt ? `<div class="warnbox">Open incident: ${esc(IT[tgt.type].n)}. <a href="#command" data-goinc="${tgt.id}" style="color:inherit">Open in Command</a></div>` : ""}
-      ${alive ? `<div class="row">
+      ${alive && G.mode !== "life" ? `<div class="row">
         ${!c.det ? `<button class="btn pri" data-act="arrest" ${c.inc ? "disabled" : ""}>Order arrest</button><button class="btn" data-act="raid">Raid Block ${esc(c.block)}</button>` : `<a class="btn" href="#cells">Holding cells</a>`}
         <select class="inp" id="setstat" style="width:auto" aria-label="Civil status">${STATUSES.map(s => `<option${s === c.status ? " selected" : ""}>${s}</option>`).join("")}</select>
         <select class="inp" id="setjob" style="width:auto" aria-label="Labour assignment">${Object.entries(JOBS).filter(([k]) => k !== "cp").map(([k,J]) => `<option value="${k}"${k === c.job ? " selected" : ""}>${esc(J.n)}</option>`).join("")}</select>
@@ -14862,7 +14899,7 @@ document.addEventListener("click", e => {
 });
 
 /* ---------------- INTIMACY: discrete encounters between consenting adults ---------------- */
-const sxOk = c => !!(c && c.alive && !c.gone && c.rp && c.parts && c.age >= 18 && !c.det && !c.conv && !c.stk);
+const sxOk = c => !!(c && c.alive && !c.gone && c.rp && c.parts && c.age >= 18 && !c.det && !c.conv && !c.stk && !isPlayer(c));
 // attraction: most people are drawn to the other sex, some to the same sex, some to both
 function sxOri(c){ const R = c.rp; if(!R.ori){ const r = seeded(parseInt(c.cid, 10)*613 + 29)(); R.ori = r < .9 ? "het" : r < .94 ? "homo" : "bi"; } return R.ori; }
 const sxCompat = (a, b) => { const oa = sxOri(a), ob = sxOri(b), same = a.sex === b.sex; return (same ? oa !== "het" && ob !== "het" : oa !== "homo" && ob !== "homo"); };
@@ -16341,7 +16378,7 @@ function drugMotives(c){
   return {despair:E.despair/100, grief:E.grief/100, fear:(c.fear || 0)/100, pain:E.pain/100, trauma:(c.trauma || 0)/100, fatigue:E.fatigue/100, hunger:E.hunger/100, insomnia:c.dx && c.dx.insomnia ? .8 : (c.sleep || 7) < 5 ? .5 : 0,
     curious:(1 - (c.traits.conformity ?? .5))*.6 + (c.age < 30 ? .3 : 0), desire:c.rp ? desire(c)*.6 : 0, ed:R.dx && R.dx.ed ? R.dx.ed.sev : 0};
 }
-const drugOk = c => !!(c && c.alive && !c.gone && c.age >= 18 && !c.det && !c.conv && !c.stk && c.parts);
+const drugOk = c => !!(c && c.alive && !c.gone && c.age >= 18 && !c.det && !c.conv && !c.stk && c.parts && !isPlayer(c));
 function drugLog(c, e){ c.druglog = c.druglog || []; c.druglog.unshift(e); if(c.druglog.length > 30) c.druglog.pop(); }
 function useDrug(c, k, why){
   const tUse = G.t - 1440 + (k === "redline" ? rnd(5, 8) : rnd(18, 23))*60;   // the dose was taken during the day just ended
@@ -17198,7 +17235,7 @@ function crimeDaily(){
   // sentences for those convicted and held
   for(const c of G.citizens) if(c.case && !c.case.done && c.alive && c.det && G.t - (c.detT || G.t) > 1440) sentenceCastration(c);
 }
-function saEvent(p, v, where){
+function saEvent(p, v, where){ if(isPlayer(p) || isPlayer(v)) return;
   const u = p.cp ? unitOf(p) : null, R = v.rp, at = where || (u && v.det ? "the holding cells" : pick(["a stairwell", "the canal tunnels", "an empty flat", "behind the Factory 3 loading dock", "the victim's apartment"]));
   const out = [], eid = G.seq++, custody = !!(u && v.det), T = p.traits || {}, inj0 = (v.inj || []).length;
   // resistance: the victim may fight back; both can be hurt
@@ -17740,7 +17777,168 @@ function vManual(full){
     </div></div></div>`;
 }
 
-const RENDER = {command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, res:vRes, graves:vGraves, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
+const RENDER = {you:vYou, command:vCommand, city:(f)=>{ if(!f && hovering($("#view"))) return; vCity(); }, rations:vRations, citizens:vCitizens, units:vUnits, cells:vCells, res:vRes, graves:vGraves, cmu:vCMU, directives:vDirectives, reports:vReports, manual:vManual};
+
+/* ---------------- LIFE MODE: living as one citizen (test) ---------------- */
+// You are one person in City 15. The city runs as it does for the dispatcher, on sandbox terms (the Combine keeps it supplied, an
+// automatic dispatcher answers incidents, and Overwatch's confidence ends nothing), but one citizen is yours: each hour they do what
+// you have chosen instead of what their own mind would choose, and what they eat, burn, suffer and catch is theirs. For this test you
+// are kept out of the systems that would decide intimate things for you (encounters, sex work, assault, drugs, a partner's grooming
+// requests); everything else (hunger, illness, injury, arrest, the weather) reaches you as it reaches anyone.
+const LSPEEDS = [1/600, 1.5, 3, 6, 12];   // game minutes per 100 ms tick: 1x is half the dispatcher's, and each speed doubles it
+const isPlayer = c => !!(c && G && G.mode === "life" && c.cid === G.player);
+const playerOf = () => G && G.mode === "life" ? byCid(G.player) : null;
+const LIFEV = ["you", "city", "citizens", "graves", "reports", "manual"];
+// how hard an hour of each activity works the body, as a multiple of the resting rate: sleep a little below it; a shift by the job,
+// sized so that the job's whole-day activity level comes out right for a ten-hour shift, eight hours' sleep and six hours about the home
+function lifeMET(c, act){ const J = JOBS[c.job] || {act:1.4}; return {sleep:.95, bed:1, home:1.2, social:1.5, care:1.8, queue:1.6, cmu:1.3, trade:1.8, scavenge:3.2, wander:2.5, drink:1.3, hide:1.2, steal:2.2,
+  work:Math.max(1.6, (J.act*24 - 15.4)/10)}[act] ?? 1.3; }
+const PACTS = [["sleep", "Sleep", "Sleep (the body burns a little below its resting rate)"], ["home", "Rest at home", "Stay in the apartment and rest"], ["work", "Work your shift", "Your job, in its shift hours: you earn ration tokens"],
+  ["queue", "Ration queue", "Stand in line at the ration terminal: you are only given a ration if you are there when it is handed out"], ["social", "Visit neighbours", "Company eases loneliness"],
+  ["cmu", "Go to the clinic", "Wait at the CMU for treatment"], ["trade", "Black market", "Trade ration tokens for food, in the evening; Civil Protection may see you"], ["scavenge", "Scavenge", "Search for food: hard work, and at night it breaks curfew"],
+  ["wander", "Go for a walk", "Out of the apartment; after 22:00 it breaks curfew"]];
+// a shift only runs in its hours; the market only in the evening, and only with a token to trade
+function lifeCan(c, act, h){ const shift = JOBS[c.job] && c.job !== "none" && c.job !== "exempt" && h >= (c.job === "ration" ? 7 : 8) && h < (c.job === "ration" ? 19 : c.job === "cmu" ? 20 : 18);
+  if(act === "work") return shift ? "" : c.job === "none" || c.job === "exempt" ? "you have no work assignment" : `your shift is ${c.job === "ration" ? "07:00–19:00" : c.job === "cmu" ? "08:00–20:00" : "08:00–18:00"}`;
+  if(act === "trade") return !(h >= 17 || h < 2) ? "the market runs from 17:00" : ((c.ag || {}).tok || 0) < 1 ? "you have no ration tokens" : "";
+  return ""; }
+function playerHour(c, h){ const A = c.ag, bed = c.mob === "bedbound" || (c.ph && c.ph.gcs < 12) || (c.sick && c.sev > .75);
+  let want = bed ? (curfewH(h) ? "sleep" : "bed") : G.pAct || "home"; if(!bed && lifeCan(c, want, h)) want = "home";
+  const opts = citizenOptions(c, h), o = opts[want] || {v:0, terms:[], sec:want === "queue" ? "S2" : want === "cmu" ? "S1" : want === "scavenge" ? (curfewH(h) ? "S6" : "S5") : "S3"};
+  setAct(c, want, {...o, terms:[[bed ? "too ill to get up" : "your choice", 10]]}); doAct(c, h);
+  c._burn = (c._burn || 0) + bmr(c)/24*lifeMET(c, A.act); lifeAlerts(c, h); }
+// what needs you: time drops to real time and a note says why (each kind at most twice a day)
+function lifeAlert(k, msg, every = 720){ const P = G.pAl = G.pAl || {}; if(P[k] && G.t - P[k] < every) return; P[k] = G.t; toast(msg, true); logLine("YOU", msg, "x"); if(G.speed) setSpeed(0); }
+function lifeAlerts(c, h){ const E = c.emo || {}, nx = (h + 1) % 24;
+  if(G.policy.times.includes(nx) && G.pAct !== "queue") lifeAlert("ration" + nx, `Rations are handed out at ${pad(nx)}:00 and you are not in the queue.`, 600);
+  if(h === 21 && ["wander", "scavenge", "trade", "social"].includes(G.pAct)) lifeAlert("curfew", "Curfew begins at 22:00. Anyone out after it risks arrest.", 600);
+  if(E.hunger > 75) lifeAlert("hunger", "You are starving."); if(E.thirst > 75) lifeAlert("thirst", "You are badly dehydrated.");
+  if(E.fatigue > 85 && G.pAct !== "sleep") lifeAlert("tired", "You are exhausted."); if((E.pain ?? 0) > 70) lifeAlert("pain", "You are in severe pain.");
+  if((c.health ?? 80) < 35) lifeAlert("health", "Your health is failing."); if(c.det) lifeAlert("det", "You have been detained by Civil Protection.", 1440);
+  const nI = (c.inj || []).length; if(nI > (c._injN ?? nI)) lifeAlert("inj" + nI, "You have been hurt.", 60); c._injN = nI;
+  if(c.sick && !c._sick) lifeAlert("sick", `You have fallen ill${DIS[c.dis] ? ` (${DIS[c.dis].n || c.dis})` : ""}.`, 60); c._sick = !!c.sick; }
+// the day's account, kept before the daily pass resets what was eaten; the need for the day is what the body actually burned
+function lifeDayStart(){ const p = playerOf(); if(!p) return; p._led = {ate:Math.round(p.ate || 0), burn:Math.round(p._burn || 0), w:p.w, t:G.t};
+  (G.pHist = G.pHist || []).push(p._led); if(G.pHist.length > 60) G.pHist.shift(); p._burnDay = p._burn > 300 ? p._burn : null; p._burn = 0; }
+// the city still needs Civil Protection to answer it: the nearest free units go, enough for the job, with the gentlest posture allowed
+function autoDispatch(){ for(const i of G.inc){ if(i.hidden || i.workEnd || G.units.some(u => u.task && u.task.inc === i.id)) continue;
+    const P = postures(i), post = P.includes("detain") ? "detain" : P[0], av = G.units.filter(u => available(u) && !u.gone).sort((a, b) => travel(curSector(a), i.sec) - travel(curSector(b), i.sec));
+    if(av.length) dispatch(i, av.slice(0, Math.max(1, Math.min(3, Math.ceil((i.diff || 1)/1.5)))), post); } }
+function lifeCheck(){ const p = byCid(G.player); if(G.over) return; if(!p || !p.alive || p.gone) lifeOver(p); }
+function lifeOver(p){ G.over = {life:true, t:G.t}; setSpeed(0); save(); const days = Math.floor((G.t - (G.pT0 || G.t))/1440);
+  openModal(p && !p.alive ? "Your life has ended" : "You have left City 15", `<p>${p ? esc(p.name) : "You"}${p && !p.alive ? ` died on ${fmtT(p.died ?? G.t)}: ${esc(p.cause || "unknown causes")}` : p && p.gone ? (p.canal ? ", now in the canals outside the wall" : ", gone from the city") : ""}.</p><p>You lived ${days} day${days === 1 ? "" : "s"} in the city.</p>
+    <div class="row"><button class="btn pri" id="lifeagain">Begin another life</button><button class="btn" id="lifelook">Look back</button></div>`);
+  $("#lifeagain").onclick = () => { closeModal(); try{ localStorage.removeItem(KEY); }catch(e){} G = null; showStart(); }; $("#lifelook").onclick = closeModal; }
+
+// ---- character creation ----
+// Ethnicity, as the body model knows it: the skin tone (a Fitzpatrick-like scale of seven) and the hair and eye colours that go with it.
+const ETHN = {nordic:{n:"Northern European", sk:[0, 0, 1], hair:["blond", "darkblond", "brown", "red", "auburn", "darkbrown"], eye:["blue", "grey", "green", "hazel", "blue"]},
+  european:{n:"Central European", sk:[1, 1, 2], hair:["brown", "darkbrown", "darkblond", "black", "auburn"], eye:["brown", "hazel", "blue", "green"]},
+  med:{n:"Mediterranean", sk:[2, 2, 3], hair:["darkbrown", "black", "brown"], eye:["brown", "darkbrown", "hazel", "green"]},
+  eastasian:{n:"East Asian", sk:[1, 2], hair:["black"], eye:["darkbrown", "brown"], curl:.08}, mideast:{n:"Middle Eastern", sk:[3, 3, 4], hair:["black", "darkbrown"], eye:["brown", "darkbrown", "hazel"]},
+  southasian:{n:"South Asian", sk:[4, 4, 5], hair:["black"], eye:["darkbrown", "brown"]}, african:{n:"African", sk:[5, 6, 6], hair:["black"], eye:["darkbrown"], curl:.95}};
+const CURLS = [["straight", .08], ["wavy", .4], ["curly", .68], ["coily", .95]];
+let LC = null;
+function lifeStart(mode){ const prev = G; NOSAVE = true; try { newGame("sandbox"); } finally { NOSAVE = false; } G.mode = "life-setup";
+  LC = {mode, prev, seed:(Math.random()*2147483646) | 0, f:{}, view:0}; LC.f.sex = chance(.5) ? "F" : "M"; LC.f.eth = pick(Object.keys(ETHN)); lcRoll(true); lcShow(); }
+function lcRoll(first){ const S = LC; S.seed = (Math.random()*2147483646) | 0; S.cid = genCid(); S.block = pick(BLOCKS); S.job = pick(Object.keys(JOBS).filter(k => k !== "cp" && k !== "exempt"));
+  if(S.mode === "hardcore"){ const L = G.citizens.filter(c => c.alive && !c.gone && !c.cp && c.age >= 18 && c.age <= 70 && c !== S.pick); S.pick = pick(L); }
+  else if(S.mode === "sandbox" && first){ const f = S.f; f.age = 28; f.h = f.sex === "M" ? 176 : 163; f.bmi = 21; }
+  lcBuild(); }
+function lcBuild(){ const S = LC, f = S.f; let c;
+  if(S.mode === "hardcore") c = S.pick;
+  else { const MR = Math.random; Math.random = seeded(S.seed); try {
+      const age = f.age ?? Math.round(clamp(19 + Math.abs(gauss(0, 15)) + rnd(0, 6), 18, 70)), h = f.h ?? undefined, w = f.bmi && f.h ? Math.round(f.bmi*(f.h/100)**2*10)/10 : undefined;
+      c = genCit({cid:S.cid, sex:f.sex, age, h, w, block:S.block, job:f.job || S.job, name:f.name || undefined});
+      c.look = null; const L = lookOf(c), E = ETHN[f.eth], r = seeded(S.seed + 3);
+      if(E){ L.skin = E.sk[Math.floor(r()*E.sk.length)]; L.hair = E.hair[Math.floor(r()*E.hair.length)]; L.eye = E.eye[Math.floor(r()*E.eye.length)]; L.freck = L.freck && L.skin <= 1; if(L.skin >= 3) L.freck = false; }
+      if(S.mode === "sandbox"){ if(f.hairC) L.hair = f.hairC; if(f.eye) L.eye = f.eye; if(f.skin !== undefined) L.skin = f.skin; }
+      const HG = hairGenes(c), cu = S.mode === "sandbox" && f.curl !== undefined ? f.curl : E && E.curl; if(cu !== undefined) HG.curl = clamp(cu + (r() - .5)*.06, .03, 1);
+      if(S.mode === "sandbox"){ const BD = bodyGenes(c), GN = genGenes(c);
+        if(c.sex === "F"){ if(f.bs !== undefined) BD.bs = f.bs; if(f.bshape) breastGenes(c).shape = f.bshape; if(f.hs !== undefined) GN.hs = f.hs; if(f.hd !== undefined) GN.hd = f.hd; if(f.mons !== undefined) GN.mons = f.mons; if(f.lab !== undefined) GN.lab = f.lab;
+          const VV = vulvaGenes(c); if(f.majSh) VV.majSh = f.majSh; }
+        else { if(f.len !== undefined) GN.len = f.len; if(f.gir !== undefined) GN.gir = f.gir; if(f.circ !== undefined) GN.circ = f.circ; if(f.tes !== undefined) GN.tes = f.tes;
+          const MG = maleGenes(c); MG.fsk = GN.circ ? 0 : (MG.fsk || 1); const M2 = maleGenes2(c); if(f.grow){ M2.grow = f.grow; M2.fl = 1.1107/f.grow; } } }
+      if(S.mode === "sandbox" && f.groom){ const st = f.groom, base = st === "natural" ? "natural" : st === "trim" || st === "bikini" ? "trim" : "shaved"; if(c.sex === "F") vulvaGenes(c).groom = base; else maleGenes(c).groom = base;
+        const g = ghOf(c); g.gp = null; delete g.L; groomPref(c).ideal = styOf(st === "shaved" ? "bare" : st); ghHair(c); if(styShaves(styOf(st)) && st !== "bare"){ g.sty = styOf(st); g.Lk = .32; } }
+    } finally { Math.random = MR; } }
+  S.c = c; }
+function lcShow(){ $("#start").hidden = true; $("#app").hidden = true; $("#create").hidden = false; $("#crtitle").textContent = `A new life · ${({hardcore:"Hardcore", normal:"Normal", sandbox:"Sandbox"})[LC.mode]}`;
+  $("#crroll").hidden = LC.mode === "sandbox"; lcCtl(); lcRender(); }
+function lcCtl(){ const S = LC, f = S.f, m = S.mode, c = S.c, F = c.sex === "F", sel = (k, opts, v) => `<select class="inp" data-lc="${k}">${opts.map(([a, b]) => `<option value="${a}"${String(a) === String(v) ? " selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
+  const rng = (k, lo, hi, st, v, lab) => `<label class="lcr"><span>${lab}</span><input type="range" data-lc="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><b data-lcv="${k}"></b></label>`, row = (l, x) => `<div class="lcrow"><span>${l}</span>${x}</div>`;
+  let h = "";
+  if(m === "hardcore") h = `<p class="dim">Hardcore: a resident of the city as they are, chosen at random: their body, their history, their illnesses, their family and their job. Look at them before you begin; choose another if you want, but you cannot change them.</p>`;
+  else { h += row("Sex", sel("sex", [["F", "Woman"], ["M", "Man"]], f.sex)) + row("Ethnicity", sel("eth", Object.entries(ETHN).map(([k, e]) => [k, e.n]), f.eth));
+    if(m === "normal") h += `<p class="dim">Normal: everything else about this person (age, body, health, history, job) is their own. Choose another to see someone else.</p>`; }
+  if(m === "sandbox"){ const G2 = genGenes(c), BD = bodyGenes(c), HG = hairGenes(c), L = lookOf(c);
+    h += row("Name", `<input class="inp" data-lc="name" value="${esc(c.name)}" maxlength="40">`) + rng("age", 18, 70, 1, c.age, "Age") + rng("h", F ? 140 : 150, F ? 190 : 205, 1, Math.round(c.h), "Height") + rng("bmi", 16, 34, .5, Math.round(bmi(c)*2)/2, "Build (BMI)");
+    h += row("Job", sel("job", Object.entries(JOBS).filter(([k]) => k !== "cp" && k !== "exempt").map(([k, J]) => [k, J.n]), c.job)) + row("Hair colour", sel("hairC", Object.keys(HAIRC).map(k => [k, k.replace("dark", "dark ")]), L.hair)) + row("Hair type", sel("curl", CURLS.map(([n, v]) => [v, n]), (CURLS.find(q => Math.abs(q[1] - HG.curl) < .16) || CURLS[1])[1]));
+    h += row("Eyes", sel("eye", ["blue", "grey", "green", "hazel", "brown", "darkbrown"].map(k => [k, k.replace("dark", "dark ")]), L.eye));
+    h += `<div class="lcsec">${F ? "Breasts and vulva" : "Penis and testes"}</div>`;
+    if(F){ h += rng("bs", .08, 1, .02, BD.bs, "Breast size") + row("Breast shape", sel("bshape", ["teardrop", "round", "eastwest", "sideset", "slender", "bell", "athletic", "conical", "tuberous"].map(k => [k, k === "eastwest" ? "east-west" : k === "sideset" ? "side-set" : k]), breastGenes(c).shape));
+      h += rng("hs", 0, 1, .02, G2.hs, "Inner lips (hidden → long)") + row("Outer lips", sel("majSh", [["full", "full"], ["avg", "average"], ["flat", "flat"], ["long", "long"]], vulvaGenes(c).majSh)) + rng("hd", .4, 1.6, .02, G2.hd, "Clitoral hood") + rng("mons", .7, 1.35, .01, G2.mons, "Mons") + rng("lab", .6, 1.5, .01, G2.lab, "Outer lip fullness"); }
+    else { h += rng("len", .65, 1.45, .01, G2.len, "Length") + rng("gir", .75, 1.3, .01, G2.gir, "Girth") + rng("grow", 1.1, 2.6, .02, maleGenes2(c).grow, "Grower ↔ shower (erect ÷ soft)") + rng("tes", .7, 1.3, .01, G2.tes, "Testes") + row("Circumcised", sel("circ", [["0", "no"], ["1", "yes"]], G2.circ ? "1" : "0")); }
+    h += row("Pubic hair", sel("groom", (F ? [["natural", "natural"], ["trim", "trimmed"], ["bikini", "bikini line"], ["triangle", "triangle"], ["strip", "landing strip"], ["stamp", "small patch"], ["shaved", "shaved"]] : [["natural", "natural"], ["trim", "trimmed"], ["manscape", "trimmed above, shaved below"], ["shaved", "shaved"]]), f.groom || groomPref(c).ideal.replace("bare", "shaved"))); }
+  $("#crctl").innerHTML = h; lcVals(); }
+function lcVals(){ const c = LC.c; if(!c) return; const set = (k, t) => { const e = document.querySelector(`[data-lcv="${k}"]`); if(e) e.textContent = t; };
+  set("age", c.age); set("h", ftIn(c.h)); set("bmi", `${bmi(c).toFixed(1)} · ${lbs(c.w)}`); set("bs", ["small", "small", "medium", "medium", "full", "large"][Math.min(5, Math.floor(bodyGenes(c).bs*6))]);
+  if(c.sex === "M"){ try { const A = andPenisGeo(c, 0, 0), B = andPenisGeo(c, 1, 0), inch = x => (x/2.54).toFixed(1) + " in"; set("len", `soft ${inch(A.Lf ?? A.L)}, erect ${inch(B.Le ?? B.L)}`); set("grow", maleGenes2(c).grow.toFixed(2)); } catch(e){} }
+  for(const k of ["gir", "tes", "hs", "hd", "mons", "lab"]){ const e = document.querySelector(`[data-lc="${k}"]`); if(e) set(k, (+e.value).toFixed(2)); } }
+function lcSum(c){ const dx = Object.keys(c.dx || {}).filter(k => DX[k]).map(k => DX[k].n), ch = Object.keys(c.chronic || {}).map(k => (CHRONIC[k] || {}).n || k), rd = Object.keys((c.rp || {}).dx || {}).filter(k => RDX[k] && c.rp.dx[k].sev > .05).map(k => RDX[k].n);
+  const rel = (c.rel || []).map(r => { const o = byCid(r.cid); return o ? `${r.t} ${o.name.split(" ")[0]}` : null; }).filter(Boolean);
+  return `<div><span>Name</span><span>${esc(c.name)} · #${c.cid}</span></div><div><span>Age</span><span>${c.age}</span></div><div><span>Height, weight</span><span>${ftIn(c.h)}, ${lbs(c.w)} (BMI ${bmi(c).toFixed(1)})</span></div>
+    <div><span>Work</span><span>${esc(JOBS[c.job].n)} · Block ${esc(c.block)} ${esc(c.apt)}</span></div><div><span>Civil status</span><span>${esc(c.status)}</span></div>
+    <div><span>Health</span><span>${[...ch, ...dx].length ? esc([...ch, ...dx].join(", ")) : "nothing known"}${c.sick ? `; ill now` : ""}</span></div>${rd.length ? `<div><span>Reproductive</span><span>${esc(rd.join(", "))}</span></div>` : ""}${c.rp && c.rp.preg ? `<div><span>Pregnant</span><span>about ${Math.floor(gaW(c.rp.preg))} weeks</span></div>` : ""}
+    <div><span>Family</span><span>${rel.length ? esc(rel.join(", ")) : "none in the city"}</span></div>`; }
+function lcRender(){ const c = LC.c; if(!c) return; const v = LC.view, z = BODYZ; BODYZ = {k:1, x:.5, y:.5}; let svg = "";
+  try { svg = v === 2 ? faceCloseHtml(c) : bodyZoomed((v === 3 ? bodyBackSvg(c, true) : bodyFigureSvg(c, v === 1)).svg); } catch(e){ svg = `<p class="dim">The figure could not be drawn (${esc(String(e.message || e))}).</p>`; } finally { BODYZ = z; }
+  $("#crsvg").innerHTML = `<div class="crmug">${portraitSvg(c)}</div><div class="crbody">${svg}</div>`; $("#crsum").innerHTML = lcSum(c); lcVals(); LC.lsig = litSig();
+  for(const b of document.querySelectorAll("[data-crv]")) b.classList.toggle("on", +b.dataset.crv === v); }
+const litSig = () => LITC.size + ":" + [...LITC.values()].map(e => e.key.slice(-5)).join("");
+function lcBegin(){ const S = LC, c = S.c; if(!c) return;
+  if(!G.citizens.includes(c)){ const i = G.citizens.findIndex(x => x.alive && !x.cp && x.block === c.block && !(x.rel || []).length && !G.inc.some(n => n.cid === x.cid)); if(i >= 0) G.citizens.splice(i, 1, c); else G.citizens.push(c); c.arrived = G.t - rnd(30, 2000)*1440; }
+  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
+  logLine("YOU", `You are ${c.name}, ${c.age}, ${JOBS[c.job].n.toLowerCase()}, Block ${c.block}.`, "ow"); location.hash = "#you"; enter(); save(); }
+document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-lc]"); if(!el || !LC) return; const k = el.dataset.lc, f = LC.f, v = el.value;
+  if(k === "sex"){ f.sex = v; f.h = undefined; if(LC.mode === "sandbox") f.h = v === "M" ? 176 : 163; } else if(k === "eth"){ f.eth = v; delete f.hairC; delete f.eye; delete f.curl; } else if(k === "name") f.name = v.trim() || undefined;
+  else if(["job", "hairC", "eye", "bshape", "majSh", "groom"].includes(k)) f[k] = v; else if(k === "circ") f.circ = v === "1"; else f[k] = +v;
+  lcBuild(); if(k === "sex" || k === "eth") lcCtl(); lcRender(); });
+document.addEventListener("input", e => { const el = e.target.closest && e.target.closest('input[type="range"][data-lc]'); if(!el || !LC) return; LC.f[el.dataset.lc] = +el.value; lcBuild(); lcVals(); clearTimeout(LC.tm); LC.tm = setTimeout(lcRender, 160); });
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-crv],#crroll,#crgo,#crback,[data-life]"); if(!t) return;
+  if(t.dataset.life){ lifeStart(t.dataset.life); return; } if(!LC) return;
+  if(t.id === "crroll"){ lcRoll(); lcCtl(); lcRender(); } else if(t.id === "crgo") lcBegin(); else if(t.id === "crback"){ LC = null; G = null; $("#create").hidden = true; showStart(); } else { LC.view = +t.dataset.crv; lcRender(); } });
+// the lit skin is drawn off screen a moment after the figure: redraw the preview when it is ready
+setInterval(() => { if(LC && !$("#create").hidden && LC.lsig !== litSig() && !LITRUN && !LITQ.length) lcRender(); }, 700);
+
+// ---- your screen ----
+let YOUV = 0, YOUT = 0, YOUS = "";
+function vYou(full){ const c = playerOf(); if(!c){ $("#view").innerHTML = `<p class="dim">No life in progress.</p>`; return; }
+  if(full || !$("#youfig")){ $("#view").innerHTML = `<div class="vhead"><div><h2>${esc(c.name)}</h2><p>${c.age}, ${esc(JOBS[c.job].n)}, Block ${esc(c.block)} ${esc(c.apt)}. Live through it: eat, rest, work, and stay out of Civil Protection's way.</p></div></div>
+    <div class="yougrid"><div class="panel"><div class="panel-h"><span class="lbl">You</span><span class="row" style="gap:4px">${[[0, "Clothed"], [1, "Unclothed"], [3, "Back"]].map(([k, n]) => `<button class="btn sm" data-yv="${k}">${n}</button>`).join("")}<button class="btn sm" data-yexam>Examine closely</button></span></div><div class="panel-b"><div id="youfig" class="youfig"></div></div></div>
+    <div class="ycol"><div class="panel"><div class="panel-h"><span class="lbl">Survival</span><span class="mono dim" id="youclk"></span></div><div class="panel-b" id="youstat"></div></div><div class="panel"><div class="panel-h"><span class="lbl">What you are doing</span></div><div class="panel-b" id="youact"></div></div></div></div>
+    <div class="panel" id="dossier" style="margin-top:12px"></div>`; YOUT = 0; YOUS = ""; }
+  youFig(c); youStat(c); youAct(c); CSEL = c.cid; drawDossier(); }
+function youFig(c){ const box = $("#youfig"); if(!box) return; const sig = litSig(); if(G.t - YOUT < 60 && sig === YOUS && box.firstChild) return; YOUT = G.t; YOUS = sig; const z = BODYZ; BODYZ = {k:1, x:.5, y:.5};
+  try { box.innerHTML = bodyZoomed((YOUV === 3 ? bodyBackSvg(c, true) : bodyFigureSvg(c, YOUV === 1)).svg); } catch(e){ box.innerHTML = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { BODYZ = z; }
+  for(const b of document.querySelectorAll("[data-yv]")) b.classList.toggle("on", +b.dataset.yv === YOUV); }
+function youStat(c){ const E = c.emo || {}, A = c.ag || {}, h = Math.floor(G.t % 1440/60), nx = [...G.policy.times].sort((a, b) => a - b).find(t => t > h) ?? G.policy.times[0], L = c._led, need = Math.round(tdee(c));
+  const bar = (n, v, bad) => `<div class="ybar"><span>${n}</span><i><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${(bad ? v > 70 : v < 30) ? "var(--bad,#e05050)" : (bad ? v > 45 : v < 55) ? "var(--warn,#c9a227)" : "var(--ok,#4caf7d)"}"></s></i><b>${Math.round(v)}</b></div>`;
+  const dx = Object.keys(c.dx || {}).filter(k => DX[k] && c.dx[k].sev > .1).map(k => DX[k].n);
+  const clk = $("#youclk"); if(clk) clk.textContent = `${fmtT(G.t)}${curfewH(h) ? " · curfew" : ""}`;
+  setHTML($("#youstat"), `<div class="cond"><div><span>Eaten today</span><span>${Math.round(c.ate || 0)} kcal</span></div><div><span>Burned so far today</span><span>${Math.round(c._burn || 0)} kcal</span></div>
+    ${L ? `<div><span>Yesterday</span><span>ate ${L.ate}, burned ${L.burn} kcal (${L.ate - L.burn >= 0 ? "+" : ""}${L.ate - L.burn})</span></div>` : ""}<div><span>Three-day intake</span><span>${Math.round(c.i3 || 0)} of about ${need} kcal a day</span></div>
+    <div><span>Weight</span><span>${lbs(c.w)} · BMI ${bmi(c).toFixed(1)}${G.pW0 ? ` · ${c.w - G.pW0 >= 0 ? "+" : "−"}${lbs(Math.abs(c.w - G.pW0))} since you began` : ""}</span></div>
+    <div><span>Next ration</span><span>${pad(nx)}:00${A.act === "queue" ? " · you are in the queue" : ""}</span></div><div><span>Ration tokens</span><span>${A.tok ?? 0}</span></div>
+    <div><span>Work</span><span>${esc(JOBS[c.job].n)}${lifeCan(c, "work", 10) ? "" : ""}</span></div>${dx.length || c.sick ? `<div><span>Unwell</span><span class="warn">${esc([c.sick ? (DIS[c.dis] && DIS[c.dis].n) || "ill" : "", ...dx].filter(Boolean).join(", "))}</span></div>` : ""}</div>
+    <div style="margin-top:8px">${bar("Hunger", E.hunger ?? 0, 1)}${bar("Thirst", E.thirst ?? 0, 1)}${bar("Tiredness", E.fatigue ?? 0, 1)}${bar("Pain", E.pain ?? 0, 1)}${bar("Health", c.health ?? 0, 0)}${bar("Hygiene", c.hyg ?? 60, 0)}${bar("Hope", E.hope ?? 0, 0)}</div>`, `ys${c.cid}`); }
+function youAct(c){ const A = c.ag || {}, h = Math.floor(G.t % 1440/60), tl = A.tl || [];
+  setHTML($("#youact"), `<p style="margin:0 0 8px">Now: <b>${esc((LACT[A.act] || {n:"At home"}).n)}</b>${A.act !== G.pAct && G.pAct ? ` <span class="dim">(you chose ${esc(PACTS.find(p => p[0] === G.pAct)[1].toLowerCase())}: ${esc(lifeCan(c, G.pAct, h) || "from the next hour")})</span>` : ""}</p>
+    <div class="pacts">${PACTS.map(([k, n, t]) => { const why = lifeCan(c, k, h); return `<button class="btn sm pact${G.pAct === k ? " on" : ""}" data-pact="${k}" title="${esc(t)}${why ? `: ${esc(why)}` : ""}"${why ? ' data-off="1"' : ""}>${n}${why ? `<small>${esc(why)}</small>` : ""}</button>`; }).join("")}</div>
+    <div class="ytl" title="Today, hour by hour">${Array.from({length:24}, (_, i) => `<i style="background:${tl[i] && LACT[tl[i]] ? LACT[tl[i]].col : "transparent"}" title="${pad(i)}:00 ${tl[i] && LACT[tl[i]] ? esc(LACT[tl[i]].n) : ""}"></i>`).join("")}</div>`, `ya${c.cid}`); }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pact],[data-yv],[data-yexam]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
+  if(t.dataset.pact){ G.pAct = t.dataset.pact; const h = Math.floor(G.t % 1440/60); if(c.ag && !lifeCan(c, G.pAct, h)) setAct(c, G.pAct, {terms:[["your choice", 10]], sec:G.pAct === "queue" ? "S2" : G.pAct === "cmu" ? "S1" : "S3"}); dirty = true; youAct(c); }
+  else if(t.dataset.yv !== undefined){ YOUV = +t.dataset.yv; YOUT = 0; youFig(c); } else if(t.hasAttribute("data-yexam")) openBody(c); });
 
 /* ---------------- end states ---------------- */
 function summary(){
@@ -17765,10 +17963,10 @@ function gameOver(kind){
 
 /* ---------------- boot ---------------- */
 function showStart(){
-  $("#app").hidden = true; $("#start").hidden = false;
+  $("#app").hidden = true; $("#start").hidden = false; document.body.classList.remove("life");
   const s = loadSave();
   const r = $("#resume");
-  if(s && !s.over){ r.hidden = false; r.textContent = `Resume · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
+  if(s && !s.over){ r.hidden = false; r.textContent = `${s.mode === "life" ? "Resume your life" : "Resume the city"} · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
 }
 $("#diff").onchange = () => { $("#nofieldrow").hidden = $("#diff").value !== "sandbox"; };
 $("#begin").onclick = () => { const d = $("#diff").value; newGame(d, {noField:d === "sandbox" && $("#nofield").checked}); enter(); };
@@ -17776,13 +17974,13 @@ function enter(){
   $("#start").hidden = true; $("#app").hidden = false;
   G.units.forEach(u => { if(u.task && u.task.k === "room") u.task = null; });
   $("#autopause").textContent = `Auto-pause: ${G.autoPause === false ? "off" : "on"}`;
-  setSpeed(G.over ? 0 : 1); if(!location.hash) location.hash = "#command";
+  document.body.classList.toggle("life", G.mode === "life"); setSpeed(G.over ? 0 : 1); if(G.mode === "life") location.hash = "#you"; else if(!location.hash || location.hash === "#you") location.hash = "#command";
   route(); vitals();
 }
 let tickAcc = 0;
 setInterval(() => {
   if(!G || $("#app").hidden) return;
-  if(!G.over){ tickAcc += SPEEDS[G.speed] || 0; const n = Math.floor(tickAcc); tickAcc -= n;
+  if(!G.over){ tickAcc += (G.mode === "life" ? LSPEEDS : SPEEDS)[G.speed] || 0; const n = Math.floor(tickAcc); tickAcc -= n;
     for(let k = 0; k < n && !G.over; k++){ const sp = G.speed; step(); if(sp && !G.speed){ tickAcc = 0; break; } } }   // auto-pause drops to real time mid-tick
   refresh(false);
 }, 100);

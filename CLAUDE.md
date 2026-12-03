@@ -4,7 +4,7 @@ This file is read automatically by Claude Code. It is the handover for any agent
 
 ## What this is
 
-**Overwatch Dispatch: City 15**, a single-file browser simulation set in the Half-Life 2 roleplay world. The player is the Combine's dispatcher for City 15: they run Civil Protection units, incidents, rations, detention and policy, while every citizen lives a simulated life (physiology hour by hour, injuries, illness, drugs, emotions, relationships, reproduction, ageing) with a full medical and reproductive file that can be examined in procedurally drawn, lit anatomical views. There is also the canal population and the Resistance outside the walls.
+**Overwatch Dispatch: City 15**, a single-file browser simulation set in the Half-Life 2 roleplay world. The player is the Combine's dispatcher for City 15: they run Civil Protection units, incidents, rations, detention and policy, while every citizen lives a simulated life (physiology hour by hour, injuries, illness, drugs, emotions, relationships, reproduction, ageing) with a full medical and reproductive file that can be examined in procedurally drawn, lit anatomical views. There is also the canal population and the Resistance outside the walls. A second mode, **Live as a citizen** (test), puts the player in one citizen's body on the same simulation (SYSTEMS part G).
 
 | Path | What it is |
 |---|---|
