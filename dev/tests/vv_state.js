@@ -2,7 +2,7 @@ const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html')
 const {chromium}=require('playwright');
 const D=__OUT;
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1600,height:1000}});const errs=[];p.on('pageerror',e=>errs.push(e.stack||e.message));
-await p.goto(__PAGE); await p.selectOption('#diff','sandbox'); await p.click('#begin');
+await p.goto(__PAGE); await p.selectOption('#diff','sandbox'); if(process.argv.includes('nofield')) await p.check('#nofield'); await p.click('#begin');
 const info=await p.evaluate(()=>{ setSpeed(0); G.fieldLvl=0; for(let i=0;i<1440*4;i++) step();
   const W=G.citizens.filter(c=>c.alive&&!c.gone&&isF(c)&&c.rp&&c.age>=20&&c.age<45&&!c.rp.preg&&!excised(c)&&!c.rp.dx.meno);
   const men=(c,cd,plan,o={})=>{ const R=c.rp; R.cd=cd; R.bleed=plan.length; R.mens=Object.assign({t:G.t,tot:plan.reduce((a,b)=>a+b,0),days:plan.length,plan,log:[],pg:.5,prod:"rationed CWU pads"},o); };

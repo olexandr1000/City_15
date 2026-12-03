@@ -2,7 +2,7 @@ const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html')
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1500,height:1100}, deviceScaleFactor:1});
 const errs=[];p.on('pageerror',e=>errs.push(e.stack||e.message));
-await p.goto(__PAGE);await p.click('#begin');
+await p.goto(__PAGE);if(process.argv.includes('nofield')) await p.check('#nofield'); await p.click('#begin');
 const out=await p.evaluate(()=>{ setSpeed(0); const m=free().find(c=>c.sex==='F'&&c.age>20&&c.age<35), d=free().find(c=>c.sex==='M'&&c.age>20&&c.age<40);
   const T0=G.t, res=[];
   const run=(label, sex, Nf, field, ga, opts={})=>{ G.t=T0; G.fieldLvl=field; const n={id:G.seq++, cid:genCid(), name:'Test '+label, sex, mom:m.cid, dad:d.cid, born:G.t, ga, bw:ga<37?1900:3300, w:ga<37?1900:3300, alive:true, feed:'breast', hie:0, rds:0, rh:0, syph:false, sepsis:0, jaund:0, cold:0, diar:0, hx:[]};

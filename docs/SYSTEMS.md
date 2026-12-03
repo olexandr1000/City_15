@@ -146,6 +146,7 @@ Line numbers are approximate; `docs/FUNCTIONS.md` has current ones. Runtime orde
   - Under the full field (`G.fieldLvl` .93) H ≤ .07: no cycles, low testosterone, few sperm.
 - **`fieldDaily`** moves `G.fieldLvl` toward `FIELD[policy.field]`. It also costs confidence each day.
   - `G.aware` rises when women cycle; contraception only applies once `aware ≥ .4`.
+- **Sandbox "field never on"** (`newGame(diff, {noField:true})`, start-screen checkbox `#nofield`): sets `G.noField`, `G.fieldLvl = 0`, `G.policy.field = "off"`, `G.aware = 1` (contraception known) and `G.awareSaid` before anyone is made, so `initRepro` builds every body without the field. `seedChildren()` adds the children born in the last 18 years (from each woman's `R.p`, father = her partner if old enough) to `G.infants`, sized by `childInit` for age, with puberty, menarche and milestones filled in; mothers of babies under a year get `R.lact` and `R.pp`. `fieldDaily` skips the off-field confidence cost and the relief hope bump while `G.noField` and the field stay off. Children eat from their parents' rations (no child ration exists), so such a city runs hungrier. Test: `dev/tests/nofield.js`; `h_nan`, `b_nan`, `child_test` and `vv_state` take a `nofield` argument.
 - **Background findings:** `CASE_BG` marks findings that are expected under the field (amenorrhoea, hypogonadism, azoospermia).
 
 ### B2. `initRepro` and the daily cycle (about lines 1708-2069 and 14960-15075)

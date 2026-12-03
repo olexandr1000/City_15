@@ -429,6 +429,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="f" style="min-width:220px;flex:1"><label class="lbl" for="diff">Quota pressure</label>
         <select class="inp" id="diff"><option value="standard">Standard: quota +3 units per day</option><option value="harsh">Harsh: quota +6 units per day, fewer credits</option><option value="sandbox">Sandbox: unlimited credits and supplies, no term end</option></select></div>
     </div>
+    <div class="row" id="nofieldrow" hidden><label class="chk"><input type="checkbox" id="nofield"> <span>Suppression field never on: for testing, a city where it was never installed. No one has ever been affected by it: periods, fertility, hormones and puberty are as they would be without it, couples have used contraception all along, and the children born over the years are growing up in the city.</span></label></div>
     <div class="row"><button class="btn pri" id="begin">Begin a new city</button><button class="btn" id="resume" hidden>Resume</button></div>
     <p class="disclaim">Fan-made game in the Half-Life 2 setting. Not affiliated with Valve. Progress is saved in this browser.</p>
   </div>
@@ -3198,10 +3199,27 @@ function fieldDaily(){
   G.fieldLvl = G.fieldLvl > tgt ? Math.max(tgt, G.fieldLvl - .2) : Math.min(tgt, G.fieldLvl + .3);
   const cycling = free().filter(c => isF(c) && c.rp && c.rp.cycling).length;
   G.aware = clamp((G.aware || 0) + (G.fieldLvl < .5 && cycling ? .06 + cycling*.004 : -.03), 0, 1);
-  G.conf += FIELD[G.policy.field || "full"].conf;
-  if(G.aware > .5 && G.fieldLvl < .5) free().forEach(c => { c.emo.hope = clamp(c.emo.hope + .25, 0, 100); });
+  if(!(G.noField && (G.policy.field || "full") === "off")) G.conf += FIELD[G.policy.field || "full"].conf;
+  if(G.aware > .5 && G.fieldLvl < .5 && !G.noField) free().forEach(c => { c.emo.hope = clamp(c.emo.hope + .25, 0, 100); });
   if(G.aware > .45 && !G.awareSaid){ G.awareSaid = true; logLine("OVERWATCH", "Civil Medical Union reports menstrual cycles returning across the blocks. Citizens are talking.", "x"); }
 }
+// A city that never had the suppression field (sandbox): its women have had children all along, so those born in the last eighteen
+// years are growing up in it now. How many each woman has borne comes from her own history; each child was born when she was of an
+// age to bear it, to her and (when he is old enough to be) her partner, and is sized for age by the growth model as a child already
+// alive when the record began. A mother of a baby under a year is still nursing it, and her periods have not yet returned.
+function seedChildren(){
+  for(const c of G.citizens){ if(!isF(c) || !c.rp || c.cp || !(c.rp.p > 0)) continue; const R = c.rp, pr = partnerOf(c), dad = pr && !isF(pr) ? pr : null, hi = Math.min(c.age, 44);
+    const at = Array.from({length:R.p}, () => 17 + Math.random()*Math.max(0, hi - 17)).sort((a, b) => a - b);
+    for(const ma of at){ const ad = (c.age - ma)*365.25; if(ad >= 18*365.25 - 2 || ad < 60) continue; const sex = chance(.51) ? "M" : "F", bw = Math.round(clamp(gauss(3300, 450), 1800, 4800)), d = dad && dad.age - (c.age - ma) >= 18 ? dad : null;
+      const n = {id:G.seq++, cid:genCid(), name:`${pick(sex === "M" ? FIRST_M : FIRST_F)} ${c.name.split(" ").slice(-1)[0]}`, sex, mom:c.cid, dad:d ? d.cid : null, born:G.t - Math.round(ad*1440), ga:rnd(37, 41), bw, w:bw, alive:true, feed:"breast", hie:0, rds:0, rh:0, syph:false, gdm:false, sepsis:0, jaund:0, cold:0, diar:0, cmu:true, hx:[]};
+      n.gen = inherit(c, d); n.btype = genPheno(n.gen).btype; childInit(n); const a = ad/365.25;
+      n.w = Math.round(gMed(sex, "w", a)*1000*clamp(gauss(1, .08), .8, 1.25));
+      // what a child of this age has already been through: puberty so far, a first period, the milestones
+      const on = (sex === "F" ? 10.5 : 11.5) + n.pd; n.tan = n.ma < on ? 1 : Math.min(5, 2 + Math.floor((n.ma - on)/(sex === "F" ? 1.1 : 1.2)));
+      if(sex === "F" && n.ma >= on + 2.3) n.men = Math.round((on + 2.3)*365.25);
+      for(const [k, , med] of MILE) if(a >= med*n.msv) n.ms[k] = Math.round(med*n.msv*365.25);
+      n.hx.push({t:n.born, x:`Born at ${n.ga} weeks, ${lbOz(bw)}.`}); G.infants.push(n);
+      if(ad < 365){ R.lact = {days:Math.round(ad), supply:.75}; R.pp = {t:n.born}; R.cycling = ad > 180; } } } }
 function seedPregnancies(){
   for(const c of G.citizens){
     if(!isF(c) || !c.rp || c.age < 19 || c.age > 42 || c.cp) continue;
@@ -3209,7 +3227,7 @@ function seedPregnancies(){
     startPregnancy(c, pr && pr.sex === "M" ? pr : null, pr ? coupleWant(c, pr) : -.3);
     const p = c.rp.preg; p.d = rnd(30, 265); p.known = p.d > 35; p.knowD = 30; p.ect = false; p.fw = fwExp(gaW(p))*gauss(.95, .06);
     c.rp.cycling = false;
-    rhx(c, `Field-breakthrough pregnancy registered by the CMU at ${Math.floor(gaW(p))} weeks.`);
+    rhx(c, `${G.noField ? "Pregnancy" : "Field-breakthrough pregnancy"} registered by the CMU at ${Math.floor(gaW(p))} weeks.`);
   }
 }
 const amenorrhea = c => c.sex === "F" && c.rp ? !c.rp.cycling : c.sex === "F" && c.age >= 15 && c.age <= 50 && (fatPct(c) < 17 || bmi(c) < 17.5 || (c.emo && c.emo.despair > 80));
@@ -4052,12 +4070,14 @@ function genCit(o={}){
 }
 
 /* ---------------- new game ---------------- */
-function newGame(diff){
+function newGame(diff, opt = {}){
   G = {v:8, diff, sandbox:diff === "sandbox", t:360, speed:1, credits: diff === "harsh" ? 2200 : 3000, conf:60, alert:"STABLE", stab:70,
     policy:{kcal:1800, water:"open", supp:false, add:false, form:"standard", heat:"minimal", cpFam:true, triage:"severity", aids:"workers", homecare:false, field:"full", anc:false, births:"cmu", terms:"forbidden", maternal:false, formula:false, delouse:false, times:[8,18], tier:{LOYALIST:1.25,CITIZEN:1,PROBATIONARY:.85,"ANTI-CITIZEN":.5}},
     med:30, bm:20, quota: diff === "harsh" ? 270 : 250, qinc: diff === "harsh" ? 6 : 3, prodToday:0,
     citizens:[], units:[], inc:[], log:[], hist:[], reports:[], pending:[], seq:1, paCool:{}, paFx:{},
-    today:null, deaths:[], infants:[], fieldLvl:.93, aware:0, repro:{}, over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
+    today:null, deaths:[], infants:[], fieldLvl:opt.noField ? 0 : .93, aware:opt.noField ? 1 : 0, repro:{}, over:null, commended:false, hunger:.2, avgRes:25, avgFear:30};
+  // sandbox, field never on: the emitters were never installed, so there is nothing to recover from and nothing to discover
+  if(opt.noField){ G.noField = true; G.policy.field = "off"; G.awareSaid = true; }
   resetToday(); updateWeather();
   const pool = [...Array(30).fill("factory"),...Array(7).fill("canal"),...Array(7).fill("sanit"),...Array(6).fill("ration"),...Array(5).fill("cmu"),...Array(10).fill("none")];
   const cits = BLOCKS.flatMap(b => Array.from({length:6}, () => genCit({block:b})));
@@ -4067,6 +4087,7 @@ function newGame(diff){
   buildRelations(cits, true);
   G.citizens = shuffle(cits);
   seedPregnancies();
+  if(G.noField){ seedChildren(); logLine("OVERWATCH", "Sandbox: City 15 never had a suppression field. Its people have lived, and had children, without it.", "ow"); }
   G.units = genRoster(diff);
   G.shift = "6h"; G.apps = []; G.resArms = 0;
   G.units.forEach(u => makeOfficer(u));
@@ -12497,7 +12518,7 @@ function reproCityHtml(L){
   const comp = Pg.filter(c => { const p = c.rp.preg; return p.comp.pe || p.comp.gdm || p.hg || p.abrupt || !p.fetal || p.iugr; }).length;
   const inf = G.infants.filter(n => n.alive), stiK = L.filter(c => c.rp && ["chl","gon","syph"].some(k => c.rp.dx[k] && c.rp.dx[k].known)).length, stiA = L.filter(c => c.rp && ["chl","gon","syph"].some(k => c.rp.dx[k])).length;
   return `<div class="panel"><div class="panel-h"><span class="lbl">Reproduction</span><span class="mono dim">field ${Math.round(fieldS()*100)}%</span></div><div class="panel-b"><div class="cond">
-    <div><span>Suppression field</span><span class="${(G.policy.field || "full") === "off" ? "crit" : ""}">${FIELD[G.policy.field || "full"].n}${G.aware > .3 ? ` · citizens aware (${Math.round(G.aware*100)}%)` : ""}</span></div>
+    <div><span>Suppression field</span><span class="${(G.policy.field || "full") === "off" ? "crit" : ""}">${FIELD[G.policy.field || "full"].n}${G.noField ? " (never on in this city)" : ""}${G.aware > .3 && !G.noField ? ` · citizens aware (${Math.round(G.aware*100)}%)` : ""}</span></div>
     <div><span>Women 18–44 cycling</span><span class="mono">${W.filter(c => c.rp.cycling).length} of ${W.length} · ${W.filter(c => !c.rp.cycling && !c.rp.preg && !c.rp.lact).length} without periods</span></div>
     <div><span>Men with fertile sperm counts</span><span class="mono">${M.filter(c => c.rp.sc >= 16).length} of ${M.length} · mean testosterone ${Math.round(M.reduce((s,c) => s + c.rp.T, 0)/Math.max(1, M.length))} ng/dL</span></div>
     <div><span>Pregnancies</span><span class="mono">${Pg.length} (${tri.join(" / ")} by trimester) · ${comp ? `<span class="crit">${comp} complicated</span>` : "none complicated"}${Pg.some(c => c.rp.preg.lab) ? ` · ${Pg.filter(c => c.rp.preg.lab).length} in labour` : ""}</span></div>
@@ -17576,7 +17597,8 @@ function showStart(){
   const r = $("#resume");
   if(s && !s.over){ r.hidden = false; r.textContent = `Resume · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
 }
-$("#begin").onclick = () => { newGame($("#diff").value); enter(); };
+$("#diff").onchange = () => { $("#nofieldrow").hidden = $("#diff").value !== "sandbox"; };
+$("#begin").onclick = () => { const d = $("#diff").value; newGame(d, {noField:d === "sandbox" && $("#nofield").checked}); enter(); };
 function enter(){
   $("#start").hidden = true; $("#app").hidden = false;
   G.units.forEach(u => { if(u.task && u.task.k === "room") u.task = null; });
