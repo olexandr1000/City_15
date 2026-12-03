@@ -1762,6 +1762,7 @@ const RDX = {
   phim:{n:"Phimosis", sx:"a scarred, tight foreskin that will not draw back over the glans", sex:"M"},
   prost:{n:"Prostatitis", sx:"pain between the legs and on ejaculation, urinary symptoms; fever when acute", sex:"M"},
   haemsp:{n:"Blood in the semen", sx:"alarming but usually harmless; sometimes infection or cancer", sex:"M"},
+  edo:{n:"Ejaculatory duct obstruction", sx:"a tiny, watery, sperm-free ejaculate that does not set: the seminal vesicles' fluid cannot get out", sex:"M"},
   retro:{n:"Retrograde ejaculation", sx:"semen goes into the bladder: a dry orgasm and infertility (diabetic nerve damage)", sex:"M"},
   atrophy:{n:"Testicular atrophy", sx:"small, soft testes that make little sperm or testosterone", sex:"M"},
   gyn:{n:"Gynaecomastia", sx:"breast tissue growing in a man: liver failure raises oestrogen", sex:"M"},
@@ -2719,6 +2720,7 @@ function andOf(c){
     psa:.6, qmax:24, pvr:15, ipss:2, noct:0, ef:.95, noc:4, ph:7.7, liq:20, leuc:.3, rbc:0, vit:70, agg:0, crem:.3, balN:0, ej:[], log:[], scanT:G.t, lastEj:null};
   if(c.age > 25 && c.age < 60 && r() < .06) R.dx.prost = {sev:rd2(.15 + r()*.25), since:0, known:false, chron:true};
   if(r() < .05) R.dx.spcele = {sev:rd2(.1 + r()*.2), since:0, known:false};
+  if(r() < .006) R.dx.edo = {sev:rd2(.65 + r()*.3), since:0, known:false};
   if(c.age > 40 && r() < .03) R.dx.hydro = {sev:rd2(.15 + r()*.3), since:0, known:false};
   if(c.age > 30 && r() < Math.min(.12, (c.age - 25)*.003)) R.dx.hernia = {sev:rd2(.15 + r()*.3), since:0, known:r() < .5, side:r() < .6 ? "R" : "L"};
   if(!Gn.circ && c.age > 50 && r() < .03) R.dx.phim = {sev:.4, since:0, known:true};
@@ -9158,6 +9160,11 @@ function maleVV(c){
   const Lk = lookOf(c); if(Lk.mvv) return Lk.mvv; const MG = maleGenes2(c), r = seeded(parseInt(c.cid, 10)*6247 + 3), g = (m, sd) => m + sd*Math.sqrt(-2*Math.log(Math.max(1e-9, r())))*Math.cos(2*Math.PI*r());
   return Lk.mvv = {per:clamp(g(4.6, .6), 3.2, 6.2), raphe:.5 + MG.raphe*.5, moles:MG.moles, mseed:MG.mseed, groom:MG.groom, stub:MG.stub, monsHi:clamp(g(.9, .12), .65, 1.2), majF:.8, cleftL:1, majSh:"avg", gap:0, lm:0, tags:0, pig:MG.scrPig*.7, majAsym:0, haem:r() < .3, hym:0, ford:false};
 }
+// His navel: 12 to 20 cm above the pubic bone by his height and build, sinking as the belly fills. An innie in most (a vertical oval,
+// round, hooded by a fold of skin above, or a deep slit in a full belly), an outie in a few; deeper and wider the more fat there is.
+function navelOf(c, fatP){ const Lk = lookOf(c); if(!Lk.nav){ const r = seeded(parseInt(c.cid, 10)*7121 + 13), q = r(); Lk.nav = {k:q < .35 ? "oval" : q < .6 ? "round" : q < .8 ? "hood" : q < .92 ? "slit" : "outie", dx:(r() - .5)*.5, j:(r() - .5)*1.2, w:.9 + r()*.35}; }
+  const N = Lk.nav, f = clamp((fatP - .12)/.25, 0, 1);
+  return {k:N.k, dx:N.dx, d:clamp((c.h || 175)*.093 + f*1.4 + N.j, 12, 20), w:N.w*(1.1 + f*.7)*(N.k === "slit" ? .7 : 1), h:N.w*(1.2 + f*.6)*(N.k === "round" ? .95 : N.k === "slit" ? 1.6 : 1.25), depth:N.k === "outie" ? -.5 : .5 + f*2.2, f}; }
 // ---- the external male view: each man's own, at any level of arousal ----
 // Seeded per man: the form of the glans (acorn, rounded, flared, blunt, conical, bulbous), how proud its rim stands, the
 // foreskin's length, the tightness of its ring and the shape of its tip, the style of a circumcision, the shaft's taper, how
@@ -9208,8 +9215,8 @@ function andShow(c){
   const A = andOf(c), N = andNow(c) || {tum:0, ar:0}, ov = EXTV && EXTV.cid === c.cid ? EXTV.ar : null, cap = excised(c) || !A ? 0 : clamp(.25 + .75*A.ef, 0, 1);
   const res = penisResidue(c);
   if(ov === null) return {ar:N.ar || 0, tum:N.tum || 0, live:true, N, cap, res};
-  const tum = c.rp.dx.priap ? 1 : Math.pow(clamp((ov - .1)/.8, 0, 1), .9)*cap;
-  return {ar:ov, tum:rd2(tum), live:false, N:{tum, semen:0, wet:0, cond:false, last:null}, cap, res};
+  const tum = c.rp.dx.priap ? 1 : EXTV.tum !== undefined ? clamp(EXTV.tum, 0, 1) : Math.pow(clamp((ov - .1)/.8, 0, 1), .9)*cap;
+  return {ar:ov, tum:rd2(tum), live:false, post:!!EXTV.post, N:{tum, semen:0, wet:0, cond:false, last:null}, cap, res};
 }
 // his measurements at a given tumescence, in centimetres
 function andPenisGeo(c, tum, fatHide = 0){
@@ -9226,7 +9233,7 @@ const cmIn = cm => `${(cm/2.54).toFixed(1)} in (${r1(cm)} cm)`;
 // the switch above the picture, and the state in words beneath it
 function extCtl(c){
   if(isF(c) || excised(c)) return ""; const ejm = !!(EJV && EJV.cid === c.cid), cur = ejm ? "1" : EXTV && EXTV.cid === c.cid ? String(EXTV.ar) : "live";
-  return `<div class="rpvt extsw" role="group" aria-label="Arousal shown" style="margin-bottom:6px">${[["live", "Now"], ["0", "Soft"], ["1", "Erect"]].map(([v, n]) => `<button class="btn sm${v === cur ? " on" : ""}" data-extv="${v}" aria-pressed="${v === cur}" title="${v === "live" ? "As he is at this moment" : v === "0" ? "Unaroused" : "Fully aroused"}">${n}</button>`).join("")} ${[["0", "Whole view"], ["1", "Close-up"]].map(([v, n]) => `<button class="btn sm${(v === "1") === VVZ && !ejm ? " on" : ""}" data-vvz="${v}" aria-pressed="${(v === "1") === VVZ && !ejm}" title="${v === "1" ? "Closer, with the fine detail of the skin" : "The whole field"}">${n}</button>`).join("")}${c.age >= 18 ? ` <button class="btn sm${ejm && !EJV.slow ? " on" : ""}" data-ejv="1" title="Simulate an ejaculation as he is now, lying on his back: the volume he has stored, the force his pelvic floor can give it. No two are alike. It changes nothing in him.">${ejm ? "Ejaculate again" : "Ejaculate"}</button>${ejm ? ` <button class="btn sm${EJV.slow ? " on" : ""}" data-ejv="2" title="The same, at a quarter of the speed">Slow motion</button>` : ""}` : ""}</div>`;
+  return `<div class="rpvt extsw" role="group" aria-label="Arousal shown" style="margin-bottom:6px">${[["live", "Now"], ["0", "Soft"], ["1", "Erect"]].map(([v, n]) => `<button class="btn sm${v === cur ? " on" : ""}" data-extv="${v}" aria-pressed="${v === cur}" title="${v === "live" ? "As he is at this moment" : v === "0" ? "Unaroused" : "Fully aroused"}">${n}</button>`).join("")} ${[["0", "Whole view"], ["1", "Close-up"]].map(([v, n]) => `<button class="btn sm${(v === "1") === VVZ && !ejm ? " on" : ""}" data-vvz="${v}" aria-pressed="${(v === "1") === VVZ && !ejm}" title="${v === "1" ? "Closer, with the fine detail of the skin" : "The whole field"}">${n}</button>`).join("")}${c.age >= 18 ? ` <button class="btn sm${ejm && !EJV.slow ? " on" : ""}" data-ejv="1" title="Simulate an ejaculation as he is now, lying on his back: the volume he has stored, the force his pelvic floor can give it. No two are alike. It changes nothing in him.">${ejm ? "Ejaculate again" : "Ejaculate"}</button>${ejm ? ` <button class="btn sm${EJV.slow ? " on" : ""}" data-ejv="2" title="The same, at a quarter of the speed">Slow motion</button>` : ""} <button class="btn sm${EJK ? " on" : ""}" data-ejk="1" aria-pressed="${EJK}" title="${EJK ? "It counts: his stores empty, it goes in his record, and he has a refractory period before he can come again" : "A demonstration only: nothing changes in him. Press to make it count."}">Counts</button>` : ""}</div>`;
 }
 // ---- ejaculation, simulated ----------------------------------------------------------------------------------------------------
 // Emission gathers the semen in the urethral bulb; expulsion is a run of contractions of the bulbospongiosus and the pelvic floor,
@@ -9236,101 +9243,188 @@ function extCtl(c){
 // How far depends on the man's own propulsive force, his pelvic floor, his age, how full the glands are, any obstruction at the
 // prostate, and how rigid he is. He lies on his back: the stream leaves along the line of the penis, rises, and comes down on
 // the belly or chest; what only wells out runs down the underside of the shaft to the root and on over the scrotum.
-let EJV = null, EJRUN = null, EJGEO = null;
+let EJV = null, EJRUN = null, EJGEO = null, EJERR = "";   // the last error that stopped a run, kept for diagnosis
 // Most men make one and a half to five millilitres. About one in thirty has hyperspermia: glands that put out far more, so the
 // ejaculate is regularly over 5.5 to 6 mL, with the sperm thinned out in it.
-function ejK(c){ const Lk = lookOf(c); if(Lk.ejk === undefined){ const r = seeded(parseInt(c.cid, 10)*7477 + 5), q = r(); Lk.ejk = q < .033 ? rd2(1.75 + r()*.85) : rd2(.84 + r()*.32); } return Lk.ejk; }
+function ejK(c){ const Lk = lookOf(c); if(Lk.ejk === undefined){ const r = seeded(parseInt(c.cid, 10)*7477 + 5), q = r(); Lk.ejk = q < .033 ? rd2(1.75 + r()*.85) : rd2(.84 + r()*.32); } const D = c.rp && c.rp.dx; return Lk.ejk*(D && D.edo ? 1 - .72*D.edo.sev : 1); }
 function pfMale(c){ const Lk = lookOf(c); if(Lk.pfm === undefined){ const r = seeded(parseInt(c.cid, 10)*8111 + 17); Lk.pfm = rd2(clamp(.6 + (r() + r() + r() - 1.5)*.3, .2, 1)); Lk.prop = rd2(Math.pow(r(), 2.6)); }
   const R = c.rp || {}, D = R.dx || {}, diab = !!(c.chronic && (c.chronic.t1d || c.chronic.t2d)), mus = c.org && c.org.muscle !== undefined ? c.org.muscle : 50, b = typeof bmi === "function" ? bmi(c) : 23;
   return {pf:clamp(Lk.pfm + (mus - 62)/260 - Math.max(0, c.age - 40)*.007 - (diab ? .12 : 0) - (b > 30 ? .07 : 0) - (D.prost ? D.prost.sev*.12 : 0) - (D.prca ? .1 : 0), .08, 1), prop:Lk.prop}; }
+// What the ejaculate is made of, man by man and spurt by spurt. A little clear fluid from the urethra and the bulbourethral glands
+// (the pre-ejaculate still in the urethra) comes first; then prostatic fluid, thin, milky and slightly acid, carrying most of the
+// sperm (the first 15 to 45% of the volume); then the seminal vesicles' fluid, 50 to 80% of it, thicker, ivory, and full of the
+// semenogelin that sets the whole to a gel within a minute. The prostate's enzymes then liquefy it, in 15 to 30 minutes when the
+// gland is well, slowly when it is inflamed. The vesicles store their fluid: the longer since he last ejaculated, the more of it
+// is theirs and the thicker it is; soon after the last it is thin, watery and mostly prostatic. With few sperm it is clearer.
+function ejComp(c, P){ const R = c.rp, D = R.dx || {}, A = andOf(c), MG = maleGenes2(c), r = seeded(parseInt(c.cid, 10)*9311 + 3), dd = P.dd, sv0 = .6 + r()*.16, edo = D.edo ? clamp(D.edo.sev, 0, 1) : 0, ps = P.ps;
+  let sv = sv0*(.7 + .38*clamp(dd/6, 0, 1))*(c.age > 50 ? .92 : 1)*(1 - edo*.95), pr = (1 - sv0 - .05)*(1 - ps*.45)*(dd < .8 ? 1.35 : 1), sp = !R.testes || R.obstruct || edo > .6 ? 0 : .05; const tot = sv + pr + sp; sv /= tot; pr /= tot; sp /= tot;
+  const nSp = R.testes && !R.obstruct && edo < .6 ? (A.res || 0)*(.42 + .1*Math.min(1, dd/3))*(1 - P.retro) : 0, conc = nSp/Math.max(.3, P.V);   // million, million per mL
+  const gel = clamp(sv*(1.05 + .35*clamp((dd - 3)/7, 0, 1))*((c.hyd ?? 0) > .5 ? 1.15 : 1), 0, 1.3), pre = clamp(Math.pow(MG.preE ?? .4, 1.7)*.55 + ((MG.preE ?? 0) > .94 ? 1.4 : 0), 0, 3);
+  return {sv, pr, sp, gel, pre, nSp, conc, liq:edo > .5 ? 0 : (P.liq || 20), edo, clear:clamp(1 - conc/70, 0, 1)}; }
 function ejProfile(c){ if(!c || isF(c) || c.age < 18 || excised(c) || !c.rp) return null; const A = andOf(c); if(!A) return null;
   const R = c.rp, D = R.dx || {}, L = andLive(c), MG = maleGenes2(c), P = pfMale(c), dd = A.lastEj ? Math.max(0, (G.t - A.lastEj)/1440) : 5, hyper = ejK(c) > 1.6;
   const bph = D.bph ? D.bph.sev : 0, ps = D.prost ? D.prost.sev : 0, retro = D.retro ? clamp(.6 + D.retro.sev*.4, 0, .97) : 0, ure = ["gon", "chl"].some(k => D[k] && (D[k].site || "genital") === "genital");
   const F = clamp(P.prop*(.5 + .5*P.pf)*(c.age < 30 ? 1 : Math.max(.45, 1 - (c.age - 30)*.008))*(.6 + .4*L.svF)*(1 - bph*.35)*(1 - ps*.2)*(.6 + .4*(A.ef ?? .9))*(retro ? .4 : 1), 0, 1.05);
   const thick = clamp(.75 + Math.min(dd, 14)/14*.6 + ((c.hyd ?? 0) > .5 ? .2 : 0) + ((A.liq || 20) > 40 ? .25 : 0) - (hyper ? .2 : 0) - (dd < .6 ? .3 : 0), .45, 1.9);
-  return {V:L.vol, dd, svF:L.svF, pf:P.pf, prop:P.prop, F, elev:(14 + (1 - clamp(MG.erA ?? .5, 0, 1))*38)*Math.PI/180, thick, pus:clamp(((A.leuc || 0) - 1)/4 + (ure ? .5 : 0), 0, 1), blood:D.haemsp ? clamp(.35 + D.haemsp.sev, 0, 1) : 0,
-    yel:clamp((dd - 5)/12, 0, .6), hyper, retro, bph, ps, ure, T:R.T || 0, ef:A.ef ?? .9, liq:A.liq || 20, age:c.age, lowT:(R.T || 0) < 260}; }
+  const Q = {V:L.vol, dd, svF:L.svF, pf:P.pf, prop:P.prop, F, elev:(14 + (1 - clamp(MG.erA ?? .5, 0, 1))*38)*Math.PI/180, thick, pus:clamp(((A.leuc || 0) - 1)/4 + (ure ? .5 : 0), 0, 1), blood:D.haemsp ? clamp(.35 + D.haemsp.sev, 0, 1) : 0,
+    yel:clamp((dd - 5)/12, 0, .6), hyper, retro, bph, ps, ure, T:R.T || 0, ef:A.ef ?? .9, liq:A.liq || 20, age:c.age, lowT:(R.T || 0) < 260}; Q.comp = ejComp(c, Q); return Q; }
 // One ejaculation: never the same twice, always within what he can do
 function ejPlan(c, seed){ const P = ejProfile(c); if(!P) return null; const r = seeded(seed), g = () => (r() + r() + r() - 1.5)/1.5;
-  const build = clamp(1 + g()*.16, .78, 1.2), V = Math.max(.02, P.V*clamp(1 + g()*.1, .8, 1.15)), F = clamp(P.F*build, 0, 1.15), v0 = .15 + 3.1*Math.pow(F, 1.72);
-  const nC = clamp(Math.round(8 + P.pf*6 + g()*2 - (P.age > 55 ? 2 : 0)), 5, 16), nW0 = P.retro > .5 ? clamp(Math.round(V*4), 0, 2) : clamp(Math.round(2.6 + V*1.25 + g()*1.2), 2, nC), first = r() < .3 ? 1 : 0, tau = 1.5 + V*.22, pulses = []; let t = .8, tot = 0;
+  let V; const build = clamp(1 + g()*.16, .78, 1.2); V = Math.max(.02, P.V*clamp(1 + g()*.1, .8, 1.15)); const F = clamp(P.F*build, 0, 1.15), v0 = .15 + 3.1*Math.pow(F, 1.72);
+  const nC = clamp(Math.round(8 + P.pf*6 + g()*2 - (P.age > 55 ? 2 : 0)), 5, 16), nW0 = P.retro > .5 ? clamp(Math.round(V*4), 0, 2) : clamp(Math.round(2.6 + V*1.25 + g()*1.2), 2, nC), first = r() < .3 ? 1 : 0, tau = 1.5 + V*.22, pulses = [], tB = 2.4 + r()*1.4, tE = tB + .45 + r()*.25; let t = tE + .55 + r()*.25, tot = 0;
   for(let i = 0; i < nC; i++){ const k = i - first, wet = k >= 0 && k < nW0; let w = 0, v = 0;
     if(wet){ w = (k === 0 ? .5 + r()*.45 : Math.exp(-(k - 1)/tau))*(.75 + r()*.5); v = v0*(k === 0 ? .7 + r()*.3 : k <= 2 ? .92 + r()*.14 : Math.exp(-(k - 2)/(1.8 + P.pf*1.6)))*(.9 + r()*.2); tot += w; }
     pulses.push({t, wet, w, v, el:P.elev + g()*.09, az:g()*.07, dur:.2 + r()*.14 + (v < .5 ? .25 : 0), str:clamp(1 - i/(nC + 2), .15, 1)*(.8 + r()*.3), sw:g()*1.2}); t += (.6 + .1*i)*(1.12 - P.pf*.22)*(.93 + r()*.14); }
   for(const p of pulses) p.vol = p.wet && tot ? V*p.w/tot : 0;
-  return {P, seed, V, F, v0, nC, nW:pulses.filter(p => p.wet).length, pulses, T:t, azB:g()*.05}; }
-function ejLook(P){ const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x)*k); let col = mix(mix([232, 230, 224], [233, 222, 172], P.yel), [204, 208, 126], P.pus*.75);
-  return {col, kA:clamp(.2 + P.thick*.42 - (P.hyper ? .08 : 0), .32, 1.1), mu:P.thick, blood:P.blood, bloodCol:P.blood > .7 ? [156, 24, 20] : [128, 54, 34], lump:clamp((P.thick - .95)*.9 + P.pus*.4, 0, 1)}; }
+  // along the ejaculate: prostatic fluid and sperm early, the vesicles' fluid late; the pre-ejaculate left in the urethra goes first
+  { const C = P.comp, W = pulses.filter(p => p.wet), prof = u => [Math.exp(-u/.3) + .06, 1 - Math.exp(-u/.36) + .04, Math.exp(-Math.pow((u - .2)/.18, 2)) + .02]; let cum = 0; const tt = [0, 0, 0];
+    for(const p of W){ p.u = (cum + p.vol/2)/Math.max(1e-6, V); cum += p.vol; p.f3 = prof(p.u); for(let j = 0; j < 3; j++) tt[j] += p.f3[j]*p.vol; }
+    W.forEach((p, i) => { const mm = [C.pr*V*p.f3[0]/Math.max(1e-9, tt[0]), C.sv*V*p.f3[1]/Math.max(1e-9, tt[1]), C.sp*V*p.f3[2]/Math.max(1e-9, tt[2])], sm = mm[0] + mm[1] + mm[2] || 1, pre = i === 0 ? Math.min(C.pre*.3, .15) : 0, vt = p.vol + pre;
+      p.cmp = {pre:pre/vt, pr:mm[0]/sm*p.vol/vt, sv:mm[1]/sm*p.vol/vt, sp:mm[2]/sm*p.vol/vt}; p.vol = vt;
+      p.g = clamp(p.cmp.sv*C.gel, 0, 1); p.q = clamp(p.cmp.pre + p.cmp.pr*(.35 + .4*C.clear), 0, 1);
+      p.mu = clamp((.4 + 1.6*p.g)*(P.dd < .8 ? .85 : 1) + p.cmp.pre*.25, .3, 2.4); p.lump = clamp((p.g - .45)*1.9*(.55 + .45*clamp((P.dd - 2)/8, 0, 1)) + P.pus*.3, 0, 1); }); V = W.reduce((a, p) => a + p.vol, 0) || V; }
+  return {P, seed, V, F, v0, nC, nW:pulses.filter(p => p.wet).length, pulses, T:t, azB:g()*.05, tB, tE, br0:r()*6.283}; }
+// The plateau is as long as he lasts: short with premature ejaculation, long and laboured when he is slow to come (delayed
+// ejaculation), as with opioids, which also weaken the contractions; drink blunts them too.
+function ejAdjust(c, pl){ const SD = sdOf(c) || {}, opi = ((c.dep || {}).morphium || 0), drunk = clamp((c.bac || 0)/.15, 0, 1), k = clamp(1 - .72*(SD.pe || 0), .22, 1)*clamp(1 + 1.6*(SD.de || 0) + 1.2*opi + .5*drunk, 1, 3.2), w = clamp(1 - .35*opi - .2*drunk, .5, 1);
+  if(Math.abs(k - 1) < .01 && w > .99) return pl; const sh = (pl.tE)*(k - 1); pl.tB *= k; pl.tE *= k; for(const p of pl.pulses){ p.t += sh; p.str *= w; p.v *= .85 + .15*w; } pl.T += sh; pl.v0 *= .85 + .15*w; pl.slow = {pe:SD.pe || 0, de:SD.de || 0, opi, drunk}; return pl; }
+function ejLook(P, pl){ const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x)*k), C = P.comp, W = pl ? pl.pulses.filter(p => p.wet) : [], vs = W.reduce((a, p) => a + p.vol, 0) || 1;
+  const col = mix(mix([232, 230, 224], [233, 222, 172], P.yel), [204, 208, 126], P.pus*.75), gA = W.length ? W.reduce((a, p) => a + p.g*p.vol, 0)/vs : .6, mu = W.length ? W.reduce((a, p) => a + p.mu*p.vol, 0)/vs : 1;
+  return {col, ivory:mix(col, [244, 232, 192], .55), kA:clamp(.26 + .32*C.gel + .16*(1 - C.clear), .22, 1), mu, g:gA, blood:P.blood, bloodCol:P.blood > .7 ? [156, 24, 20] : [128, 54, 34], lumpK:clamp(.3 + .7*clamp((P.dd - 1.5)/8, 0, 1) + P.pus*.3, 0, 1)}; }
 const EJNZ = (() => { const N = 64, a = new Float32Array(N*N), r = seeded(90210); for(let i = 0; i < N*N; i++) a[i] = r(); for(let k = 0; k < 3; k++){ const b = a.slice(); for(let y = 0; y < N; y++) for(let x = 0; x < N; x++){ let t = 0; for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++) t += b[((y + dy + N) % N)*N + (x + dx + N) % N]; a[y*N + x] = t/9; } } let lo = 1, hi = 0; for(const v of a){ if(v < lo) lo = v; if(v > hi) hi = v; } for(let i = 0; i < N*N; i++) a[i] = (a[i] - lo)/(hi - lo); return a; })();
 const EJU = 1900, EJG = 9.81*1900, EJML = 6859, EJL = [-.30, -.52, .80, -.158, -.274, .949, .263, .158, .952];
 function ejStop(){ if(EJRUN){ cancelAnimationFrame(EJRUN.raf); clearTimeout(EJRUN.tm); EJRUN = null; } }
-function ejStart(cid, slow){ if(typeof document === "undefined") return; const c = sxWho(cid), geo = EJGEO; ejStop(); if(!c || !geo || geo.cid !== c.cid) return; const plan = ejPlan(c, (Math.random()*2147483646) | 0); if(!plan) return;
-  const R = EJRUN = {cid:c.cid, plan, geo, look:ejLook(plan.P), rn:seeded(plan.seed + 7), parts:[], t:0, last:0, ts:slow ? .25 : 1, pi:0, sub:0, done:false, miss:0, raf:0, tm:0, w:0, cvF:null, arcs:[], land:[], hcm:c.h || 175, txt:"", TS:32};
+function ejStart(cid, slow){ if(typeof document === "undefined") return; const c = sxWho(cid), geo = EJGEO; ejStop(); if(!c || !geo || geo.cid !== c.cid) return; let plan = ejPlan(c, (Math.random()*2147483646) | 0); if(!plan) return; plan = ejAdjust(c, plan);
+  const R = EJRUN = {cid:c.cid, plan, geo, look:ejLook(plan.P, plan), mobT:1, real:EJK, rn:seeded(plan.seed + 7), parts:[], t:0, last:0, ts:slow ? .25 : 1, pi:0, sub:0, done:false, miss:0, raf:0, tm:0, w:0, cvF:null, arcs:[], land:[], hcm:c.h || 175, txt:"", TS:32};
   if(EJV) EJV.txt = ""; R.raf = requestAnimationFrame(ejFrame); }
 function ejDom(R){ const w = [...document.querySelectorAll(".rpview")].find(x => x.dataset.cid === String(R.cid)), pane = w && w.querySelector('[data-gyp="ext"]'); if(!pane || pane.hidden) return null;
-  const svg = pane.querySelector("svg.gyv"), f = pane.querySelector("canvas[data-ejf]"), a = pane.querySelector("canvas[data-eja]"); if(!svg || !f || !a || !svg.getClientRects().length) return null; return {svg, f, a, w:pane.querySelector("canvas[data-ejw]"), ch:pane.querySelector("canvas[data-ejc]"), tx:pane.querySelector("[data-ejt]")}; }
+  const svg = pane.querySelector("svg.gyv"), f = pane.querySelector("canvas[data-ejf]"), a = pane.querySelector("canvas[data-eja]"); if(!svg || !f || !a || !svg.getClientRects().length) return null; return {svg, f, a, fm:pane.querySelector("canvas[data-ejm]"), w:pane.querySelector("canvas[data-ejw]"), ch:pane.querySelector("canvas[data-ejc]"), tx:pane.querySelector("[data-ejt]")}; }
 // the fields the fluid lives in: how thick it lies at each point (settled, and still moving) and how much blood is in it
+// What the fluid lies on, as heights (view units) over the field. Lying on his back a lean man's belly sinks between his hip bones:
+// it is hollow from side to side and lowest a little below the navel, rising to the mons below and the ribs above, so fluid on it
+// gathers toward the middle. A fat belly is a dome instead, highest about the navel, falling to the flanks and down to the pubis, so
+// fluid runs off it sideways and down into the hair. The navel is a pit (or, in a few, a knot standing out) in a shallow funnel of
+// skin a few centimetres across. The penis is a
+// ridge rising from its root to the tip, round in section; the scrotum a dome lying between the thighs, falling toward the perineum.
+// Below the pubis everything slopes down toward the perineum. One map drives the flow; another, the belly and navel only, the light.
+function ejGround(R){ const E = R.img ? ejCache(R) : null, key = R.w + "x" + R.h; if(E && E.gk === key){ R.bz = E.bz; R.bzS = E.bzS; R.hr = E.hr; return; } ejGround0(R); if(E){ E.gk = key; E.bz = R.bz; E.bzS = R.bzS; E.hr = R.hr; } }
+function ejGround0(R){ const g = R.geo, w = R.w, h = R.h, s = R.s, bz = new Float32Array(w*h), bzS = new Float32Array(w*h), hr = new Float32Array(w*h), fat = clamp(((g.fat ?? .2) - .12)/.25, 0, 1), Rx = 620 - 260*fat, N = g.navel, rootY = g.rootY, ny = N ? N.y : rootY - 300, hL = 19*(-.25 + 2.6*fat), A = g.axs, z0 = g.z0 ?? 30, nA = A.length - 1, pr = {}, sm = (g.sT + g.sB)/2, sh = Math.max(10, (g.sB - g.sT)/2), HG = g.hairG, cLat = (.55 - 1.65*fat)/1200, Lb = Math.max(60, rootY - ny), PB = (g.polyS || g.poly || []).reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [1e9, 1e9, -1e9, -1e9]);
+  for(let j = 0; j < h; j++){ const y = R.vy + j/s; for(let i = 0; i < w; i++){ const x = R.vx + i/s, dx = x - g.cx, o = j*w + i;
+      // the belly
+      let zb = cLat*dx*dx; if(y <= rootY){ const u = (rootY - y)/Lb, uu = Math.min(u, 1); zb += (1 - fat)*19*(.7*(u - .72)*(u - .72) - .15) + fat*19*(2.7*uu*uu*(3 - 2*uu) - .35*Math.max(0, u - 1)); } else zb += (1 - fat)*19*(.7*.72*.72 - .15) - .28*(y - rootY) - .0012*(y - rootY)*(y - rootY);
+      if(N){ const ex = (x - N.x)/N.rx, ey = (y - N.y)/N.ry, e2 = ex*ex + ey*ey; if(e2 < 40){ zb += (N.outie ? .5 : -1)*Math.abs(N.depth)*.55*Math.exp(-e2*.62); if(!N.outie) zb -= 5.5*Math.exp(-e2/14); } }
+      bzS[o] = zb; let z = zb;
+      // the scrotum
+      { const ex = dx/(g.sH*1.02), ey = (y - sm)/(sh*1.05), e2 = ex*ex + ey*ey; if(e2 < 1) z = Math.max(z, zb + g.sH*.75*Math.sqrt(1 - e2)); }
+      // the penis
+      if(x >= PB[0] && x <= PB[2] && y >= PB[1] && y <= PB[3]){ ejProj(A, x, y, pr); const f = pr.f; if(f > -.02 && f < 1.04){ const q = clamp(f, 0, 1)*nA, i0 = Math.min(nA - 1, Math.floor(q)), hw = Math.max(5, A[i0][2] + (A[i0 + 1][2] - A[i0][2])*(q - i0)), la = Math.abs(pr.lat), zc = hw*.9 + clamp(f, 0, 1)*Math.max(0, z0 - hw*.9); if(la < hw) z = Math.max(z, zb + zc + Math.sqrt(hw*hw - la*la)*.85); else if(la < hw + 14) z = Math.max(z, zb + zc*.55*Math.exp(-Math.pow((la - hw)/5.5, 2))); } }
+      bz[o] = z;
+      if(HG){ const gi = Math.floor((x - HG.x0)/HG.cs), gj = Math.floor((y - HG.y0)/HG.cs); hr[o] = gi >= 0 && gj >= 0 && gi < HG.nx && gj < HG.ny ? HG.d[gj*HG.nx + gi] : 0; } } }
+  R.bz = bz; R.bzS = bzS; R.hr = hr; }
+// a hair's breadth of the skin's own unevenness, so a rivulet never runs dead straight
+function ejWob(R, x, y){ return EJNZ[(((y*.11 + R.plan.seed % 61) | 0) & 63)*64 + (((x*.11 + R.plan.seed % 37) | 0) & 63)] - .5; }
+function ejBz(R, x, y, o){ const px = Math.round((x - R.vx)*R.s), py = Math.round((y - R.vy)*R.s), w = R.w; if(!R.bz || px < 2 || py < 2 || px >= w - 2 || py >= R.h - 2){ o.gx = 0; o.gy = 0; o.hr = 0; o.z = 0; return o; } const i = py*w + px, k = R.s/4;
+  o.gx = (R.bzS[i + 2] - R.bzS[i - 2])*k; o.gy = (R.bzS[i + 2*w] - R.bzS[i - 2*w])*k; o.hr = R.hr[i]; o.z = R.bzS[i]; return o; }
 function ejFit(R, D){ const FR = R.geo.FR, bw = D.svg.getBoundingClientRect().width, dpr = window.devicePixelRatio || 1, s = clamp(bw*dpr/FR[2], 1.2, 2), w = Math.round(FR[2]*s), h = Math.round(FR[3]*s);
-  if(!R.hS || R.w !== w || R.h !== h){ R.s = s; R.w = w; R.h = h; R.vx = FR[0]; R.vy = FR[1]; R.hS = new Float32Array(w*h); R.hD = new Float32Array(w*h); R.pS = new Float32Array(w*h); R.tw = Math.ceil(w/R.TS); R.th = Math.ceil(h/R.TS); R.dirty = new Uint8Array(R.tw*R.th); R.dyn = new Uint8Array(R.tw*R.th); R.dyn0 = new Uint8Array(R.tw*R.th); R.rlx = new Uint8Array(R.tw*R.th); R.occ = new Uint8Array(R.tw*R.th); R.cvF = null;
-    for(const d of R.land) ejSplat(R, R.hS, d[0], d[1], d[2], d[3], d[4]); }
-  if(R.cvF !== D.f){ R.cvF = D.f; D.f.width = w; D.f.height = h; R.dirty.fill(1); const aw = Math.min(1100, Math.round(bw*dpr)); D.a.width = aw; D.a.height = Math.round(aw*FR[3]/FR[2]); R.wDraw = 1; if(D.ch){ D.ch.width = Math.round(D.ch.getBoundingClientRect().width*dpr); D.ch.height = Math.round(184*dpr); } } }
-function ejRelax(R){ const {w, h, hS, pS, TS, tw, th, rlx} = R, N = TS + 2, T = R.tmp || (R.tmp = new Float32Array(N*N)), T2 = R.tmp2 || (R.tmp2 = new Float32Array(N*N));
-  for(let ti = 0; ti < rlx.length; ti++){ if(!rlx[ti]) continue; rlx[ti]--; const X0 = (ti % tw)*TS, Y0 = ((ti/tw) | 0)*TS, x1 = Math.min(w - 2, X0 + TS - 1), y1 = Math.min(h - 2, Y0 + TS - 1), x0 = Math.max(2, X0), y0 = Math.max(2, Y0); let ch = 0;
-    for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const i = y*w + x, a = hS[i], j = (y - Y0 + 1)*N + (x - X0 + 1); let da = 0, db = 0; if(a > .2 || hS[i - 1] > 1 || hS[i + 1] > 1 || hS[i - w] > 1 || hS[i + w] > 1){ const pa = pS[i];
-          for(const o of [i - 1, i + 1, i - w, i + w]){ const b = hS[o], m = ((a + b)*.5 - .55)/2.4; if(m > 0){ const mm = m > 1 ? 1 : m*m; da += (b - a)*mm; db += (pS[o] - pa)*mm; } } }
-        T[j] = a + da*.2; T2[j] = pS[i] + db*.2; if(da > .002 || da < -.002) ch = 1; }
-    if(ch){ for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const i = y*w + x, j = (y - Y0 + 1)*N + (x - X0 + 1); hS[i] = T[j]; pS[i] = T2[j] < 0 ? 0 : T2[j]; } R.dirty[ti] = 1; } else rlx[ti] = 0; } }
-function ejSplat(R, F, x, y, rad, hgt, bl){ const s = R.s, px = (x - R.vx)*s, py = (y - R.vy)*s, r = rad*s; if(!(r > .5) || !(hgt > 0)) return; const x0 = Math.max(1, Math.floor(px - r)), x1 = Math.min(R.w - 2, Math.ceil(px + r)), y0 = Math.max(1, Math.floor(py - r)), y1 = Math.min(R.h - 2, Math.ceil(py + r)); if(x0 > x1 || y0 > y1) return;
-  const ir2 = 1/(r*r), W = R.w, st = F === R.hS, P = R.pS; for(let yy = y0; yy <= y1; yy++){ const dy = yy - py, o = yy*W; for(let xx = x0; xx <= x1; xx++){ const dx = xx - px, q = 1 - (dx*dx + dy*dy)*ir2; if(q > 0){ const a = hgt*q*q; F[o + xx] += a; if(bl && st) P[o + xx] += a*bl; } } }
+  if(!R.hS || R.w !== w || R.h !== h){ R.s = s; R.w = w; R.h = h; R.vx = FR[0]; R.vy = FR[1]; R.hS = new Float32Array(w*h); R.hD = new Float32Array(w*h); R.pS = new Float32Array(w*h); R.gS = new Float32Array(w*h); R.qS = new Float32Array(w*h); R.tw = Math.ceil(w/R.TS); R.th = Math.ceil(h/R.TS); R.dirty = new Uint8Array(R.tw*R.th); R.dyn = new Uint8Array(R.tw*R.th); R.dyn0 = new Uint8Array(R.tw*R.th); R.rlx = new Uint8Array(R.tw*R.th); R.occ = new Uint8Array(R.tw*R.th); R.cvF = null;
+    ejGround(R); for(const d of R.land) ejSplat(R, R.hS, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]); }
+  if(R.cvF !== D.f){ R.cvF = D.f; D.f.width = w; D.f.height = h; if(D.fm){ D.fm.width = w; D.fm.height = h; } R.dirty.fill(1); const aw = Math.min(1100, Math.round(bw*dpr)); D.a.width = aw; D.a.height = Math.round(aw*FR[3]/FR[2]); R.wDraw = 1; if(D.ch){ D.ch.width = Math.round(D.ch.getBoundingClientRect().width*dpr); D.ch.height = Math.round(184*dpr); } } }
+function ejRelax(R){ const {w, h, hS, pS, gS, qS, TS, tw, th, rlx, bz, hr} = R, N = TS + 2, T = R.tmp || (R.tmp = new Float32Array(N*N)), T2 = R.tmp2 || (R.tmp2 = new Float32Array(N*N)), T3 = R.tmp3 || (R.tmp3 = new Float32Array(N*N)), T4 = R.tmp4 || (R.tmp4 = new Float32Array(N*N)), m0 = R.mobT ?? 1, mob = i => { const a = hS[i]; return m0*(1 - .75*hr[i])/(.55 + 1.5*(a > .02 ? Math.min(1, gS[i]/a) : .5)); };
+  let budget = R.rlxBudget || 48; const n0 = rlx.length, st = R.rlxAt = ((R.rlxAt || 0) + 7) % n0;
+  for(let tk = 0; tk < n0 && budget > 0; tk++){ const ti = (st + tk) % n0; if(!rlx[ti]) continue; budget--; rlx[ti]--; const X0 = (ti % tw)*TS, Y0 = ((ti/tw) | 0)*TS, x1 = Math.min(w - 3, X0 + TS - 1), y1 = Math.min(h - 3, Y0 + TS - 1), x0 = Math.max(2, X0), y0 = Math.max(2, Y0); let ch = 0, mx = 0;
+    for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const i = y*w + x, a = hS[i], j = (y - Y0 + 1)*N + (x - X0 + 1); let da = 0, db = 0, dg = 0, dq = 0; if(a > .2 || hS[i - 1] > 1.6 || hS[i + 1] > 1.6 || hS[i - w] > 1.6 || hS[i + w] > 1.6){ const ma = mob(i), za = bz[i];
+          const thr = 1 + 1.6*(a > .02 ? Math.min(1, gS[i]/a) : .5);
+          for(const o of [i - 1, i + 1, i - w, i + w]){ const b = hS[o], m = ((a + b)*.5 - thr)/2.4; let mm = m > 0 ? Math.min(1.2, (m > 1 ? 1 : m*m)*(ma + mob(o))*.5) : 0; if(a > .22 && b > .22) mm += .3*m0*(R.stK ?? 1); if(mm > 0){ mm = Math.min(1.25, mm); let ds = (b + bz[o]) - (a + za); ds = ds > 1.5 ? 1.5 : ds < -1.5 ? -1.5 : ds; if(ds < 0 && -ds*mm*.2*4 > a) ds = -a/(mm*.2*4); da += ds*mm; const sf = ds/((b - a) || (ds > 0 ? 1e-6 : -1e-6)); db += (pS[o] - pS[i])*mm*Math.min(1, Math.abs(sf)); dg += (gS[o] - gS[i])*mm*Math.min(1, Math.abs(sf)); dq += (qS[o] - qS[i])*mm*Math.min(1, Math.abs(sf)); } } }
+        const na = a + da*.2; T[j] = na < 0 ? 0 : na; T2[j] = pS[i] + db*.2; T3[j] = gS[i] + dg*.2; T4[j] = qS[i] + dq*.2; const ad = da < 0 ? -da : da; if(ad > mx) mx = ad; }
+    ch = mx > .01;
+    if(ch){ for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){ const i = y*w + x, j = (y - Y0 + 1)*N + (x - X0 + 1); hS[i] = T[j]; pS[i] = T2[j] < 0 ? 0 : T2[j]; gS[i] = T3[j] < 0 ? 0 : T3[j]; qS[i] = T4[j] < 0 ? 0 : T4[j]; } R.dirty[ti] = 1;
+      // fluid moving across a tile's edge wakes the tile next to it
+      if(rlx[ti] < 4) rlx[ti] = 4; const tx = ti % tw, ty = (ti/tw) | 0; for(const [ax, ay] of [[tx - 1, ty], [tx + 1, ty], [tx, ty - 1], [tx, ty + 1]]) if(ax >= 0 && ay >= 0 && ax < tw && ay < th){ const k = ay*tw + ax; if(rlx[k] < 3) rlx[k] = 3; R.occ[k] = 1; } }
+    else rlx[ti] = 0; } }
+function ejSplat(R, F, x, y, rad, hgt, bl, gq, qq, kp){ const s = R.s, px = (x - R.vx)*s, py = (y - R.vy)*s, r = rad*s; if(!(r > .5) || !(hgt > 0)) return; const x0 = Math.max(1, Math.floor(px - r)), x1 = Math.min(R.w - 2, Math.ceil(px + r)), y0 = Math.max(1, Math.floor(py - r)), y1 = Math.min(R.h - 2, Math.ceil(py + r)); if(x0 > x1 || y0 > y1) return;
+  const ir2 = 1/(r*r), W = R.w, st = F === R.hS, P = R.pS, GS = R.gS, QS = R.qS, gk = gq ?? R.look.g, qk = qq ?? .25; for(let yy = y0; yy <= y1; yy++){ const dy = yy - py, o = yy*W; for(let xx = x0; xx <= x1; xx++){ const dx = xx - px, q = 1 - (dx*dx + dy*dy)*ir2; if(q > 0){ const a = kp ? hgt*Math.pow(q, kp) : hgt*q*q; F[o + xx] += a; if(st){ if(bl) P[o + xx] += a*bl; GS[o + xx] += a*gk; QS[o + xx] += a*qk; } } } }
   const T = R.TS, tw = R.tw; for(let ty = (y0/T) | 0; ty <= ((y1/T) | 0); ty++) for(let tx = (x0/T) | 0; tx <= ((x1/T) | 0); tx++){ R.dirty[ty*tw + tx] = 1; R.occ[ty*tw + tx] = 1; if(st) R.rlx[ty*tw + tx] = 36; else R.dyn[ty*tw + tx] = 1; } }
 // a settled drop: remembered (so the picture can be rebuilt) and laid into the field. Where fluid already lies it spreads wider
 // and lower, so pools broaden instead of piling up; thick semen lies in lumps; blood shows as threads in it
 function ejAt(R, x, y){ if(!R.hS) return 0; const px = Math.round((x - R.vx)*R.s), py = Math.round((y - R.vy)*R.s); return px > 0 && py > 0 && px < R.w - 1 && py < R.h - 1 ? R.hS[py*R.w + px] : 0; }
-function ejPut(R, a, b, c, d, bl){ R.land.push([a, b, c, d, bl || 0]); if(R.hS) ejSplat(R, R.hS, a, b, c, d, bl || 0); }
-function ejLay(R, x, y, vol, k, bl){ if(!(vol > 1e-5)) return; const lk = R.look, rn = R.rn; let h0 = ejAt(R, x, y); for(let j = 0; j < 3 && h0 > 3.2; j++){ const a = rn()*6.283, d = (2 + h0*1.1)*(.5 + rn()); x += Math.cos(a)*d; y += Math.sin(a)*d*.8 + d*.25; h0 = ejAt(R, x, y); }
-  const sp = 1 + Math.min(1.9, h0/2.2), rad = 19*Math.cbrt(vol)*(1.12 + .24/lk.mu)*(k || 1)*sp, hgt = 3*vol*EJML/(Math.PI*rad*rad);
-  if(lk.lump > .15 && vol > .01){ ejPut(R, x, y, rad, hgt*(1 - lk.lump*.3), bl); const n = 1 + Math.round(lk.lump*3*rn()); for(let j = 0; j < n; j++){ const a = rn()*6.283, d = rn()*rad*.55, r2 = rad*(.2 + rn()*.2); ejPut(R, x + Math.cos(a)*d, y + Math.sin(a)*d, r2, Math.min(1.6, hgt*lk.lump*(.5 + rn()*.6)), bl); } } else ejPut(R, x, y, rad, hgt, bl);
-  if(bl > .02 && vol > .004 && rn() < .8){ const a = rn()*6.283, d = rn()*rad*.5, l = rad*(.7 + rn()*1.1), a2 = rn()*6.283, cv = (rn() - .5)*2, n = Math.ceil(l/.9); for(let m = 0; m <= n; m++){ const f = m/n; ejPut(R, x + Math.cos(a)*d + Math.cos(a2 + cv*f)*l*f, y + Math.sin(a)*d + Math.sin(a2 + cv*f)*l*f, 1.2 + rn()*.5, .22, 9); } } }
+function ejPut(R, a, b, c, d, bl, gq, qq, kp){ const gk = gq ?? R.look.g, qk = qq ?? .25; R.land.push([a, b, c, d, bl || 0, gk, qk, kp || 0]); if(R.hS) ejSplat(R, R.hS, a, b, c, d, bl || 0, gk, qk, kp); }
+function ejLay(R, x, y, vol, k, bl, cp){ if(!(vol > 1e-5)) return; cp = cp || R.look; const rn = R.rn, mu = cp.mu || 1, gq = cp.g ?? R.look.g, qq = cp.q ?? .25, lp = cp.lp || 0, h0 = ejAt(R, x, y);
+  // thin fluid spreads wide and low, thick gel stays heaped where it fell; landing on fluid already there it merges into it and widens it
+  const sp = 1 + Math.min(.8, h0/4), rad = 19*Math.cbrt(vol)*(.95 + .28/mu)*(k || 1)*sp, hgt = 2.2*vol*EJML/(Math.PI*rad*rad);
+  if(lp > .3 && vol > .012){ ejPut(R, x, y, rad, hgt*(1 - lp*.2), bl, gq, qq, 1.25); const n = rn() < lp ? 1 + Math.round(lp*1.4*rn()) : 0; for(let j = 0; j < n; j++){ const a = rn()*6.283, d = rn()*rad*.45, r2 = rad*(.32 + rn()*.2); ejPut(R, x + Math.cos(a)*d, y + Math.sin(a)*d, r2, Math.min(1.3, hgt*lp*(.35 + rn()*.35)), bl, Math.min(1, gq*1.3), qq*.5); } } else ejPut(R, x, y, rad, hgt, bl, gq, qq, 1.25);
+  if(bl > .02 && vol > .004 && rn() < .8){ const a = rn()*6.283, d = rn()*rad*.5, l = rad*(.7 + rn()*1.1), a2 = rn()*6.283, cv = (rn() - .5)*2, n = Math.ceil(l/.9); for(let m = 0; m <= n; m++){ const f = m/n; ejPut(R, x + Math.cos(a)*d + Math.cos(a2 + cv*f)*l*f, y + Math.sin(a)*d + Math.sin(a2 + cv*f)*l*f, 1.2 + rn()*.5, .22, 9, gq, qq); } } }
 // where a point lies on the penis: how far along it, how far to the side, how wide it is there
 function ejOn(geo, x, y){ const A = geo.axs; let bi = 0, bd = 1e9; for(let i = 0; i < A.length; i++){ const d = (A[i][0] - x)**2 + (A[i][1] - y)**2; if(d < bd){ bd = d; bi = i; } } const i0 = Math.max(0, Math.min(A.length - 2, bi)), a = A[i0], b = A[i0 + 1], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1, ux = tx/tl, uy = ty/tl, lat = (x - a[0])*-uy + (y - a[1])*ux;
   const hw = Math.max(6, A[bi][2]); const o = EJN; o.i = bi; o.f = bi/(A.length - 1); o.lat = lat; o.hw = hw; o.on = Math.abs(lat) < hw + 1 && bd < (hw + 6)**2*1.2; o.ux = ux; o.uy = uy; return o; }
-function ejStep(R, dt){ const {plan, geo, look, rn} = R, P = plan.P, mu = look.mu, t = R.t, parts = R.parts, g = () => (rn() + rn() + rn() - 1.5)/1.5;
-  // each wet contraction sends out a pulse: its head fastest, the tail slowing until it only wells out
+function ejStep(R, dt){ const {plan, geo, look, rn} = R, P = plan.P, t = R.t, parts = R.parts, g = () => (rn() + rn() + rn() - 1.5)/1.5;
+  // through the plateau the bulbourethral glands' clear fluid gathers at the opening as a bead; a large one spills and runs down
+  { const C = P.comp, tE = plan.tE ?? 0, want = t < tE + .3 ? C.pre*.5*clamp((t - .3)/Math.max(.5, tE - .3), 0, 1) : 0; R.preV = R.preV || 0;
+    if(want > R.preV + .004 && C.pre > .03){ const dv = want - R.preV; R.preV = want; const td = geo.tdir, x = geo.tip[0] - td[0]*1.2, y = geo.tip[1] - td[1]*1.2, bead = R.preV - (R.preRun || 0);
+      if(bead > .045){ R.preRun = (R.preRun || 0) + bead*.8; parts.push({st:1, x, y, vol:bead*.8, bl:0, pu:plan.pulses[0], k:NaN, sx:0, sy:0, age:0, trail:0, r:19*Math.cbrt(bead*.8)*.62, mu:.5, g:0, q:1, lp:0}); }
+      else { const rad = Math.max(1.6, 19*Math.cbrt(bead)*.7), hgt = 2*dv*EJML/(Math.PI*rad*rad); ejPut(R, x, y, rad, hgt, 0, 0, 1, 1); } } }
+  // each wet contraction sends out a pulse: its head fastest, the tail slowing until it only wells out; each carries its own mix
   for(const pu of plan.pulses){ if(!pu.wet || t < pu.t || pu.done) continue; const jet = pu.v >= .34, N = pu.N || (pu.N = jet ? clamp(Math.round(6 + pu.vol*26), 5, 36) : clamp(Math.round(3 + pu.vol*18), 2, 16)), want = Math.min(N, Math.floor((t - pu.t)/pu.dur*N) + 1); pu.k = pu.k || 0;
     if(!pu.ws){ pu.ws = []; let sw = 0; for(let k = 0; k < N; k++){ const w = (1.35 - .7*k/N)*(.7 + rn()*.6); pu.ws.push(w); sw += w; } pu.ws = pu.ws.map(w => w/sw); }
-    while(pu.k < want){ const k = pu.k++, vol = pu.vol*pu.ws[k], bl = look.blood > 0 && rn() < .25 + look.blood*.6 ? .1 + rn()*.38*look.blood : 0;
-      if(jet){ const v = pu.v*(1 - .52*Math.pow(k/Math.max(1, N - 1), 1.35))*(1 + g()*.04)*EJU, el = pu.el + g()*(.012 + .035*k/N), az = pu.az + plan.azB + g()*(.01 + .02/mu), ca = Math.cos(az), sa = Math.sin(az), dx = geo.tdir[0]*ca - geo.tdir[1]*sa, dy = geo.tdir[0]*sa + geo.tdir[1]*ca;
-        parts.push({st:0, x:geo.tip[0] + R.tipD[0], y:geo.tip[1] + R.tipD[1], z:geo.z0, vx:dx*v*Math.cos(el), vy:dy*v*Math.cos(el), vz:v*Math.sin(el), vol, bl, pu, k, r:19*Math.cbrt(vol)*.62}); if(k === 0) R.arcs.push({pu, v:pu.v, el, t0:t, land:null}); }
-      else parts.push({st:1, x:geo.tip[0] - geo.tdir[0]*2.5 + g()*1.2, y:geo.tip[1] - geo.tdir[1]*2.5 + g()*1.2, vol, bl, pu, k, sx:0, sy:0, age:0, trail:0, r:19*Math.cbrt(vol)*.62}); }
+    while(pu.k < want){ const k = pu.k++, vol = pu.vol*pu.ws[k], bl = look.blood > 0 && rn() < .25 + look.blood*.6 ? .1 + rn()*.38*look.blood : 0, cp = {mu:pu.mu*(.9 + rn()*.2), g:pu.g, q:pu.q, lp:pu.lump};
+      if(jet){ const v = pu.v*(1 - .52*Math.pow(k/Math.max(1, N - 1), 1.35))*(1 + g()*.04)*EJU, el = pu.el + g()*(.012 + .035*k/N), az = pu.az + plan.azB + g()*(.01 + .02/pu.mu), ca = Math.cos(az), sa = Math.sin(az), dx = geo.tdir[0]*ca - geo.tdir[1]*sa, dy = geo.tdir[0]*sa + geo.tdir[1]*ca;
+        parts.push(Object.assign({st:0, x:geo.tip[0] + R.tipD[0], y:geo.tip[1] + R.tipD[1], z:geo.z0, vx:dx*v*Math.cos(el), vy:dy*v*Math.cos(el), vz:v*Math.sin(el), vol, bl, pu, k, r:19*Math.cbrt(vol)*.62}, cp)); if(k === 0) R.arcs.push({pu, v:pu.v, el, t0:t, land:null}); }
+      else parts.push(Object.assign({st:1, x:geo.tip[0] - geo.tdir[0]*2.5 + g()*1.2, y:geo.tip[1] - geo.tdir[1]*2.5 + g()*1.2, vol, bl, pu, k, sx:0, sy:0, age:0, trail:0, r:19*Math.cbrt(vol)*.62}, cp)); }
     if(pu.k >= N) pu.done = true; }
+  // in the air the rope necks down between its drops and parts, the sooner the thinner it is: a watery spurt breaks into a spray of
+  // drops, a thick one stays a rope; where a thread parts it leaves a tiny satellite drop or two between the halves
+  for(let n = parts.length - 1; n >= 0; n--){ const p = parts[n]; if(p.st !== 0 || p.brk || p.k !== p.k) continue; const q = p.nx || (p.nx = parts.find(o => o.pu === p.pu && o.k === p.k + 1)); if(!q || q.st !== 0) continue;
+    const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), Lb = p.Lb || (p.Lb = (9 + 52*Math.pow((p.mu + q.mu)/2, 1.35))*(.65 + rn()*.7));
+    if(d > Lb){ p.brk = true; if((p.mu + q.mu)/2 < 1.15 && p.vol > .004){ const m = rn() < .55 ? 1 : 2; for(let j = 0; j < m; j++){ const f = (j + 1)/(m + 1), sv = Math.min(p.vol*.07, .0012 + rn()*.0022); p.vol -= sv;
+          parts.push({st:0, x:p.x + (q.x - p.x)*f, y:p.y + (q.y - p.y)*f, z:p.z + (q.z - p.z)*f, vx:p.vx + (q.vx - p.vx)*f + g()*60, vy:p.vy + (q.vy - p.vy)*f + g()*60, vz:p.vz + (q.vz - p.vz)*f + g()*40, vol:sv, bl:p.bl, pu:p.pu, k:NaN, r:19*Math.cbrt(sv)*.62, mu:p.mu, g:p.g, q:p.q, lp:0, brk:true}); } } } }
   for(const p of parts){ if(p.st === 0){ p.x += p.vx*dt; p.y += p.vy*dt; p.vz -= EJG*dt; p.z += p.vz*dt; const on = ejOn(geo, p.x, p.y), zs = on.on ? on.hw*.8 : 0;
-      if(p.z <= zs && p.vz < 0){ const vh = Math.hypot(p.vx, p.vy), far = Math.hypot(p.x - geo.tip[0], p.y - geo.tip[1])/19; if(p.k === 0){ const a = R.arcs.find(a => a.pu === p.pu); if(a) a.land = far; } p.pu.far = Math.max(p.pu.far || 0, far);
+      if(p.z <= zs && p.vz < 0){ const vh = Math.hypot(p.vx, p.vy), far = Math.hypot(p.x - geo.tip[0], p.y - geo.tip[1])/19; if(p.k === 0){ const a = R.arcs.find(a => a.pu === p.pu); if(a) a.land = far; } if(p.k === p.k) p.pu.far = Math.max(p.pu.far || 0, far);
         if(on.on){ p.st = 1; p.age = 0; p.trail = 0; p.sx = p.vx*.01; p.sy = p.vy*.01; }
-        else { // it lands, skids a little way along its line, and the string that joined it to the drop before it comes down with it
-          const sl = Math.min(24, vh*.0055)/mu, ux = vh ? p.vx/vh : 0, uy = vh ? p.vy/vh : 0, m = Math.max(1, Math.round(sl/5)); for(let j = 0; j <= m; j++) ejLay(R, p.x + ux*sl*j/m, p.y + uy*sl*j/m, p.vol*(j === 0 ? .5 : .5/m), j ? .8 : 1, p.bl);
-          if(vh > 2300 && mu < 1.3){ const n = 1 + Math.round(rn()*2); for(let j = 0; j < n; j++) ejLay(R, p.x + ux*(sl + 6 + rn()*16) + g()*6, p.y + uy*(sl + 6 + rn()*16) + g()*6, .0015 + rn()*.004, 1, 0); }
-          const q = parts.find(o => o.pu === p.pu && o.k === p.k - 1 && o.lx !== undefined); if(q){ const d = Math.hypot(q.lx - p.x, q.ly - p.y); if(d < 26 + 46*mu && d > 4){ const n = Math.ceil(d/1.8), nb = 1 + Math.round(d/20), wob = g()*2.4, nx = -(q.ly - p.y)/d, ny = (q.lx - p.x)/d, th = clamp(1.25 - d/(60 + 60*mu), .35, 1); for(let j = 1; j < n; j++){ const f = j/n, bead = .8 + .7*Math.pow(Math.abs(Math.sin(f*Math.PI*nb)), 4), o = Math.sin(f*Math.PI)*wob; ejPut(R, p.x + (q.lx - p.x)*f + nx*o, p.y + (q.ly - p.y)*f + ny*o, (2 + 1.1*mu)*bead*th, (.42 + .3*mu)*bead*th, p.bl*.5); } } }
+        else { const mu = p.mu, vh2 = vh || 1, ux = p.vx/vh2, uy = p.vy/vh2, q = p.k === p.k ? parts.find(o => o.pu === p.pu && o.k === p.k - 1 && o.lx !== undefined && !o.brk) : null, d = q ? Math.hypot(q.lx - p.x, q.ly - p.y) : 0;
+          if(q && d > 2 && d < 26 + 46*mu){ // a rope still whole when it comes down lies as one ribbon: this piece's volume laid along the line from the piece before
+            const rad = Math.max(2.6, p.r*(1.55 + .55/mu)), n = Math.max(2, Math.ceil(d/(rad*.45))), vE = p.vol/n, hgt = 3*vE*EJML/(Math.PI*rad*rad), nx = -(q.ly - p.y)/d, ny = (q.lx - p.x)/d, wob = g()*1.2;
+            for(let j = 1; j <= n; j++){ const f = j/n, o = Math.sin(f*Math.PI)*wob, w = 1 + .12*Math.sin(f*Math.PI*(1 + Math.round(d/18)) + p.k); ejPut(R, q.lx + (p.x - q.lx)*f + nx*o, q.ly + (p.y - q.ly)*f + ny*o, rad*w, hgt/w, p.bl, p.g, p.q); }
+            if(p.lp > .3 && rn() < p.lp*.35) ejPut(R, p.x + g()*rad*.4, p.y + g()*rad*.4, rad*(.45 + rn()*.3), hgt*(1.2 + p.lp), p.bl, Math.min(1, p.g*1.3), p.q*.5); }
+          else { // a drop on its own lands and skids a little way along its line, the thinner the further
+            const sl = Math.min(24, vh*.0055)/mu, m = Math.max(1, Math.round(sl/5)), bg = ejBz(R, p.x + ux*sl, p.y + uy*sl, R.bzo || (R.bzo = {})), sg = Math.hypot(bg.gx, bg.gy), run = sg*Math.cbrt(p.vol)*R.mobT/mu*(1 - .8*bg.hr);
+            // on a slope, enough fluid of thin enough body does not stay where it fell: most of it gathers and runs downhill
+            const kr = run > .075 && p.vol > .008 ? clamp((run - .075)*6, .3, .8) : 0; for(let j = 0; j <= m; j++) ejLay(R, p.x + ux*sl*j/m, p.y + uy*sl*j/m, p.vol*(1 - kr)*(j === 0 ? .5 : .5/m), j ? .8 : 1, p.bl, p);
+            if(kr) parts.push({st:1, x:p.x + ux*sl, y:p.y + uy*sl, vol:p.vol*kr, bl:p.bl, pu:p.pu, k:NaN, sx:0, sy:0, age:0, trail:0, r:19*Math.cbrt(p.vol*kr)*.62, mu:p.mu, g:p.g, q:p.q, lp:p.lp, belly:1});
+            // a fast drop of thin fluid splashes: a ring of fine droplets thrown out round it, mostly forward
+            const we = Math.pow(vh/EJU, 2)*p.r/(.4 + mu); if(we > 2.6 && mu < 1.15 && p.vol > .003){ const nS = Math.min(7, Math.round(1 + (we - 2.6)*1.3 + rn()*2)), a0 = Math.atan2(uy, ux); for(let j = 0; j < nS; j++){ const a = a0 + g()*1.6, dd = p.r*(1.4 + rn()*2.4) + sl*(.6 + rn()*.6), sv = Math.min(p.vol*.05, .0005 + rn()*.0015); ejLay(R, p.x + Math.cos(a)*dd, p.y + Math.sin(a)*dd, sv, 1, 0, p); } } }
           p.lx = p.x; p.ly = p.y; p.st = 2; } } }
-    else if(p.st === 1){ p.age += dt; const on = ejOn(geo, p.x, p.y); let ax = 0, ay = 0, sp = 0, film = .0016;
-      if(on.on && on.f > .03){ const side = Math.sign(on.lat || (rn() - .5)), k = Math.pow(Math.abs(on.lat)/Math.max(1, on.hw), 2); const wv = Math.sin(on.f*17 + R.plan.seed % 7)*.2 + Math.sin(on.f*41 + R.plan.seed % 5)*.1 + g()*.12; ax = -on.ux*Math.sin(P.elev)*(1 - k*.5) + -on.uy*(side*k*.9 + wv); ay = -on.uy*Math.sin(P.elev)*(1 - k*.5) + on.ux*(side*k*.9 + wv); sp = (40/mu)*(.4 + p.vol*6)*(on.f > .8 ? .6 : 1)*(ejAt(R, p.x, p.y) > .3 ? 1.5 : 1); }
-      else if(p.y > geo.rootY - 14 && Math.abs(p.x - geo.cx) < geo.sH + 22 && p.y < geo.ay - 16){ ax = Math.sign(p.x - geo.cx || 1)*.16 + g()*.5 + Math.sin(p.y*.09 + R.plan.seed % 9)*.35; ay = 1; sp = (17/mu)*(.35 + p.vol*5)*(1 - geo.hair*.55); film = .0012 + geo.hair*.0026; }
-      else { ejLay(R, p.x, p.y, p.vol, 1.05, p.bl); p.st = 2; continue; }
+    else if(p.st === 1){ p.age += dt; const on = ejOn(geo, p.x, p.y), mu = p.mu; let ax = 0, ay = 0, sp = 0, film = .0016;
+      if(on.on && on.f > .03){ const side = Math.sign(on.lat || (rn() - .5)), k = Math.pow(Math.abs(on.lat)/Math.max(1, on.hw), 2); const wv = Math.sin(on.f*17 + R.plan.seed % 7)*.2 + Math.sin(on.f*41 + R.plan.seed % 5)*.1 + g()*.12; ax = -on.ux*Math.sin(P.elev)*(1 - k*.5) + -on.uy*(side*k*.9 + wv); ay = -on.uy*Math.sin(P.elev)*(1 - k*.5) + on.ux*(side*k*.9 + wv); sp = (40/mu)*(.4 + p.vol*6)*(on.f > .8 ? .6 : 1)*(ejAt(R, p.x, p.y) > .3 ? 1.5 : 1)*R.mobT; }
+      else if(p.belly || !(p.y > geo.rootY - 14 && Math.abs(p.x - geo.cx) < geo.sH + 22 && p.y < geo.ay - 16)){ const bg = ejBz(R, p.x, p.y, R.bzo || (R.bzo = {})), sg = Math.hypot(bg.gx, bg.gy);
+        // over the belly: downhill, slower in hair (which soaks it up), stopping in the navel or where the slope runs out
+        const out = p.x < R.vx + 2 || p.x > R.vx + geo.FR[2] - 2 || p.y < R.vy + 2; if(out){ p.st = 2; continue; }
+        if(sg < .03 || bg.hr > .85){ ejLay(R, p.x, p.y, p.vol, 1.1, p.bl, p); p.st = 2; continue; } p.belly = 1; const wa = ejWob(R, p.x, p.y)*1.3, ca = Math.cos(wa), sa = Math.sin(wa), dxg = -bg.gx/sg, dyg = -bg.gy/sg; ax = dxg*ca - dyg*sa; ay = dxg*sa + dyg*ca; sp = (22/mu)*(.3 + p.vol*5)*Math.min(1, sg*3)*R.mobT*(1 - .75*bg.hr); film = .0014 + bg.hr*.004; }
+      else if(p.y > geo.rootY - 14 && Math.abs(p.x - geo.cx) < geo.sH + 22 && p.y < geo.ay - 16){ ax = Math.sign(p.x - geo.cx || 1)*.16 + g()*.5 + Math.sin(p.y*.09 + R.plan.seed % 9)*.35; ay = 1; sp = (17/mu)*(.35 + p.vol*5)*(1 - geo.hair*.55)*R.mobT; film = .0012 + geo.hair*.0026; }
       const al = Math.hypot(ax, ay) || 1; sp = Math.min(sp, 64); p.sx += (ax/al*sp - p.sx)*Math.min(1, dt*6); p.sy += (ay/al*sp - p.sy)*Math.min(1, dt*6); p.x += p.sx*dt; p.y += p.sy*dt; p.trail += Math.hypot(p.sx, p.sy)*dt;
-      if(p.trail > 2.2){ p.trail = 0; const wet = ejAt(R, p.x, p.y), fv = Math.min(p.vol, film/Math.sqrt(mu)*(wet > .5 ? .12 : wet > .12 ? .45 : 1)); p.vol -= fv; if(wet < 1.4) ejLay(R, p.x + g()*1.2, p.y + g()*1.2, fv, 2.1 + rn()*.5, p.bl); }
-      if(p.vol < .004 || p.age > 22 || p.y >= geo.ay - 16 || p.y > R.vy + geo.FR[3] - 6){ ejLay(R, p.x, p.y, p.vol, 1, p.bl); p.st = 2; } } }
+      // a running drop leaves a continuous wet streak behind it, thinner where the way is already wet
+      if(p.trail > 1.1){ p.trail = 0; const wet = ejAt(R, p.x, p.y), fv = Math.min(p.vol, film*.5/Math.sqrt(mu)*(wet > .5 ? .12 : wet > .12 ? .45 : 1)); p.vol -= fv; if(wet < 1.4){ const rad = Math.max(1.8, p.r*(p.belly ? .95 : .6)), hgt = 3*fv*EJML/(Math.PI*rad*rad); ejPut(R, p.x + g()*.35, p.y + g()*.35, rad, hgt, p.bl, p.g, p.q); } }
+      if(p.vol < .004 || p.age > 22 || sp < 1.5 && p.age > 3 || p.y >= geo.ay - 16 || p.y > R.vy + geo.FR[3] - 6){ ejLay(R, p.x, p.y, p.vol, 1, p.bl, p); p.st = 2; } } }
   if(parts.length > 40 && parts.every(p => p.st === 2 || p.st === 3)) R.parts = parts.filter(p => p.st !== 2 || p.lx !== undefined).slice(-80); }
-function ejShade(R, ctx){ const {w, h, hS, hD, pS, TS, tw, th, dirty, look, s} = R, L = EJL, kN = s*.5, col = look.col, bc = look.bloodCol, kA = look.kA, im = R.im || (R.im = ctx.createImageData(TS, TS)), d = im.data;
+// Two layers. One is multiplied over the picture: wet skin is darker, as any wet skin is, and that is all a thin film shows besides
+// its shine. The other is the fluid itself over it: clear and glossy where thin, milky and opalescent, lit from within, where it lies
+// deep; the vesicles' gel ivory and more opaque, the pre-ejaculate and thin prostatic fluid nearly clear.
+function ejShade(R, ctx, ctxM){ const {w, h, hS, hD, pS, gS, qS, TS, tw, th, dirty, look, s} = R, bS = R.bzS, L = EJL, kN = s*.5, col = look.col, iv = look.ivory, bc = look.bloodCol, kA = look.kA, lK = look.lumpK, g0 = look.g, im = R.im || (R.im = ctx.createImageData(TS, TS)), d = im.data, imM = R.imM || (R.imM = ctx.createImageData(TS, TS)), dm = imM.data, DS = R.dS;
   for(let ty = 0; ty < th; ty++) for(let tx = 0; tx < tw; tx++){ if(!dirty[ty*tw + tx]) continue; dirty[ty*tw + tx] = 0; const X0 = tx*TS, Y0 = ty*TS; { const q = R.fbb || (R.fbb = [1e9, 1e9, -1e9, -1e9]); if(X0 < q[0]) q[0] = X0; if(Y0 < q[1]) q[1] = Y0; if(X0 + TS > q[2]) q[2] = X0 + TS; if(Y0 + TS > q[3]) q[3] = Y0 + TS; }
-    for(let yy = 0; yy < TS; yy++){ const y = Y0 + yy; for(let xx = 0; xx < TS; xx++){ const x = X0 + xx, o = (yy*TS + xx)*4; if(x < 1 || y < 1 || x >= w - 1 || y >= h - 1){ d[o + 3] = 0; continue; } const i = y*w + x, hh = hS[i] + hD[i]; if(hh < .005){ d[o + 3] = 0; continue; }
-        // the surface: steep at the rim, levelling off where the fluid lies deep
-        const fl = kN/(1 + hh*.26)*(hh < .9 ? .25 + .75*hh/.9 : 1), gx = (hS[i + 1] + hD[i + 1] - hS[i - 1] - hD[i - 1])*fl, gy = (hS[i + w] + hD[i + w] - hS[i - w] - hD[i - w])*fl, il = 1/Math.sqrt(gx*gx + gy*gy + 1), nx = -gx*il, ny = -gy*il, df = Math.max(0, nx*L[0] + ny*L[1] + il*L[2]), nh = Math.max(0, nx*L[3] + ny*L[4] + il*L[5]), n2 = Math.max(0, nx*L[6] + ny*L[7] + il*L[8]);
-        const nq = EJNZ[(((y*.37 + x*.11) | 0) & 63)*64 + (((x*.37 - y*.09) | 0) & 63)]*.6 + EJNZ[(((y*.13) | 0) & 63)*64 + (((x*.9) | 0) & 63)]*.4;
-        let sp = nh*nh; sp *= sp; sp *= sp; sp *= sp; sp *= sp; sp *= sp; let s2 = n2*n2; s2 *= s2; s2 *= s2; s2 *= s2; const a = (1 - Math.exp(-hh*kA*(.55 + .9*nq)))*(.9 + .1*nq), fr = (1 - il)*(1 - il), bl = pS[i] > 0 ? Math.min(1, pS[i]/hh) : 0;
-        // thin, it is a clear wet film that darkens the skin a little and shines; thick, it is milky, opalescent, lit from within
-        let r = col[0], g = col[1], b = col[2]; if(bl > 0){ const k = bl*(.55 + .45*a); r += (bc[0] - r)*k; g += (bc[1] - g)*k; b += (bc[2] - b)*k; }
-        const lit = .5 + .36*df - fr*.4 + nq*.1, ak = Math.sqrt(a), op = a*(1 - a)*4, hi = (sp*1.05 + s2*.16)*255;
-        d[o] = Math.min(255, 96 + (r*lit - 96)*ak - op*5 + hi); d[o + 1] = Math.min(255, 70 + (g*lit - 70)*ak - op*1 + hi); d[o + 2] = Math.min(255, 60 + (b*lit - 60)*ak + op*7 + hi); d[o + 3] = Math.min(255, 255*(Math.min(1, hh*5)*.1 + a*.8 + sp*.9 + s2*.1 + fr*.3)); } }
-    ctx.putImageData(im, X0, Y0); } }
+    for(let yy = 0; yy < TS; yy++){ const y = Y0 + yy; for(let xx = 0; xx < TS; xx++){ const x = X0 + xx, o = (yy*TS + xx)*4; if(x < 1 || y < 1 || x >= w - 1 || y >= h - 1){ d[o + 3] = 0; dm[o + 3] = 0; continue; } const i = y*w + x, hs = hS[i], hh = hs + hD[i]; if(hh < .04){ d[o + 3] = 0; dm[o + 3] = 0; continue; } const dry = DS ? DS[i] : 0;
+        const gs = hs > .02 ? Math.min(1, gS[i]/hs) : g0, qs = hs > .02 ? Math.min(1, qS[i]/hs) : .25;
+        // the wet: skin under fluid darkens a little; a film already drying darkens less
+        const wk = Math.min(1, (hh - .04)*4)*(1 - .85*dry), dk = 1 - .2*wk; dm[o] = 255*dk; dm[o + 1] = 255*(dk - .012*wk); dm[o + 2] = 255*(dk - .02*wk); dm[o + 3] = 255;
+        // the surface: steep at the contact line, level where it lies deep (in the navel), following the belly's curve where it is a film
+        const fl = kN*(hh < .9 ? .25 + .75*hh/.9 : 1), gx = (hS[i + 1] + hD[i + 1] - hS[i - 1] - hD[i - 1])*fl + (bS[i + 1] - bS[i - 1])*kN, gy = (hS[i + w] + hD[i + w] - hS[i - w] - hD[i - w])*fl + (bS[i + w] - bS[i - w])*kN, il = 1/Math.sqrt(gx*gx + gy*gy + 1), nx = -gx*il, ny = -gy*il, df = Math.max(0, nx*L[0] + ny*L[1] + il*L[2]), nh = Math.max(0, nx*L[3] + ny*L[4] + il*L[5]), n2 = Math.max(0, nx*L[6] + ny*L[7] + il*L[8]);
+        const nq = EJNZ[(((y*.37 + x*.11) | 0) & 63)*64 + (((x*.37 - y*.09) | 0) & 63)]*.6 + EJNZ[(((y*.13) | 0) & 63)*64 + (((x*.9) | 0) & 63)]*.4, gr = EJNZ[(((y*.71 + 17) | 0) & 63)*64 + (((x*.71 + 5) | 0) & 63)];
+        // fresh coagulum: where the gel is thick it sets in small opaque white lumps in clearer jelly
+        const lump = gs > .5 && hs > .35 ? clamp((gr - .56)*3.6, 0, 1)*clamp((gs - .5)*2.4, 0, 1)*lK : 0, kk = kA*(1 - .72*qs)*(.72 + .6*gs) + lump*1.4;
+        let sp = nh*nh; sp *= sp; sp *= sp; sp *= sp; sp *= sp; sp *= sp; let s2 = n2*n2; s2 *= s2; s2 *= s2; s2 *= s2; const edge = hh > .16 ? 1 : (hh - .04)/.12, a = (1 - Math.exp(-Math.max(0, hh - .45)*kk*.8*(.8 + .4*nq)))*(.94 + .06*nq)*edge, fr = (1 - il)*(1 - il), bl = pS[i] > 0 ? Math.min(1, pS[i]/hh) : 0;
+        let r = col[0] + (iv[0] - col[0])*gs, g = col[1] + (iv[1] - col[1])*gs, b = col[2] + (iv[2] - col[2])*gs; if(bl > 0){ const k = bl*(.55 + .45*a); r += (bc[0] - r)*k; g += (bc[1] - g)*k; b += (bc[2] - b)*k; }
+        const lit = Math.max(.62 + .16*(1 - qs), .6 + .36*df - fr*(.16 + .26*qs) + nq*.05 + lump*.12), op = a*(1 - a)*4*(1 - qs*.5), shine = 1 - .8*dry, hi = (sp*(1.05 + qs*.35) + s2*.16)*255*shine;
+        if(dry > .02){ const fk = EJNZ[(((y*.42 + 3) | 0) & 63)*64 + (((x*.42 + 11) | 0) & 63)]*.7 + EJNZ[(((y*.9 + 29) | 0) & 63)*64 + (((x*.9 + 7) | 0) & 63)]*.3, crack = clamp((fk - .28)*1.7, 0, 1), rim = clamp(Math.hypot(gx, gy)*1.6, 0, 1), ca = clamp(.2 + hs*2.4, 0, .78)*(.4 + .6*crack)*dry + rim*.22*dry, cr = 228 + 12*crack + 10*rim, cg = 220 + 10*crack + 8*rim, cb = 198 + 6*rim, aw = 1 - dry;
+          r = r*aw + cr*dry; g = g*aw + cg*dry; b = b*aw + cb*dry; const A2 = a*.86*aw + ca, Lt = lit*aw + (.78 + .2*df)*dry; d[o] = Math.min(255, r*Lt + hi); d[o + 1] = Math.min(255, g*Lt + hi); d[o + 2] = Math.min(255, b*Lt + hi); d[o + 3] = Math.min(255, 255*(A2 + (sp*.5 + s2*.08)*shine*edge*(1 - .75*dry) + fr*.22*edge*aw)); continue; }
+        d[o] = Math.min(255, r*lit - op*5 + hi); d[o + 1] = Math.min(255, g*lit - op + hi); d[o + 2] = Math.min(255, b*lit + op*7 + hi); d[o + 3] = Math.min(255, 255*(a*(.66 + .22*gs) + (sp*.95 + s2*.1)*shine*edge + fr*.22*edge)); } }
+    ctx.putImageData(im, X0, Y0); if(ctxM) ctxM.putImageData(imM, X0, Y0); } }
 // ---- what the muscles do to him ----
 // With each contraction the bulbospongiosus squeezes the bulb and the ischiocavernosus the roots of the penis: the shaft jerks and
 // lengthens a little, swings a hair to one side, thickens, and the glans swells and darkens; when there is semen a bulge runs up
@@ -9342,8 +9436,13 @@ function ejShade(R, ctx){ const {w, h, hS, hD, pS, TS, tw, th, dirty, look, s} =
 function ejMotion(R){ const pl = R.plan, t = R.t, ps = pl.pulses, P = pl.P, mk = .38 + .62*P.pf; let pulse = 0, swing = 0, wave = -1, wk = 0, an = 0;
   for(const pu of ps){ const tau = t - pu.t; if(tau < -.14 || tau > 1.7) continue; if(tau >= 0){ const e = (1 - Math.exp(-tau/.035))*Math.exp(-tau/(.15 + .1*pu.str))*1.4*pu.str*mk; pulse += e; swing += e*pu.sw*Math.cos(tau*17); an += (1 - Math.exp(-tau/.05))*Math.exp(-tau/(.2 + .12*pu.str))*1.3*pu.str*mk; }
     if(pu.wet && pu.vol > .02 && tau > -.12 && tau < .08){ wave = (tau + .12)/.2; wk = Math.min(1, pu.vol*4)*pu.str; } }
-  const t0 = ps[0].t, tl = ps[ps.length - 1].t, ss = (a, b, x) => { const u = clamp((x - a)/(b - a), 0, 1); return u*u*(3 - 2*u); };
-  return {pulse:Math.min(1.4, pulse), swing, wave, wk, an:Math.min(1.4, an), tonic:ss(t0 - .75, t0 - .05, t)*(1 - ss(tl + .3, tl + 3.2, t)), rig:.5 + .5*P.ef, pf:P.pf}; }
+  const t0 = ps[0].t, tl = ps[ps.length - 1].t, ss = (a, b, x) => { const u = clamp((x - a)/(b - a), 0, 1); return u*u*(3 - 2*u); }, tE = pl.tE ?? t0 - .6;
+  // Breathing: quick and deep through the plateau, held through the first contractions with a grunt or two, then deep gasps that
+  // slow as he recovers. Its phase is integrated so the rate can change without a jump.
+  const rate = t < tE ? .38 + .1*ss(0, tE, t) : t < t0 + 1.6 ? .12 : t < tl + 1 ? .5 : .5 - .25*ss(tl + 1, tl + 9, t), dep = t < tE ? .7 + .3*ss(0, tE, t) : t < t0 + 1.6 ? .25 : t < tl + 1 ? 1.15 : 1.15 - .45*ss(tl + 1, tl + 9, t);
+  const dt = R.mT !== undefined ? Math.max(0, Math.min(.1, t - R.mT)) : 0; R.mT = t; R.bph = (R.bph ?? pl.br0) + dt*rate*6.283; R.bdp = (R.bdp ?? dep) + (dep - (R.bdp ?? dep))*Math.min(1, dt*2);
+  const breath = Math.sin(R.bph)*R.bdp*(1 - ss(tl + 7, tl + 10, t));
+  return {pulse:Math.min(1.4, pulse), swing, wave, wk, an:Math.min(1.4, an), tonic:ss(tE - 1.9, tE + .15, t)*(1 - ss(tl + .3, tl + 3.2, t)), rig:.5 + .5*P.ef, pf:P.pf, breath, pre:ss(.2, tE, t)}; }
 // how far a point of the penis is moved: along it, and across it
 const EJO = [0, 0], EJO2 = [0, 0], EJN = {i:0, f:0, lat:0, hw:0, on:false, ux:0, uy:0};
 function ejPen(R, f, lat){ const M = R.M, L = R.geo.Lcm*19, gf = R.geo.gf || .78, fc = clamp(f, 0, 1), root = clamp(f/.08, 0, 1);
@@ -9351,7 +9450,7 @@ function ejPen(R, f, lat){ const M = R.M, L = R.geo.Lcm*19, gf = R.geo.gf || .78
   EJO[0] = ((.010 + .016*M.rig)*M.pulse + .004*M.tonic)*fc*L; EJO[1] = .013*M.swing*M.rig*fc*L + lat*gs; return EJO; }
 // and a point of the scrotum, the perineum or the anus
 function ejLow(R, x, y){ const M = R.M, g = R.geo, dx = x - g.cx, sm = (g.sT + g.sB)/2, sh = Math.max(10, (g.sB - g.sT)/2); let ox = 0, oy = 0;
-  const eS = Math.hypot(dx/Math.max(8, g.sH), (y - sm)/(sh*1.08)), ws = Math.exp(-Math.pow(dx/(g.sH*1.05), 2) - Math.pow((y - sm - sh*.1)/(sh*.95), 2))*(1 - clamp((eS - .92)/.3, 0, 1)), ks = M.pulse; ox -= dx*ws*(.03*ks + .02*M.tonic); oy -= ws*(2.6*ks + 3.4*M.tonic) + (y - sm)*ws*(.03*ks + .035*M.tonic);
+  const eS = Math.hypot(dx/Math.max(8, g.sH), (y - sm)/(sh*1.08)), ws = Math.exp(-Math.pow(dx/(g.sH*1.05), 2) - Math.pow((y - sm - sh*.1)/(sh*.95), 2))*(1 - clamp((eS - .92)/.3, 0, 1)), ks = M.pulse; ox -= dx*ws*(.03*ks - .012*M.tonic); oy -= ws*(2.6*ks + 6.5*M.tonic) + (y - sm)*ws*(.03*ks + .02*M.tonic);
   const py = (g.sB + g.ay)/2, wp = Math.exp(-Math.pow(dx/20, 2) - Math.pow((y - py)/((g.ay - g.sB)*.5 + 8), 2)); ox -= dx*wp*.06*M.an; oy -= wp*(1.7*M.an + .7*M.tonic);
   const ry = y - g.ay, aR = (g.anR || 7)*2.6 + 9, wa = Math.exp(-(dx*dx + ry*ry)/(aR*aR)), ka = M.an; ox -= dx*wa*(.2*ka + .07*M.tonic); oy -= ry*wa*(.2*ka + .07*M.tonic) + wa*(2*ka + .9*M.tonic);
   EJO2[0] = ox; EJO2[1] = oy; return EJO2; }
@@ -9363,6 +9462,7 @@ function ejProj(A, x, y, o){ const n = A.length - 1; let bd = 1e12; for(let q = 
 // anus): finer, its weights fading out at its edges.
 function ejGrid(X0, Y0, X1, Y1, cs){ const nx = Math.max(1, Math.ceil((X1 - X0)/cs)), ny = Math.max(1, Math.ceil((Y1 - Y0)/cs)), N = (nx + 1)*(ny + 1), G = {nx, ny, X0, Y0, cs, x:new Float32Array(N), y:new Float32Array(N), sx:new Float32Array(N), sy:new Float32Array(N), d:new Float32Array(N*2), dl:new Float32Array(N*2), on:new Uint8Array(nx*ny), k:0};
   for(let j = 0; j <= ny; j++) for(let i = 0; i <= nx; i++){ const n = j*(nx + 1) + i; G.x[n] = X0 + i*cs; G.y[n] = Y0 + j*cs; } return G; }
+function ejBelly(R, x, y){ const M = R.M, g = R.geo, b = M.breath || 0; if(b > -.002 && b < .002){ EJO2[0] = 0; EJO2[1] = 0; return EJO2; } const yc = g.navel ? g.navel.y + 40 : g.rootY - 200, w = clamp((g.rootY - 46 - y)/70, 0, 1); EJO2[0] = (x - g.cx)*.009*b*w; EJO2[1] = ((y - yc)*.007 - 1.6)*b*w; return EJO2; }
 function ejMesh(R){ const g = R.geo, A = g.axs, FR = g.FR, ss = (a, b, x) => { const u = clamp((x - a)/(b - a), 0, 1); return u*u*(3 - 2*u); }, pr = {}, PS = g.polyS || g.poly || [];
   // the penis
   let px0 = 1e9, py0 = 1e9, px1 = -1e9, py1 = -1e9; for(const q of PS){ px0 = Math.min(px0, q[0]); py0 = Math.min(py0, q[1]); px1 = Math.max(px1, q[0]); py1 = Math.max(py1, q[1]); }
@@ -9373,9 +9473,11 @@ function ejMesh(R){ const g = R.geo, A = g.axs, FR = g.FR, ss = (a, b, x) => { c
   const x0 = g.cx - g.sH - 36, x1 = g.cx + g.sH + 36, y0 = g.sT - 6, y1 = Math.min(FR[1] + FR[3] - 1, g.ay + (g.anR || 7)*3 + 34), L = ejGrid(x0, y0, x1, y1, 16), NL = L.x.length; L.w = new Float32Array(NL);
   for(let n = 0; n < NL; n++){ const x = L.x[n], y = L.y[n]; L.w[n] = ss(x0, x0 + 20, x)*(1 - ss(x1 - 20, x1, x))*ss(y0, y0 + 30, y)*(1 - ss(y1 - 18, y1, y)); }
   for(let c = 0; c < L.nx*L.ny; c++) L.on[c] = 1;
+  // the belly, above the root of the penis: a coarse grid (breathing is smooth)
+  const B = ejGrid(FR[0], FR[1], FR[0] + FR[2], g.rootY - 30, 40);
   // the outline the penis is cut to, each point knowing where it lies on it
   const P0 = g.poly || []; const pv = P0.map(q => { ejProj(A, q[0], q[1], pr); return [q[0], q[1], pr.f, pr.lat, pr.ux, pr.uy]; });
-  return {P, L, pv, pxy:new Float32Array(P0.length*2), pxy0:new Float32Array(P0.length*2), k:0}; }
+  return {P, L, B, pv, pxy:new Float32Array(P0.length*2), pxy0:new Float32Array(P0.length*2), k:0}; }
 // The skin behind the penis, which nothing in the picture shows: filled in once from the skin around it (pull-push: each hole pixel
 // takes the colour of what lies nearest, averaged ever more widely the further it is from known skin). Only the sliver the penis
 // uncovers as it moves is ever seen.
@@ -9412,25 +9514,26 @@ function ejOver(R, svg){ const Z = ejLay0(R), key = Z.cw + "x" + Z.ch; if(R.ovK 
 function ejWarp(R, D){ const cv = D.w; if(!cv) return; const ctx = cv.getContext("2d"), Mo = R.M, g = R.geo, FR = g.FR, im = R.img;
   if(!im || !im.complete || !im.naturalWidth || !R.rx || !R.plate || R.ovN > 0){ if(R.wOn){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); R.wOn = 0; } return; }
   const {u0, v0, cw, ch} = ejLay0(R); if(cv.width !== cw || cv.height !== ch || R.wCv !== cv){ cv.width = cw; cv.height = ch; R.wCv = cv; R.wDraw = 1; R.wBox = null; }
-  const act = Mo.pulse > .004 || Mo.tonic > .004 || Mo.an > .004 || Mo.wave >= 0, fb = R.fbb; if(!act && !R.wAct && !fb && !R.wDraw && R.wOn) return; if(!R.wOn){ R.wOn = 1; R.wDraw = 1; for(const G of R.mesh ? [R.mesh.P, R.mesh.L] : []) G.dl.fill(0); }
-  const k = cw/FR[2], fkx = R.w/cw, fky = R.h/ch, T = R.TS, occ = R.occ, tw = R.tw, th = R.th, ms = R.mesh || (R.mesh = ejMesh(R)), GP = ms.P, GL = ms.L;
-  if(ms.k !== k){ for(const G of [GP, GL]) for(let n = 0; n < G.x.length; n++){ G.sx[n] = (G.x[n] - FR[0])*k; G.sy[n] = (G.y[n] - FR[1])*k; } for(let i = 0; i < ms.pv.length; i++){ ms.pxy0[i*2] = (ms.pv[i][0] - FR[0])*k; ms.pxy0[i*2 + 1] = (ms.pv[i][1] - FR[1])*k; } ms.k = k; }
+  const act = Mo.pulse > .004 || Mo.tonic > .004 || Mo.an > .004 || Mo.wave >= 0 || Math.abs(Mo.breath || 0) > .002, fb = R.fbb; if(!act && !R.wAct && !fb && !R.wDraw && R.wOn) return; if(!R.wOn){ R.wOn = 1; R.wDraw = 1; for(const G of R.mesh ? [R.mesh.P, R.mesh.L, R.mesh.B] : []) G.dl.fill(0); }
+  const k = cw/FR[2], fkx = R.w/cw, fky = R.h/ch, T = R.TS, occ = R.occ, tw = R.tw, th = R.th, ms = R.mesh || (R.mesh = ejMesh(R)), GP = ms.P, GL = ms.L, GB = ms.B;
+  if(ms.k !== k){ for(const G of [GP, GL, GB]) for(let n = 0; n < G.x.length; n++){ G.sx[n] = (G.x[n] - FR[0])*k; G.sy[n] = (G.y[n] - FR[1])*k; } for(let i = 0; i < ms.pv.length; i++){ ms.pxy0[i*2] = (ms.pv[i][0] - FR[0])*k; ms.pxy0[i*2 + 1] = (ms.pv[i][1] - FR[1])*k; } ms.k = k; }
   let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; const grow = (x, y) => { if(x < bx0) bx0 = x; if(x > bx1) bx1 = x; if(y < by0) by0 = y; if(y > by1) by1 = y; };
   let mv = 0;
   if(act){ for(let n = 0; n < GP.x.length; n++){ const o = ejPen(R, GP.f[n], GP.lat[n]), ux = GP.ux[n], uy = GP.uy[n], X = GP.sx[n] + (o[0]*ux - o[1]*uy)*k, Y = GP.sy[n] + (o[0]*uy + o[1]*ux)*k; GP.d[n*2] = X; GP.d[n*2 + 1] = Y; const m = Math.abs(X - GP.dl[n*2]) + Math.abs(Y - GP.dl[n*2 + 1]); if(m > mv) mv = m; }
     for(let n = 0; n < GL.x.length; n++){ const o = ejLow(R, GL.x[n], GL.y[n]), w = GL.w[n], ox = o[0]*w*k, oy = o[1]*w*k; GL.d[n*2] = GL.sx[n] + ox; GL.d[n*2 + 1] = GL.sy[n] + oy; const m = Math.abs(GL.d[n*2] - GL.dl[n*2]) + Math.abs(GL.d[n*2 + 1] - GL.dl[n*2 + 1]); if(m > mv) mv = m; if(ox*ox + oy*oy > 1e-4){ grow(GL.sx[n], GL.sy[n]); grow(GL.d[n*2], GL.d[n*2 + 1]); } }
+    for(let n = 0; n < GB.x.length; n++){ const o = ejBelly(R, GB.x[n], GB.y[n]), ox = o[0]*k, oy = o[1]*k; GB.d[n*2] = GB.sx[n] + ox; GB.d[n*2 + 1] = GB.sy[n] + oy; const m = Math.abs(GB.d[n*2] - GB.dl[n*2]) + Math.abs(GB.d[n*2 + 1] - GB.dl[n*2 + 1]); if(m > mv) mv = m; if(ox*ox + oy*oy > 1e-4){ grow(GB.sx[n], GB.sy[n]); grow(GB.d[n*2], GB.d[n*2 + 1]); } }
     if(bx1 > bx0){ const m = GL.cs*k + 3; bx0 -= m; by0 -= m; bx1 += m; by1 += m; }
     for(let i = 0; i < ms.pv.length; i++){ const q = ms.pv[i], o = ejPen(R, q[2], q[3]), X = ms.pxy0[i*2] + (o[0]*q[4] - o[1]*q[5])*k, Y = ms.pxy0[i*2 + 1] + (o[0]*q[5] + o[1]*q[4])*k; ms.pxy[i*2] = X; ms.pxy[i*2 + 1] = Y; grow(X - 3, Y - 3); grow(X + 3, Y + 3); grow(ms.pxy0[i*2] - 3, ms.pxy0[i*2 + 1] - 3); grow(ms.pxy0[i*2] + 3, ms.pxy0[i*2 + 1] + 3); } }
-  else for(const G of [GP, GL]) for(let n = 0; n < G.x.length; n++){ G.d[n*2] = G.sx[n]; G.d[n*2 + 1] = G.sy[n]; const m = Math.abs(G.sx[n] - G.dl[n*2]) + Math.abs(G.sy[n] - G.dl[n*2 + 1]); if(m > mv) mv = m; }
+  else for(const G of [GP, GL, GB]) for(let n = 0; n < G.x.length; n++){ G.d[n*2] = G.sx[n]; G.d[n*2 + 1] = G.sy[n]; const m = Math.abs(G.sx[n] - G.dl[n*2]) + Math.abs(G.sy[n] - G.dl[n*2 + 1]); if(m > mv) mv = m; }
   // held still between contractions: nothing to do unless the fluid has changed
   if(!R.wDraw && !fb && mv < .05) return;
-  if(mv >= .05 || R.wDraw){ GP.dl.set(GP.d); GL.dl.set(GL.d); } else { bx0 = 1e9; bx1 = -1e9; }
+  if(mv >= .05 || R.wDraw){ GP.dl.set(GP.d); GL.dl.set(GL.d); GB.dl.set(GB.d); } else { bx0 = 1e9; bx1 = -1e9; }
   // what to put back: where anything moves now or moved last time, and where the fluid has changed
   const now = bx1 > bx0 ? [bx0, by0, bx1, by1] : null, was = mv >= .05 ? R.wBox : null; if(mv >= .05 || R.wDraw) R.wBox = now; let r0 = 1e9, r1 = 1e9, r2 = -1e9, r3 = -1e9; for(const q of [now, was, fb ? [fb[0]/fkx - 2, fb[1]/fky - 2, fb[2]/fkx + 2, fb[3]/fky + 2] : null]) if(q){ r0 = Math.min(r0, q[0]); r1 = Math.min(r1, q[1]); r2 = Math.max(r2, q[2]); r3 = Math.max(r3, q[3]); }
   if(R.wDraw){ r0 = 0; r1 = 0; r2 = cw; r3 = ch; } R.wAct = act; R.fbb = null; R.wDraw = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
   r0 = Math.max(0, Math.floor(r0)); r1 = Math.max(0, Math.floor(r1)); r2 = Math.min(cw, Math.ceil(r2)); r3 = Math.min(ch, Math.ceil(r3)); if(!(r2 > r0 && r3 > r1)) return; const RW = r2 - r0, RH = r3 - r1;
   ctx.save(); ctx.beginPath(); ctx.rect(r0, r1, RW, RH); ctx.clip();   // nothing drawn outside what is being put back
-  ctx.drawImage(im, u0 + r0, v0 + r1, RW, RH, r0, r1, RW, RH); ctx.drawImage(D.f, r0*fkx, r1*fky, RW*fkx, RH*fky, r0, r1, RW, RH);
+  ctx.drawImage(im, u0 + r0, v0 + r1, RW, RH, r0, r1, RW, RH); if(D.fm){ ctx.globalCompositeOperation = "multiply"; ctx.drawImage(D.fm, r0*fkx, r1*fky, RW*fkx, RH*fky, r0, r1, RW, RH); ctx.globalCompositeOperation = "source-over"; } ctx.drawImage(D.f, r0*fkx, r1*fky, RW*fkx, RH*fky, r0, r1, RW, RH);
   const fluid = (X0, Y0, W2, H2) => { const a0 = Math.max(0, (X0*fkx/T) | 0), a1 = Math.min(tw - 1, ((X0 + W2)*fkx/T) | 0), b0 = Math.max(0, (Y0*fky/T) | 0), b1 = Math.min(th - 1, ((Y0 + H2)*fky/T) | 0); for(let q = b0; q <= b1; q++) for(let p = a0; p <= a1; p++) if(occ[q*tw + p]) return true; return false; };
   // one cell: a square of the picture, carried by one affine to where its corners now lie
   const cell = (G, j, i, src, ox0, oy0, always) => { const nx = G.nx, sx = G.sx, sy = G.sy, P = G.d, a = j*(nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; if(!always && Math.abs(P[a*2] - sx[a]) + Math.abs(P[a*2 + 1] - sy[a]) + Math.abs(P[b*2] - sx[b]) + Math.abs(P[b*2 + 1] - sy[b]) + Math.abs(P[c*2] - sx[c]) + Math.abs(P[c*2 + 1] - sy[c]) + Math.abs(P[d*2] - sx[d]) + Math.abs(P[d*2 + 1] - sy[d]) < .1) return;
@@ -9438,34 +9541,42 @@ function ejWarp(R, D){ const cv = D.w; if(!cv) return; const ctx = cv.getContext
     const e = (P[a*2] + P[b*2] + P[c*2] + P[d*2])/4 - m11*(sx[a] + w/2) - m12*(sy[a] + h/2), f = (P[a*2 + 1] + P[b*2 + 1] + P[c*2 + 1] + P[d*2 + 1])/4 - m21*(sx[a] + w/2) - m22*(sy[a] + h/2), X0 = sx[a] - .75, Y0 = sy[a] - .75, W2 = w + 1.5, H2 = h + 1.5;
     if(X0 + W2 < r0 - 4 && P[b*2] < r0 - 4 || X0 > r2 + 4 && P[a*2] > r2 + 4 || Y0 + H2 < r1 - 4 && P[c*2 + 1] < r1 - 4 || Y0 > r3 + 4 && P[a*2 + 1] > r3 + 4) return;
     ctx.setTransform(m11, m21, m12, m22, e - m11*ox0 - m12*oy0, f - m21*ox0 - m22*oy0); ctx.drawImage(src, ox0 + X0, oy0 + Y0, W2, H2, ox0 + X0, oy0 + Y0, W2, H2);
-    if(fluid(X0, Y0, W2, H2)){ ctx.setTransform(m11/fkx, m21/fkx, m12/fky, m22/fky, e, f); ctx.drawImage(D.f, X0*fkx, Y0*fky, W2*fkx, H2*fky, X0*fkx, Y0*fky, W2*fkx, H2*fky); } };
+    if(fluid(X0, Y0, W2, H2)){ ctx.setTransform(m11/fkx, m21/fkx, m12/fky, m22/fky, e, f); if(D.fm){ ctx.globalCompositeOperation = "multiply"; ctx.drawImage(D.fm, X0*fkx, Y0*fky, W2*fkx, H2*fky, X0*fkx, Y0*fky, W2*fkx, H2*fky); ctx.globalCompositeOperation = "source-over"; } ctx.drawImage(D.f, X0*fkx, Y0*fky, W2*fkx, H2*fky, X0*fkx, Y0*fky, W2*fkx, H2*fky); } };
   const ov = () => { if(!R.ov) return; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); for(const o of R.ov) if(o.im){ const sw = o.im.naturalWidth/cw, sh2 = o.im.naturalHeight/ch; ctx.globalAlpha = o.op; ctx.globalCompositeOperation = o.bm; ctx.drawImage(o.im, r0*sw, r1*sh2, RW*sw, RH*sh2, r0, r1, RW, RH); } ctx.restore(); };
   if(!act || !ms.pv.length){ ov(); ctx.restore(); return; }
   const path = XY => { ctx.beginPath(); for(let i = 0; i < XY.length; i += 2) i ? ctx.lineTo(XY[i], XY[i + 1]) : ctx.moveTo(XY[i], XY[i + 1]); ctx.closePath(); };
   // the skin behind the penis, where it lies at rest
   ctx.save(); path(ms.pxy0); ctx.clip(); ctx.drawImage(R.plate, r0, r1, RW, RH, r0, r1, RW, RH); ctx.restore();
-  // the scrotum, perineum and anus
+  // the belly as it breathes, and the scrotum, perineum and anus
+  for(let j = 0; j < GB.ny; j++) for(let i = 0; i < GB.nx; i++) cell(GB, j, i, R.plate, 0, 0, false);
   for(let j = 0; j < GL.ny; j++) for(let i = 0; i < GL.nx; i++) cell(GL, j, i, R.plate, 0, 0, false);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // the penis, cut to where its outline now lies
   ctx.save(); path(ms.pxy); ctx.clip(); for(let j = 0; j < GP.ny; j++) for(let i = 0; i < GP.nx; i++) if(GP.on[j*GP.nx + i]) cell(GP, j, i, im, u0, v0, true); ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   // the glans fills and darkens with each squeeze
-  { const al = clamp(.14*Mo.pulse + .07*Mo.tonic, 0, .3), gf = g.gf || .78; if(al > .01 && g.gd && typeof Path2D === "function"){ try { const gp = R.gp || (R.gp = new Path2D(g.gd)), o = ejPen(R, (gf + 1)/2, 0), td = g.tdir, ox = o[0]*td[0] - o[1]*td[1], oy = o[0]*td[1] + o[1]*td[0];
+  { const al = clamp(.14*Mo.pulse + .08*Mo.tonic + .04*(Mo.pre || 0), 0, .32), gf = g.gf || .78; if(al > .01 && g.gd && typeof Path2D === "function"){ try { const gp = R.gp || (R.gp = new Path2D(g.gd)), o = ejPen(R, (gf + 1)/2, 0), td = g.tdir, ox = o[0]*td[0] - o[1]*td[1], oy = o[0]*td[1] + o[1]*td[0];
         ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = `rgba(172,92,116,${al})`; ctx.setTransform(k, 0, 0, k, (ox - FR[0])*k, (oy - FR[1])*k); ctx.fill(gp); ctx.restore(); } catch(e){} ctx.setTransform(1, 0, 0, 1, 0, 0); } }
   ov(); ctx.restore(); }
+// The opening at the tip parts as each spurt is driven through it and closes again after; under a foreskin it is not seen
+function ejMeatus(R, ctx, X, Y, k){ const g = R.geo; if(!g.gd || !R.tipD) return; let op = 0; for(const pu of R.plan.pulses){ if(!pu.wet) continue; const tau = R.t - pu.t; if(tau > -.06 && tau < pu.dur + .3) op = Math.max(op, tau < 0 ? (tau + .06)/.06*.45 : tau < pu.dur ? 1 : 1 - (tau - pu.dur)/.3); }
+  if(op < .02) return; const td = g.tdir, x = X(g.tip[0] + R.tipD[0] - td[0]*1.4), y = Y(g.tip[1] + R.tipD[1] - td[1]*1.4), L = (1.7 + 1.5*op)*k, Wd = (.3 + 1.15*op)*k;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(td[1], td[0])); ctx.fillStyle = `rgba(190,92,110,${(.45*op).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(0, 0, L*1.2, Wd*1.5 + .7*k, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = `rgba(48,8,22,${(.9*op).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(0, 0, L, Wd, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = `rgba(255,220,226,${(.35*op).toFixed(3)})`; ctx.lineWidth = .5*k; ctx.beginPath(); ctx.ellipse(-.2*k, -.25*k, L*.92, Wd*.9, 0, 3.6, 5.8); ctx.stroke(); ctx.restore(); }
 // what is in the air: each pulse a rope, thick where the drops are and drawn out thin between them, with the shadow it throws
-function ejAir(R, D){ const a = D.a, ctx = a.getContext("2d"), FR = R.geo.FR, k = a.width/FR[2], X = x => (x - FR[0])*k, Y = y => (y - FR[1])*k, col = R.look.col, C = (m, al) => `rgba(${Math.min(255, Math.round(col[0]*m))},${Math.min(255, Math.round(col[1]*m))},${Math.min(255, Math.round(col[2]*m))},${al})`, mu = R.look.mu; ctx.clearRect(0, 0, a.width, a.height);
+function ejAir(R, D){ const a = D.a, ctx = a.getContext("2d"), FR = R.geo.FR, k = a.width/FR[2], X = x => (x - FR[0])*k, Y = y => (y - FR[1])*k, lk = R.look, CC = R.cc || (R.cc = new Map()), C = (m, al, gg, qq) => { const gb = Math.round(gg*4), qb = Math.round(qq*4), key = ((gb*5 + qb)*200 + Math.round(m*100))*20 + Math.round(al*19); let st = CC.get(key); if(!st){ const c = lk.col.map((x, i) => Math.min(255, Math.round((x + (lk.ivory[i] - x)*gb/4)*m))); st = `rgba(${c[0]},${c[1]},${c[2]},${(al*(1 - .5*qb/4)).toFixed(3)})`; CC.set(key, st); } return st; }; ctx.clearRect(0, 0, a.width, a.height);
+  ejMeatus(R, ctx, X, Y, k);
   const air = R.parts.filter(p => p.st === 0); if(!air.length) return; ctx.lineCap = "round"; ctx.lineJoin = "round";
   // the rope as a run of short pieces, each with its own width
-  const segs = []; for(const p of air){ const q = air.find(o => o.pu === p.pu && o.k === p.k + 1), sc = 1 + p.z*.003, r = p.r*sc*k; segs.push([X(p.x), Y(p.y), r, p.z, X(p.x), Y(p.y), r, p.bl]);
-    if(q){ const d = Math.hypot(q.x - p.x, q.y - p.y); if(d < 30 + 52*mu){ const r2 = q.r*(1 + q.z*.003)*k, n = Math.max(2, Math.ceil(d*k/5)), neck = clamp(1 - d/(34 + 52*mu), .16, .9); for(let j = 0; j < n; j++){ const f0 = j/n, f1 = (j + 1)/n, fm = (f0 + f1)/2, wd = (r + (r2 - r)*fm)*(neck + (1 - neck)*Math.pow(Math.abs(Math.cos(fm*Math.PI)), 2.2)); segs.push([X(p.x + (q.x - p.x)*f0), Y(p.y + (q.y - p.y)*f0), wd, p.z + (q.z - p.z)*fm, X(p.x + (q.x - p.x)*f1), Y(p.y + (q.y - p.y)*f1), wd, p.bl]); } } } }
+  // the rope as a run of short pieces, each its own width, necking down between its drops as the thread stretches toward parting
+  const segs = []; for(const p of air){ const q = p.brk ? null : air.find(o => o.pu === p.pu && o.k === p.k + 1), sc = 1 + p.z*.003, r = p.r*sc*k; segs.push([X(p.x), Y(p.y), r, p.z, X(p.x), Y(p.y), r, p.bl, p.g, p.q]);
+    if(q){ const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), Lb = p.Lb || 40; if(d < Lb){ const r2 = q.r*(1 + q.z*.003)*k, n = Math.max(2, Math.ceil(d*k/5)), neck = clamp(1 - d/(Lb*1.08), .07, .9); for(let j = 0; j < n; j++){ const f0 = j/n, f1 = (j + 1)/n, fm = (f0 + f1)/2, wd = (r + (r2 - r)*fm)*(neck + (1 - neck)*Math.pow(Math.abs(Math.cos(fm*Math.PI)), 2.2)); segs.push([X(p.x + (q.x - p.x)*f0), Y(p.y + (q.y - p.y)*f0), wd, p.z + (q.z - p.z)*fm, X(p.x + (q.x - p.x)*f1), Y(p.y + (q.y - p.y)*f1), wd, p.bl, (p.g + q.g)/2, (p.q + q.q)/2]); } } } }
   { const by = new Map(); for(const p of air){ if(!by.has(p.pu)) by.set(p.pu, []); by.get(p.pu).push(p); } ctx.strokeStyle = "rgba(34,18,12,.13)";
     // the shadow is soft-edged, and softer and fainter the higher the rope flies above him
     for(const L of by.values()){ L.sort((a, b) => a.k - b.k); let zs = 0, rs = 0; for(const p of L){ zs += p.z; rs += p.r; } const z = zs/L.length, wd = rs/L.length*k*2.2 + z*.02*k, fade = clamp(1 - z*.004, .25, 1); ctx.beginPath(); L.forEach((p, i) => { const x = X(p.x) + p.z*.2*k, y = Y(p.y) + p.z*.32*k; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); if(L.length === 1) ctx.lineTo(X(L[0].x) + L[0].z*.2*k + .01, Y(L[0].y) + L[0].z*.32*k);
       for(const [m, al] of [[2.1, .03], [1.45, .04], [.9, .045], [.45, .04]]){ ctx.lineWidth = wd*m; ctx.globalAlpha = fade*al/.13; ctx.stroke(); } } ctx.globalAlpha = 1; }
-  for(const g of segs){ ctx.strokeStyle = C(.8, .42); ctx.lineWidth = g[2]*2.05; ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[4] + .01, g[5]); ctx.stroke(); }
-  for(const g of segs){ ctx.strokeStyle = C(.9, .8); ctx.lineWidth = g[2]*1.62; ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[4] + .01, g[5]); ctx.stroke(); }
-  for(const g of segs){ ctx.strokeStyle = C(.98, .92); ctx.lineWidth = g[2]*1.2; ctx.beginPath(); ctx.moveTo(g[0] - g[2]*.16, g[1] - g[2]*.2); ctx.lineTo(g[4] - g[2]*.16 + .01, g[5] - g[2]*.2); ctx.stroke(); if(g[7] > .1){ ctx.strokeStyle = `rgba(150,30,24,${Math.min(.6, g[7])})`; ctx.lineWidth = g[2]*.5; ctx.beginPath(); ctx.moveTo(g[0] + g[2]*.2, g[1]); ctx.lineTo(g[4] + g[2]*.2 + .01, g[5]); ctx.stroke(); } }
+  for(const g of segs){ ctx.strokeStyle = C(.8, .42, g[8], g[9]); ctx.lineWidth = g[2]*2.05; ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[4] + .01, g[5]); ctx.stroke(); }
+  for(const g of segs){ ctx.strokeStyle = C(.9, .8, g[8], g[9]); ctx.lineWidth = g[2]*1.62; ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[4] + .01, g[5]); ctx.stroke(); }
+  for(const g of segs){ ctx.strokeStyle = C(.98, .92, g[8], g[9]); ctx.lineWidth = g[2]*1.2; ctx.beginPath(); ctx.moveTo(g[0] - g[2]*.16, g[1] - g[2]*.2); ctx.lineTo(g[4] - g[2]*.16 + .01, g[5] - g[2]*.2); ctx.stroke(); if(g[7] > .1){ ctx.strokeStyle = `rgba(150,30,24,${Math.min(.6, g[7])})`; ctx.lineWidth = g[2]*.5; ctx.beginPath(); ctx.moveTo(g[0] + g[2]*.2, g[1]); ctx.lineTo(g[4] + g[2]*.2 + .01, g[5]); ctx.stroke(); } }
   for(const g of segs){ ctx.strokeStyle = "rgba(255,255,255,.72)"; ctx.lineWidth = Math.max(.5, g[2]*.34); ctx.beginPath(); ctx.moveTo(g[0] - g[2]*.42, g[1] - g[2]*.5); ctx.lineTo(g[4] - g[2]*.42 + .01, g[5] - g[2]*.5); ctx.stroke(); } }
 // to scale: each spurt's path seen from the side; where it lay on him, seen from above; and the contractions that drove it
 function ejChart(R, D){ const cv = D.ch; if(!cv || !cv.width) return; const ctx = cv.getContext("2d"), W = cv.width, H = cv.height, u = H/184, plan = R.plan, P = plan.P, geo = R.geo, Lc = geo.Lcm, tipX = Lc*Math.cos(P.elev), tipZ = geo.z0/19, G2 = 981;
@@ -9483,34 +9594,128 @@ function ejChart(R, D){ const cv = D.ch; if(!cv || !cv.width) return; const ctx 
   let lx = -1e9, row = 0; ctx.strokeStyle = dim; ctx.lineWidth = 1*u; for(const [f, n] of marks){ const c = f*hm; if(c > far) continue; const wd = ctx.measureText(n).width, tx = X(c) - wd/2; row = tx < lx + 4*u ? 1 - row : 0; ctx.beginPath(); ctx.moveTo(X(c), my + hw*1.15); ctx.lineTo(X(c), my + hw*1.15 + (4 + row*10)*u); ctx.stroke(); ctx.fillStyle = dim; ctx.fillText(n, tx, my + hw*1.15 + (5 + row*10)*u); if(!row) lx = tx + wd; }
   // contractions
   const ty = 150*u, T = plan.T + .4; ctx.strokeStyle = "#2c3c4a"; ctx.lineWidth = 1*u; ctx.beginPath(); ctx.moveTo(x0, ty + 16*u); ctx.lineTo(W - 10*u, ty + 16*u); ctx.stroke();
-  for(const pu of plan.pulses){ const x = x0 + (W - x0 - 10*u)*pu.t/T; if(pu.t > R.t) ctx.globalAlpha = .28; ctx.strokeStyle = pu.wet ? "#ece9e1" : "#6f8496"; ctx.lineWidth = (pu.wet ? 2.4 : 1.4)*u; ctx.beginPath(); ctx.moveTo(x, ty + 16*u); ctx.lineTo(x, ty + 16*u - (4 + 12*pu.str)*u); ctx.stroke(); ctx.globalAlpha = 1; }
-  ctx.fillStyle = "#5fc3e4"; ctx.fillRect(x0 + (W - x0 - 10*u)*Math.min(1, R.t/T), ty - 1*u, 1.2*u, 18*u); ctx.fillStyle = dim; ctx.fillText(`contractions: ${plan.nW} with semen, ${plan.nC - plan.nW} dry`, x0, ty + 19*u); }
+  for(const pu of plan.pulses){ const x = x0 + (W - x0 - 10*u)*pu.t/T; if(pu.t > R.t) ctx.globalAlpha = .28; ctx.strokeStyle = pu.wet ? (sv => `rgb(${Math.round(196 + 44*sv)},${Math.round(208 + 16*sv)},${Math.round(226 - 50*sv)})`)(pu.cmp ? pu.cmp.sv : .6) : "#6f8496"; ctx.lineWidth = (pu.wet ? 2.4 : 1.4)*u; ctx.beginPath(); ctx.moveTo(x, ty + 16*u); ctx.lineTo(x, ty + 16*u - (4 + 12*pu.str)*u); ctx.stroke(); ctx.globalAlpha = 1; }
+  { const xe = x0 + (W - x0 - 10*u)*(plan.tE ?? 0)/T; ctx.fillStyle = "rgba(95,195,228,.12)"; ctx.fillRect(x0, ty + 2*u, xe - x0, 14*u); ctx.fillStyle = "#6f8496"; ctx.fillRect(xe, ty + 2*u, 1*u, 14*u); }
+  ctx.fillStyle = "#5fc3e4"; ctx.fillRect(x0 + (W - x0 - 10*u)*Math.min(1, R.t/T), ty - 1*u, 1.2*u, 18*u); ctx.fillStyle = dim; ctx.fillText(`plateau · emission · ${plan.nW} contractions with semen (milky first, ivory last), ${plan.nC - plan.nW} dry`, x0, ty + 19*u); }
 function ejText(R){ const pl = R.plan, P = pl.P, lk = R.look, wet = pl.pulses.filter(p => p.wet), fars = wet.map(p => p.far || 0), far = Math.max(0, ...fars), jets = wet.filter(p => (p.far || 0) > 3).length, dur = wet.length ? wet[wet.length - 1].t - wet[0].t + .3 : 0, o = [];
   const where = d => { const c = d + R.geo.Lcm*Math.cos(P.elev), h = R.hcm; return c < h*.07 ? "the lower belly" : c < h*.13 ? "about the navel" : c < h*.2 ? "the upper belly" : c < h*.31 ? "the chest" : c < h*.37 ? "the neck" : c < h*.49 ? "the face" : "past his head"; };
   if(P.retro > .5 && pl.V < .5) o.push(`Orgasm with ${pl.nC} contractions and almost nothing to show: ${r1(pl.V)} mL at the tip. The semen passes back into the bladder (retrograde ejaculation)`);
   else { const nd = pl.nC - wet.length; o.push(`${r1(pl.V)} mL in ${wet.length} spurt${wet.length === 1 ? "" : "s"} over ${r1(dur)} s, ${nd ? `then ${nd} dry contraction${nd === 1 ? "" : "s"}` : "with no dry contractions after"}`);
     o.push(far < 2.5 ? "it has no force behind it: it wells out, runs down the underside of the shaft and gathers at the root" : far < 12 ? `propelled only a little way: the strongest carried ${Math.round(far)} cm${jets < wet.length ? ", the rest ran down the shaft" : ""}` : `${jets >= wet.length ? `all ${jets}` : `the first ${jets}`} left with force, at about ${r1(pl.v0)} m/s; the furthest carried ${Math.round(far)} cm, to ${where(far)}${jets < wet.length ? "; the last welled out and ran down the shaft" : ""}`); }
   o.push(`pelvic floor ${P.pf > .72 ? "strong" : P.pf > .45 ? "of ordinary strength" : "weak"}${P.bph > .3 ? "; the enlarged prostate holds the stream back" : ""}${P.ef < .6 ? "; not fully rigid" : ""}`);
-  const cl = lk.blood > .7 ? "streaked with fresh red blood (haematospermia)" : lk.blood > 0 ? "streaked brown with old blood (haematospermia)" : P.pus > .35 ? "yellow-green and cloudy with pus (infection of the prostate or urethra)" : P.yel > .25 ? "yellowish" : "pearl-grey and opalescent";
-  o.push(`the semen is ${cl}, ${P.thick > 1.3 ? `thick, with lumps of gel${P.dd > 5 ? `, after ${Math.round(P.dd)} days without ejaculating` : ""}` : P.thick < .7 ? `thin and watery${P.dd < 1 ? `: he last ejaculated ${Math.max(1, Math.round(P.dd*24))} h ago` : ""}` : "of ordinary thickness"}; it sets to a gel at once and will run liquid in about ${P.liq} min`);
+  const C = P.comp, cl = lk.blood > .7 ? "streaked with fresh red blood (haematospermia)" : lk.blood > 0 ? "streaked brown with old blood (haematospermia)" : P.pus > .35 ? "yellow-green and cloudy with pus (infection of the prostate or urethra)" : C.edo > .5 ? "clear and watery" : C.clear > .75 ? "grey-white and translucent, with few sperm in it" : P.yel > .25 ? "yellowish" : "pearl-white and opalescent";
+  const vt = wet.reduce((a, p) => a + p.vol, 0) || 1, sh = k => Math.round(wet.reduce((a, p) => a + (p.cmp ? p.cmp[k] : 0)*p.vol, 0)/vt*100), first = wet[0], last = wet[wet.length - 1];
+  o.push(`the semen is ${cl}`);
+  if(C.edo > .5) o.push(`watery and almost clear, with no gel in it and ${C.nSp > 1 ? "few" : "no"} sperm: hardly any of it comes from the seminal vesicles (ejaculatory duct obstruction)`);
+  else if(wet.length) o.push(`${C.pre > .05 ? `about ${r1(C.pre)} mL of clear, slippery pre-ejaculate came before it; ` : ""}${wet.length > 1 ? `the first spurt${first.cmp.pr > .4 ? " was thin and milky, mostly prostatic fluid" : " was milky"} carrying most of the ${C.nSp > 1 ? `${Math.round(C.nSp)} million sperm` : "fluid (no sperm)"}, the last ${last.g > .7 ? "thick ivory" : "ivory"} seminal-vesicle fluid${lk.lumpK > .55 && last.g > .55 ? " setting in lumps of gel" : ""}` : "one spurt of mixed fluid"}; in all about ${sh("pr")}% prostatic and ${sh("sv")}% seminal-vesicle fluid${P.dd > 5 ? `, thick after ${Math.round(P.dd)} days without ejaculating` : P.dd < 1 ? `, thin and watery: he last ejaculated ${Math.max(1, Math.round(P.dd*24))} h ago` : ""}`);
+  o.push(C.edo > .5 ? "it does not set" : `it sets to a gel within a minute and will run liquid again in about ${Math.round(C.liq)} min${C.liq > 45 ? " (slowly: the inflamed prostate makes too little of the enzymes that do it)" : ""}`);
   if(P.hyper || pl.V > 5.5) o.push("hyperspermia: far more than the usual 1.5 to 5 mL, with the sperm thinned out in it"); else if(pl.V < 1.4 && !(P.retro > .5)) o.push(`a small volume (under 1.4 mL)${P.dd < 1.2 ? ": the glands have not refilled" : P.lowT ? ": low testosterone" : P.ps > .2 ? ": the inflamed prostate makes less" : ""}`);
   o.push(`with each of the ${pl.nC} contractions the shaft jerked and the glans swelled, the anus closed and drew up and the perineum lifted, ${P.pf > .72 ? "strongly" : P.pf > .45 ? "plainly" : "weakly"} at first and fading; the testes stayed drawn up against the body until it was over`);
-  if(P.ps > .3) o.push("ejaculation is painful with the inflamed prostate"); return o.join("; ") + "."; }
+  if(P.ps > .3) o.push("ejaculation is painful with the inflamed prostate");
+  { const S = pl.slow; if(S){ if(S.pe > .3) o.push("it came within moments of arousal: premature ejaculation"); if(S.de > .3) o.push("it took a long time to come: delayed ejaculation"); if(S.opi > .2) o.push("the opioids slowed it and weakened the contractions"); if(S.drunk > .3) o.push("drink blunted it"); } }
+  if(R.real){ const c = sxWho(R.cid), A = c && andOf(c); if(A && A.refU) o.push(`counted: his stores are emptied and he cannot come again for about ${Math.max(1, Math.round(A.refU - G.t))} min (his refractory period)`); }
+  return o.join("; ") + "."; }
 function ejFrame(now){ const R = EJRUN; if(!R) return; const D = ejDom(R); if(!D){ if(++R.miss > 150){ ejStop(); return; } R.last = 0; R.raf = requestAnimationFrame(ejFrame); return; } R.miss = 0;
-  try { ejFit(R, D); if(R.geo.z0 === undefined) R.geo.z0 = R.geo.Lcm*19*Math.sin(R.plan.P.elev)*.45 + 5;
-    { const gi = D.svg.querySelector("g[data-hf] image"), hr = gi && (gi.getAttribute("href") || gi.getAttribute("xlink:href")), gg = D.svg.querySelector("g[data-hf]"); if(hr && hr !== R.imgSrc){ R.imgSrc = hr; R.img = new Image(); R.img.src = hr; R.rx = gg.dataset.rx.split(" ").map(Number); R.ovK = null; }
+  try { if(R.geo.z0 === undefined) R.geo.z0 = R.geo.Lcm*19*Math.sin(R.plan.P.elev)*.45 + 5; ejFit(R, D);
+    { const gi = D.svg.querySelector("g[data-hf] image"), hr = gi && (gi.getAttribute("href") || gi.getAttribute("xlink:href")), gg = D.svg.querySelector("g[data-hf]"); if(hr && hr !== R.imgSrc){ R.imgSrc = hr; R.img = new Image(); R.img.src = hr; R.rx = gg.dataset.rx.split(" ").map(Number); R.ovK = null; R.plate = null; R.mesh = null; R.gp = null; R.wDraw = 1; }
       const ready = !!(R.img && R.img.complete && R.img.naturalWidth); if(ready){ ejOver(R, D.svg); if(!R.plate){ const E = ejCache(R); R.plate = E.plate || (E.plate = ejPlate(R)); } R.wI = R.wI || now; }
+      if(R.veil && !R.veilGo && now - R.vT > 30000){ R.veil.remove(); R.veil = null; }
       if(!R.go){ R.w0 = R.w0 || now; if((ready && (!(R.ovN > 0) || now - R.wI > 1500)) || now - R.w0 > 30000 || HFOFF) R.go = 1; else { if(D.tx && D.tx.textContent !== "Lighting the picture\u2026") D.tx.textContent = "Lighting the picture\u2026"; R.raf = requestAnimationFrame(ejFrame); return; } } }
-    const dtA = Math.min(.05, R.last ? (now - R.last)/1000 : .016)*R.ts, tEnd = R.plan.pulses[R.plan.pulses.length - 1].t + 3.4; R.last = now; if(R.done && R.t < tEnd) R.t += dtA;
+    const dtA = Math.min(.05, R.last ? (now - R.last)/1000 : .016)*R.ts, tEnd = R.plan.pulses[R.plan.pulses.length - 1].t + 10.5; R.last = now; if(R.done && R.t < tEnd) R.t += dtA;
+    { const t0 = R.plan.pulses[0].t, u = clamp((R.t - t0 - 2)/38, 0, 1); R.mobT = 1 - .78*u*u*(3 - 2*u)*Math.min(1, R.plan.P.comp.gel); const tl = R.plan.pulses.filter(p => p.wet).reduce((m, p) => Math.max(m, p.t), 0); R.stK = clamp(1 - (R.t - tl - 1.5)/3, 0, 1); }
     R.M = ejMotion(R); { const o = ejPen(R, 1, 0), td = R.geo.tdir, tp = R.tipD || (R.tipD = [0, 0]); tp[0] = o[0]*td[0] - o[1]*td[1]; tp[1] = o[0]*td[1] + o[1]*td[0]; }
     if(!R.done){ const dt = dtA; const n = Math.max(1, Math.ceil(dt/.004)); for(let i = 0; i < n; i++){ R.t += dt/n; ejStep(R, dt/n); }
       const t0 = R.dyn0; R.dyn0 = R.dyn; R.dyn = t0; const T = R.TS; for(let ti = 0; ti < R.dyn0.length; ti++) if(R.dyn0[ti]){ R.dyn0[ti] = 0; R.dirty[ti] = 1; const X0 = (ti % R.tw)*T, Y0 = ((ti/R.tw) | 0)*T; for(let y = Y0; y < Math.min(R.h, Y0 + T); y++) R.hD.fill(0, y*R.w + X0, y*R.w + Math.min(R.w, X0 + T)); }
       ejRelax(R); R.dyn.fill(0); for(const p of R.parts) if(p.st === 1){ const rad = 19*Math.cbrt(p.vol)*1.05; ejSplat(R, R.hD, p.x, p.y, rad, 3*p.vol*EJML/(Math.PI*rad*rad)*1.25, 0); }
-      if(R.t > R.plan.T + .3 && R.parts.every(p => p.st !== 0 && p.st !== 1) && R.plan.pulses.every(p => !p.wet || p.done)){ R.done = true; R.txt = ejText(R); if(EJV && EJV.cid === R.cid) EJV.txt = R.txt; R.hD.fill(0); R.dirty.fill(1); R.parts = []; R.settle = 90; } }
+      if(R.t > R.plan.T + .3 && R.parts.every(p => p.st !== 0 && p.st !== 1) && R.plan.pulses.every(p => !p.wet || p.done)){ R.done = true; if(R.real) ejCount(R); R.txt = ejText(R); if(EJV && EJV.cid === R.cid) EJV.txt = R.txt; { const w = [...document.querySelectorAll(".rpview")].find(x => x.dataset.cid === String(R.cid)); if(w) for(const b of w.querySelectorAll("[data-eaf]")) if(+b.dataset.eaf > 0) b.disabled = false; setTimeout(() => ejPre(R.cid), 800); } R.hD.fill(0); R.dirty.fill(1); R.parts = []; R.settle = 90; } }
     else if(R.settle > 0){ R.settle--; ejRelax(R); }
-    ejShade(R, D.f.getContext("2d")); ejWarp(R, D); ejAir(R, D); if(!R.chT || now - R.chT > 88 || R.done !== R.chD){ ejChart(R, D); R.chT = now; R.chD = R.done; } if(D.tx && D.tx.textContent !== (R.txt || "")) D.tx.textContent = R.txt || (R.t < R.plan.pulses[0].t ? "Emission: the semen gathers in the urethral bulb…" : "");
-  } catch(e){ ejStop(); return; }
-  if(R.done && !(R.settle > 0) && !(R.t < R.plan.pulses[R.plan.pulses.length - 1].t + 3.4)) R.tm = setTimeout(() => { if(EJRUN === R) R.raf = requestAnimationFrame(ejFrame); }, 500); else R.raf = requestAnimationFrame(ejFrame); }
+    if(R.veil && !R.veil.isConnected){ const wr = D.svg.closest(".ejw"); if(wr) wr.appendChild(R.veil); }   // the pane was redrawn under it
+    if(R.veil && R.veil.isConnected && R.plate && R.img && R.img.complete && R.img.naturalWidth && !R.veilGo){ R.veilGo = 1; const v = R.veil; requestAnimationFrame(() => { v.style.opacity = "0"; setTimeout(() => { v.remove(); if(R.veil === v){ R.veil = null; R.veilGo = 0; } }, 1000); }); }
+    ejShade(R, D.f.getContext("2d"), D.fm ? D.fm.getContext("2d") : null); ejWarp(R, D); ejAir(R, D); if(!R.chT || now - R.chT > 88 || R.done !== R.chD){ ejChart(R, D); R.chT = now; R.chD = R.done; } if(D.tx){ const tx = R.txt || (R.t < (R.plan.tE ?? 0) ? `Plateau: his breathing quickens, the testes draw up against the body and swell, the glans darkens${R.plan.P.comp.pre > .05 ? ", clear pre-ejaculate beads at the opening" : ""}…` : R.t < R.plan.pulses[0].t ? "Emission: the point of no return. The semen gathers in the urethral bulb…" : ""); if(D.tx.textContent !== tx) D.tx.textContent = tx; }
+  } catch(e){ EJERR = String(e && e.stack || e); ejStop(); return; }
+  if(R.done && !(R.settle > 0) && !(R.t < R.plan.pulses[R.plan.pulses.length - 1].t + 10.5)) R.tm = setTimeout(() => { if(EJRUN === R) R.raf = requestAnimationFrame(ejFrame); }, 500); else R.raf = requestAnimationFrame(ejFrame); }
+
+// ---- counting it ----
+// When it is to count, it is his: the glands empty (the next will be less), the sperm released are gone from the store, the
+// ejaculate goes into his record, and he has a refractory period, as long as his age and his own nature make it, before he can
+// come again.
+let EJK = false;
+function ejRefr(c){ const SD = sdOf(c) || {}, r = seeded(parseInt(c.cid, 10)*733 + Math.floor((G.t || 0)/1440)), z = (r() + r() + r() - 1.5)/1.5, base = c.age < 25 ? 12 : c.age < 35 ? 25 : c.age < 45 ? 45 : c.age < 60 ? 90 : 240;
+  return Math.round(clamp(Math.exp(Math.log(base) + z*.5)*(1 + (SD.de || 0)*.5)*(((c.dep || {}).morphium || 0) > .3 ? 1.5 : 1), 3, 1440)); }
+function ejCount(R){ const c = sxWho(R.cid); if(!c || !c.rp || R.counted) return; const A = andOf(c); if(!A) return; R.counted = true; const P = R.plan.P, C = P.comp, wet = R.plan.pulses.filter(p => p.wet), V = r1(wet.reduce((a, p) => a + p.vol, 0)), dd = P.dd;
+  const rel = c.rp.testes && !c.rp.obstruct && !(C.edo > .6) ? (A.res || 0)*(.42 + .1*Math.min(1, dd/3)) : 0; A.res = Math.max(0, (A.res || 0) - rel); const tot = rel*(1 - (P.retro || 0));
+  A.ej = A.ej || []; A.ej.unshift({t:Math.round(G.t), v:V, c:r1(tot/Math.max(.05, V)), n:Math.round(tot), m:Math.round(c.rp.mot || 50), k:"solo", w:"", d:r1(dd), r:P.blood ? 1 : 0, rt:P.retro > .5 ? 1 : 0}); if(A.ej.length > 30) A.ej.length = 30;
+  A.lastEj = G.t; A.refU = G.t + ejRefr(c); A.svF = .05; A.vol = r1(Math.max(.05, .5*.05)); }
+// ---- afterwards ----
+// The erection goes in two stages: within a minute or so it falls to about half, as the blood that was held in drains; then it
+// softens slowly over ten to thirty minutes (faster the older he is). The scrotum relaxes and the testes drop back. The semen
+// stays a gel for a while, then the prostate's enzymes liquefy it (at his own pace: about twenty minutes when the gland is well,
+// an hour or more when it is inflamed) and, thin and watery now, it runs and spreads; then the water evaporates, from the thin
+// edges first: a glaze, then a stiff, faintly shiny crust that flakes. Where it lay in the hair it leaves the hair wet and stuck
+// together, then matted and stiff.
+const EJT = [0, 1, 5, 20, 60];
+function ejAfterCtl(c){ if(!EJV || EJV.cid !== c.cid) return ""; const R = EJRUN && EJRUN.cid === c.cid ? EJRUN : null, cur = R ? R.tA || 0 : 0, ok = !!(R && R.done);
+  return `<div class="rpvt" role="group" aria-label="Afterwards" style="margin:0 0 6px;align-items:center;gap:4px;flex-wrap:wrap"><span class="dim" style="font-size:11.5px;margin-right:2px">Afterwards:</span>${EJT.map(t => `<button class="btn sm${t === cur ? " on" : ""}" data-eaf="${t}" aria-pressed="${t === cur}"${!ok || t <= cur ? " disabled" : ""} title="${t ? `How it is ${t < 60 ? `${t} minute${t > 1 ? "s" : ""}` : "an hour"} after he ejaculated` : "Just after"}">${t ? (t < 60 ? `+${t} min` : "+1 h") : "Just after"}</button>`).join("")}</div>`; }
+function ejState(P, T){ const cap = clamp(.25 + .75*(P.ef ?? .9), 0, 1), a = P.age || 35, t1 = .55 + Math.max(0, 40 - a)*.018, t2 = 8 + Math.max(0, 48 - a)*.32;
+  return {tum:clamp(cap*(.5*Math.exp(-T/t1) + .5*Math.exp(-T/t2)), 0, 1), ar:clamp(.06 + .94*Math.exp(-T/7), 0, 1)}; }
+function ejLiq(P, T){ const L = Math.max(4, P.comp.liq || 20), u = clamp((T - L*.3)/(L*1.15), 0, 1); return P.comp.edo > .5 ? 1 : u*u*(3 - 2*u); }
+// the fluid, fast-forwarded from one moment to the next
+function ejAdvance(R, T0, T1){ const P = R.plan.P, n = R.w*R.h, hS = R.hS, gS = R.gS, hr = R.hr; R.dS = R.dS || new Float32Array(n); R.sol = R.sol || null; const dS = R.dS;
+  // liquefaction: the gel turns to a thin, translucent liquid that runs; then it flows and spreads, slowing as it dries
+  const l0 = ejLiq(P, T0), l1 = ejLiq(P, T1), dl = Math.max(0, l1 - l0); if(dl > 0) for(let i = 0; i < n; i++) if(gS[i] > 0) gS[i] *= 1 - .85*dl;
+  const steps = Math.round(clamp((T1 - T0)*(6 + 30*l1), 0, 260)); if(steps){ R.mobT = .18 + 1.2*l1; R.stK = .25 + .35*l1; const all = R.rlx; for(let k = 0; k < steps; k++){ if(!(k % 24)) for(let ti = 0; ti < all.length; ti++) if(R.occ[ti]) all[ti] = Math.max(all[ti], 4); const b = R.rlxBudget; R.rlxBudget = 1e9; ejRelax(R); R.rlxBudget = b; } R.mobT = .05; R.stK = 0; }
+  // drying: the water goes, a tenth of it stays as solids; thin films first, hair (with more surface) faster
+  if(!R.sol){ R.sol = new Float32Array(n); for(let i = 0; i < n; i++) R.sol[i] = hS[i]*.1; } else for(let i = 0; i < n; i++) if(hS[i] > R.sol[i]/.1 + .02) R.sol[i] = hS[i]*.1;
+  const E = .042*(T1 - T0); for(let i = 0; i < n; i++){ const h = hS[i]; if(h < .02) continue; const so = R.sol[i], w = Math.max(0, h - so), nw = Math.max(0, w - E*(1 + .7*hr[i])*(1 + .3*l1)); hS[i] = so + nw; dS[i] = clamp(1 - nw/Math.max(.001, so*9), 0, 1); }
+  R.dirty.fill(1); for(let ti = 0; ti < R.occ.length; ti++) R.rlx[ti] = 0; }
+// fluid that lay on the penis goes with it as it softens: each spot keeps its place along it and across it
+function ejRemap(R, G0, G1){ const w = R.w, h = R.h, s = R.s, pr = {}, A0 = G0.axs, A1 = G1.axs, n0 = A0.length - 1, n1 = A1.length - 1, poly = G0.polyS || G0.poly, F = [R.hS, R.pS, R.gS, R.qS, R.dS, R.sol].filter(Boolean), mv = [];
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9; for(const q of poly){ bx0 = Math.min(bx0, q[0]); by0 = Math.min(by0, q[1]); bx1 = Math.max(bx1, q[0]); by1 = Math.max(by1, q[1]); }
+  const i0 = Math.max(0, Math.floor((bx0 - R.vx)*s)), i1 = Math.min(w - 1, Math.ceil((bx1 - R.vx)*s)), j0 = Math.max(0, Math.floor((by0 - R.vy)*s)), j1 = Math.min(h - 1, Math.ceil((by1 - R.vy)*s));
+  for(let j = j0; j <= j1; j++) for(let i = i0; i <= i1; i++){ const o = j*w + i; if(R.hS[o] < .02) continue; const x = R.vx + i/s, y = R.vy + j/s; if(!ptIn(G0.poly, x, y)) continue; ejProj(A0, x, y, pr); const f = clamp(pr.f, 0, 1), q0 = f*n0, k0 = Math.min(n0 - 1, Math.floor(q0)), hw0 = Math.max(4, A0[k0][2] + (A0[k0 + 1][2] - A0[k0][2])*(q0 - k0));
+    const q1 = f*n1, k1 = Math.min(n1 - 1, Math.floor(q1)), fr = q1 - k1, a = A1[k1], b = A1[k1 + 1], hw1 = Math.max(4, a[2] + (b[2] - a[2])*fr), tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1, lat = pr.lat*hw1/hw0, nx = a[0] + tx*fr - ty/tl*lat, ny = a[1] + ty*fr + tx/tl*lat;
+    mv.push([o, Math.round((nx - R.vx)*s), Math.round((ny - R.vy)*s), F.map(A => A[o])]); for(const A of F) A[o] = 0; }
+  for(const [o, i, j, v] of mv){ if(i < 1 || j < 1 || i >= w - 1 || j >= h - 1) continue; const t = j*w + i; F.forEach((A, k) => { A[t] += v[k]*(k === 4 ? 0 : 1); if(k === 4) A[t] = Math.max(A[t], v[k]); }); }
+  const T = R.TS; for(let j = 0; j < R.th; j++) for(let i = 0; i < R.tw; i++) R.occ[j*R.tw + i] = 1; R.dirty.fill(1); }
+// where semen lies in the hair: small zones the hair is drawn wet and clumped in, or matted once it has dried
+function ejHairZones(R){ const out = [], s = R.s, B = Math.max(4, Math.round(9*s)), w = R.w, h = R.h; if(!R.hr) return out;
+  for(let j = 0; j + B <= h; j += B) for(let i = 0; i + B <= w; i += B){ let fl = 0, hrS = 0, d = 0, n = 0; for(let y = j; y < j + B; y += 2) for(let x = i; x < i + B; x += 2){ const o = y*w + x; fl += R.hS[o]; hrS += R.hr[o]; d += R.dS ? R.dS[o]*R.hS[o] : 0; n++; }
+    fl /= n; hrS /= n; if(fl < .25 || hrS < .12) continue; const dd = fl > 0 ? d/n/fl : 0; out.push([Math.round(R.vx + (i + B/2)/s), Math.round(R.vy + (j + B/2)/s), Math.round(B/s*.75), Math.round(B/s*.75), +clamp(.35 + fl*.25, 0, 1).toFixed(2), dd > .6 ? "dsemen" : "semen"]); }
+  return out.slice(0, 160); }
+// where it lay in the hair, fixed once the run is over; wet until it dries; so the next moment's picture can be lit ahead of time
+function ejZonesAt(R, T){ if(!R.wz0) R.wz0 = ejHairZones(R); const k = T >= 45 ? "dsemen" : "semen"; return R.wz0.map(z => [z[0], z[1], z[2], z[3], T >= 45 ? Math.min(1, z[4] + .1) : z[4], k]); }
+// the next moment's picture, lit in a hidden holder while the present one is looked at, so the step is quick
+function ejPre(cid, n = 0){ if(typeof document === "undefined") return; const R = EJRUN; if(!R || !R.done || String(R.cid) !== String(cid)) return; const T = EJT.find(t => t > (R.tA || 0)); if(T === undefined) return;
+  if(HFJ.size || HFRUN || R.busy || R.veil){ if(n < 60) setTimeout(() => ejPre(cid, n + 1), 500); return; }
+  try { const c = sxWho(cid), D = ejDom(R); if(!c || !D) return; const st = ejState(R.plan.P, T), keep = EXTV; let h = ""; EXTV = {cid:c.cid, ar:st.ar, tum:st.tum, post:true}; try { h = gynVulva(c, {close:true, ej:true, info:{}, wz:ejZonesAt(R, T)}); } finally { EXTV = keep; }
+    const bw = Math.round(D.svg.getBoundingClientRect().width), d = document.getElementById("hfpre") || document.body.appendChild(Object.assign(document.createElement("div"), {id:"hfpre"})); d.setAttribute("aria-hidden", "true"); d.style.cssText = `position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:${bw}px`;
+    d.innerHTML = h; const s2 = d.querySelector("svg"); if(s2){ s2.style.width = "100%"; s2.style.height = "auto"; s2.style.display = "block"; s2.style.border = "0"; s2.style.maxWidth = "none"; }
+    const done = k => setTimeout(() => { if(!d.firstChild) return; if((HFJ.size || HFRUN) && k < 60) done(k + 1); else d.innerHTML = ""; }, 600); done(0); } catch(e){} }
+function ejAfter(cid, T){ const R = EJRUN; if(!R || R.cid !== String(cid) && R.cid !== cid || !R.done || R.busy || !(T > (R.tA || 0))) return; const c = sxWho(cid), D = ejDom(R); if(!c || !D) return; R.busy = true;
+  try { const P = R.plan.P, T0 = R.tA || 0, st = ejState(P, T), G0 = R.geo;
+    // a still of how it was, to fade from once the new picture is lit
+    const Z = ejLay0(R), vc = document.createElement("canvas"); vc.width = Z.cw; vc.height = Z.ch; vc.setAttribute("data-ejs", "1"); vc.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;transition:opacity .9s ease;opacity:1";
+    { const x = vc.getContext("2d"); if(R.wOn && D.w && D.w.width) x.drawImage(D.w, 0, 0, Z.cw, Z.ch); else { x.drawImage(R.img, Z.u0, Z.v0, Z.cw, Z.ch, 0, 0, Z.cw, Z.ch); if(R.ov) for(const o of R.ov) if(o.im){ x.globalAlpha = o.op; x.globalCompositeOperation = o.bm; x.drawImage(o.im, 0, 0, Z.cw, Z.ch); } x.globalAlpha = 1; if(D.fm){ x.globalCompositeOperation = "multiply"; x.drawImage(D.fm, 0, 0, Z.cw, Z.ch); } x.globalCompositeOperation = "source-over"; x.drawImage(D.f, 0, 0, Z.cw, Z.ch); } }
+    ejAdvance(R, T0, T); R.tA = T;
+    EJV.st = {cid:c.cid, ar:st.ar, tum:st.tum, post:true}; EJV.wz = ejZonesAt(R, T); EJV.txt = "";
+    const w = [...document.querySelectorAll(".rpview")].find(x => x.dataset.cid === String(c.cid)), pane = w && w.querySelector('[data-gyp="ext"]'); if(!pane){ R.busy = false; return; }
+    pane.innerHTML = rpSvg(c, "ext"); const G1 = EJGEO; if(G1 && G1.cid === c.cid){ G1.z0 = Math.max(4, (G1.Lcm || 5)*19*Math.sin(P.elev*(.3 + .7*st.tum))*.45*st.tum + 4); ejRemap(R, G0, G1); R.geo = G1; ejGround0(R);
+      // what lay against the penis settles to a rounded shape once it has moved away, more readily the more liquid it is
+      { const ml = .25 + .6*ejLiq(P, T); R.mobT = ml; R.stK = .55; for(let k = 0; k < 40; k++){ if(!(k % 10)) for(let ti = 0; ti < R.rlx.length; ti++) if(R.occ[ti]) R.rlx[ti] = Math.max(R.rlx[ti], 4); const b = R.rlxBudget; R.rlxBudget = 1e9; ejRelax(R); R.rlxBudget = b; } R.mobT = .05; R.stK = 0; for(let ti = 0; ti < R.rlx.length; ti++) R.rlx[ti] = 0; R.dirty.fill(1); } }
+    R.mesh = null; R.plate = null; R.gp = null; R.ovK = null; R.cvF = null; R.wCv = null; R.wOn = 0; R.parts = []; R.img = null; R.imgSrc = null; R.veilGo = 0; R.arcs = R.arcs || []; R.veil = vc; R.vT = performance.now(); R.txt = ejAfterText(R, T, st); EJV.txt = R.txt;
+    const wr = pane.querySelector(".ejw"); if(wr) wr.appendChild(vc); setTimeout(() => ejPre(c.cid), 1200);
+    clearTimeout(R.tm); cancelAnimationFrame(R.raf); R.raf = requestAnimationFrame(ejFrame);
+  } catch(e){ EJERR = String(e && e.stack || e); }
+  R.busy = false; }
+function ejAfterText(R, T, st){ const P = R.plan.P, C = P.comp, L = ejLiq(P, T), o = [], cap = clamp(.25 + .75*(P.ef ?? .9), 0, 1), k = st.tum/Math.max(.05, cap);
+  o.push(T < 60 ? `${T} minute${T > 1 ? "s" : ""} later` : "An hour later");
+  o.push(k > .4 ? "the erection has fallen to about half: the first, fast stage of detumescence, as the blood held in the penis drains" : k > .2 ? "the penis is soft but still fuller and longer than at rest: the second, slow stage" : k > .08 ? "the penis has almost gone back to its resting size" : "the penis is soft, at its resting size");
+  o.push(st.ar > .6 ? "the testes are still drawn up" : st.ar > .25 ? "the scrotum is relaxing and the testes dropping back" : "the scrotum hangs relaxed again");
+  let dr = 0, wt = 0; if(R.dS) for(let i = 0; i < R.hS.length; i += 7) if(R.hS[i] > .1){ dr += R.dS[i]*R.hS[i]; wt += R.hS[i]; } dr = wt ? dr/wt : 0;
+  o.push(C.edo > .5 ? "the watery fluid never set; it has run and spread" : L < .1 ? "the semen is still a firm gel where it fell" : L < .75 ? "the semen is liquefying: the gel softening into a thinner, more translucent fluid that begins to run" : "the semen has liquefied: thin, watery and translucent, it has run and spread out");
+  if(dr > .75) o.push("most of it has dried: a stiff, faintly shiny crust that flakes off, whitish where it lay thickest"); else if(dr > .3) o.push("the thin edges have dried to a glaze; where it lay thick it is still wet"); else if(T >= 5) o.push("it is still wet");
+  if(EJV && EJV.wz && EJV.wz.length) o.push(dr > .6 ? "the hair it ran into is matted and stiff with it" : "the hair it ran into is wet and clumped together");
+  return o.join("; ") + "."; }
 // Switching a man between soft and erect should not wait for the light: once the state on show has its picture, the other one is
 // made ahead of time in a holder out of sight, at the same size, and kept in the store.
 let EXPRE = 0;
@@ -9672,7 +9877,7 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
   const hull = sv => { if(sv > G0 + glL*.5) return Math.max(gwid(sv), wO0*.9) + 1.3; const h = hwS(Math.min(sv, shE0)), lo = clamp((sv - (G0 - cz - glL*.5))/(glL*.5), 0, 1), g = Math.max(gwid(sv), sv <= G0 + glL*.12 ? gw*1.02*lo*lo*(3 - 2*lo) : 0), u = clamp((sv - G0)/(glL*.3), 0, 1); return Math.max(g, h*(1 - u) + g*u) + 1.3; };
   const full = cov >= 1, over = Math.max(0, cov - 1)*glL*1.15, s0 = G0 - glL*.6, sE = full ? Lp - glL*(.03 + .11*clamp(over/(glL*.3), 0, 1)) : G0 + glL*cov, tipO = full ? Lp + 1.5 + over : sE, endS = covd ? sE : shE0;
   const skW = sv => { if(!covd) return sv > G0 ? Math.min(hwS(sv), Math.max(.5, gwid(sv) - 1.6)) : hwS(sv); if(sv <= s0) return hwS(sv); const e = clamp((sv - s0)/(glL*.4), 0, 1), b = e*e*(3 - 2*e); return hwS(Math.min(sv, shE0))*(1 - b) + hull(sv)*b; };
-  const RES = SH.res && SH.res.lvl > .04 ? SH.res : null, preP = tum > .5 ? clamp((SH.ar - .55)/.45, 0, 1)*clamp((MG.preE - .15)/.7, 0, 1.2) : 0;
+  const RES = SH.res && SH.res.lvl > .04 ? SH.res : null, preP = tum > .5 && !SH.post ? clamp((SH.ar - .55)/.45, 0, 1)*clamp((MG.preE - .15)/.7, 0, 1.2) : 0;
   const wv = [q()*6.28, q()*6.28], shE = shE0, s00 = -wp*.3, wob = (sv, k) => 1 + .022*Math.sin(sv/wp*(1.7 + k*.2) + wv[k]), root = sv => sv < 0 ? 1 + sv/wp*1.1 : 1;
   const sA = G0 - cz - glL*.55, edge = tf => covd && endS > sA ? crv(tf, s00, sA, 16).concat(crv(tf, sA, endS, 16).slice(1)) : crv(tf, s00, endS, 22);
   const eL = edge(sv => -skW(Math.max(0, sv))*wob(sv, 0)*root(sv)), eR = edge(sv => skW(Math.max(0, sv))*wob(sv, 1)*root(sv)), eRr = eR.slice().reverse();
@@ -10148,6 +10353,7 @@ function andFindings(c){
   if(!ex) F.push(["Foreskin", Gn.circ || A.circd ? `Circumcised${A.circd ? " at the CMU" : ""}${MG.circHi ? ", scar high under the glans" : ", scar low on the shaft"}` : `${MG.fsk > 1.2 ? "Long, covering the glans beyond its tip" : MG.fsk < .7 ? "Short, leaving the tip of the glans bare" : "Covers the glans"}${D.phim ? "; tight and scarred, will not retract (phimosis)" : "; retracts easily"}${D.balan ? "; the glans beneath red and inflamed" : ""}`, D.phim || D.balan ? "warn" : ""]);
   if(!ex && (MG.ppp || MG.ford || MG.hypo || MG.frenB)) F.push(["Variants", [MG.ppp && "pearly penile papules", MG.ford && "Fordyce spots", MG.hypo && "meatus slightly low on the glans (mild hypospadias)", MG.frenB && "short frenulum"].filter(Boolean).join("; ") + " (normal)", ""]);
   if(e) F.push(["Last ejaculate", `${fmtT(e.t)} after ${e.d} days · ${e.v} mL · ${Math.round(e.c)} M/mL · ${e.n} million in all · ${e.m}% moving${e.r ? " · bloody" : ""}${e.rt ? " · almost dry (retrograde)" : ""}${e.v > 5.5 ? " · hyperspermia" : ""}`, e.c < 16 || e.v < 1.4 ? "warn" : ""]);
+  if(!ex && D.edo) F.push(["Ejaculate", `about ${andLive(c).vol} mL, watery and clear, does not set, ${D.edo.sev > .8 ? "no" : "very few"} sperm: the ejaculatory ducts are blocked`, "warn"]);
   if(!ex && ejK(c) > 1.6) F.push(["Semen volume", `hyperspermia: regularly over 5.5 mL (now about ${andLive(c).vol} mL stored); the sperm are thinned out in it`, ""]);
   if(A.leuc > 1) F.push(["Semen", `white cells ${A.leuc} M/mL (infection) · pH ${A.ph} · liquefies in ${A.liq} min`, "warn"]);
   const D2 = D; if(D2.varicocele) F.push(["Varicocele", `Grade ${D2.varicocele.sev < .35 ? "I" : D2.varicocele.sev < .7 ? "II" : "III"}: dilated veins above the left testis warm it and lower sperm quality`, "warn"]);
@@ -10906,10 +11112,10 @@ function gynVulva(c, o = {}){
   const my = 80, mw = 82*fatF*(v.majF*.4 + .6), mh = 70*fatF*v.monsHi, majTop = my + 24, majBot = MALE ? MSC.bot : majTop + 196*v.cleftL + (v.per - 3.4)*4, ay = MALE ? MSC.ay : majBot + 32 + (v.per - 3.4)*12;
   // how far above the pubis his penis reaches when erect: the lit picture is made no taller than that
   const TOPE = MALE && !shut ? (() => { const gM = andPenisGeo(c, 1, clamp((fatP - .22)/.15, 0, 1)); return Math.max(0, Math.ceil(-(majTop - 2 - (gM.L + Math.max(0, gM.cov - 1)*gM.glL*1.15)*19 - 16) + 10)) + 12; })() : 0;
-  let PN = null, PNx = 106, CAST = ""; if(MALE && !shut){ PN = andPenisSvg(c, {cx, id, skin, skinD, skinDD, by:majTop - 2, grime, D, SH:SHW, fatHide:clamp((fatP - .22)/.15, 0, 1), H:PHh, M:MM, lit:LITM, over:7 + hairPatM(c).over*6}); TOPm = Math.max(0, Math.ceil(-PN.topY + 10)); PNx = Math.min(W/2 + PAD, Math.max(106, ...PN.poly.map(p => Math.abs(p[0] - cx) + 12))); }
+  let PN = null, PNx = 106, CAST = "", NAV = null, HAIRG = null; if(MALE && !shut){ PN = andPenisSvg(c, {cx, id, skin, skinD, skinDD, by:majTop - 2, grime, D, SH:SHW, fatHide:clamp((fatP - .22)/.15, 0, 1), H:PHh, M:MM, lit:LITM, over:7 + hairPatM(c).over*6}); TOPm = Math.max(0, Math.ceil(-PN.topY + 10)); PNx = Math.min(W/2 + PAD, Math.max(106, ...PN.poly.map(p => Math.abs(p[0] - cx) + 12))); }
   // the frame: the whole field, or the vulva, perineum and anus close. Close, the relief is worked at a finer scale (sharper edges, finer
   // skin texture) and only over what is in the frame
-  const FR = WIDE ? [cx - 62, majTop - 14, 124, majBot - 2 - (majTop - 14)] : CL ? (MALE ? (o.ej && !shut ? [cx - 132, -Math.min(TOPE + 130, 312), 264, Math.min(H - 20, ay + 34) + Math.min(TOPE + 130, 312)] : [cx - PNx, -TOPE, PNx*2, Math.min(H - 20, ay + 34) + TOPE]) : [cx - 78, majTop - 36, 156, Math.min(H - 20, ay + 36) - (majTop - 36)]) : null, RX = FR ? [FR[0] - 22, FR[1] - 22, FR[2] + 44, FR[3] + 44] : [-PAD - 6, LITB ? -TOPE - 6 : MALE ? -346 : -6, W + PAD*2 + 12, H + (LITB ? TOPE + 12 : MALE ? 352 : 12)], RU = CL ? 19 : 26;
+  const FR = WIDE ? [cx - 62, majTop - 14, 124, majBot - 2 - (majTop - 14)] : CL ? (MALE ? (o.ej && !shut ? (() => { const nD = navelOf(c, fatP).d*19 + 90 - majTop, top = Math.min(Math.max(TOPE + 130, nD), 410); return [cx - 132, -top, 264, Math.min(H - 20, ay + 34) + top]; })() : [cx - PNx, -TOPE, PNx*2, Math.min(H - 20, ay + 34) + TOPE]) : [cx - 78, majTop - 36, 156, Math.min(H - 20, ay + 36) - (majTop - 36)]) : null, RX = FR ? [FR[0] - 22, FR[1] - 22, FR[2] + 44, FR[3] + 44] : [-PAD - 6, LITB ? -TOPE - 6 : MALE ? -346 : -6, W + PAD*2 + 12, H + (LITB ? TOPE + 12 : MALE ? 352 : 12)], RU = CL ? 19 : 26;
   { const RG = `filterUnits="userSpaceOnUse" x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}"`, lit = CL ? {g2:3, g3:3.6, bf:".42 .62", tex:.2} : {};
     s += reliefDefs(id, RU, skin, {region:RG.slice(RG.indexOf("x=")), seed:cidN % 89 + 2, lx:.007, ...lit}) + [["h0", CL ? .34 : .55], ["h1", CL ? .75 : 1.1], ["h2", CL ? 1.8 : 2.2], ["h4", CL ? 4 : 4.5], ["h9", 9]].map(([k, sd]) => `<filter id="${id}${k}" ${RG}><feGaussianBlur stdDeviation="${sd}"/></filter>`).join("");
     // skin is never one flat colour: blood shows through it in soft patches, and its surface has a fine grain
@@ -10976,6 +11182,17 @@ function gynVulva(c, o = {}){
   // the mons: the fat pad over the pubic bone
   s += `<ellipse cx="${cx}" cy="${my - 6}" rx="${F1(mw + 10)}" ry="${F1(mh*.75)}" style="fill:${mixC(skin, "#ffffff", .14)};opacity:${F1(.16 + fatF*.2)}" filter="url(#${id}f)"><title>Mons pubis</title></ellipse><path d="M${F1(cx - mw)} ${my + 34} Q${cx} ${my + 56} ${F1(cx + mw)} ${my + 34}" style="fill:none;stroke:${skinDD};stroke-width:3;opacity:.16" filter="url(#${id}f)"/>`;
   hmA += `<ellipse cx="${cx}" cy="${my - 4}" rx="${F1(mw + 6)}" ry="${F1(mh*.72)}" style="fill:${rl(128 + clamp(34*fatF*v.monsHi, 14, 60))};opacity:.92"/>`;
+  // his navel, where the view reaches up to it
+  if(MALE && !shut){ const N = navelOf(c, fatP), nx = cx + N.dx*19, ny = majTop - 2 - N.d*19, rx = N.w*19/2, ry = N.h*19/2; NAV = {x:nx, y:ny, rx, ry, depth:N.depth*19, outie:N.k === "outie", k:N.k};
+    if(ny > -TOPE - 20){ const pit = mixC(skin, "#2a120c", .55), sh = mixC(skin, "#4a2a1e", .3), lt = mixC(skin, "#ffffff", .22), tt = `<title>Navel: ${{oval:"a vertical oval", round:"round", hood:"hooded by a fold of skin above", slit:"a deep slit in a full belly", outie:"an outie, the knot standing out"}[N.k]}</title>`;
+      if(N.k === "outie"){ s += `<ellipse cx="${F1(nx + 1.5)}" cy="${F1(ny + 3)}" rx="${F1(rx*1.1)}" ry="${F1(ry*1.05)}" style="fill:${sh};opacity:.45" filter="url(#${id}f)"/><ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(rx*.85)}" ry="${F1(ry*.8)}" style="fill:${mixC(skin, "#8a4a3a", .18)};opacity:.85" filter="url(#${id}f0)">${tt}</ellipse><path d="M${F1(nx - rx*.4)} ${F1(ny - ry*.1)} q${F1(rx*.4)} ${F1(ry*.35)} ${F1(rx*.8)} 0" style="fill:none;stroke:${pit};stroke-width:1;opacity:.5"/>`;
+        hmA += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(rx*2.2)}" ry="${F1(ry*2.2)}" style="fill:${rl(132)};opacity:.6"/>`; hmB += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(rx*.85)}" ry="${F1(ry*.8)}" style="fill:${rl(205)}"/>`; hmD += `<path d="M${F1(nx - rx*.4)} ${F1(ny - ry*.1)} q${F1(rx*.4)} ${F1(ry*.35)} ${F1(rx*.8)} 0" style="fill:none;stroke:${rl(90, 150)};stroke-width:1.4"/>`; }
+      else { const dk = clamp(N.depth/2.7, .2, 1);
+        // the dimple the belly draws in round it, the pit, and the fold of skin that hangs over its upper edge
+        s += `<ellipse cx="${F1(nx)}" cy="${F1(ny + ry*.15)}" rx="${F1(rx*2.4)}" ry="${F1(ry*2.1)}" style="fill:${sh};opacity:${F1(.12 + dk*.12)}" filter="url(#${id}f2)"/><ellipse cx="${F1(nx)}" cy="${F1(ny + ry*.12)}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:${sh};opacity:.5" filter="url(#${id}f)"/><ellipse cx="${F1(nx)}" cy="${F1(ny + ry*.25)}" rx="${F1(rx*.55)}" ry="${F1(ry*(N.k === "hood" ? .45 : .7))}" style="fill:${pit};opacity:${F1(.6 + dk*.3)}" filter="url(#${id}f0)">${tt}</ellipse>`;
+        s += `<path d="M${F1(nx - rx*1.05)} ${F1(ny - ry*.1)} Q${F1(nx)} ${F1(ny - ry*(N.k === "hood" ? 1.25 : .95))} ${F1(nx + rx*1.05)} ${F1(ny - ry*.1)}" style="fill:none;stroke:${lt};stroke-width:${F1(2 + dk*2)};opacity:.45" filter="url(#${id}f0)"/>`;
+        hmA += `<ellipse cx="${F1(nx)}" cy="${F1(ny)}" rx="${F1(rx*2.6)}" ry="${F1(ry*2.4)}" style="fill:${rl(128 - 16*dk)};opacity:.8"/>`; hmB += `<ellipse cx="${F1(nx)}" cy="${F1(ny + ry*.1)}" rx="${F1(rx*1.05)}" ry="${F1(ry*1.05)}" style="fill:${rl(128 - 40*dk, 200)}"/>`;
+        hmC += `<ellipse cx="${F1(nx)}" cy="${F1(ny + ry*.25)}" rx="${F1(rx*.55)}" ry="${F1(ry*(N.k === "hood" ? .45 : .7))}" style="fill:${rl(40, 90)}"/><path d="M${F1(nx - rx)} ${F1(ny - ry*.05)} Q${F1(nx)} ${F1(ny - ry*(N.k === "hood" ? 1.2 : .9))} ${F1(nx + rx)} ${F1(ny - ry*.05)}" style="fill:none;stroke:${rl(185)};stroke-width:${F1(3 + dk*2.5)}"/>`; } } }
   // the labia majora: full, flat or long; meeting or parted; flatter and wrinkled with age and the menopause
   const shF = {full:1.25, flat:.72, avg:1, long:.95}[v.majSh], majW = MALE ? MSC.half/1.3 : 34*fatF*v.majF*shF, cleft = MALE ? 0 : shut ? 1.5 : (2.5 + v.gap*5 + v.lm*2.5 + (par >= 2 ? 1 : 0))*(.28 + .72*opn), longM = v.majSh === "long" ? 10 : 0;
   // the creases at the top of each thigh. The groin crease starts beside the perineum, follows the outer labium and runs up
@@ -11445,7 +11662,7 @@ function gynVulva(c, o = {}){
   const asmH = H0 => H0.map(([k, t]) => { const g = G4(k.slice(0, 2), t), cl = k[2] === "c" ? `${id}pu` : k[2] === "g" ? `${id}gc` : ""; return k[2] === "s" ? `<g mask="url(#${id}scm)">${g}</g>` : cl ? `<g clip-path="url(#${cl})">${g}</g>` : g; }).join("");
   // the relief, lit, over everything painted on the skin so far; what lies wet on that surface goes back on top of it
   { const fl = cut0 >= 0 && cut1 >= cut0 ? s.slice(cut0, cut1) : "", vulRel = `${hV1}${hV2}${G4("h0", hV3)}${hV4}${hV5}`; if(fl && !SURF) s = s.slice(0, cut0) + s.slice(cut1); if(SURF) s += cTop;
-    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE && !LITB ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}" data-hk="@@HK@@" ${o.ej ? 'data-hfb="1560000" ' : ""}data-hfv="${id}${POSE}${CL ? "c" : ""}${o.ej ? "e" : ""}${LITM ? Math.round(SHW.tum*20) : ""}" data-hfk="@@K@@"`}><g filter="url(#${id}E)" data-hfh="1"${(!MALE || LITB) && !HFOFF ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}${LITM ? asmH(MH) + `<g mask="url(#${id}rm)">${asmH(PHh)}</g>` : LITB ? asmH(CH) : ""}</g></g>`;
+    s += (bodyD ? `<clipPath id="${id}rc"><path d="${bodyD}"/></clipPath>` : "") + `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:hard-light;pointer-events:none"${MALE && !LITB ? "" : ` data-hf="1" data-rx="${RX.map(F1).join(" ")}" data-px="${CL ? 4 : 2}" data-sk="${skin}" data-hk="@@HK@@" ${o.ej ? 'data-hfb="1720000" ' : ""}data-hfv="${id}${POSE}${CL ? "c" : ""}${o.ej ? "e" : ""}${LITM ? Math.round(SHW.tum*20) : ""}" data-hfk="@@K@@"`}><g filter="url(#${id}E)" data-hfh="1"${(!MALE || LITB) && !HFOFF ? ' style="display:none"' : ""}><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:${rl(128, 255, CL ? 70 : 30)}"/>${G4("h9", hmA)}${G4("h4", hmB)}${G4("h2", hmC)}${vulRel}${G4("h1", hmD)}${G4("h0", hmE)}${LITM ? asmH(MH) + `<g mask="url(#${id}rm)">${asmH(PHh)}</g>` : LITB ? asmH(CH) : ""}</g></g>`;
     if(LITB) s += `<g data-hfm="1" display="none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:#000"/>${MM.join("")}</g>`;
     // The lining and the inner lips are moist, and a wet surface glints: the same relief is lit once more for its highlights only and laid
     // over those surfaces, faint on dry atrophic skin, bright when she is wet
@@ -11525,6 +11742,7 @@ function gynVulva(c, o = {}){
         if(GH.bl > .3) wz.push([cx, midY + 24, 24, 76, GH.bl, "dblood"]); if(GH.dc > .4) wz.push([cx, majBot - 34, 17, 44, GH.dc*.8, "ddisc"]); if(STR && D.sui) wz.push([cx, midY + 10, 9, 50, .6, "wet"]); }
       if(MALE && SHW){ const Nn = SHW.N || {}; if(Nn.wet > .15) wz.push([cx, rootY - 6, 56, 44, Nn.wet*.8, "wet"]); if(Nn.semen > .1) wz.push([cx, rootY - 20, 44, 40, Nn.semen*.7, "semen"]);
         if(SHW.res && SHW.res.lvl > .15 && /blood|lochia/.test(SHW.res.k || "")) wz.push([cx, rootY - 4, 52, 40, SHW.res.lvl*.8, SHW.res.dry > .5 ? "dblood" : "blood"]); }
+      if(o.wz) for(const z of o.wz) wz.push(z);
       if(FS.ext && FS.ext.tr > .05) wz.push([cx, my + 16, mw*.8, 34, FS.ext.lv > .05 ? .5 + FS.ext.lv*.5 : FS.ext.tr*.8, FS.ext.lv > .05 ? "semen" : "dsemen"]);
       const wetAt = (x, y) => { let a2 = 0, k = ""; for(const z of wz){ const v2 = z[4]*(1 - ((x - z[0])/z[2])**2 - ((y - z[1])/z[3])**2); if(v2 > a2){ a2 = v2; k = z[5]; } } return {a:Math.min(1, a2), k}; };
       const NS = Math.round((CL ? 5600 : 4400)*(MALE ? 1.55 : 1)*clamp(dens + .15 + hairy*.25, .2, 1.6)), hr = seeded(HG.seed + 77), ST = [], ct = groom === "shaved" ? .05 : HG.curl, Lmax = (9 + HG.len*7 + hairy*3)*(ct > .75 ? .6 : ct > .5 ? .8 : 1);
@@ -11546,8 +11764,10 @@ function gynVulva(c, o = {}){
             let a2 = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + (h2() - .5)*1.3, px0 = p0[0], py0 = p0[1]; const Pp = [Math.round(px0*10)/10, Math.round(py0*10)/10], ph = h2()*6.283, cf = (ct > .75 ? 2.6 + h2() : ct > .5 ? 1.5 + h2()*.6 : ct > .25 ? .8 + h2()*.4 : .25)*mk, ca = (ct > .75 ? 1.5 : ct > .5 ? 1 : ct > .25 ? .5 : .12)*(ct > .5 ? mk*1.25 : 1)*.8;
             for(let j = 1; j <= m; j++){ a2 += Math.sin(ph + j*cf)*ca + (h2() - .5)*.2; px0 += Math.cos(a2)*seg; py0 += Math.sin(a2)*seg; Pp.push(Math.round(px0*10)/10, Math.round(py0*10)/10); }
             ST.push({p:Pp, w:clamp(.55*HG.coarse*(.7 + h2()*.5), .22, 1.1), c:h2() < HC.grey ? gC : cols[Math.floor(h2()*cols.length)], wet:0, k:"", b:h2() < .45 ? 1 : 0}); } } }
+      if(o.ej && MALE){ const cs = 6, x0 = cx - 170, y0 = -330, nx = Math.ceil(340/cs), ny = Math.ceil((ay + 60 - y0)/cs), d = new Float32Array(nx*ny); for(const st of ST){ const i = Math.floor((st.p[0] - x0)/cs), j = Math.floor((st.p[1] - y0)/cs); if(i >= 0 && j >= 0 && i < nx && j < ny) d[j*nx + i] += st.w*(st.p.length/2 - 1)*.35; }
+        const e = new Float32Array(nx*ny); for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++){ let t = 0, n = 0; for(let b = -2; b <= 2; b++) for(let a = -2; a <= 2; a++){ const ii = i + a, jj = j + b; if(ii >= 0 && jj >= 0 && ii < nx && jj < ny){ t += d[jj*nx + ii]; n++; } } e[j*nx + i] = Math.min(1, t/n/2.2); } HAIRG = {x0, y0, cs, nx, ny, d:e}; }
       HK = `${c.cid}.${ST.length}.${Math.round(short*60)}.${CL ? 1 : 0}.${hfHash(JSON.stringify(wz))}${LITM ? "." + Math.round(SHW.tum*20) : ""}`; HFH.delete(HK); HFH.set(HK, {S:ST, shine:HP.shine}); while(HFH.size > 30) HFH.delete(HFH.keys().next().value);
-      if(o.info) o.info.hair = hairText(c, o.info.hair || "") + (wz.some(z => z[5] === "dblood" || z[5] === "ddisc" || z[5] === "dsemen") ? "; matted where fluid has dried in it" : wz.some(z => z[5] !== "sweat") ? "; wet and clumped near the lips" : "");
+      if(o.info) o.info.hair = hairText(c, o.info.hair || "") + (wz.some(z => z[5] === "dblood" || z[5] === "ddisc" || z[5] === "dsemen") ? "; matted where fluid has dried in it" : wz.some(z => z[5] !== "sweat") ? (MALE ? "; wet and clumped where semen lies in it" : "; wet and clumped near the lips") : "");
       // until the lit picture is there (and where it cannot be made) the same strands as plain lines
       if((MALE && !LITB) || !hfOn()){ const by = new Map(); for(const st of ST){ const k = st.c.join(","); let d = `M${st.p[0]} ${st.p[1]}`; for(let j = 1; j < st.p.length/2; j++) d += `L${st.p[j*2]} ${st.p[j*2 + 1]}`; by.set(k, (by.get(k) || "") + d); }
         s += `<g data-hfx="1">${[...by].map(([k, d]) => `<path d="${d}" style="fill:none;stroke:rgb(${k});stroke-width:${F1(.5*HG.coarse)};stroke-linecap:round;stroke-linejoin:round;opacity:.9"/>`).join("")}</g>`; } }
@@ -11570,7 +11790,7 @@ function gynVulva(c, o = {}){
       s += wetS ? fluBead(x, y, w, hgt, "#efe9da", {op:.6 + sv.lv*.32, gloss:.85, edge:.2, rot, ttl:tS}) + (q() < .6 ? fluRun(`M${F1(x)} ${F1(y + hgt*.6)} q${F1((q() - .5)*3)} ${F1(3 + q()*4)} ${F1((q() - .5)*2)} ${F1(6 + q()*9)}`, .9 + q()*.6, "#efe9da", {op:.55 + sv.lv*.3, gloss:.8, edge:.2}) : "")
         : `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(w)}" ry="${F1(hgt)}" transform="rotate(${F1(rot)} ${F1(x)} ${F1(y)})" style="fill:#e6e0d0;stroke:#b4ac96;stroke-width:.3;opacity:${F1(sv.tr*.45)}">${tS}</ellipse>`; } }
   if(FR) s = s.replace(/viewBox="[^"]*"/, `viewBox="${FR.map(F1).join(" ")}"`).replace('aria-label="The vulva, perineum, buttocks and thighs as examined"', 'aria-label="The vulva, perineum and anus, close"');
-  if(o.info && o.ej && PN && FR) o.info.ej = {FR, tip:PN.tip, tdir:PN.tdir, axs:PN.axs, gf:PN.gf, gd:PN.gd, poly:PN.polyE, polyD:PN.polyD, polyS:PN.polyS, Lcm:PN.Lp/19, rootY:majTop - 2, cx, sT:MSC.top, sB:MSC.bot, sH:MSC.half, ay, anR};
+  if(o.info && o.ej && PN && FR) o.info.ej = {FR, tip:PN.tip, tdir:PN.tdir, axs:PN.axs, gf:PN.gf, gd:PN.gd, poly:PN.polyE, polyD:PN.polyD, polyS:PN.polyS, navel:NAV, fat:fatP, hairG:HAIRG, Lcm:PN.Lp/19, rootY:majTop - 2, cx, sT:MSC.top, sB:MSC.bot, sH:MSC.half, ay, anR};
   const fin = hfTight(s.replace("@@HK@@", HK).replace("@@Y@@", -TOPm).replace("@@H@@", Hd + TOPm) + `</svg>`, id, RX, (!MALE || LITB) && !HFOFF); return fin.replace("@@K@@", () => hfHash(fin));
 }
 // 5. the wet mount: what the microscope sees
@@ -11813,9 +12033,9 @@ function vvCap(o){ const I = o.info; if(!I) return ""; const t = [];
   return `<p class="dim" style="margin:6px 0 0;font-size:12px;text-align:center">${t.join(" ")}</p>`; }
 function vvCtl(c){ return `<div class="rpvt extsw" role="group" aria-label="The state shown" style="margin-bottom:6px">${VVPN.map(([v, n, tt]) => `<button class="btn sm${v === VVP ? " on" : ""}" data-vvp="${v}" aria-pressed="${v === VVP}" title="${tt}">${n}</button>`).join("")}</div><div class="rpvt extsw" role="group" aria-label="How close the view is" style="margin-bottom:6px">${[["0", "Whole view"], ["1", "Close-up"]].map(([v, n]) => `<button class="btn sm${(v === "1") === VVZ ? " on" : ""}" data-vvz="${v}" aria-pressed="${(v === "1") === VVZ}" title="${v === "1" ? "The vulva, perineum and anus enlarged, with the fine detail of the skin" : "The whole field as examined"}">${n}</button>`).join("")}</div>`; }
 function rpSvg(c, k){ if(!c || c.age < 18) return `<p class="dim">Not examined under 18.</p>`; if(isF(c)) return k === "front" ? gynFront(c) : k === "side" ? gynSide(c) : k === "cervix" ? (() => { const oo = EXV === "spec" ? {} : {close:true, pose:"wide"}, sv = EXV === "spec" ? gynSpeculum(c, oo) : gynVulva(c, oo); return exCtl(c) + sv + (EXV === "spec" ? exCap(oo) : vvCap(oo)); })() : k === "vulva" ? (() => { const oo = {close:VVZ, pose:VVP}, sv = gynVulva(c, oo); return vvCtl(c) + sv + vvCap(oo); })() : gynFlora(c);
-  andOf(c); return k === "front" ? andFront(c) : k === "side" ? andSide(c) : k === "testis" ? andTestis(c) : k === "ext" ? (() => { const ej = !!(EJV && EJV.cid === c.cid && !excised(c) && c.age >= 18); if(ej) EXTV = {cid:c.cid, ar:1}; const oo = {close:ej || VVZ, ej, info:{}}, sv = gynVulva(c, oo);
+  andOf(c); return k === "front" ? andFront(c) : k === "side" ? andSide(c) : k === "testis" ? andTestis(c) : k === "ext" ? (() => { const ej = !!(EJV && EJV.cid === c.cid && !excised(c) && c.age >= 18); if(ej) EXTV = EJV.st || {cid:c.cid, ar:1}; const oo = {close:ej || VVZ, ej, info:{}, wz:ej ? EJV.wz : null}, sv = gynVulva(c, oo);
     if(ej && oo.info.ej){ EJGEO = Object.assign(oo.info.ej, {cid:c.cid, hair:clamp(hairGenes(c).dens*ghHair(c).len*.8, 0, 1)}); const cs = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none";
-      return extCtl(c) + `<div class="ejw" style="position:relative;max-width:540px;margin:0 auto;border:1px solid var(--line2);border-radius:2px;overflow:hidden;line-height:0">${sv.replace('<svg class="gyv" style="max-width:540px"', '<svg class="gyv" style="max-width:none;border:0;border-radius:0"')}<canvas data-ejf="1" style="${cs}"></canvas><canvas data-ejw="1" style="${cs}"></canvas><canvas data-eja="1" style="${cs}"></canvas></div><canvas data-ejc="1" role="img" aria-label="To scale: each spurt's path from the side, where it landed on him seen from above, and the contractions" style="display:block;width:100%;max-width:540px;height:184px;margin:6px auto 0"></canvas><p class="dim" data-ejt="1" aria-live="polite" style="font-size:12px;margin:6px 0 0;text-align:center;min-height:2.6em">${esc(EJV.txt || "")}</p>` + extCap(c, oo.info.hair); }
+      return extCtl(c) + ejAfterCtl(c) + `<div class="ejw" style="position:relative;max-width:540px;margin:0 auto;border:1px solid var(--line2);border-radius:2px;overflow:hidden;line-height:0">${sv.replace('<svg class="gyv" style="max-width:540px"', '<svg class="gyv" style="max-width:none;border:0;border-radius:0"')}<canvas data-ejm="1" style="${cs};mix-blend-mode:multiply"></canvas><canvas data-ejf="1" style="${cs}"></canvas><canvas data-ejw="1" style="${cs}"></canvas><canvas data-eja="1" style="${cs}"></canvas></div><canvas data-ejc="1" role="img" aria-label="To scale: each spurt's path from the side, where it landed on him seen from above, and the contractions" style="display:block;width:100%;max-width:540px;height:184px;margin:6px auto 0"></canvas><p class="dim" data-ejt="1" aria-live="polite" style="font-size:12px;margin:6px 0 0;text-align:center;min-height:2.6em">${esc(EJV.txt || "")}</p>` + extCap(c, oo.info.hair); }
     if(!excised(c) && c.age >= 18) extPre(c.cid); return extCtl(c) + sv + extCap(c, oo.info.hair); })() : andMicro(c); }
 const agoS = t => { const m = Math.max(0, G.t - t); return m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m/60)} h ago` : `${Math.floor(m/1440)} d ago`; };
 function gynFindings(c){
@@ -11914,7 +12134,10 @@ document.addEventListener("click", ev => {
   const xe = ev.target.closest && ev.target.closest("[data-exv2]"); if(xe){ const w = xe.closest(".rpview"), c = w ? sxWho(w.dataset.cid) : null, pane = xe.closest("[data-gyp]"); if(c && pane){ EXV = xe.dataset.exv2; pane.innerHTML = rpSvg(c, "cervix"); } return; }
   const vp = ev.target.closest && ev.target.closest("[data-vvp]"); if(vp){ const w = vp.closest(".rpview"), c = w ? sxWho(w.dataset.cid) : null, pane = vp.closest("[data-gyp]"); if(c && pane){ VVP = vp.dataset.vvp; pane.innerHTML = rpSvg(c, pane.dataset.gyp || "vulva"); } return; }
   const vz = ev.target.closest && ev.target.closest("[data-vvz]"); if(vz){ const w = vz.closest(".rpview"), c = w ? sxWho(w.dataset.cid) : null, pane = vz.closest("[data-gyp]"); if(c && pane){ EJV = null; ejStop(); VVZ = vz.dataset.vvz === "1"; pane.innerHTML = rpSvg(c, pane.dataset.gyp || "vulva"); } return; }
-  const ejb = ev.target.closest && ev.target.closest("[data-ejv]"); if(ejb){ const w = ejb.closest(".rpview"), c = w ? sxWho(w.dataset.cid) : null, pane = ejb.closest("[data-gyp]"); if(c && pane && !isF(c) && c.age >= 18 && !excised(c)){ EJV = {cid:c.cid, slow:ejb.dataset.ejv === "2", txt:""}; EXTV = {cid:c.cid, ar:1}; pane.innerHTML = rpSvg(c, "ext"); ejStart(c.cid, EJV.slow); } return; }
+  const eab = ev.target.closest && ev.target.closest("[data-eaf]"); if(eab){ const w = eab.closest(".rpview"); if(w) ejAfter(w.dataset.cid, +eab.dataset.eaf); return; }
+  const ekb = ev.target.closest && ev.target.closest("[data-ejk]"); if(ekb){ EJK = !EJK; ekb.classList.toggle("on", EJK); ekb.setAttribute("aria-pressed", EJK); ekb.title = EJK ? "It counts: his stores empty, it goes in his record, and he has a refractory period before he can come again" : "A demonstration only: nothing changes in him. Press to make it count."; return; }
+  const ejb = ev.target.closest && ev.target.closest("[data-ejv]"); if(ejb){ const w = ejb.closest(".rpview"), c = w ? sxWho(w.dataset.cid) : null, pane = ejb.closest("[data-gyp]"); if(c && pane && !isF(c) && c.age >= 18 && !excised(c)){ const A = andOf(c); if(EJK && A && A.refU && G.t < A.refU){ const t = pane.querySelector("[data-ejt]") || pane.querySelector("p.dim"); const msg = `He cannot come again yet: he is in his refractory period for about another ${Math.max(1, Math.round(A.refU - G.t))} min of game time.`; if(EJRUN && String(EJRUN.cid) === String(c.cid)) EJRUN.txt = msg; if(EJV && EJV.cid === c.cid) EJV.txt = msg; if(t) t.textContent = msg; return; }
+    EJV = {cid:c.cid, slow:ejb.dataset.ejv === "2", txt:""}; EXTV = {cid:c.cid, ar:1}; const vl = pane.querySelector("canvas[data-ejs]"); if(vl) vl.remove(); pane.innerHTML = rpSvg(c, "ext"); ejStart(c.cid, EJV.slow); } return; }
   const xv = ev.target.closest && ev.target.closest("[data-extv]"); if(xv){ const w = xv.closest(".rpview"), c = w ? sxWho(w.dataset.cid) : null, pane = xv.closest("[data-gyp]"); if(c && pane){ EJV = null; ejStop(); EXTV = xv.dataset.extv === "live" ? null : {cid:c.cid, ar:+xv.dataset.extv}; pane.innerHTML = rpSvg(c, "ext"); } return; }
   const g = ev.target.closest && ev.target.closest("[data-rpgo]"); if(g){ const t = document.getElementById("rp-" + g.dataset.rpgo); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); }
 });
