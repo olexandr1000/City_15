@@ -8,7 +8,7 @@ await p.evaluate(()=>{ setSpeed(0); const L=G.citizens.filter(c=>c.alive&&!c.gon
   CSEL=c.cid; CTAB="repro"; location.hash='#citizens'; refresh(true); });
 await p.waitForTimeout(400); await p.click('[data-gyv="ext"]'); await p.waitForTimeout(300); await p.click('[data-ejv="1"]');
 for(let i=0;i<400;i++){ if(await p.evaluate(()=>EJRUN&&EJRUN.done)) break; await p.waitForTimeout(250); } await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('.ejw').scrollIntoView()); await (await p.$('.ejw')).screenshot({path:'ew_0.png'}); const out=[];
+await p.evaluate(()=>document.querySelector('.ejw').scrollIntoView()); await (await p.$('.ejw')).screenshot({path:__OUT+'ew_0.png'}); const out=[];
 for(const T of [1,5,20,60]){ await p.waitForTimeout(7000); const t0=Date.now(); await p.click(`[data-eaf="${T}"]`); for(let i=0;i<300;i++){ if(await p.evaluate(()=>EJRUN&&!EJRUN.veil)) break; await p.waitForTimeout(100); } const ms=Date.now()-t0; await p.waitForTimeout(300);
-  await p.evaluate(()=>document.querySelector('.ejw').scrollIntoView()); await (await p.$('.ejw')).screenshot({path:`ew_${T}.png`}); out.push(T+' min '+ms+' ms; zones '+await p.evaluate(()=>EJV.wz?EJV.wz.length:0)+'; '+(await p.evaluate(()=>document.querySelector('[data-ejt]').textContent)).slice(-160)); }
+  await p.evaluate(()=>document.querySelector('.ejw').scrollIntoView()); await (await p.$('.ejw')).screenshot({path:`${__OUT}ew_${T}.png`}); out.push(T+' min '+ms+' ms; zones '+await p.evaluate(()=>EJV.wz?EJV.wz.length:0)+'; '+(await p.evaluate(()=>document.querySelector('[data-ejt]').textContent)).slice(-160)); }
 console.log(out.join('\n')); console.log('advance ms', await p.evaluate(()=>JSON.stringify(window.__adv)), 'err', await p.evaluate(()=>EJERR.slice(0,200)), errs.slice(0,2)); await b.close();})();

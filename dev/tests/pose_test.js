@@ -21,5 +21,5 @@ const notes=await p.evaluate(()=>{ setSpeed(0); G.t+=0;
   x=cl(W[1]); x.bx.chil=.7; x.bx.trench=.7; x.bx.lim.rleg=.45; x.inj=[{id:20,k:'laceration',part:'larm',site:'left forearm',sev:.2,t:G.t-400*1440,heal:1,tx:{},cat:'self'}]; add(x,'Chilblains, trench foot, wasted leg, self-harm scars');
   document.body.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:var(--bg)">${cards.join('')}</div>`; return out; });
 console.log(notes.join('\n'));
-await p.waitForTimeout(400); await p.screenshot({path:'pose_test.png', fullPage:true});
+await p.waitForTimeout(400); await p.screenshot({path:__OUT+'pose_test.png', fullPage:true});
 console.log('errors', errs.filter(e=>!/hidden/.test(e)).slice(0,3)); await b.close();})();

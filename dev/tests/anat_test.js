@@ -23,5 +23,5 @@ const out=await p.evaluate(()=>{ setSpeed(0);
   document.body.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:var(--bg)">${cards.join('')}</div>`;
   return W.slice(0,5).map(c=>JSON.stringify(bodyGenes(c))).join('\n'); });
 console.log(out);
-await p.waitForTimeout(400); await p.screenshot({path:'anat.png', fullPage:true});
+await p.waitForTimeout(400); await p.screenshot({path:__OUT+'anat.png', fullPage:true});
 console.log('errors',errs.filter(e=>!/reading 'hidden'/.test(e)).slice(0,5)); await b.close();})();

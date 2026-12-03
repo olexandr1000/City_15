@@ -17,5 +17,5 @@ const notes=await p.evaluate(()=>{ setSpeed(0);
   x=cl(Mn[1]); x.age=74; x.ph=Object.assign({hb:14,map:90,spo2:98,rr:14,gcs:15},x.ph||{},{temp:35}); x.hyg=10; add(x,'Man at 74, cold, unwashed');
   document.body.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:var(--bg)">${cards.join('')}</div>`; return out; });
 console.log(notes.join('\n'));
-await p.waitForTimeout(400); await p.screenshot({path:'skin_test.png', fullPage:true});
+await p.waitForTimeout(400); await p.screenshot({path:__OUT+'skin_test.png', fullPage:true});
 console.log('errors', errs.filter(e=>!/hidden/.test(e)).slice(0,3)); await b.close();})();

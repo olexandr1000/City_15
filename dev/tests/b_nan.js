@@ -8,5 +8,5 @@ const info=await p.evaluate(()=>{ setSpeed(0); const out=[]; const cards=[]; let
     const m=svg.match(/.{60}(NaN|undefined|Infinity).{40}/); if(m){ out.push(c.name+' '+c.age+' back'+back+' ex'+ex+' :: '+m[0]); if(cards.length<6){ const M=bodyModel(c); cards.push(`<div>${svg}<div style="color:#ccc;font:11px sans-serif">${c.name}</div></div>`); } } } }
   document.body.innerHTML=`<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:6px;background:var(--bg)">${cards.join('')}</div>`; return [n+' figures'].concat(out.slice(0,14)); });
 console.log(info.join('\n'));
-await p.waitForTimeout(300); await p.screenshot({path:'b_dbg.png', fullPage:true});
+await p.waitForTimeout(300); await p.screenshot({path:__OUT+'b_dbg.png', fullPage:true});
 console.log('errors', errs.filter(e=>!/hidden/.test(e)).slice(0,3)); await b.close();})();

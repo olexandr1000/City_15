@@ -12,5 +12,5 @@ const r=await p.evaluate(()=>{ setSpeed(0); for(let i=0;i<1440*30;i++){ step(); 
   return {dets, rows, victims:vics.length, ex, sel:vics[0]&&vics[0].cid};});
 console.log(JSON.stringify(r,null,1));
 if(r.sel){ await p.evaluate(cid=>{ CSEL=cid; CTAB="repro"; location.hash='#citizens'; refresh(true); }, r.sel); await p.waitForTimeout(400);
-  const t=await p.evaluate(()=>{ const el=[...document.querySelectorAll('.lbl')].find(x=>x.textContent==='Sexual activity'); if(!el) return 'none'; el.scrollIntoView(); return el.parentElement.textContent.replace(/\s+/g,' ').slice(0,600); }); console.log(t); await p.screenshot({path:'custody_ui.png'}); }
+  const t=await p.evaluate(()=>{ const el=[...document.querySelectorAll('.lbl')].find(x=>x.textContent==='Sexual activity'); if(!el) return 'none'; el.scrollIntoView(); return el.parentElement.textContent.replace(/\s+/g,' ').slice(0,600); }); console.log(t); await p.screenshot({path:__OUT+'custody_ui.png'}); }
 console.log('errors',errs.slice(0,3)); await b.close();})();

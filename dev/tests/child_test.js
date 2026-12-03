@@ -20,5 +20,5 @@ const out=await p.evaluate(()=>{ setSpeed(0); const m=free().find(c=>c.sex==='F'
   res.push(`citizen made: ${G.citizens.length-pop0} ${c.name} ${c.sex} age ${c.age} h ${c.h} w ${c.w} rel ${JSON.stringify(c.rel)} mother rel ${JSON.stringify(m.rel.slice(-1))} hist ${c.mh.map(h=>h.x).join('|')}`);
   window.__child=n.id; return res; });
 console.log(out.join('\n'));
-await p.evaluate(()=>openChild(window.__child)); await p.waitForTimeout(500); await p.screenshot({path:'child_modal.png'});
+await p.evaluate(()=>openChild(window.__child)); await p.waitForTimeout(500); await p.screenshot({path:__OUT+'child_modal.png'});
 console.log('errors', errs.filter(e=>!/hidden/.test(e)).slice(0,3)); await b.close();})();

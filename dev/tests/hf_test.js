@@ -5,8 +5,8 @@ const errs=[];p.on('pageerror',e=>errs.push(e.stack||e.message));
 await p.goto(__PAGE);await p.click('#begin');
 await p.evaluate(()=>{ setSpeed(0); const c=free().find(x=>x.age>30&&x.sex==='F'); CSEL=c.cid; c.bx=bodyX(c); c.bx.sco=28; c.bx.kyph=48; c.inj=c.inj||[]; addInjury(c,'pressure','torso',.6,'Pressure ulcer from lying in one position','immob','sacrum'); addInjury(c,'contusion','torso',.5,'Beaten','violence','lower back'); location.hash='#citizens'; });
 await p.waitForTimeout(900); await p.click('#dossier svg.mug[data-cid]'); await p.waitForTimeout(400);
-await p.click('[data-bx="3"]'); await p.waitForTimeout(500); await p.screenshot({path:'back_view.png'});
-await p.click('[data-bx="4"]'); await p.waitForTimeout(500); await p.screenshot({path:'hands_view.png'});
+await p.click('[data-bx="3"]'); await p.waitForTimeout(500); await p.screenshot({path:__OUT+'back_view.png'});
+await p.click('[data-bx="4"]'); await p.waitForTimeout(500); await p.screenshot({path:__OUT+'hands_view.png'});
 // a gallery of hand and foot conditions
 const notes=await p.evaluate(()=>{ document.querySelector('#modal') && (document.querySelector('#modal').hidden=true);
   const cl=c=>{ const x=JSON.parse(JSON.stringify(c)); x.cid=c.cid+'_'+Math.floor(Math.random()*1e6); x.look=JSON.parse(JSON.stringify(lookOf(c))); bodyX(x); x.ph=Object.assign({hb:14,map:90,spo2:98,rr:14,gcs:15,temp:37},x.ph||{}); return x; };
@@ -20,5 +20,5 @@ const notes=await p.evaluate(()=>{ document.querySelector('#modal') && (document
   x=cl(base); x.age=74; x.bx.wear=4; x.look.hn={...lookOf(base).hn||handGenes(base), oaOn:50, bun:.9, dup:60}; x.bx.chil=.7; x.bx.scab=.6; add(x,'74: OA nodes, bunion, Dupuytren, chilblains, scabies');
   document.body.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:var(--bg)">${cards.join('')}</div>`; return out; });
 console.log(notes.join('\n'));
-await p.waitForTimeout(400); await p.screenshot({path:'hf_gallery.png', fullPage:true});
+await p.waitForTimeout(400); await p.screenshot({path:__OUT+'hf_gallery.png', fullPage:true});
 console.log('errors', errs.filter(e=>!/hidden/.test(e)).slice(0,3)); await b.close();})();

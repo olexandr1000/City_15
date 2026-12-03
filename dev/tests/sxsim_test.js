@@ -20,5 +20,5 @@ console.log(JSON.stringify(r.summ,null,1));
 if(r.sel){ await p.evaluate(cid=>{ CSEL=cid; CTAB="repro"; location.hash='#citizens'; refresh(true); }, r.sel); await p.waitForTimeout(400);
   await p.click(`.sxrow[data-sxe="${r.eid}"]`); await p.waitForTimeout(400);
   const txt=await p.evaluate(()=>{ const m=document.querySelector('#mbody'); return m&&m.textContent.trim()?m.textContent.replace(/\s+/g,' ').slice(0,400):'no record window'; });
-  console.log(txt); await p.screenshot({path:'sxsim_ui.png'}); }
+  console.log(txt); await p.screenshot({path:__OUT+'sxsim_ui.png'}); }
 console.log('errors',errs.slice(0,3)); await b.close();})();

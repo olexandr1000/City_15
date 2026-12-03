@@ -23,9 +23,9 @@ const r=await p.evaluate(()=>{ setSpeed(0); G.autoPause=false; __ow.fast(4); con
   return out; });
 console.log(JSON.stringify(r,null,1));
 await p.waitForTimeout(500);
-for(const t of ['overview','body','mind']){ await p.evaluate(t=>{CTAB=t; drawDossier();},t); await p.waitForTimeout(100); await (await p.$('#dossier')).screenshot({path:'h_'+t+'.png'}); }
-await p.evaluate(()=>location.hash='#city'); await p.waitForTimeout(400); await p.screenshot({path:'h_city.png',fullPage:true});
-await p.evaluate(()=>location.hash='#rations'); await p.waitForTimeout(400); await p.screenshot({path:'h_rations.png',fullPage:true});
+for(const t of ['overview','body','mind']){ await p.evaluate(t=>{CTAB=t; drawDossier();},t); await p.waitForTimeout(100); await (await p.$('#dossier')).screenshot({path:__OUT+'h_'+t+'.png'}); }
+await p.evaluate(()=>location.hash='#city'); await p.waitForTimeout(400); await p.screenshot({path:__OUT+'h_city.png',fullPage:true});
+await p.evaluate(()=>location.hash='#rations'); await p.waitForTimeout(400); await p.screenshot({path:__OUT+'h_rations.png',fullPage:true});
 // old v2 save upgrade
 await p.evaluate(()=>{ const d=JSON.parse(JSON.stringify(G)); d.v=2; d.over=null; delete d.wx; delete d.policy.form; delete d.policy.heat; d.citizens.forEach(c=>{['nut','chronic','dx','mc','hyg','phos','core','edema','starveDays','support','mh','sleepLow','predisp'].forEach(k=>delete c[k]);}); localStorage.setItem(KEY, JSON.stringify(d)); });
 const p2=await ctx.newPage(); p2.on('pageerror',e=>errs.push('p2 '+(e.stack||e.message)));

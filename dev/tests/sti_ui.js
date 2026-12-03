@@ -14,10 +14,10 @@ const r=await p.evaluate(()=>{ setSpeed(0); for(let i=0;i<1440*4;i++) step();
   location.hash='#res'; refresh(true);
   return {A, lab, mA, truth:cs.truth.map(x=>x.k), ttruth:tc.truth.map(x=>x.k), sero};});
 console.log(JSON.stringify(r,null,1));
-await p.waitForTimeout(400); await p.screenshot({path:'stiui_camps.png', fullPage:false});
+await p.waitForTimeout(400); await p.screenshot({path:__OUT+'stiui_camps.png', fullPage:false});
 const cid=await p.evaluate(()=>{ const c=canalPeople().filter(c=>c.rp&&STI_K.filter(k=>c.rp.dx[k]).length>=2)[0]; return c&&c.cid; });
 const btn=await p.$(`[data-rsel="${cid}"]`); if(btn){ await btn.click(); } else { await p.click('[data-rt="people"]').catch(()=>{}); await p.waitForTimeout(200); const b2=await p.$(`[data-rsel="${cid}"]`); if(b2) await b2.click(); }
 await p.waitForTimeout(400);
 console.log(await p.evaluate(()=>[...document.querySelectorAll('.cond .warn')].map(e=>e.parentElement.textContent.trim()).filter(t=>/Infections/.test(t)).join(' | ')));
-await p.screenshot({path:'stiui_dossier.png'});
+await p.screenshot({path:__OUT+'stiui_dossier.png'});
 console.log('errors', errs.slice(0,4)); await b.close();})();

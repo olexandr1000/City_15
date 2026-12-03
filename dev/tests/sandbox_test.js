@@ -15,7 +15,7 @@ console.log('past day 30:', await p.evaluate(()=>`over=${G.over} commended=${G.c
 const before=await p.evaluate(()=>G.citizens.length); await p.evaluate(()=>{ location.hash='#directives'; refresh(true); }); await p.waitForTimeout(300); await p.click('[data-sb="train"]'); await p.waitForTimeout(200);
 console.log('train added', await p.evaluate(()=>G.citizens.length)-before);
 await p.fill('#sbconf','85'); await p.dispatchEvent('#sbconf','input'); console.log('confidence set to', await p.evaluate(()=>G.conf));
-await p.screenshot({path:'sandbox.png'});
+await p.screenshot({path:__OUT+'sandbox.png'});
 // save and resume keeps the mode
 await p.evaluate(()=>save()); await p.reload(); await p.waitForTimeout(400);
 console.log('resume visible', await p.locator('#resume').isVisible()); await p.click('#resume'); await p.waitForTimeout(400);
