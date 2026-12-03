@@ -3599,7 +3599,7 @@ function ghDay(c){ if(c.age < 12) return; const g = ghOf(c), P = G.policy, f = i
     if(cg.turner) R.anov = true; }
   if((f || (c.rp && c.age >= 16)) && c.age >= 14 && !(c.conv && (c.conv.done.includes("dermal") || c.conv.done.includes("intake")))) ghHairDay(c, g);
   // crab lice live in pubic hair: caught from a partner or shared bedding where lice are about, gone when the hair is shaved off or the block is deloused
-  { const X = c.org ? bodyX(c) : {}, hairLen = f ? ghHair(c).len : 1, sx = (R.sx || []).some(e => G.t - e.t < 3*1440);
+  { const X = c.org ? bodyX(c) : {}, hairLen = f ? ghHair(c).lenMax : 1, sx = (R.sx || []).some(e => G.t - e.t < 3*1440);
     if(!g.pl && hairLen > .2 && chance(.0002 + (X.lice > .2 ? .006 : 0) + (sx ? .0015 : 0))) g.pl = .08;
     if(g.pl){ g.pl = clamp(g.pl + .035, 0, 1); if(hairLen < .13 || (c.dx && !c.dx.lice && X.lice === 0 && g.plD)) g.pl = 0; g.plD = !!(X.lice > .1); } }
   // a boil starts in a hair follicle on unwashed, sweaty or freshly shaved skin, comes to a head in a few days, drains, and leaves a mark
@@ -3612,19 +3612,159 @@ function ghDay(c){ if(c.age < 12) return; const g = ghOf(c), P = G.policy, f = i
   // the skin: urine, damp and faeces left on it make it sore; clean and dry, it recovers
   const load = g.ur*.3 + g.sw*.3 + g.fa*.3 + g.dc*.15 + g.bl*.1; g.irr = clamp(g.irr + (load > .45 ? (load - .45)*.25 : -.08), 0, 1);
 }
-// Pubic hair as it is today. Those who shave or trim do it when they have the means and the will (not in a cell, not in the canals, not with
-// the water off, not when ill or in despair), each at her own interval; otherwise it grows out, about 75 days to full length. A shave can
-// leave razor burn for a day or two and a nick for three; ingrown hairs come up some days later, more with tightly curled, coarse hair,
-// and fester when the skin is left dirty; each leaves a dark mark for some weeks.
-function ghHair(c){ const g = ghOf(c);
-  const v = isF(c) ? vulvaGenes(c) : maleVV(c); if(g.cut === undefined){ const r = seeded(parseInt(c.cid, 10)*8243 + 97), lapse = (c.hyg ?? 60) < 38;
-    if(v.groom === "shaved"){ g.cutTo = 0; g.cut = G.t - Math.round((lapse ? 12 + r()*40 : r()*(2 + v.stub*7))*1440); } else if(v.groom === "trim"){ g.cutTo = .32; g.cut = G.t - Math.round((lapse ? 30 + r()*40 : r()*22)*1440); } else { g.cutTo = 1; g.cut = G.t; } g.ing = []; }
-  const d = (G.t - g.cut)/1440; return {len:clamp(g.cutTo + d/75, 0, 1), d, ing:g.ing || [], burn:g.burn !== undefined && G.t - g.burn < 2*1440 ? 1 - (G.t - g.burn)/2880 : 0, nick:g.nick !== undefined && G.t - g.nick < 3*1440}; }
-function ghHairDay(c, g){ const v = isF(c) ? vulvaGenes(c) : maleVV(c), HG = hairGenes(c), H = ghHair(c), P = G.policy, E = c.emo || {}, means = !c.det && !(c.gone && c.canal) && P.water !== "shut" && !(E.despair > 75) && !c.sick;
-  if(v.groom === "shaved" && means && H.d >= 2 + Math.round(v.stub*7) && chance(.6)){ g.cut = G.t; g.cutTo = 0; if(chance(.25 + (HG.coarse - 1)*.3)) g.burn = G.t; if(chance(.1)) g.nick = G.t; }
-  else if(v.groom === "trim" && means && H.len > .6 && chance(.15)){ g.cut = G.t; g.cutTo = .32; }
-  g.ing = (g.ing || []).filter(x => G.t - x.t < 40*1440); const d2 = (G.t - g.cut)/1440;
-  if(g.cutTo === 0 && d2 >= 2 && d2 <= 9 && g.ing.filter(x => G.t - x.t < 9*1440).length < 4 && chance(.04 + HG.curl*.1 + (HG.coarse - 1)*.1)) g.ing.push({t:G.t, s:Math.floor(Math.random()*1e5), pus:chance(.15 + (g.sw + g.fa)*.3)}); }
+// ---- pubic hair: shaving and trimming, simulated ----
+// Whether someone shaves or trims, and when, is their own: their taste (most leave it natural, some keep it trimmed, a few shaved), how
+// particular they are, how they feel (hope makes people look after themselves; despair and depression stop it), whether they have the
+// time and the strength for it after a shift on a ration diet, the water, the cold, privacy, and a baby to look after. A partner may ask
+// them to keep it a certain way; they are free to say no, and to change their mind later, and an agreement ends with the relationship.
+// Crab lice are a reason of their own: shaving it all off is the old remedy.
+// Blades are rare. Civil Protection is issued razors; in the blocks a household might keep an old safety razor whose blade has gone dull,
+// a few an old straight razor, and a used blade can sometimes be had on the black market for ration tokens. In the canals it is a shard of
+// glass or tin. Scissors are commoner, and only trim. A dull edge drags: it leaves the stubble uneven and longer, misses patches, nicks,
+// and burns the skin; a dry shave without soap is worse; a borrowed blade carries the last user's skin and blood (hepatitis B, rarely HIV),
+// and a rusty or dirty one infects the follicles (folliculitis) and the nicks. A clean, close shave needs a sharp blade, water and a steady
+// hand, and is rare. The hair grows back at the person's own rate (about 1 cm a month on the body; slower when starving), prickly and
+// itching for a week, the scratching rubs the skin raw, and close-shaved curly or coarse hair curls back into the skin (ingrown hairs).
+// Positions on the skin are kept as (u, v): u across the hair from -1 (her or his right) to 1, v from the top of the mons (0) down to the
+// perineum (1). Everything here runs daily from ghDay; decisions are made by adults only.
+const GTOOL = {issue:{n:"a Civil Protection issue razor", sh:1, nk:0, deep:0}, razor:{n:"an old safety razor", sh:1, nk:0, deep:0}, blade:{n:"a loose used razor blade", sh:1, nk:.35, deep:.1},
+  straight:{n:"an old straight razor", sh:1, nk:.25, deep:.25}, shard:{n:"a shard of glass", sh:1, nk:.9, deep:.45}, scissors:{n:"scissors", sh:0, nk:.03, deep:0}};
+function groomPref(c){ const g = ghOf(c); if(g.gp) return g.gp; const v = isF(c) ? vulvaGenes(c) : maleVV(c), r = seeded(parseInt(c.cid, 10)*8243 + 131), T = c.traits || {};
+  return g.gp = {ideal:v.groom === "shaved" ? "shaved" : v.groom === "trim" ? "trim" : "natural", fuss:clamp(r()*.6 + (T.conformity ?? .5)*.4 + (v.groom === "shaved" ? .2 : 0), 0, 1), sens:clamp(r()*.8 + (lookOf(c).skin <= 2 ? .2 : 0), 0, 1), rg:Math.round(62 + r()*34), hand:.35 + r()*.3}; }
+// what a person starts with: their own, or the household's
+function groomTools(c){ const g = ghOf(c); if(g.tools) return g.tools; const r = seeded(parseInt(c.cid, 10)*8243 + 151), canal = c.gone && c.canal, q = r();
+  const cut = c.cp ? {k:"issue", e:.9, t:G.t, rust:0} : canal ? (q < .3 ? {k:"shard", e:.4 + r()*.15, t:G.t, rust:.4} : null) : q < .04 ? {k:"straight", e:.5 + r()*.25, t:G.t, rust:.1} : q < .19 ? {k:"razor", e:.18 + r()*.38, t:G.t, rust:.2 + r()*.3} : null;
+  return g.tools = {cut, sc:!canal && r() < .42}; }
+// the hair as it is: lazily set up from the person's starting state, then kept by the daily step
+function groomInit(c, g){ const v = isF(c) ? vulvaGenes(c) : maleVV(c), r = seeded(parseInt(c.cid, 10)*8243 + 97), lapse = (c.hyg ?? 60) < 38;
+  if(g.cut !== undefined && g.cutTo !== undefined){ g.L = clamp(g.cutTo + (G.t - g.cut)/1440/75, 0, 1); g.lk = g.cutTo === 0 ? "shave" : g.cutTo < 1 ? "trim" : null; }
+  else if(v.groom === "shaved"){ g.cut = G.t - Math.round((lapse ? 12 + r()*40 : r()*(2 + v.stub*7))*1440); g.L = clamp(.03 + (G.t - g.cut)/1440/75, 0, 1); g.lk = "shave"; }
+  else if(v.groom === "trim"){ g.cut = G.t - Math.round((lapse ? 30 + r()*40 : r()*22)*1440); g.L = clamp(.32 + (G.t - g.cut)/1440/75, 0, 1); g.lk = "trim"; }
+  else { g.cut = G.t - 400*1440; g.L = 1; g.lk = null; }
+  g.cutTo = g.lk === "shave" ? 0 : g.lk === "trim" ? .32 : 1; g.close = g.lk === "shave" ? .03 : .32; g.ev = g.lk ? .25 + r()*.35 : 0;
+  g.pat = g.lk === "shave" && r() < .4 ? [{u:(r() - .5)*1.6, v:.55 + r()*.4, r:.08 + r()*.08, L:Math.min(1, g.L + .3)}] : []; g.nk = []; g.ing = g.ing || []; g.hx = g.hx || []; }
+function ghHair(c){ const g = ghOf(c); if(g.L === undefined) groomInit(c, g);
+  const d = (G.t - g.cut)/1440, HG = c.cid ? hairGenes(c) : {coarse:1, curl:.5}, sh = g.lk === "shave", pat = g.pat || [];
+  const itch = clamp((sh ? Math.exp(-(((d - 3.5)/2.4)**2))*(.35 + (HG.coarse - .6)*.4 + HG.curl*.3)*(1 - Math.min(1, (g.close || 0)*6)) : g.lk === "trim" ? Math.exp(-(((d - 2)/2)**2))*.25 : 0) + (g.fol && G.t - g.fol.t < g.fol.d*1440 ? g.fol.s*.4 : 0) + (g.pl || 0)*.6, 0, 1);
+  const nicks = (g.nk || []).map(n => ({...n, ag:(G.t - n.t)/1440})).filter(n => n.ag < (n.inf ? 14 : 7) + n.d*6);
+  const fol = g.fol ? clamp(g.fol.s*(1 - (G.t - g.fol.t)/(g.fol.d*1440)), 0, 1) : 0;
+  return {len:g.L, lenMax:Math.max(g.L, ...pat.map(q => q.L)), d, lk:g.lk, ing:g.ing || [], burn:g.burn !== undefined && G.t - g.burn < (g.burnD || 2)*1440 ? (g.burnS || .6)*(1 - (G.t - g.burn)/((g.burnD || 2)*1440)) : 0,
+    nick:nicks.some(n => n.ag < 3), nicks, pat, ev:g.ev || 0, close:g.close ?? 1, fol, itch, scr:g.scr && G.t - g.scr < 3*1440 ? 1 - (G.t - g.scr)/4320 : 0,
+    sig:`${pat.map(q => `${Math.round(q.u*20)},${Math.round(q.v*20)},${Math.round(q.L*20)}`).join(";")}|${Math.round((g.ev || 0)*10)}` }; }
+// the kind of grooming the views draw: what the hair looks like now, not what the person would like
+function groomNow(c){ const H = ghHair(c); return {k:H.len < .13 ? "shaved" : H.len < .6 && H.lk ? "trim" : "natural", len:H.len, H}; }
+// the best edge to hand: their own, their partner's, a neighbour's (borrowed), or none
+function groomEdge(c){ const T = groomTools(c); if(T.cut && T.cut.e > .05) return {...T.cut, own:true};
+  const pr = partnerOf(c); if(pr && pr.alive && !pr.gone === !c.gone){ const P = groomTools(pr); if(P.cut && P.cut.e > .05) return {...P.cut, own:false, from:pr.cid}; }
+  if(!c.gone && chance(.18)){ const nb = G.citizens.filter(o => o !== c && o.alive && !o.gone && o.block === c.block && o.gh && o.gh.tools && o.gh.tools.cut && o.gh.tools.cut.e > .1); if(nb.length){ const o = pick(nb); return {...o.gh.tools.cut, own:false, from:o.cid, nb:true}; } }
+  return null; }
+// a partner's own wish about how the other keeps it (seeded per couple), and whether there is anything to ask
+function groomWish(pr, c){ const r = seeded(parseInt(pr.cid, 10)*131 + parseInt(c.cid, 10)*7 + 17)(), own = groomPref(pr).ideal, w = r < .28 + (own === "shaved" ? .15 : 0) ? "shaved" : r < .45 + (own === "shaved" ? .1 : 0) ? "trim" : null;
+  return w && w !== groomPref(c).ideal ? w : null; }
+function groomLog(c, x){ const g = ghOf(c); (g.hx = g.hx || []).unshift({t:G.t, x}); if(g.hx.length > 12) g.hx.length = 12; }
+function ghHairDay(c, g){ if(g.L === undefined) groomInit(c, g);
+  const HG = hairGenes(c), gp = groomPref(c), E = c.emo || {}, P = G.policy, R = c.rp || {}, f = isF(c), she = f ? "she" : "he", her = f ? "her" : "his", bm = bmi(c);
+  // regrowth, at the person's own rate; hunger and low hormones slow it
+  const drv = clamp(hairDrive(c, {starve:clamp((18.5 - bm)/4, 0, 1)}).pubic, .15, 1.3), gr = drv/gp.rg;
+  g.L = Math.min(1, g.L + gr); for(const q of g.pat || []) q.L = Math.min(1, q.L + gr); g.pat = (g.pat || []).filter(q => q.L - g.L > .12);
+  if(g.lk && g.L > .9){ g.lk = null; g.ev = 0; }
+  g.ing = (g.ing || []).filter(x => G.t - x.t < 40*1440); g.nk = (g.nk || []).filter(n => G.t - n.t < 20*1440);
+  const d2 = (G.t - g.cut)/1440, H = ghHair(c), dirty = clamp((g.sw || 0)*.5 + (g.fa || 0)*.6 + (g.ur || 0)*.3 + Math.max(0, 50 - (c.hyg ?? 60))/60, 0, 1.5);
+  // close-shaved curly or coarse hair curls back into the skin as it comes up
+  if(g.lk === "shave" && d2 >= 2 && d2 <= 10 && g.ing.filter(x => G.t - x.t < 9*1440).length < 5 && chance((.03 + HG.curl*.1 + (HG.coarse - 1)*.1)*clamp(1.5 - (g.close || .03)*12, .3, 1.5))) g.ing.push({t:G.t, s:Math.floor(Math.random()*1e5), pus:chance(.12 + dirty*.3), u:(Math.random() - .5)*1.7, v:.08 + Math.random()*.85});
+  // itching; scratching rubs it raw and carries dirt into the follicles
+  if(H.itch > .4 && chance(H.itch*.6)){ g.scr = G.t; g.irr = clamp((g.irr || 0) + .06, 0, 1); if(!g.fol && dirty > .4 && chance(.05)) g.fol = {t:G.t, s:.35, d:8 + rnd(0, 6)}; }
+  // nicks: a dirty one festers; a festering one can become a boil
+  for(const n of g.nk) if(!n.inf && G.t - n.t < 3*1440 && chance(.01 + dirty*.04)){ n.inf = 1; if(!g.boil && chance(.25)) g.boil = {t:G.t, s:Math.floor(Math.random()*1e5)}; }
+  if(g.fol && dirty > .6 && G.t - g.fol.t < g.fol.d*1440) g.fol.d = Math.min(30, g.fol.d + .3);
+  // blades rust in the damp, and a straight razor can be stropped
+  const T = groomTools(c); if(T.cut){ if(c.gone && c.canal) T.cut.rust = Math.min(1, (T.cut.rust || 0) + .004); if(T.cut.k === "straight" && T.cut.e < .6 && chance(.05)) T.cut.e = Math.min(.65, T.cut.e + .05);
+    if(T.cut.k === "issue" && c.cp && G.t - T.cut.t > 30*1440) Object.assign(T.cut, {e:.9, t:G.t, rust:0}); }
+  if(c.age < 18 || !c.alive) return;
+  // a partner's wish, asked now and then; agreeing or not is the person's own decision
+  const pr = partnerOf(c), canAsk = pr && pr.alive && pr.age >= 18 && !pr.det && !c.det && !pr.gone === !c.gone;
+  if(g.want && g.want.by && g.want.by !== "lice" && (!pr || pr.cid !== g.want.by)){ g.want = null; groomLog(c, `With that relationship over, ${she} keeps it ${her} own way again.`); }
+  if(g.want && g.want.by === "lice" && G.t > g.want.until) g.want = null;
+  if(canAsk){ const w = groomWish(pr, c), cur = g.want ? g.want.k : gp.ideal, A = g.ask && g.ask.by === pr.cid ? g.ask : null;
+    if(w && w !== cur && (!A || (A.ans !== "yes" && A.n < 3 && G.t - A.t > 50*1440)) && chance(.02)){
+      const sat = (typeof sxQ === "function" ? sxQ(c, pr) : 60)/100, Tr = c.traits || {}, tr = typeof trOf === "function" ? ((trOf(c) || {}).lvl || 0) : 0, far = gp.ideal === "natural" ? (w === "shaved" ? .3 : .12) : gp.ideal === "trim" && w === "shaved" ? .12 : 0;
+      const yes = chance(clamp(.1 + sat*.45 + (Tr.empathy ?? .5)*.2 + (Tr.conformity ?? .5)*.1 - far - tr*.3 - (g.bad || 0)*.08 - gp.sens*.12, .03, .9));
+      g.ask = {by:pr.cid, k:w, t:G.t, n:(A ? A.n : 0) + 1, ans:yes ? "yes" : "no"}; const pn = pr.name.split(" ")[0], ks = w === "shaved" ? "shaved" : "trimmed";
+      if(yes){ g.want = {k:w, by:pr.cid, t:G.t}; if(typeof sxQAdd === "function") sxQAdd(c, pr, 1); groomLog(c, `${pn} asked ${her === "her" ? "her" : "him"} to keep it ${ks}; ${she} agreed.`); journal(c, w === "shaved" ? `${pn} wants me shaved. I said I would. Finding a blade is another thing.` : `${pn} asked me to keep it trimmed. Fine.`); }
+      else { groomLog(c, `${pn} asked ${her === "her" ? "her" : "him"} to keep it ${ks}; ${she} said no.`); journal(c, `${pn} wanted me ${ks}. I said no. It's my body, and there's nothing to do it with anyway.`); } } }
+  // too many bad shaves for someone else's sake, and the agreement is taken back
+  if(g.want && g.want.by && g.want.by !== "lice" && (g.bad || 0) >= 2 && chance(.04)){ const o = byCid(g.want.by); g.want = null; g.ask = {...(g.ask || {}), ans:"withdrawn", t:G.t}; groomLog(c, `After ${g.bad} bad shaves ${she} told ${o ? o.name.split(" ")[0] : "her partner"} ${she} would not do it any more.`); g.bad = 0; }
+  // crab lice: shave it all off
+  if((g.pl || 0) > .2 && (!g.want || g.want.k !== "shaved") && chance(.15)) g.want = {k:"shaved", by:"lice", until:G.t + 30*1440, t:G.t};
+  // the will, the time and the means today
+  const goal = g.want ? g.want.k : gp.ideal; let need = 0;
+  if(goal === "shaved") need = clamp((H.len - (.02 + (1 - gp.fuss)*.06))/(.05 + (1 - gp.fuss)*.25), 0, 1);
+  else if(goal === "trim") need = clamp((H.len - .42 - (1 - gp.fuss)*.15)/.25, 0, 1);
+  if(!need) return;
+  const ag = c.ag || {}, worked = Math.max(ag.wh || 0, ag.whY || 0), baby = R.lact || (G.infants || []).some(n => n.alive && n.mom === c.cid && (G.t - n.born)/1440 < 365), mob = c.mob || "walking";
+  const means = !c.det && !c.conv && !c.stk && !c.sick && (E.pain ?? 0) < 70 && mob !== "bedbound" && (mob !== "housebound" || chance(.3));
+  if(!means) return;
+  const mood = clamp(.45 + ((E.hope ?? 40) - (E.despair ?? 30))/140, .05, 1.15)*(c.dx && (c.dx.depression || c.dx.helpless) ? .45 : 1)*((E.despair ?? 0) > 75 ? .15 : 1);
+  const energy = clamp(1 - (E.fatigue ?? 30)/110 - Math.max(0, (E.hunger ?? 30) - 55)/110 - (worked >= 10 ? .25 : 0), 0, 1)*(baby ? .65 : 1)*(indoorTemp(c) < 14 ? .6 : 1)*(P.water === "shut" ? .5 : 1);
+  const soon = (R.sx || []).some(e => G.t - e.t < 4*1440) || (g.want && g.want.by && g.want.by !== "lice") ? 1.3 : 1;
+  if(!chance(clamp(need*mood*energy*soon*.5, 0, .7))) return;
+  // the tool: shaving needs an edge; without one, scissors make a trim of it
+  let tool = goal === "shaved" ? groomEdge(c) : null;
+  if(goal === "shaved" && !tool){
+    const tok = ag.tok || 0;
+    if(!c.gone && tok >= 4 && chance(.012*(G.bm ?? 20)/20)){ ag.tok = tok - 4; T.cut = {k:"blade", e:.55 + Math.random()*.3, t:G.t, rust:.05}; tool = {...T.cut, own:true}; groomLog(c, `Traded 4 ration tokens for a used razor blade on the black market.`); }
+    else if(c.gone && c.canal && chance(.05)){ T.cut = {k:"shard", e:.35 + Math.random()*.2, t:G.t, rust:.5}; tool = {...T.cut, own:true}; }
+    else if(!c.gone && chance(.003)){ T.cut = {k:"shard", e:.4, t:G.t, rust:.3}; tool = {...T.cut, own:true}; }
+    if(!tool){ if(T.sc && H.len > .5) return groomTrim(c, g, gp, HG); if(!g.noBlade || G.t - g.noBlade > 20*1440){ g.noBlade = G.t; groomLog(c, `Wanted to shave but had nothing sharp to do it with.`); if(g.want && g.want.by && g.want.by !== "lice") journal(c, "I promised to shave and there isn't a blade in the building I can borrow."); } return; } }
+  if(goal === "trim"){ if(T.sc || (!c.gone && chance(.3))) return groomTrim(c, g, gp, HG); return; }
+  groomShave(c, g, gp, HG, tool, dirty, worked); }
+function groomTrim(c, g, gp, HG){ const ev = clamp(.35 + (1 - gp.hand)*.4 + Math.random()*.2, 0, 1); g.cut = G.t; g.lk = "trim"; g.cutTo = g.close = clamp(.22 + Math.random()*.15, .15, .4); g.L = Math.min(g.L, g.close); g.ev = ev; g.pat = [];
+  if(chance(.04)) g.nk.push({t:G.t, u:(Math.random() - .5)*1.6, v:Math.random()*.9, d:.1, inf:0}); groomLog(c, "Trimmed it short with scissors."); }
+function groomShave(c, g, gp, HG, tool, dirty, worked){
+  const P = G.policy, E = c.emo || {}, R = c.rp || {}, TT = GTOOL[tool.k], canal = c.gone && c.canal, she = isF(c) ? "she" : "he";
+  const water = canal ? .35 : ({open:.75, restricted:.45, shut:.12})[P.water] ?? .45, dry = water < .3 || chance(1 - water), soap = chance(c.cp ? .9 : .22), e = clamp(tool.e - (tool.rust || 0)*.25, .02, 1);
+  const skill = clamp(gp.hand + (g.nS || 0)*.02 + (c.age > 25 ? .08 : 0), .2, .95), hurry = clamp((E.fatigue ?? 30)/100*.5 + (worked >= 10 ? .2 : 0) + ((E.hunger ?? 30) > 60 ? .15 : 0), 0, 1);
+  const long = g.L > .25 && !(groomTools(c).sc), fold = clamp((fatPct(c) - 28)/20, 0, 1) + (R.preg && R.preg.d > 190 ? .6 : 0);
+  // how close, how even, what was missed
+  const close = clamp(.012 + (1 - e)*.09 + (dry ? .02 : 0) + (HG.coarse - 1)*.02 + hurry*.015 + gauss(0, .006), .008, .16);
+  const ev = clamp((1 - e)*.55 + hurry*.3 + (1 - skill)*.3 + (dry ? .1 : 0) + gauss(0, .07), 0, 1);
+  const prev = g.L, nP = Math.min(5, Math.floor(-Math.log(Math.max(1e-6, Math.random()))*(.25 + (1 - e)*1.3 + hurry*1.1 + (1 - skill)*.8 + fold*.6 + (long ? .6 : 0)) ));
+  g.pat = Array.from({length:nP}, () => ({u:(Math.random() - .5)*1.8, v:Math.min(.98, .3 + Math.pow(Math.random(), .6)*.7), r:.05 + Math.random()*.12, L:Math.max(close + .05, prev*(.5 + Math.random()*.5))})).filter(q => q.L - close > .12);
+  g.cut = G.t; g.lk = "shave"; g.cutTo = 0; g.close = close; g.L = close; g.ev = ev; g.nS = (g.nS || 0) + 1;
+  // nicks and cuts, razor burn, infected follicles
+  const lam = .1 + (1 - e)*1.1 + TT.nk*1.4 + hurry*.6 + (1 - skill)*.5 + (long ? .4 : 0) + fold*.3, nN = Math.min(6, Math.floor(-Math.log(Math.max(1e-6, Math.random()))*lam));
+  const sharedRisk = tool.own ? 0 : .06, nicks = [];
+  for(let i = 0; i < nN; i++){ const d = clamp(Math.random()*(.45 + TT.deep + (1 - skill)*.2), .05, 1), inf = chance(.03 + dirty*.15 + (tool.rust || 0)*.2 + sharedRisk) ? 1 : 0, n = {t:G.t, u:(Math.random() - .5)*1.7, v:.1 + Math.random()*.85, d, inf}; nicks.push(n); g.nk.push(n);
+    if(d > .85 && c.inj){ try { addInjury(c, "laceration", "torso", .06 + (d - .85)*.3, `A shaving cut in the groin with ${GTOOL[tool.k].n}`, "accident", "groin"); } catch(err){} } }
+  if(g.nk.length > 10) g.nk.splice(0, g.nk.length - 10);
+  if(nN) g.bl = clamp((g.bl || 0) + .05*nN, 0, 1);
+  const burnS = clamp(.1 + (1 - e)*.55 + (dry ? .3 : 0) - (soap ? .12 : 0) + (HG.coarse - 1)*.35 + gp.sens*.3 + gauss(0, .08), 0, 1);
+  if(burnS > .2){ g.burn = G.t; g.burnS = burnS; g.burnD = 1.5 + burnS*3; }
+  if(chance(.03 + sharedRisk*1.3 + (tool.rust || 0)*.25 + dirty*.12 + (canal ? .08 : 0) + (1 - e)*.06)) g.fol = {t:G.t, s:clamp(.3 + Math.random()*.5, 0, 1), d:6 + rnd(0, 8)};
+  // a borrowed blade carries the last user's blood
+  if(!tool.own && tool.from && nN){ const o = byCid(tool.from), od = o && o.rp && o.rp.dx; if(od && c.rp && c.rp.dx){
+      if(od.hbv && !c.rp.dx.hbv && !c.rp.hbvImm && chance(od.hbv.eag || (od.hbv.days ?? 0) < 200 ? .03 : .01)){ stiCatch(c, "hbv", o, "shared razor"); rhx(c, "Hepatitis B caught from a shared razor (not yet known)."); }
+      if(od.hiv && !c.rp.dx.hiv && chance(.0005)) stiCatch(c, "hiv", o, "shared razor"); } }
+  // the blade dulls with every shave, faster on coarse hair and dry skin
+  const T = groomTools(c), src = tool.own ? T.cut : tool.from ? (byCid(tool.from) || {}).gh?.tools?.cut : null; if(src) src.e = Math.max(.02, src.e - (.04 + (HG.coarse - 1)*.04 + (dry ? .03 : 0) + (long ? .03 : 0)));
+  const bad = nicks.some(n => n.inf) || burnS > .7 || nN >= 3 || g.fol && g.fol.t === G.t; if(bad) g.bad = (g.bad || 0) + 1; else if(g.bad) g.bad = Math.max(0, g.bad - .5);
+  const res = [close < .02 ? "close and smooth" : close < .05 ? "a fair shave" : "rough stubble left", ev > .55 ? "uneven" : "", g.pat.length ? `${g.pat.length} patch${g.pat.length > 1 ? "es" : ""} missed` : "", nN ? `${nN} nick${nN > 1 ? "s" : ""}${nicks.some(n => n.d > .85) ? ", one deep" : ""}` : "", burnS > .5 ? "razor burn" : ""].filter(Boolean).join(", ");
+  const why = g.want ? (g.want.by === "lice" ? " to be rid of crab lice" : g.want.by ? ` for ${(byCid(g.want.by) || {name:"a partner"}).name.split(" ")[0]}` : "") : "";
+  groomLog(c, `Shaved${why} with ${GTOOL[tool.k].n}${tool.k !== "issue" && tool.e < .4 ? " gone dull" : ""}${tool.from ? (tool.nb ? ", borrowed from a neighbour" : ", shared with a partner") : ""}${dry ? ", dry" : soap ? ", with soap and water" : ", with water"}: ${res}.`);
+  if(nicks.some(n => n.d > .85)) journal(c, `Cut myself shaving with ${GTOOL[tool.k].n}. It wouldn't stop bleeding.`);
+  if((g.pl || 0) > 0 && g.L < .13 && !g.pat.some(q => q.L > .13)) g.pl = 0; }
+// in words, for the file and the examination
+function groomText(c, brief){ const H = ghHair(c), g = ghOf(c), gp = groomPref(c), L = H.len, o = [];
+  if(!H.lk){ o.push(gp.ideal === "natural" ? "natural, left to grow" : "natural, grown out"); }
+  else { const dd = Math.floor(H.d); o.push(`${H.lk === "shave" ? "shaved" : "trimmed"} ${dd < 1 ? "today" : dd < 2 ? "yesterday" : `${dd} days ago`}`);
+    o.push(L < .02 ? "the skin smooth" : L < .06 ? "dark stubble" : L < .13 ? "short bristly regrowth" : L < .35 ? "growing back in" : L < .7 ? "half grown out" : "almost grown out");
+    if(H.lk === "shave" && L < .35 && H.ev > .5) o.push("uneven, longer in places"); if(H.pat.length && L < .5) o.push(`${H.pat.length === 1 ? "a patch" : `${H.pat.length} patches`} missed, the hair there long`); }
+  if(!brief){ const fresh = H.nicks.filter(n => n.ag < 2).length, heal = H.nicks.length - fresh, inf = H.nicks.filter(n => n.inf).length;
+    if(fresh) o.push(`${fresh} fresh nick${fresh > 1 ? "s" : ""}`); if(heal) o.push(`${heal} healing nick${heal > 1 ? "s" : ""}${inf ? `, ${inf} festering` : ""}`);
+    if(H.burn > .15) o.push(H.burn > .5 ? "angry razor burn" : "razor burn fading"); if(H.fol > .1) o.push("red, pus-headed bumps round the follicles (folliculitis)");
+    const ing = H.ing.filter(x => G.t - x.t < 9*1440).length; if(ing) o.push(`${ing} ingrown hair${ing > 1 ? "s" : ""}`); if(H.itch > .4) o.push(H.scr > .3 ? "itching, with scratch marks" : "itching");
+    if(g.want && g.want.by && g.want.by !== "lice"){ const p = byCid(g.want.by); o.push(`kept ${g.want.k} at ${p ? p.name.split(" ")[0] + "'s" : "a partner's"} wish, which ${isF(c) ? "she" : "he"} agreed to`); } }
+  return o.join("; "); }
 function ghText(c){ const g = ghOf(c), d = (G.t - g.w)/1440, o = [d < 1 ? "washed today" : d < 2 ? "washed yesterday" : `not washed for ${Math.floor(d)} days`], f = isF(c), lv = (x, a, b) => x > .7 ? b : x > .35 ? a : "";
   [f ? lv(g.sm, "some smegma under the hood", "smegma thick under the hood and between the lips") : "", f ? lv(g.dc, "dried discharge on the inner lips", "discharge crusted on the lips and hair") : "", lv(g.bl, "traces of dried blood", "dried menstrual blood caked on the lips and thighs"), lv(g.sw, "the folds damp with sweat", "the folds wet with sweat, the skin white and soggy"), lv(g.fa, "a little soiling round the anus", "faeces left round the anus and in the cleft"), lv(g.irr, "the skin reddened", "the skin red, sore and beginning to break down")].filter(Boolean).forEach(x => o.push(x));
   const od = g.sm*.25 + g.dc*.2 + g.ur*.25 + g.sw*.2 + g.bl*.3 + g.fa*.4 + (f && c.rp && c.rp.dx && (c.rp.dx.bv || c.rp.dx.trich) ? .4 : 0);
@@ -6451,7 +6591,7 @@ function pubicDesc(c, M){
   if(!f && R.T !== undefined && R.T < 250) out.push("thinned by low testosterone");
   if(M.starve > .3) out.push("thinning from starvation");
   if(HD.shed) out.push("shedding in the months after the birth");
-  if(f && c.age >= 18){ const gr = vulvaGenes(c).groom; if(gr === "trim") out.push("kept trimmed short with scissors"); else if(gr === "shaved") out.push("shaved; dark stubble growing back, a few razor bumps"); }
+  if(c.age >= 18){ const gn = groomNow(c); if(gn.k !== "natural" || gn.H.lk) out.push(groomText(c, true)); }
   if(c.age < 20) out.push("still filling in at the sides");
   if(csD < 60) out.push(`short regrowth where it was shaved for the caesarean ${Math.max(1, Math.round(csD))} days ago`);
   return out.join("; ");
@@ -7063,7 +7203,7 @@ function genFrontFemale(c, o){
     if(hsv){ const hx = X - (go(.5) + wM*.45), hy = yAt(.5); top += el(hx, hy, .28*pc, .32*pc, "#d86a60", .45) + [0, 1, 2, 3, 4, 5].map(j => { const x = hx + (lq() - .5)*.4*pc, y = hy + (lq() - .5)*.5*pc; return el(x, y, .055*pc, .055*pc, (D.hsv.days ?? 0) > 5 ? "#b8443a" : "#f2e6c0", .95) + el(x, y, .075*pc, .075*pc, "none", 0); }).join(""); find.push(`a cluster of ${(D.hsv.days ?? 0) > 5 ? "shallow ulcers" : "small blisters"} on the right lip (herpes)`); }
     if(D.syph && (D.syph.days ?? 0) < 60 && gs("syph")){ top += `<ellipse cx="${f2(X + go(.45) + wM*.4)}" cy="${f2(yAt(.45))}" rx="${f2(.16*pc)}" ry="${f2(.13*pc)}" style="fill:#9a3a32;stroke:#e0b0a0;stroke-width:${f2(.03*pc)}"><title>A firm, painless ulcer: the chancre of early syphilis</title></ellipse>`; find.push("a firm painless ulcer on the left lip (chancre)"); }
     if(D.hpv && D.hpv.warts){ for(let j = 0; j < 5; j++){ const t = .62 + lq()*.3, sd = lq() < .5 ? -1 : 1, x = xm(t) + sd*(go(t) + lq()*.35*pc), y = yAt(t); top += [0, 1, 2].map(k => el(x + (lq() - .5)*.07*pc, y + (lq() - .5)*.07*pc, .04*pc, .04*pc, mixC(skin, "#e8c8c0", .55), .95)).join(""); } find.push("small fleshy warts low on the lips"); }
-    if(v.groom === "shaved" && (v.stub || 0) > .45) for(let j = 0; j < 5; j++) top += el(X + (lq() - .5)*wM*2.6, yT - lq()*1.4*pc + .3*pc, .035*pc, .035*pc, "#c0564e", .7); }
+    if((H0 => H0.len < .13 && (H0.ing.length || H0.burn > .2 || H0.fol > .1))(ghHair(c))) for(let j = 0; j < 5; j++) top += el(X + (lq() - .5)*wM*2.6, yT - lq()*1.4*pc + .3*pc, .035*pc, .035*pc, "#c0564e", .7); }
   // ---- assemble: the lit patch as shading over the body's skin, then what lies on top ----
   const px0 = X - wM*1.5 - gw - 1.1*pc, px1 = X + wM*1.5 + gw + 1.1*pc, py0 = yT - 1.2*pc, py1 = yB + .9*pc, rg = `x="${f2(px0 - 3)}" y="${f2(py0 - 3)}" width="${f2(px1 - px0 + 6)}" height="${f2(py1 - py0 + 6)}"`;
   const fade = `<filter id="${vid}fb" filterUnits="userSpaceOnUse" ${rg}><feGaussianBlur stdDeviation="${f2(.45*pc)}"/></filter><mask id="${vid}fm" maskUnits="userSpaceOnUse" ${rg}><ellipse cx="${f2(X)}" cy="${f2((py0 + py1)/2)}" rx="${f2((px1 - px0)/2 - .9*pc)}" ry="${f2((py1 - py0)/2 - .8*pc)}" style="fill:#fff" filter="url(#${vid}fb)"/></mask>`;
@@ -7649,7 +7789,7 @@ function bodyFigureSvg(c, exam){
     if(f && c.rp){ const GF = genFrontFemale(c, {id, u, X, yk, skin, M, CP}); HM.torso += GF.hm; CLs += GF.cl; s += GF.vis; }
     // pubic hair: seeded follicles in the person's own pattern; androgens, menopause, starvation, age and the months after a birth set how many grow
     const HG = hairGenes(c), HD = hairDrive(c, M), HC = hairCol(c, 8);
-    const groomV = (f ? vulvaGenes(c) : maleVV(c)), groomK = groomV.groom === "trim" ? .42 : groomV.groom === "shaved" ? .1 + (groomV.stub || 0)*.14 : 1;
+    const groomV = (f ? vulvaGenes(c) : maleVV(c)), groomK = groomV && c.age >= 12 ? clamp(ghHair(c).len*1.05, .1, 1) : 1;
     const hDen = clamp(HD.pubic*HG.dens, 0, 1.3), hw = (.24 + .05*HG.dens + (f ? 0 : .03))*u*(1 + M.heavy*.12), hTop = yk - (.38 + HG.top*.1)*u;
     const csD = c.rp && c.rp.csT ? (G.t - c.rp.csT)/1440 : 1e9, grow = csD < 60 ? clamp(csD/60, .1, 1) : 1;   // shaved for a caesarean, growing back
     if(!hairless && hDen > .03){
@@ -8205,7 +8345,7 @@ function bodyBackSvg(c, exam){
       shp = `M${F1(X - lw*1.25)} ${F1(y0)} Q${F1(X - lw*1.38 + as)} ${F1(y1 - .01*u)} ${F1(X - lw*.25)} ${F1(y1 + .006*u)} Q${X} ${F1(y1 - .012*u)} ${F1(X + lw*.25)} ${F1(y1 + .006*u)} Q${F1(X + lw*1.38 + as)} ${F1(y1 - .01*u)} ${F1(X + lw*1.25)} ${F1(y0)}Z`;
       const cl = `M${X} ${F1(y0)} Q${F1(X + as*.5)} ${F1(ym)} ${X} ${F1(y1 - .004*u)}`, flap = prot > .2 ? `M${f3(X - .004*u)} ${F1(y1 - .035*u)} q${f3(prot*.012*u)} ${f3(.03*u)} ${f3(.004*u)} ${f3(.036*u + prot*.014*u)} q${f3(-prot*.012*u)} ${f3(-.016*u)} ${f3(-.004*u)} ${f3(-.036*u - prot*.014*u)}Z` : "";
       HM.behind += `<path d="${shp}" style="fill:${RLOW}"/><g filter="url(#${id}rv)">` + [-1, 1].map(sd => E(X + sd*lw*.62, ym + .01*u, lw*.55, (y1 - y0)*.55, RLH, .34) + E(X + sd*lw*.6, ym + .02*u, lw*.32, (y1 - y0)*.34, RLH, .3)).join("") + `<path d="${cl}" style="fill:none;stroke:${RLD};stroke-width:${F1(.02*u)};stroke-linecap:round;opacity:.9"/>` + (flap ? `<path d="${flap}" style="fill:${RLH};opacity:.7"/>` : "") + `</g>`;
-      const pig = clamp(.25 + (v.pig || 0)*.45 + clamp((M.pw || 0)/30, 0, 1)*.2, .1, .85), Mn = R.mens, cd = R.cd || 0, ml = Mn && Mn.plan && cd >= 1 && cd <= (Mn.days || Mn.plan.length) && !R.preg ? (Mn.plan[cd - 1] ?? 0) : 0, qh = seeded((v.mseed || 5) + 57), gK = v.groom === "trim" ? .5 : v.groom === "shaved" ? 0 : 1; let hp = "";
+      const pig = clamp(.25 + (v.pig || 0)*.45 + clamp((M.pw || 0)/30, 0, 1)*.2, .1, .85), Mn = R.mens, cd = R.cd || 0, ml = Mn && Mn.plan && cd >= 1 && cd <= (Mn.days || Mn.plan.length) && !R.preg ? (Mn.plan[cd - 1] ?? 0) : 0, qh = seeded((v.mseed || 5) + 57), gK = (gn => gn.k === "trim" ? .5 : gn.k === "shaved" ? 0 : 1)(groomNow(c)); let hp = "";
       if(hl && gK) for(let k = 0, n = Math.round(10*gK*clamp(hairGenes(c).dens, .3, 1.3)); k < n; k++){ const sd = qh() < .5 ? -1 : 1, x = X + sd*lw*(.3 + qh()*.9), y = y0 + qh()*(y1 - y0)*.9, l = (.03 + qh()*.03)*u*gK; hp += `M${f3(x)} ${f3(y)} q${f3(sd*l*.4)} ${f3(l*.5)} ${f3(sd*l*.2)} ${f3(l)} `; }
       over = `<path d="${shp}" style="fill:${mixC("#ffffff", "#a8705e", pig)};opacity:.85"/><path d="${cl}" style="fill:none;stroke:#5e2a26;stroke-width:${f3(.008*u)};stroke-linecap:round;opacity:.85"/>`
         + (flap ? `<path d="${flap}" style="fill:${mixC("#ffffff", "#96525a", clamp(.5 + (v.pig || 0)*.3, 0, .9))}"/>` : ""); overN = "" + (ml >= 12 ? `<path d="M${X} ${F1(ym)} L${X} ${F1(y1)}" style="stroke:#9a1a1a;stroke-width:${f3(.007*u)};stroke-linecap:round;opacity:.7"><title>Menstrual blood</title></path>` : "")
@@ -10129,9 +10269,9 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
   else if(unc && grime > .5) for(let j = 0; j < Math.round(grime*6); j++){ const p = P(G0 - cz - 1 - q()*3, (q() - .5)*gw*1.7); s += `<circle cx="${F1(p[0])}" cy="${F1(p[1])}" r="${F1(.6 + q()*.7)}" style="fill:#f2ead2;opacity:.9">${j ? "" : "<title>Smegma in the groove behind the rim (unwashed)</title>"}</circle>`; }
   // the root disappears into the pubic hair
   const HG = hairGenes(c), HD = hairDrive(c, {starve:0}), hairless = !!(c.conv && (c.conv.done.includes("dermal") || c.conv.done.includes("intake"))), dens = clamp(HD.pubic*HG.dens, 0, 1.4);
-  if(!hairless && MG.groom !== "shaved" && dens > .1){ const HC = hairCol(c, 8), b0 = P(0, 0), R2 = wp*1.15, hr = seeded(HG.seed + 191);
+  if(!hairless && groomNow(c).k !== "shaved" && dens > .1){ const HC = hairCol(c, 8), b0 = P(0, 0), R2 = wp*1.15, hr = seeded(HG.seed + 191);
     s += strandField(HG.seed + 91, Math.round(260*dens*(X.lit ? 0 : 1)), r => [b0[0] + (r() - .5)*R2*2.2, b0[1] - r()*R2*1.5 + R2*.3], (x, y) => clamp(1 - Math.hypot((x - b0[0])/1.25, y - b0[1])/R2, 0, 1)*.85,
-      {len:(7 + HG.len*5)*(MG.groom === "trim" ? .45 : 1)*(HG.curl > .6 ? .75 : 1), w:clamp(.6*HG.coarse, .4, 1.1), curl:HG.curl, jit:1.2, ang:() => -Math.PI/2 + (hr() - .5)*1.4, cols:[HC.base], grey:HC.grey, greyC:"#d8d2ca", op:X.lit ? .6 : .85}); }
+      {len:(7 + HG.len*5)*(groomNow(c).k === "trim" ? .45 : 1)*(HG.curl > .6 ? .75 : 1), w:clamp(.6*HG.coarse, .4, 1.1), curl:HG.curl, jit:1.2, ang:() => -Math.PI/2 + (hr() - .5)*1.4, cols:[HC.base], grey:HC.grey, greyC:"#d8d2ca", op:X.lit ? .6 : .85}); }
   // infections that show here
   const tipP = P(tipS, tl);
   if(urt) s += `<ellipse cx="${F1(tipP[0])}" cy="${F1(tipP[1])}" rx="${gs("gon") ? 2.6 : 1.6}" ry="${gs("gon") ? 3.2 : 2}" style="fill:${gs("gon") ? "#c8c04a" : "#ece6c8"};opacity:.9"><title>${gs("gon") ? "Thick yellow-green discharge at the urethral opening (gonorrhoea)" : gs("chl") ? "A scant cloudy drop at the urethral opening" : "A slight discharge at the urethral opening"}</title></ellipse>`;
@@ -11733,8 +11873,8 @@ function gynVulva(c, o = {}){
   // colour and grey; a hairy body carries it onto the thighs, the perineum and around the anus; kept natural, trimmed, or shaved
   if(!hairless && c.age >= 12){ const HG = hairGenes(c), HD = hairDrive(c, {starve}), HC = hairCol(c, 8), BH = bodyHairDrive(c), csD = R.csT ? (G.t - R.csT)/1440 : 1e9, opD = shut ? dCas : 1e9;
     const dens = clamp(HD.pubic*HG.dens, 0, 1.4)*(CG.cais ? .06 : CG.turner ? .35 : 1), spread = HG.spread, hairy = clamp((dens - .7)*1.2 + (spread - 1)*.8 + (BH.th || 0)*.6 + (BH.pcos || 0)*.8 + (CG.cah ? .7 : CG.ncah ? .35 : 0), 0, 1.6);
-    const HH = ghHair(c), groom = opD < 90 || csD < 60 ? "regrow" : HH.len < .13 ? "shaved" : HH.len < .6 && v.groom !== "natural" ? "trim" : "natural", short = Math.round((groom === "regrow" ? clamp(Math.min(opD, csD)/75, .08, 1) : clamp(HH.len, .07, 1))*80)/80;
-    if(o.info) o.info.hair = groom === "regrow" ? "" : v.groom === "natural" ? "" : HH.d < 1.5 ? "shaved or trimmed today or yesterday" : `${v.groom === "shaved" ? "last shaved" : "last trimmed"} ${Math.floor(HH.d)} days ago${v.groom === "shaved" && HH.len > .3 ? ", grown out" : ""}`;
+    const HH = ghHair(c), groom = opD < 90 || csD < 60 ? "regrow" : HH.len < .13 ? "shaved" : HH.len < .6 && HH.lk ? "trim" : "natural", short = Math.round((groom === "regrow" ? clamp(Math.min(opD, csD)/75, .08, 1) : clamp(HH.len, .07, 1))*80)/80;
+    if(o.info) o.info.hair = groom === "regrow" ? "" : groomText(c);
     const escTop = my - mh*.75 - HD.escL*70 - hairy*10 - (MALE ? 58 + HD.escL*60 : 0), topB = my - mh*.62 - (MALE ? 58 : 0), triW = (mw + 24 + (spread - 1)*36 + hairy*14)*(groom === "trim" ? .82 : 1);
     const inHair = (x, y) => { const dx = Math.abs(x - cx);
       if(y < topB){ if(HD.escL < .1 && hairy < .6) return y > topB - 6 && dx < triW*.9 ? .5 : 0; const w = (y - escTop)/(topB - escTop)*triW*(.5 + hairy*.2); return y > escTop && dx < Math.max(5, w) ? .8 : 0; }
@@ -11793,15 +11933,19 @@ function gynVulva(c, o = {}){
       const wetAt = (x, y) => { let a2 = 0, k = ""; for(const z of wz){ const v2 = z[4]*(1 - ((x - z[0])/z[2])**2 - ((y - z[1])/z[3])**2); if(v2 > a2){ a2 = v2; k = z[5]; } } return {a:Math.min(1, a2), k}; };
       const NS = Math.round((CL ? 5600 : 4400)*(MALE ? 1.55 : 1)*clamp(dens + .15 + hairy*.25, .2, 1.6)), hr = seeded(HG.seed + 77), ST = [], ct = groom === "shaved" ? .05 : HG.curl, Lmax = (9 + HG.len*7 + hairy*3)*(ct > .75 ? .6 : ct > .5 ? .8 : 1);
       const cols = [HC.base, mixC(HC.base, "#000000", .3), mixC(HC.base, "#ffffff", .1), mixC(HC.base, "#7a3a1a", .15)].map(hexRgb), gC = hexRgb("#d8d2ca"), y0s = escTop - 70*HP.line - 8, ySpan = Math.min(BK.yLow, ay + 100) - y0s;
+      // the length at a point: a missed patch keeps its hair long, a dull blade leaves the stubble uneven
+      const vSp = majTop + (MALE ? 60 : 110) - topB, sAt = (x, y) => { let L = short; if(groom === "shaved" || groom === "trim"){ const u = (x - cx)/(triW*.8), v2 = (y - topB)/vSp;
+          for(const q of HH.pat){ const d2 = ((u - q.u)**2 + (v2 - q.v)**2)/(q.r*q.r); if(d2 < 1) L = Math.max(L, q.L*(d2 < .6 ? 1 : 1 - (d2 - .6)*1.2)); }
+          if(L < .3 && HH.ev > .05) L *= 1 + HH.ev*(hN(x*.9, y*.9) - .5)*1.8; } return clamp(L, .02, 1); };
       for(let i = 0; i < NS; i++){ const x = cx + (hr() - .5)*(W + 40), y = y0s + hr()*ySpan, d0 = hDen(x, y)*clamp(dens + hairy*.15, 0, 1.2); if(hr() > d0) continue;
         const onScr = MALE && !shut && y > MSC.top + 4 && y < majBot && Math.abs(x - cx) < MSC.half*.95;   // scrotal hair: sparse, long, wiry, less curled
-        const wz0 = wetAt(x, y), edge = d0 < .3 && !onScr, len = Lmax*short*(.55 + hr()*.9)*(edge ? .6 : 1)*(y > majBot ? .6 : 1)*(1 - HP.lenVar*hr()*.5)*(onScr ? HM.scrLen*1.05 : 1), m = short < .14 ? 2 : ct > .5 ? 16 : 9, seg = len/m, mk = 8/m;
-        let a2 = hAng(x, y), px0 = x, py0 = y; const Pp = [Math.round(x*10)/10, Math.round(y*10)/10], ph = hr()*6.283, cf = (ct > .75 ? 2.6 + hr() : ct > .5 ? 1.5 + hr()*.6 : ct > .25 ? .8 + hr()*.4 : .25)*mk, ca = (ct > .75 ? 1.5 : ct > .5 ? 1 : ct > .25 ? .5 : .12)*(1 - wz0.a*.6)*(ct > .5 ? mk*1.25 : 1)*(onScr ? .55 : 1), turn = (hr() - .5)*.25;
+        const wz0 = wetAt(x, y), sh = sAt(x, y), ctS = sh < .14 ? .05 : HG.curl, LmS = (9 + HG.len*7 + hairy*3)*(ctS > .75 ? .6 : ctS > .5 ? .8 : 1), edge = d0 < .3 && !onScr, len = LmS*sh*(.55 + hr()*.9)*(edge ? .6 : 1)*(y > majBot ? .6 : 1)*(1 - HP.lenVar*hr()*.5)*(onScr ? HM.scrLen*1.05 : 1), m = sh < .14 ? 2 : ctS > .5 ? 16 : 9, seg = len/m, mk = 8/m;
+        let a2 = hAng(x, y), px0 = x, py0 = y; const Pp = [Math.round(x*10)/10, Math.round(y*10)/10], ph = hr()*6.283, cf = (ctS > .75 ? 2.6 + hr() : ctS > .5 ? 1.5 + hr()*.6 : ctS > .25 ? .8 + hr()*.4 : .25)*mk, ca = (ctS > .75 ? 1.5 : ctS > .5 ? 1 : ctS > .25 ? .5 : .12)*(1 - wz0.a*.6)*(ctS > .5 ? mk*1.25 : 1)*(onScr ? .55 : 1), turn = (hr() - .5)*.25;
         for(let j = 1; j <= m; j++){ a2 += Math.sin(ph + j*cf)*ca + turn + (Math.PI/2 - a2)*.06*j/m; px0 += Math.cos(a2)*seg; py0 += Math.sin(a2)*seg; Pp.push(px0, py0); }
         // wet hair gathers into locks, its tips drawn together; dry hair does so a little by itself
         { const clK = Math.max(wz0.a, HP.clumpN*.25), gs = 7, ex = Pp[m*2], ey = Pp[m*2 + 1], gx = (Math.floor(ex/gs) + .5)*gs + (hN(Math.floor(ex/gs)*1.7, Math.floor(ey/gs)*1.3) - .5)*gs*.6, gy = (Math.floor(ey/gs) + .6)*gs; if(clK > .05) for(let j = 1; j <= m; j++){ const f2 = clK*Math.pow(j/m, 1.6)*.8; Pp[j*2] += (gx - Pp[j*2])*f2; Pp[j*2 + 1] += (gy - Pp[j*2 + 1])*f2; } }
         for(let j = 2; j < Pp.length; j++) Pp[j] = Math.round(Pp[j]*10)/10;
-        ST.push({p:Pp, w:clamp(.6*HG.coarse*(.7 + hr()*.6)*(edge ? .55 : 1)*(short < .14 ? 1.2 : 1), .22, 1.2), c:hr() < HC.grey ? gC : cols[Math.floor(hr()*cols.length)], wet:wz0.a, k:wz0.k, b:hr() < .45 ? 1 : 0}); }
+        ST.push({p:Pp, w:clamp(.6*HG.coarse*(.7 + hr()*.6)*(edge ? .55 : 1)*(sh < .14 ? 1.2 : 1), .22, 1.2), c:hr() < HC.grey ? gC : cols[Math.floor(hr()*cols.length)], wet:wz0.a, k:wz0.k, b:hr() < .45 ? 1 : 0}); }
       // hair rooted under his penis is not seen, and a strand that runs in under it stops there
       // (beside the root it lies a little way over the edges of the shaft); some men carry hair onto the base of the shaft itself
       if(LITM && PN){ const keep = []; for(const st of ST){ const p = st.p; if(ptIn(PN.polyH, p[0], p[1])) continue; let m = 2; while(m < p.length && !ptIn(PN.polyH, p[m], p[m + 1])) m += 2; if(m < p.length){ if(m < 4) continue; st.p = p.slice(0, m); } keep.push(st); } ST.length = 0; for(const st of keep) ST.push(st);
@@ -11812,7 +11956,7 @@ function gynVulva(c, o = {}){
             ST.push({p:Pp, w:clamp(.55*HG.coarse*(.7 + h2()*.5), .22, 1.1), c:h2() < HC.grey ? gC : cols[Math.floor(h2()*cols.length)], wet:0, k:"", b:h2() < .45 ? 1 : 0}); } } }
       if(o.ej && MALE){ const cs = 6, x0 = cx - 170, y0 = -330, nx = Math.ceil(340/cs), ny = Math.ceil((ay + 60 - y0)/cs), d = new Float32Array(nx*ny); for(const st of ST){ const i = Math.floor((st.p[0] - x0)/cs), j = Math.floor((st.p[1] - y0)/cs); if(i >= 0 && j >= 0 && i < nx && j < ny) d[j*nx + i] += st.w*(st.p.length/2 - 1)*.35; }
         const e = new Float32Array(nx*ny); for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++){ let t = 0, n = 0; for(let b = -2; b <= 2; b++) for(let a = -2; a <= 2; a++){ const ii = i + a, jj = j + b; if(ii >= 0 && jj >= 0 && ii < nx && jj < ny){ t += d[jj*nx + ii]; n++; } } e[j*nx + i] = Math.min(1, t/n/2.2); } HAIRG = {x0, y0, cs, nx, ny, d:e}; }
-      HK = `${c.cid}.${ST.length}.${Math.round(short*60)}.${CL ? 1 : 0}.${hfHash(JSON.stringify(wz))}${LITM ? "." + Math.round(SHW.tum*20) : ""}`; HFH.delete(HK); HFH.set(HK, {S:ST, shine:HP.shine}); while(HFH.size > 30) HFH.delete(HFH.keys().next().value);
+      HK = `${c.cid}.${ST.length}.${Math.round(short*60)}.${hfHash(HH.sig)}.${CL ? 1 : 0}.${hfHash(JSON.stringify(wz))}${LITM ? "." + Math.round(SHW.tum*20) : ""}`; HFH.delete(HK); HFH.set(HK, {S:ST, shine:HP.shine}); while(HFH.size > 30) HFH.delete(HFH.keys().next().value);
       if(o.info) o.info.hair = hairText(c, o.info.hair || "") + (wz.some(z => z[5] === "dblood" || z[5] === "ddisc" || z[5] === "dsemen") ? "; matted where fluid has dried in it" : wz.some(z => z[5] !== "sweat") ? (MALE ? "; wet and clumped where semen lies in it" : "; wet and clumped near the lips") : "");
       // until the lit picture is there (and where it cannot be made) the same strands as plain lines
       if((MALE && !LITB) || !hfOn()){ const by = new Map(); for(const st of ST){ const k = st.c.join(","); let d = `M${st.p[0]} ${st.p[1]}`; for(let j = 1; j < st.p.length/2; j++) d += `L${st.p[j*2]} ${st.p[j*2 + 1]}`; by.set(k, (by.get(k) || "") + d); }
@@ -11823,9 +11967,17 @@ function gynVulva(c, o = {}){
       for(let j = 0; j < Math.round(k*6); j++){ const x = cx + (lq() - .5)*triW*2, y = topB - 20 + lq()*60; s += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(1.5 + lq()*1.5)}" ry="${F1(1.2 + lq())}" style="fill:#6a7a92;opacity:.3" filter="url(#${id}f0)">${j ? "" : "<title>Blue-grey spots where the lice have fed</title>"}</ellipse>`; }
       for(let j = 0; j < Math.round(k*12); j++){ const x = cx + (lq() - .5)*triW*1.5, y = topB + lq()*(majTop + 80 - topB); s += `<circle cx="${F1(x)}" cy="${F1(y)}" r=".22" style="fill:#7a3a1a;opacity:.8"/>`; } }
     if(HH.burn > 0){ const sr = seeded(HG.seed + 5); for(let j = 0; j < 46; j++){ const x = cx + (sr() - .5)*triW*1.7, y = topB + sr()*(majTop + 70 - topB); s += `<circle cx="${F1(x)}" cy="${F1(y)}" r="${F1(.5 + sr()*.5)}" style="fill:#c8463c;opacity:${F1(HH.burn*(.3 + sr()*.3))}">${j ? "" : "<title>Razor burn: fine red stippling after a shave</title>"}</circle>`; } }
-    if(HH.nick){ const sr = seeded(HG.seed + 9), x = cx + (sr() < .5 ? -1 : 1)*(MALE ? 34 + sr()*46 : cleft + 8 + sr()*majW*.6), y = MALE ? majTop - 44 + sr()*70 : majTop + 20 + sr()*90; s += `<path d="M${F1(x)} ${F1(y)} l${F1(1.5 + sr()*2)} ${F1(1 + sr()*2)}" style="fill:none;stroke:#8a1414;stroke-width:.55;stroke-linecap:round"><title>A small nick from the razor</title></path>`; }
+    // nicks: fresh and bleeding, then a dark scab, then a pink line; a festering one red round a yellow head
+    { const vS = majTop + (MALE ? 60 : 110) - topB, at = (u, v2) => [cx + u*triW*.8, topB + v2*vS];
+      for(const n of HH.nicks){ const [x, y] = at(n.u, n.v), sr = seeded(Math.round(n.t) + 13), L = 1.4 + n.d*4.5, a2 = (sr() - .5)*1.6, dx = Math.cos(a2)*L, dy = Math.sin(a2)*L, ag = n.ag;
+        const col = ag < 1 ? "#a8141c" : ag < 4 ? "#4a1612" : mixC(skin, "#d07a78", .5), op = ag < 4 ? .9 : clamp(.7*(1 - (ag - 4)/(4 + n.d*6)), 0, .7), wd = .35 + n.d*.5;
+        if(n.inf && ag > .8) s += `<ellipse cx="${F1(x + dx/2)}" cy="${F1(y + dy/2)}" rx="${F1(L*.75 + 1.5)}" ry="${F1(2 + n.d*2)}" transform="rotate(${F1(a2*57.3)} ${F1(x + dx/2)} ${F1(y + dy/2)})" style="fill:#c8463c;opacity:.3" filter="url(#${id}f0)"/>`;
+        s += `<path d="M${F1(x)} ${F1(y)} l${F1(dx)} ${F1(dy)}" style="fill:none;stroke:${col};stroke-width:${F1(wd)};opacity:${F1(op)};stroke-linecap:round"><title>${n.d > .85 ? "A deep shaving cut" : "A nick from the blade"}, ${ag < 1 ? "fresh" : `${Math.round(ag)} day${ag < 1.5 ? "" : "s"} old`}${n.inf ? ", festering" : ""}</title></path>`;
+        if(ag < .6) s += `<circle cx="${F1(x + dx*.6)}" cy="${F1(y + dy*.6 + 1)}" r="${F1(.4 + n.d*.5)}" style="fill:#b01c22;opacity:.85"/>`; if(n.inf && ag > 1.2 && ag < 8) s += `<circle cx="${F1(x + dx/2)}" cy="${F1(y + dy/2)}" r=".55" style="fill:#f0e6a8"/>`; }
+      if(HH.fol > .05){ const sr = seeded(HG.seed + 41 + Math.round(HH.fol*10)); for(let j = 0; j < Math.round(6 + HH.fol*30); j++){ const [x, y] = at((sr() - .5)*1.8, .05 + sr()*.9); s += `<circle cx="${F1(x)}" cy="${F1(y)}" r="${F1(.7 + sr()*.6)}" style="fill:#c8463c;opacity:${F1(.35 + HH.fol*.3)}">${j ? "" : "<title>Folliculitis: infected hair follicles after the shave</title>"}</circle>` + (sr() < .5 ? `<circle cx="${F1(x)}" cy="${F1(y - .1)}" r=".32" style="fill:#f2ead0"/>` : ""); } }
+      if(HH.scr > .1){ const sr = seeded(HG.seed + 61 + Math.round(HH.scr*5)); for(let j = 0; j < Math.round(3 + HH.scr*7); j++){ const [x, y] = at((sr() - .5)*1.4, .05 + sr()*.7), a2 = 1.2 + (sr() - .5)*.8, L = 3 + sr()*5; s += `<path d="M${F1(x)} ${F1(y)} l${F1(Math.cos(a2)*L)} ${F1(Math.sin(a2)*L)}" style="fill:none;stroke:#c45a52;stroke-width:.4;opacity:${F1(.25 + HH.scr*.35)};stroke-linecap:round">${j ? "" : "<title>Scratch marks from the itching regrowth</title>"}</path>`; } } }
     // ingrown hairs: a red bump round a hair that has curled back under the skin, some with a head of pus; later only a dark mark
-    for(const g2 of HH.ing){ const sr = seeded(g2.s), ag = (G.t - g2.t)/1440, sd = sr() < .5 ? -1 : 1, x = cx + sd*((MALE ? 30 : cleft + 7) + sr()*(triW*.55)), y = topB + 14 + sr()*(majTop + (MALE ? 40 : 110) - topB);
+    for(const g2 of HH.ing){ const sr = seeded(g2.s), ag = (G.t - g2.t)/1440, sd = sr() < .5 ? -1 : 1, x = g2.u !== undefined ? cx + g2.u*triW*.8 : cx + sd*((MALE ? 30 : cleft + 7) + sr()*(triW*.55)), y = g2.v !== undefined ? topB + g2.v*(majTop + (MALE ? 60 : 110) - topB) : topB + 14 + sr()*(majTop + (MALE ? 40 : 110) - topB);
       if(ag < 9){ const k = ag < 2 ? .6 + ag*.2 : clamp(1 - (ag - 5)/5, .4, 1); s += `<circle cx="${F1(x)}" cy="${F1(y)}" r="${F1(2.6*k)}" style="fill:#c8463c;opacity:${F1(.22*k)}" filter="url(#${id}f0)"/><circle cx="${F1(x)}" cy="${F1(y)}" r="${F1(1.15*k)}" style="fill:${mixC(skin, "#c8463c", .65)};stroke:#a02c28;stroke-width:.25"><title>Ingrown hair${g2.pus ? ", festering (folliculitis)" : ""}, ${Math.max(1, Math.round(ag))} day${ag < 1.5 ? "" : "s"} old</title></circle><path d="M${F1(x - .7)} ${F1(y + .2)} q.7 -1.2 1.4 0" style="fill:none;stroke:${HC.base};stroke-width:.25;opacity:.8"/>` + (g2.pus && ag > 1.5 && ag < 7 ? `<circle cx="${F1(x)}" cy="${F1(y - .1)}" r=".5" style="fill:#f0e6a8"/>` : ""); }
       else s += `<circle cx="${F1(x)}" cy="${F1(y)}" r="1.1" style="fill:${mixC(skin, "#5a3626", .6)};opacity:${F1(clamp(.5*(1 - (ag - 9)/31), 0, .5))}" filter="url(#${id}f0)"><title>A dark mark where an ingrown hair healed</title></circle>`; } }
   // his penis lies over the hair; after castration, the scars and the tube

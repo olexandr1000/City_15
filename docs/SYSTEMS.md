@@ -126,7 +126,14 @@ Line numbers are approximate; `docs/FUNCTIONS.md` has current ones. Runtime orde
 - **`ghDay`** (12+, the first step of `dailyHealth`):
   - Washing depends on water policy, detention or camp.
   - It also applies congenital anomalies once (MRKH, CAIS, Turner, imperforate hymen, septum), lichen sclerosus and molluscum.
-- **Grooming and text:** `ghHair`/`ghHairDay` (14+) handle grooming; `ghText` writes the exam text.
+- **Grooming and text:** `ghText` writes the hygiene exam text. Shaving and trimming are their own system (A8a).
+
+### A8a. Pubic shaving and trimming (the `// ---- pubic hair: shaving and trimming, simulated ----` section)
+- **State on `c.gh`:** `L` (length of the groomed area, 0 = skin to 1 = full), `lk` (last groom: "shave", "trim" or null), `cut` (time), `close` (stubble left), `ev` (unevenness), `pat[]` (missed patches `{u, v, r, L}`), `nk[]` (nicks `{t, u, v, d, inf}`), `burn/burnS/burnD`, `fol` (folliculitis `{t, s, d}`), `scr` (last scratching), `ing[]` (ingrown hairs, now with `u, v`), `nS` (shaves done), `bad` (bad shaves), `want` (`{k, by}`: by a partner's CID, or "lice"), `ask` (last partner request and the answer), `hx[]` (history, 12), `gp` (`groomPref`: ideal, fuss, sens, rg = days to full regrowth, hand), `tools` (`groomTools`: `cut` = `{k: issue|razor|blade|straight|shard, e (edge), rust}`, `sc` = scissors). Positions are `(u, v)`: u across the hair (-1..1), v from the top of the mons (0) to the perineum (1).
+- **Daily, `ghHairDay`** (from `ghDay`): regrowth (`hairDrive` pubic drive / `gp.rg`), ingrowns, itch and scratching, nick infection, rust and stropping, CP razors reissued monthly. Adults only from here: partner requests (`groomWish`, seeded per couple; consent from satisfaction, empathy, conformity, distance from own taste, trauma, bad shaves; refusal respected, re-asked at most 3 times, withdrawn after bad shaves, ends with the relationship), lice, then the decision (need × mood × energy × intimacy soon) and the tool (`groomEdge`: own, partner's, a neighbour's; black-market blade for 4 tokens; shards), then `groomShave` or `groomTrim`.
+- **`groomShave`:** closeness, unevenness, missed patches, nicks (deep cuts become a minor `addInjury`), razor burn, folliculitis, HBV/HIV from a borrowed blade's owner (`stiCatch(..., "shared razor")`), the blade dulls; the result is logged in words.
+- **Reading it:** `ghHair(c)` (pure; returns len, lenMax, lk, nicks with ages, pat, ev, close, burn, fol, itch, scr, ing, sig for cache keys), `groomNow(c)` (what the views draw: shaved/trim/natural), `groomText(c, brief)` (words for the exam and body notes). `gynVulva` draws per-strand length with `sAt` (patches long, stubble uneven), each nick, folliculitis and scratches; the body figure and back view use `groomNow`.
+- **Test:** `dev/tests/groom.js` (40 days of behaviour and a dull-blade shave drawn at day 1 and 4).
 
 ### A9. Psyche and relationships (about lines 3698-3982)
 - **`updatePsyche(c, A, r)`** (daily) moves emotions (`c.emo`), sleep, fatigue, resentment, fear, trauma, and drug withdrawal (`c.dep` ×.88 a day).
