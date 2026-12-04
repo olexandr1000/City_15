@@ -45,6 +45,15 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   `node vbuild.js out/v 27` writes the strip; `node vbody.js out/vb 27` + `mcube.py` the body with the outer labia;
   `python stitch2.py out/v out/vb out/w` joins them into one watertight surface (the body is cut along the strip's edge and both
   edges are threaded into one shared seam). `vsec2.js` + `plot2.py` plot sections.
+- The lower body as one mesh (`param.py`, Dec 4): the user asked for the whole groin to be part of the detailed mesh. The strip is now
+  narrow (the vulva out to the groin creases, the perineum, the anus, the natal cleft's contact faces); round the root of each thigh is
+  a ring patch that starts at the line where the thigh meets the trunk (`body.js junction()`: the groin crease in front, the fold under
+  the buttock behind, beside the vulva the strip's edge) and runs down to the thigh's cut. Its rings and columns come from a smooth
+  (harmonic) field solved on the marching-cubes body (positive weights, so no false bumps): columns are the field's flow lines from each
+  start point, rings its levels, then the grid is evened over the skin. The trunk (belly, mons, hips, buttocks) is the body's own surface
+  threaded vertex to vertex into the strip's edge and the junction lines. Run: `node vbuild.js out/n 27`, `node vbody.js out/nb 27`,
+  `mcube.py out/nb`, `node vjunc.js out/nb 27`, `python param.py out/n out/nb out/p`. A trunk patch made the same way smeared across the
+  lower natal cleft (flow lines from the cleft's edge spread into a sheet), so the trunk stays the body's surface for now.
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

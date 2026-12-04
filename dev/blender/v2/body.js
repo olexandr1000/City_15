@@ -93,7 +93,7 @@ function make(P){ const UBM = 54;
   // its inner side is rounder than its outer (the cheek curves in to meet the other one, so the cleft runs deep up to the sacrum),
   // its outer side long and flat into the hip
   const ubD = (p, s, u) => { const x = s*p[0] - s*u.c[0], rx = mix(u.med, u.r[0], ss(-36, 36, x)); return ell([x, p[1], p[2]], [0, u.c[1], u.c[2]], [rx, u.r[1], u.r[2]]); };
-  function sdfSide(p, s){
+  function sdfSide(p, s, noThigh){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
     d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), 45);
@@ -112,6 +112,7 @@ function make(P){ const UBM = 54;
     // the thigh joins: at the gluteal furrow a crease, deepest on the inner side and under the buttock, fading out toward the outer
     // thigh; at the front of the hip and the groin a looser join
     const fold = ss(-55, -95, p[1])*ss(135, 55, s*p[0])*ss(30, -12, p[2]);
+    if(noThigh) return d;
     d = smin(d, dT, mix(24, 3.5, fold));
     d = smin(d, ell(p, sd.c, sd.r), 40);
     // above the waist cut nothing more is needed; below the thighs' cut nothing either
@@ -139,7 +140,10 @@ function make(P){ const UBM = 54;
     out.girth = [-30, -150, -250].map(z => { const th = thighS(1); let c = 0, prev = null; const cx = th.A[0] + (th.B[0] - th.A[0])*((th.A[2] - z)/(th.A[2] - th.B[2])), cy = th.A[1] + (th.B[1] - th.A[1])*((th.A[2] - z)/(th.A[2] - th.B[2]));
       for(let a = 0; a <= 360; a += 3){ const r = a*Math.PI/180, dir = [Math.cos(r), Math.sin(r), 0]; let lo = 0, hi = 200; for(let i = 0; i < 30; i++){ const m = (lo + hi)/2, q = [cx + dir[0]*m, cy + dir[1]*m, z]; if(sdfSide(q, 1) < 0 && q[0] > .4) lo = m; else hi = m; } const q = [cx + dir[0]*lo, cy + dir[1]*lo]; if(prev) c += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; } return [z, Math.round(c)]; });
     return out; }
-  return {P, parts, sdfSide, grad, project, ray, measure, tB, tT, tM};
+  // where the thigh meets the trunk: negative on the thigh's side of the junction (the groin crease in front, the fold under the
+  // buttock behind, the inner thigh beside the vulva), positive on the trunk's
+  function junction(p, s){ const th = thighS(s); return egg(p, th.A, th.B, th.sec, s) - sdfSide(p, s, true); }
+  return {P, parts, sdfSide, junction, grad, project, ray, measure, tB, tT, tM};
 }
 return {make};
 })();

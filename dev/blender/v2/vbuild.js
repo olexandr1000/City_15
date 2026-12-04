@@ -11,4 +11,6 @@ fs.writeFileSync(pre + '_pos.bin', Buffer.from(P2.buffer)); fs.writeFileSync(pre
 // the outer boundary of the grid (one closed loop) and each grid vertex's distance in steps from it
 const NR = B.Lo.NR, NC = B.Lo.NC, loop = []; for(let c = 0; c < NC; c++) loop.push(c); for(let r = 1; r < NR; r++) loop.push(r*NC + NC - 1); for(let c = NC - 2; c >= 0; c--) loop.push((NR - 1)*NC + c); for(let r = NR - 2; r >= 1; r--) loop.push(r*NC);
 const inner = new Int32Array(n).fill(-1); for(let r = 0; r < NR; r++) for(let c = 0; c < NC; c++){ const v = r*NC + c; if(map[v] >= 0) inner[map[v]] = Math.min(r, NR - 1 - r, c, NC - 1 - c); }
-fs.writeFileSync(pre + '_info.json', JSON.stringify({L:V.L, ST:B.ST, rows:B.rows, cols:B.cols, NC, NR, loop:loop.map(v => map[v]), inner:Array.from(inner)}));
+const edge = c => Array.from({length:NR}, (_, r) => map[r*NC + c]), rowS = Array.from({length:NR}, (_, r) => { const j = B.Lo.rowSt[r], t = B.Lo.rowT[r]; return B.ST[j].s + (B.ST[Math.min(j + 1, B.ST.length - 1)].s - B.ST[j].s)*t; });
+fs.writeFileSync(pre + '_info.json', JSON.stringify({L:V.L, ST:B.ST, rows:B.rows, cols:B.cols, NC, NR, loop:loop.map(v => map[v]), inner:Array.from(inner),
+  edgeNeg:edge(0), edgePos:edge(NC - 1), top:Array.from({length:NC}, (_, c) => map[c]), bottom:Array.from({length:NC}, (_, c) => map[(NR - 1)*NC + c]), rowS}));

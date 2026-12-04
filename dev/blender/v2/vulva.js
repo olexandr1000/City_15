@@ -149,7 +149,7 @@ function make(P, pose){ pose = pose || {};
 // ---- the stations: from the lower belly over the mons, the hood, the vestibule and the opening, the perineum, round the anus and up
 // the natal cleft to the sacrum (s falling) ----
 function stationList(L){ const S = [], add = (s, kind, name) => S.push({s, kind, name: name || kind});
-  [228, 205, 180, 155, 130, 108, 92, 80, 71].forEach(s => add(s, "mons")); add(L.sAC + 6, "mons"); add(L.sAC + 2.5, "mons");
+  [108, 92, 80, 71].forEach(s => add(s, "mons")); add(L.sAC + 6, "mons"); add(L.sAC + 2.5, "mons");
   add(L.sAC, "hood", "comm"); add(L.sAC - 2.5, "hood"); add(L.sAC - 5.5, "hood"); add((L.sAC + L.sMg)/2, "hood"); add(L.sMg + 3.5, "hood"); add(L.sMg + 1.2, "hood");
   add(L.sMg, "margin", "margin"); add(L.sFr, "vulva", "fren");
   for(let k = 1; k <= 5; k++) add(mix(L.sFr, L.sU, k/6), "vulva");
@@ -178,7 +178,8 @@ function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.ki
   const C = VSECT.half(V.field, fr.M, fr.n, sd, {Lmax:Amax, step:.3, start, dir:start ? [0, 1] : [1, 0]}); if(!C) throw new Error("no section at s " + s);
   const at = a => VSECT.at(C, a).p;
   // the strip's edge: on the thigh or buttock where the skin is open (down the inner faces at most Hend, out to Uend across)
-  const Hend = kind === "perin" || kind === "anus" ? 26 : 1e9, Uend = kind === "mons" ? mix(50, 70, sst(V.L.sAC, V.L.sAC + 45, s)) : kind === "cleft" ? 46 : kind === "perin" || kind === "anus" ? 38 : 52;
+  // (narrow: the trunk and thigh patches take over beyond it)
+  const Hend = kind === "perin" || kind === "anus" ? 16 : 1e9, Uend = kind === "mons" ? 30 : kind === "cleft" ? 16 : kind === "perin" || kind === "anus" ? 28 : 34;
   const edgeArc = from => { for(let i = 0; i < C.length; i++) if(C[i].a >= from && (C[i].u >= Uend || C[i].h >= Hend)) return C[i].a; return C[C.length - 1].a - .5; };
   // the floor's height at u (the start of the traced section, before it leaves the floor)
   const floorH = u => { let i = 1; while(i < C.length - 1 && C[i].u < u && Math.abs(C[i].h) < 4) i++; const A = C[i - 1], B = C[i]; return A.h + (B.h - A.h)*clamp((u - A.u)/((B.u - A.u) || 1), 0, 1); };
@@ -192,8 +193,8 @@ function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.ki
     const ext = (from, sign) => { for(let i = from + 1; i < C.length - 10; i++){ let ok = true; for(let j = Math.max(from, i - 10); j <= i + 10; j++) if(sign*(C[j].h - C[i].h) > 1e-6){ ok = false; break; } if(ok) return i; } return -1; };
     let ib = ext(ig, 1); if(ib < 0 || C[ib].a > ag + 60) ib = ig; let ic = ib > ig ? ext(ib, -1) : -1; if(ic < 0 || C[ic].a > C[ib].a + 45) ic = ib;
     let ab = C[ib].a, ac = C[ic].a; if(C[ib].h - g[1] < 2.5 || ab - ag < 3){ ab = ag + 3; ac = ag + 7; } if(ac - ab < 3) ac = ab + 3;
-    let ae = Math.min(C[C.length - 1].a - .5, ac + 22, Math.max(ac + 8, edgeArc(ac)));
-    if(kind !== "vulva"){ ae = Math.min(C[C.length - 1].a - .5, Math.max(ab + 20, edgeArc(ab))); ac = ab + (ae - ab)*.4; }
+    let ae = Math.min(C[C.length - 1].a - .5, ac + 9, Math.max(ac + 6, edgeArc(ac)));
+    if(kind !== "vulva"){ ae = Math.min(C[C.length - 1].a - .5, Math.max(ab + 10, edgeArc(ab))); ac = ab + (ae - ab)*.4; }
     const outer = [ag + (ab - ag)*.12, ag + (ab - ag)*.45, ag + (ab - ag)*.78, ab, ab + (ac - ab)*.35, ab + (ac - ab)*.7, ac, ac + (ae - ac)*.15, ac + (ae - ac)*.45, ae].map(at);
     return inner.concat(outer); }
   // elsewhere the skin is the body's own: points spread along the section, close together near the midline
@@ -266,6 +267,16 @@ function build(V, res){ res = res || 1; const L = V.L, ST = stationList(L), sc =
   for(let it = 0; it < 10; it++){ const np = new Float32Array(relax.length*3);
     relax.forEach(([v, sd], k) => { const nb = [v - 1, v + 1, v - Lo.NC, v + Lo.NC], m = [0, 0, 0]; for(const w of nb) for(let a = 0; a < 3; a++) m[a] += pos[3*w + a]/4;
       const p = [pos[3*v], pos[3*v + 1], pos[3*v + 2]], q = proj([p[0] + .6*(m[0] - p[0]), p[1] + .6*(m[1] - p[1]), p[2] + .6*(m[2] - p[2])], sd, 4); np.set(q, 3*k); });
+    relax.forEach(([v], k) => { pos[3*v] = np[3*k]; pos[3*v + 1] = np[3*k + 1]; pos[3*v + 2] = np[3*k + 2]; }); }
+  // the strip's outer edge itself, smoothed along its length on the skin (it is where the thigh and trunk patches start)
+  for(const c of [0, Lo.NC - 1]){ const sd = Lo.colSide[c];
+    for(let it = 0; it < 40; it++){ const np = new Float32Array(Lo.NR*3);
+      for(let r = 1; r < Lo.NR - 1; r++){ const v = r*Lo.NC + c, a = v - Lo.NC, b = v + Lo.NC, q = [0, 1, 2].map(k => pos[3*v + k] + .5*((pos[3*a + k] + pos[3*b + k])/2 - pos[3*v + k])); np.set(proj(q, sd, 4), 3*r); }
+      for(let r = 1; r < Lo.NR - 1; r++){ const v = r*Lo.NC + c; pos[3*v] = np[3*r]; pos[3*v + 1] = np[3*r + 1]; pos[3*v + 2] = np[3*r + 2]; } } }
+  // and the columns next to it once more, so they follow
+  for(let it = 0; it < 6; it++){ const np = new Float32Array(relax.length*3);
+    relax.forEach(([v, sd], k) => { const nb = [v - 1, v + 1, v - Lo.NC, v + Lo.NC], m = [0, 0, 0]; for(const w of nb) for(let a = 0; a < 3; a++) m[a] += pos[3*w + a]/4;
+      const p = [pos[3*v], pos[3*v + 1], pos[3*v + 2]]; np.set(proj([p[0] + .6*(m[0] - p[0]), p[1] + .6*(m[1] - p[1]), p[2] + .6*(m[2] - p[2])], sd, 4), 3*k); });
     relax.forEach(([v], k) => { pos[3*v] = np[3*k]; pos[3*v + 1] = np[3*k + 1]; pos[3*v + 2] = np[3*k + 2]; }); }
   // the pockets again, from their rims as they now are
   for(const h of Lo.holes){ const f = PK[h.name]; if(!f) continue; const Lr = h.rim.length, rim = h.rim.map(i => [pos[3*i], pos[3*i + 1], pos[3*i + 2]]);
