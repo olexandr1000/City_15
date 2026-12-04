@@ -543,6 +543,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .lfe.th span{font-family:var(--lserif);font-style:italic;color:var(--lvoice)}
 .sheet.levs{width:min(460px,100%)}.sheet.levs .sheet-h{display:none}.sheet.levs .sheet-b{padding:0}.lev{display:grid;gap:12px;padding:18px;border:1px solid var(--lamb);border-radius:16px;background:#1d1814}.lev h4{margin:0;font:650 18px/1.35 var(--sans);color:var(--lfg)}.lev .lev-x{margin:0;color:var(--ldim);font-size:14px;line-height:1.5}.lev .lufe{max-width:none}.lev .lutc{display:grid;gap:8px}.lev .lutc .btn{min-height:48px;font-size:14.5px}
 .lpbig{grid-template-columns:72px minmax(0,1fr)}.lpbig .lpface{width:72px;height:72px}.lpacts{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.lpacts .btn.lact{min-height:44px}
+.twms{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.twm{display:grid;gap:4px}.twm div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.twm div span{color:var(--dim);font-size:12px;text-align:right}.twm i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}.twm s{display:block;height:100%;text-decoration:none;background:linear-gradient(90deg,var(--ok),var(--warn) 60%,var(--crit))}
+.sheet.twin #twbox{display:grid;gap:12px}.lfeed.tw{max-height:34vh}.lfeed.tw .lfe{grid-template-columns:minmax(0,1fr)}.lfeed.tw .lfe small{display:none}
 /* a window holds its own scrolling: nothing behind it moves */
 .modal,.sheet,.start{overscroll-behavior:contain}.lutake{overflow:auto;overscroll-behavior:contain}
 @media (prefers-reduced-motion: reduce){.sheet.lifeui *{animation:none!important;transition:none!important}}
@@ -5753,7 +5755,7 @@ function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = 
    ===================================================================== */
 function toast(msg, err=false){ const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg; $("#toast").appendChild(el); setTimeout(() => el.remove(), 3800); }
 function openModal(title, html, onReady){ $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").hidden = false; if(onReady) onReady($("#mbody")); }
-function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide", "lifeui", "lustuck", "levs"); $(".sheet").style.removeProperty("--ar"); $(".sheet").style.removeProperty("--lud"); luAmbStop(); }
+function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } if(typeof TW !== "undefined" && TW) return twClose(); $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide", "lifeui", "lustuck", "levs", "twin"); $(".sheet").style.removeProperty("--ar"); $(".sheet").style.removeProperty("--lud"); luAmbStop(); }
 $("#mclose").onclick = closeModal;
 // While a window is open the page under it must stay where it is. A fixed overlay alone does not stop iOS Safari from scrolling the page through it,
 // so the body is pinned at its scroll position while the window shows and put back exactly there when it closes. Watching the attribute covers every way a window opens.
@@ -18471,7 +18473,7 @@ function youStat(c){ const E = c.emo || {}, A = c.ag || {}, h = Math.floor(G.t %
   setHTML($("#youstat"), `<div class="cond"><div><span>Eaten today</span><span>${Math.round(c.ate || 0)} kcal</span></div><div><span>Burned so far today</span><span>${Math.round(c._burn || 0)} kcal</span></div>
     ${L ? `<div><span>Yesterday</span><span>ate ${L.ate}, burned ${L.burn} kcal (${L.ate - L.burn >= 0 ? "+" : ""}${L.ate - L.burn})</span></div>` : ""}<div><span>Three-day intake</span><span>${Math.round(c.i3 || 0)} of about ${need} kcal a day</span></div>
     <div><span>Weight</span><span>${lbs(c.w)} · BMI ${bmi(c).toFixed(1)}${G.pW0 ? ` · ${c.w - G.pW0 >= 0 ? "+" : "−"}${lbs(Math.abs(c.w - G.pW0))} since you began` : ""}</span></div>
-    <div><span>Next ration</span><span>${pad(nx)}:00${A.act === "queue" ? " · you are in the queue" : ""}</span></div><div><span>Ration tokens</span><span>${A.tok ?? 0}</span></div>
+    <div><span>Next ration</span><span>${pad(nx)}:00${A.act === "queue" ? " · you are in the queue" : ""}</span></div><div><span>Ration tokens</span><span>${A.tok ?? 0}</span></div>${G.mode === "life" ? (B => `<div><span>Bladder</span><span>${mlOz(B.u)} of about ${mlOz(bbCap(c))} · last passed ${fmtAgo(G.t - B.lastU)}</span></div><div><span>Bowels</span><span>last opened ${fmtAgo(G.t - B.lastB)} · ${{1:"hard lumps", 2:"hard", 3:"firm", 4:"normal", 5:"soft", 6:"loose", 7:"watery"}[clamp(Math.round(B.k), 1, 7)]}${B.hem > .3 ? " · piles" : ""}</span></div>`)(bbOf(c)) : ""}
     <div><span>Work</span><span>${esc(JOBS[c.job].n)}${lifeCan(c, "work", 10) ? "" : ""}</span></div>${dx.length || c.sick ? `<div><span>Unwell</span><span class="warn">${esc([c.sick ? (DIS[c.dis] && DIS[c.dis].n) || "ill" : "", ...dx].filter(Boolean).join(", "))}</span></div>` : ""}</div>
     <div style="margin-top:8px">${bar("Hunger", E.hunger ?? 0, 1)}${bar("Thirst", E.thirst ?? 0, 1)}${bar("Tiredness", E.fatigue ?? 0, 1)}${bar("Pain", E.pain ?? 0, 1)}${bar("Health", c.health ?? 0, 0)}${bar("Hygiene", c.hyg ?? 60, 0)}${bar("Hope", E.hope ?? 0, 0)}</div>`, `ys${c.cid}`); }
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-yv],[data-yexam],[data-pxa]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
@@ -18487,18 +18489,18 @@ const LAREA = {S3:"Residential blocks", S2:"Trainstation Plaza", S1:"The Nexus",
 const LPL = {
   flat:{a:"S3", n:"Your flat", sc:"bed", in:1, idle:"home", do:["sleep", "wash"], ms:"home", x:"A communal flat: a corridor of rooms, one household to each, one kitchen, one washroom and one toilet for everyone."},
   block:{a:"S3", n:"Your block", sc:"stair", in:1, idle:"home", do:["visit"], ms:"home", x:"The stairwell, the landings and the doors of the people you live among."},
-  streets:{a:"S3", n:"The streets", sc:"street", X:260, Y:200, idle:"wander", do:["walk", "street", "work"], job:"sanit", who:["wander", "street", "steal", "protest", "work"], ms:"street", x:"Between the blocks: puddles, shuttered shops, a scanner on a pole."},
-  market:{a:"S3", n:"The back-alley market", sc:"shop", X:225, Y:258, idle:"wander", do:["trade"], who:["trade"], ms:"street", x:"Behind the burnt-out shops, after the evening ration. Tokens change hands quickly here."},
-  plaza:{a:"S2", n:"The plaza", sc:"plaza", X:430, Y:86, idle:"wander", do:["walk"], who:["wander", "protest", "steal"], ms:"station", x:"The big screen, the fountain that does not run, Civil Protection at every corner."},
+  streets:{a:"S3", n:"The streets", sc:"street", X:260, Y:200, idle:"wander", do:["walk", "street", "work", "corner"], job:"sanit", who:["wander", "street", "steal", "protest", "work"], ms:"street", x:"Between the blocks: puddles, shuttered shops, a scanner on a pole."},
+  market:{a:"S3", n:"The back-alley market", sc:"shop", X:225, Y:258, idle:"wander", do:["trade", "corner"], who:["trade"], ms:"street", x:"Behind the burnt-out shops, after the evening ration. Tokens change hands quickly here."},
+  plaza:{a:"S2", n:"The plaza", sc:"plaza", X:430, Y:86, idle:"wander", do:["walk", "corner"], who:["wander", "protest", "steal"], ms:"station", x:"The big screen, the fountain that does not run, Civil Protection at every corner."},
   terminal:{a:"S2", n:"The ration terminal", sc:"scan", X:478, Y:58, idle:"wander", do:["queue", "work"], job:"ration", who:["queue", "work"], ms:"station", x:"The dispensers behind the barrier; the line forms an hour before."},
-  station:{a:"S2", n:"The station", sc:"platform", X:545, Y:96, idle:"wander", do:[], who:[], ms:"station", x:"Trains in, nobody out. The waiting room, the platform, the toilets past the scanner."},
-  cmu:{a:"S1", n:"The CMU medical station", sc:"nexus", X:185, Y:62, idle:"wander", do:["clinic", "work"], job:"cmu", who:["cmu", "work"], ms:"nexus", x:"A ward in the Nexus annexe. You wait on a bench until someone calls your number."},
+  station:{a:"S2", n:"The station", sc:"platform", X:545, Y:96, idle:"wander", do:["toilet"], who:[], tw:"public", ms:"station", x:"Trains in, nobody out. The waiting room, the platform, the toilets past the scanner."},
+  cmu:{a:"S1", n:"The CMU medical station", sc:"nexus", X:185, Y:62, idle:"wander", do:["clinic", "work", "toilet"], job:"cmu", tw:"clinic", who:["cmu", "work"], ms:"nexus", x:"A ward in the Nexus annexe. You wait on a bench until someone calls your number."},
   floor:{a:"S4", n:"The factory floor", sc:"gantry", X:500, Y:214, idle:"wander", do:["work"], job:"factory", who:["work"], ms:"factory", x:"Factory 3: the presses, the line, the foreman's gantry above it all."},
-  lockers:{a:"S4", n:"The locker room", sc:"locker", X:526, Y:262, idle:"wander", do:["shower"], who:[], ms:"factory", x:"Benches, dented lockers and a row of showers that run before and after each shift."},
-  canals:{a:"S5", n:"Along the canals", sc:"canal", X:300, Y:326, idle:"wander", do:["scav", "work"], job:"canal", who:["scavenge", "work"], ms:"canal", x:"Black water, the pump house, the bridges. Things wash up here."},
-  ruins:{a:"S6", n:"The ruins past the perimeter", sc:"ruin", X:58, Y:120, idle:"wander", do:["scav"], who:["scavenge"], ms:"outlands", x:"Houses nobody lives in any more. Headcrabs nest in the cellars."},
-  fence:{a:"S6", n:"The perimeter fence", sc:"grass", X:40, Y:272, idle:"wander", do:["escape"], who:["escape"], ms:"outlands", x:"The long grass, the wire and the lights. Beyond it, the outlands."},
-  cell:{a:"S1", n:"A holding cell", sc:"cell", X:240, Y:98, idle:"home", do:["sleep"], lock:1, ms:"cell", x:"A cot, a slot in the door, and the hum of the lights."}
+  lockers:{a:"S4", n:"The locker room", sc:"locker", X:526, Y:262, idle:"wander", do:["shower", "toilet"], who:[], tw:"stall", ms:"factory", x:"Benches, dented lockers and a row of showers that run before and after each shift."},
+  canals:{a:"S5", n:"Along the canals", sc:"canal", X:300, Y:326, idle:"wander", do:["scav", "work", "corner"], job:"canal", who:["scavenge", "work"], ms:"canal", x:"Black water, the pump house, the bridges. Things wash up here."},
+  ruins:{a:"S6", n:"The ruins past the perimeter", sc:"ruin", X:58, Y:120, idle:"wander", do:["scav", "corner"], who:["scavenge"], ms:"outlands", x:"Houses nobody lives in any more. Headcrabs nest in the cellars."},
+  fence:{a:"S6", n:"The perimeter fence", sc:"grass", X:40, Y:272, idle:"wander", do:["escape", "corner"], who:["escape"], ms:"outlands", x:"The long grass, the wire and the lights. Beyond it, the outlands."},
+  cell:{a:"S1", n:"A holding cell", sc:"cell", X:240, Y:98, idle:"home", do:["sleep", "bucket"], lock:1, ms:"cell", x:"A cot, a slot in the door, and the hum of the lights."}
 };
 // what can be done: act (an hour-by-hour activity in the simulation, kept until you stop or it can no longer go on) or min (a few minutes, done at once)
 const LDO = {
@@ -18514,6 +18516,9 @@ const LDO = {
   trade:{n:"Trade", act:"trade", t:"Ration tokens for food, and other things", v:"look for someone to trade with"},
   scav:{n:"Scavenge", act:"scavenge", t:"Search for food: hard work, and dangerous", v:"start searching"},
   shower:{n:"Shower", min:15, t:"The workers' showers", run:c => lpWash(c, "shower")},
+  toilet:{n:"Use the toilet", tw:1, t:"A stall, a seat, a door that shuts"},
+  corner:{n:"Find a corner", tw:"outside", t:"Somewhere out of sight, you hope"},
+  bucket:{n:"Use the bucket", tw:"bucket", t:"In the corner of the cell"},
   escape:{n:"Get through the fence", act:"escape", t:"Hours in the dark; there is no coming back", v:"start for the fence", ask:1}
 };
 const lpLog = (x, k = "") => { const F = G.pFeed = G.pFeed || []; F.push({t:G.t, x, k}); if(F.length > 120) F.splice(0, F.length - 120); };
@@ -18570,6 +18575,7 @@ function lpWash(c, how){ const w = G.policy.water || "open", q = how === "shower
 // doing something here: a few minutes at once, or an activity that goes on hour by hour (tap it again to stop)
 function lpDo(k){ const c = playerOf(), D = LDO[k]; if(!c || !D || MS || PX) return; const here = lpHere(c), h = msHour();
   if(!LPL[here].do.includes(k) || !lpOffer(c, here, k)) return;
+  if(D.tw){ twOpen(D.tw === 1 ? LPL[here].tw || "stall" : D.tw); return; }
   if(D.min){ for(let i = 0; i < D.min && !G.over && c.alive; i++) step(); if(!G.over) D.run(c); dirty = true; refresh(true); return; }
   if(G.pAct === D.act){ G.pAct = null; setAct(c, LPL[here].idle, {terms:[["you stopped", 10]], sec:LPL[here].a}); lpLog(`You stop.`); dirty = true; refresh(true); return; }
   // not possible at all (no work, no tokens) is refused; not yet (the shift, the market, the dark) is waited for here, and begins on the hour
@@ -18656,8 +18662,9 @@ function vPeople(full){ const c = playerOf(); if(!c) return; if(!full && $("#lpe
 // the bar along the top in life mode: your name, and what your body needs at a glance
 function lifeTop(){ const c = playerOf(), box = $("#lneeds"); if(!c || !box) return; const E = c.emo || {}, A = c.ag || {};
   const n = (k, v, warn, crit) => `<span class="lneed${v >= crit ? " crit" : v >= warn ? " warn" : ""}" title="${k}"><i style="--v:${Math.round(clamp(v, 0, 100))}%"></i>${k} ${Math.round(v)}</span>`;
-  const html = n("Hunger", E.hunger ?? 0, 50, 75) + n("Thirst", E.thirst ?? 0, 50, 75) + n("Tired", E.fatigue ?? 0, 65, 85) + ((E.pain ?? 0) > 8 ? n("Pain", E.pain, 40, 70) : "") + `<span class="lneed tok">${A.tok || 0} token${(A.tok || 0) === 1 ? "" : "s"}</span>`;
-  if(box.innerHTML !== html) box.innerHTML = html; const w = $("#lwho"); if(w && w.textContent !== c.name) w.textContent = c.name; }
+  const html = n("Hunger", E.hunger ?? 0, 50, 75) + n("Thirst", E.thirst ?? 0, 50, 75) + n("Tired", E.fatigue ?? 0, 65, 85) + ((E.pain ?? 0) > 8 ? n("Pain", E.pain, 40, 70) : "") + (bbUrge(c) > 35 ? n("Bladder", bbUrge(c), 65, 88) : "") + (bbBowel(c) > 35 ? n("Bowel", bbBowel(c), 65, 88) : "") + `<span class="lneed tok">${A.tok || 0} token${(A.tok || 0) === 1 ? "" : "s"}</span>`;
+  if(box.innerHTML !== html) box.innerHTML = html; const w = $("#lwho"); if(w && w.textContent !== c.name) w.textContent = c.name;
+  if(G.pAcc && $("#modal").hidden && !MS && !PX && !TW) bbAccShow(); }
 const LICO = {here:`<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>`, town:`<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l4-2v14M9 21V4l6 3v14M15 21v-9l4-2v11"/></svg>`, you:`<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.6-4.4 3.3-7 7-7s6.4 2.6 7 7"/></svg>`, people:`<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 20c.5-3.8 2.6-6 5.5-6s5 2.2 5.5 6M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.4 0 4.1 1.9 4.5 5"/></svg>`};
 function lifeNav(){ const c = playerOf(), k = c ? lpHere(c) : null, here = k === "flat" ? "Your flat" : k === "block" ? "Your block" : k ? (n => n[0].toUpperCase() + n.slice(1))(LPL[k].n.replace(/^The /, "")) : "Here";
   const html = [["here", here], ["town", "City"], ["you", "You"], ["people", "People"]].map(([v, n]) => `<a href="#${v}" class="${v === VIEW ? "on" : ""}">${LICO[v]}<span>${esc(n)}</span></a>`).join("");
@@ -18701,18 +18708,21 @@ const lhHome = x => x.ag && !x.det && ["home", "sleep", "bed", "care", "drink", 
 const lhAt = x => (G.fl || {})[x.cid] || {rm:null, d:"away"};
 function lhPick(x, h){ const E = x.emo || {}, S = G.fl[x.cid] || {}, sinceWc = G.t - (S.wc ?? G.t - 120), w = {rest:3, kit:(h >= 6 && h < 9 || h >= 18 && h < 22 ? 2.2 : .6) + (E.hunger ?? 0)/80 + ((x.ag || {}).soc ?? 30)/60,
     // a wash most mornings and some evenings; the toilet every three hours or so while awake (until the bladder and bowel are simulated)
-    wash:(h >= 5 && h < 8 ? 3.2 : h >= 20 && h < 23 ? 1.4 : .15)*clamp((85 - (x.hyg ?? 60))/30, .35, 2.5)*(S.washT && G.t - S.washT < 600 ? .08 : 1), wc:clamp((sinceWc - 60)/40, 0, 9)};
-  const k = wpick(w), dur = {rest:rnd(15, 60), kit:rnd(8, 30), wash:rnd(6, 18) + (h < 8 ? 4 : 0), wc:chance(.25) ? rnd(5, 12) : rnd(2, 5)}[k];
+    wash:(h >= 5 && h < 8 ? 3.2 : h >= 20 && h < 23 ? 1.4 : .15)*clamp((85 - (x.hyg ?? 60))/30, .35, 2.5)*(S.washT && G.t - S.washT < 600 ? .08 : 1), wc:Math.max(0, (bbUrgeAll(x) - 45)/6) + (h >= 21 && bbUrge(x) > 25 ? 2 : 0)};
+  const k = wpick(w), dur = {rest:rnd(15, 60), kit:rnd(8, 30), wash:rnd(6, 18) + (h < 8 ? 4 : 0), wc:bbBowel(x) > 35 ? (bbOf(x).k >= 6 ? rnd(2, 5) : rnd(4, 12)) : rnd(1, 3)}[k];
   const nx = {rest:{rm:"r" + x.froom, d:"resting"}, kit:{rm:"kit", d:pick(["eating", "sitting at the table", "warming their hands at the kettle"])}, wash:{rm:"wash", d:"washing"}, wc:{rm:"wc", d:"on the toilet"}}[k];
   return {...nx, k, until:G.t + dur}; }
 // is the toilet or the washroom free (one at a time); the player counts
 const lhBusy = (rm, not) => rm === "wc" || rm === "wash" ? (G.pRoom === rm && G.pBusy ? "you" : (lhPeople(lhUnit(playerOf()) || {rooms:[]}).find(x => x !== not && lhAt(x).rm === rm) || null)) : null;
 // the flat, minute by minute (only the player's unit is lived at this grain; every other flat goes on as before)
-function lhMinute(){ const p = playerOf(); if(!p || !G.flats) return; const U = lhUnit(p); if(!U) return; const h = Math.floor(G.t % 1440/60), L = lhPeople(U).filter(x => !isPlayer(x));
-  for(const x of L){ const S = G.fl[x.cid] = G.fl[x.cid] || {};
-    if(!lhHome(x)){ Object.assign(S, {rm:null, d:"away", k:"away"}); continue; }
-    if(x.ag.act === "sleep" || x.ag.act === "bed"){ if(S.k !== "sex" && S.k !== "solo") Object.assign(S, {rm:"r" + x.froom, d:x.ag.act === "bed" ? "in bed, ill" : "asleep", k:"sleep", until:G.t + 30}); }
-    else if(!S.until || G.t >= S.until || S.k === "away" || S.k === "sleep"){ if(S.k === "wc") S.wc = G.t; if(S.k === "wash") S.washT = G.t; const nx = lhPick(x, h);
+function lhMinute(){ const p = playerOf(); if(!p || !G.flats) return; bbMinute(p); const U = lhUnit(p); if(!U) return; const h = Math.floor(G.t % 1440/60), L = lhPeople(U).filter(x => !isPlayer(x));
+  for(const x of L){ const S = G.fl[x.cid] = G.fl[x.cid] || {}; bbMinute(x);
+    if(!lhHome(x)){ Object.assign(S, {rm:null, d:"away", k:"away"}); if(bbUrgeAll(x) > 60) bbUseNpc(x); continue; }
+    if(x.ag.act === "sleep" || x.ag.act === "bed"){ const Bx = bbOf(x);
+      if(S.k === "wc" && S.until > G.t){} else if(S.k === "wc"){ bbUseNpc(x); Bx.wake = null; Object.assign(S, {rm:"r" + x.froom, d:"asleep", k:"sleep", until:G.t + 30}); }
+      else if(Bx.wake && S.k !== "sex" && S.k !== "solo" && !lhBusy("wc", x)) Object.assign(S, {rm:"wc", d:"on the toilet, half asleep", k:"wc", until:G.t + rnd(2, 4)});
+      else if(S.k !== "sex" && S.k !== "solo") Object.assign(S, {rm:"r" + x.froom, d:x.ag.act === "bed" ? "in bed, ill" : "asleep", k:"sleep", until:G.t + 30}); }
+    else if(!S.until || G.t >= S.until || S.k === "away" || S.k === "sleep"){ if(S.k === "wc"){ S.wc = G.t; bbUseNpc(x); } if(S.k === "wash") S.washT = G.t; const nx = lhPick(x, h);
       // one at a time in the toilet and the washroom: the rest wait in the corridor
       // you are in there: they try the door (and may walk in); someone else is: they wait in the corridor
       if((nx.rm === "wc" || nx.rm === "wash") && G.pBusy && G.pRoom === nx.rm) lhTheyCome(x, nx.rm);
@@ -18827,6 +18837,164 @@ function lhGoRoom(rm, opened){ const p = playerOf(), U = lhUnit(p); if(!p || !U 
     if(inside.length) return lhDoor(rm, "open"); }
   G.pRoom = rm; dirty = true; refresh(true); }
 const lhRoomN = (U, rm) => { if(LHR[rm]) return LHR[rm].n; const r = U.rooms[+rm.slice(1)]; const L = (r ? r.hh : []).map(byCid).filter(x => x && x.alive && !x.gone); return L.length ? `${L.map(x => x.name.split(" ")[0]).join(" and ")}'s room` : "an empty room"; };
+// ================= bladder and bowel =================
+// Real units throughout: urine in mL, stool in g, gas in mL, transit in hours. Run minute by minute for the player and the people of their flat
+// (life mode); everyone else keeps the daily systems they had (cystitis after sex, dysentery, the water balance).
+// References for the numbers: adult functional bladder capacity about 400-600 mL, first sensation near 150-250 mL, strong desire 350-450 mL
+// (urodynamic norms); urine output about 1-2 L a day, with an obligatory minimum near 0.45 L to clear the day's solutes (about 600 mOsm at
+// a maximum concentration of 1200 mOsm/kg); night output roughly half the day rate in young adults through the nocturnal ADH peak, lost in the
+// old (nocturnal polyuria); a water load cleared with a peak at about an hour; peak urine flow about 20-25 mL/s in women and young men, below
+// 10 mL/s with a large prostate; stool about 100-200 g a day on a mixed diet, less on low-fibre paste, 20-40 g of it bacteria and shed cells
+// even when starving; whole-gut transit 30-70 h, colon 24-48 h, slower in women; first rectal sensation near 50-100 mL, urge near 150-200,
+// maximum tolerated near 300-400 mL; the Bristol stool form follows transit time; flatus 0.5-1.5 L a day in 10-20 passings.
+function bbOf(c){ if(c.bb) return c.bb; const r = seeded(parseInt(c.cid, 10)*6113 + 29), f = isF(c);
+  return c.bb = {u:60 + r()*140, capB:(f ? 420 : 480)*(.8 + r()*.4), oab:r() < .08 + Math.max(0, c.age - 40)*.004 ? .3 + r()*.6 : 0, flow:(f ? 23 : 21)*(.8 + r()*.4), tc:(f ? 40 : 34)*(.7 + r()*.7),
+    pg:r() < .3, si:30 + r()*40, col:90 + r()*80, rec:20 + r()*60, k:4, gas:150 + r()*150, lastU:G.t - Math.round(30 + r()*150), lastB:G.t - Math.round((4 + r()*24)*60), ate0:c.ate || 0, bol:[], hem:0, fPrev:c.fear || 0}; }
+// what this bladder holds before it insists: smaller with age, with cystitis (an inflamed wall signals early), late in pregnancy (the womb presses on it)
+function bbCap(c){ const B = bbOf(c), R = c.rp || {}, ga = R.preg ? gaW(R.preg) : 0;
+  return B.capB*(c.age > 60 ? 1 - (c.age - 60)*.006 : 1)*(R.dx && R.dx.uti ? 1 - .45*R.dx.uti.sev - .1 : 1)*(ga > 28 ? .62 : ga > 12 ? .85 : ga > 0 ? .9 : 1)*(B.oab ? 1 - B.oab*.3 : 1); }
+// the pelvic floor: births through the vagina, age, weight and pregnancy weaken it (stress leaks); men hold well until the prostate goes
+function bbPf(c){ const R = c.rp || {}, f = isF(c), b = bmi(c); return clamp(f ? .93 - .06*Math.min(R.p || 0, 4) - Math.max(0, c.age - 45)*.007 - (b > 30 ? .08 : 0) - (R.preg && gaW(R.preg) > 20 ? .1 : 0) : .96 - Math.max(0, c.age - 60)*.005, .3, 1); }
+const bbBph = c => !isF(c) && c.rp && c.rp.dx && c.rp.dx.bph ? c.rp.dx.bph.sev : 0;
+const bbPara = c => (c.disab || []).some(d => d.k === "paraplegia");
+// urine made this minute, mL
+function bbMake(c){ const B = bbOf(c), A = c.ag || {}, asleep = A.act === "sleep" || A.act === "bed", wn = waterNeed(c), drank = c.lastDrank ?? wn, glu = (c.ph && c.ph.glu) || 5;
+  // the day's water through the kidneys: what is drunk, plus water made by burning food, less skin and breath, sweat at heavy work, and stool water
+  const insens = 1 + (A.act === "work" && JOBS[c.job] && JOBS[c.job].act >= 1.6 ? .9 : 0) + (A.act === "scavenge" ? .6 : 0);
+  let day = Math.max(.45, drank + .3 - insens - .1)*clamp(1 - (c.hyd || 0)*.35, .35, 1);
+  const out = isPlayer(c) ? !(LPL[G.pLoc] && LPL[G.pLoc].in) || c.det : !lhHome(c), cold = 1 + clamp((8 - outC())/25, 0, .3)*(out ? 1 : .3);
+  const night = asleep ? (c.age < 40 ? .45 : c.age < 60 ? .6 : c.age < 70 ? .85 : 1.05) : 1.2, alc = A.act === "drink" ? 1.8 : 1, osm = glu > 10 ? 1 + (glu - 10)*.08 : 1;
+  let ml = day*1000/1440*night*cold*alc*osm;
+  // a drink taken now is cleared over the next hours, peaking near an hour; less of it when the body is short of water
+  B.bol = B.bol.filter(b => G.t - b.t < 360); for(const b of B.bol){ const x = (G.t - b.t)/60; ml += b.ml*clamp(.85 - (c.hyd || 0)*.5, .2, .85)*x*Math.exp(1 - x)/(60*Math.E); }
+  return ml; }
+// how the bladder and the bowel feel, 0-100
+// what is left behind by a large prostate is felt only in part (chronic retention dulls it); just after going the urge is low for a while
+function bbUrge(c){ const B = bbOf(c), f = (B.u - bbBph(c)*110)/bbCap(c), jw = clamp((G.t - (B.lastU ?? -1e9))/20, .35, 1); if(bbPara(c)) return 0;
+  const u = f < .3 ? f/.3*15 : f < .55 ? 15 + (f - .3)/.25*25 : f < .8 ? 40 + (f - .55)/.25*30 : f < 1 ? 70 + (f - .8)/.2*25 : 100;
+  return clamp((u + B.oab*(f > .4 ? 12 : 0))*jw, 0, 100); }
+function bbBowel(c){ const B = bbOf(c), loose = B.k >= 6, r = B.rec*(loose ? 2 : 1); return clamp(r < 50 ? r/50*15 : r < 100 ? 15 + (r - 50)/50*25 : r < 170 ? 40 + (r - 100)/70*30 : r < 260 ? 70 + (r - 170)/90*25 : 100, 0, 100); }
+// colon transit today, hours
+function bbTc(c){ const B = bbOf(c), R = c.rp || {}, A = c.ag || {}, M = R.mens && G.t - R.mens.t < 2*1440 ? 1 : 0, dia = B.dia && B.dia.until > G.t;
+  return B.tc*(1 + (c.hyd || 0)*.3)*(A.act === "bed" || c.mob === "bedbound" ? 1.4 : 1)*(R.preg && gaW(R.preg) > 12 ? 1.3 : 1)*(c.drug && c.drug.morphium && c.drug.morphium.last && G.t - c.drug.morphium.last < 2880 ? 2 : 1)*(c.age > 70 ? 1.2 : 1)
+    *(dia ? .08 : 1)*(c.sick && c.dis === "dys" ? .1 : 1)*(M && B.pg ? .5 : 1)*((c.fear || 0) > 70 ? .65 : 1); }
+// one minute of the body (dt minutes for coarse updates)
+function bbMinute(c, dt = 1){ if(!c || !c.alive || c.gone) return; const B = bbOf(c), A = c.ag || {}, asleep = A.act === "sleep" || A.act === "bed";
+  B.u += bbMake(c)*dt;
+  // food: what was eaten since the last look becomes residue (low-fibre ration paste leaves about 45 g of stool per 1000 kcal), through the small
+  // intestine (about six hours) into the colon; bacteria and shed cells keep coming even on an empty stomach
+  const ate = c.ate || 0; if(ate < B.ate0) B.ate0 = 0; if(ate > B.ate0){ B.si += (ate - B.ate0)*.045; B.ate0 = ate; B.meal = G.t; }
+  const toCol = B.si*dt/360; B.si -= toCol; B.col += toCol + 25/1440*dt;
+  // the colon moves its content on, faster for a while after a meal or on waking (the gastrocolic reflex); what reaches the rectum takes its form from the time it took
+  // the colon moves its content on slowly, with a mass movement now and then, most often in the hour after waking or a meal (why most people go in the morning)
+  const tc = bbTc(c), gcr = (B.meal && G.t - B.meal < 60) || (B.woke && G.t - B.woke < 45) ? 2 : 1; let mv = B.col*dt/(tc*60)*gcr*(asleep ? .5 : 1); if(gcr > 1 && !asleep && chance(.02*dt)) mv += B.col*.15;
+  if(mv > 0){ const kIn = clamp(4.2 + (36 - tc)/16 - (c.hyd || 0)*1.2 + (B.dia && B.dia.until > G.t ? 3 : 0) + (c.sick && c.dis === "dys" ? 3 : 0), 1, 7); B.k = (B.k*B.rec + kIn*mv)/Math.max(1, B.rec + mv); B.col -= mv; B.rec += mv; }
+  // stool waiting in the rectum gives up water and hardens; the urge, ignored, fades for a while
+  if(B.rec > 40) B.k = Math.max(1, B.k - dt/1440); B.gas += B.col*.006*dt + (B.k >= 6 ? .2 : 0)*dt;
+  // waking at night: a full bladder wakes most people (nocturia); a few (drink, deep sleep, a weak bladder) do not
+  if(asleep && !B.wake && bbUrge(c) > 92 && chance(.06*dt)) B.wake = G.t;
+  if(!asleep && B.wasAsleep) B.woke = G.t; B.wasAsleep = asleep;
+  // leaks and accidents: past capacity the detrusor wins; an overactive bladder leaks on urgency; a weak pelvic floor leaks with a fright
+  const f = B.u/bbCap(c), pf = bbPf(c), dF = (c.fear || 0) - (B.fPrev ?? (c.fear || 0)); B.fPrev = c.fear || 0;
+  if(bbPara(c) && f > .7 && chance(.08*dt)) return bbAccident(c, "urine", B.u*.8, "reflex");
+  if(f > 1 && chance(Math.min(.9, ((f - 1)*1.5 + .02)*dt))) return bbAccident(c, "urine", B.u*(asleep ? 1 : .6 + Math.random()*.4), asleep ? "asleep" : "full");
+  if(B.oab > .5 && f > .6 && chance(.002*B.oab*dt)) return bbAccident(c, "urine", 10 + Math.random()*40, "urgency");
+  if(dF >= 15 && f > .35 && chance(clamp(dF/100*f*(1.3 - pf), 0, .7))) return bbAccident(c, "urine", B.u*(.2 + Math.random()*.5), "fear");
+  if(dF >= 30 && B.rec > 150 && chance(.08)) return bbAccident(c, "stool", B.rec*.4, "fear");
+  if(B.k >= 6 && bbBowel(c) > 95 && chance(.05*dt)) return bbAccident(c, "stool", B.rec*.6, "loose");
+  // wind: passed now and then; in company it may be heard
+  if(B.gas > 180 && chance(.03*dt)){ const v = 40 + Math.random()*80; B.gas -= v; if(isPlayer(c) && !asleep && chance(.25)) bbWind(c, v); }
+  // fresh cystitis after sex, flushed out by passing water soon after (the advice given to every woman): half the time it never takes hold
+}
+// an accident: what happens to the body, the clothes, and between you and anyone who saw
+function bbAccident(c, k, amt, why){ const B = bbOf(c), g = c.age >= 18 ? ghOf(c) : null; amt = Math.max(5, amt);
+  if(k === "urine"){ B.u = Math.max(0, B.u - amt); if(g) g.ur = clamp((g.ur || 0) + clamp(amt/300, .1, .8), 0, 1); c.hyg = clamp((c.hyg ?? 60) - clamp(amt/40, 1, 10), 0, 100); }
+  else { B.rec = Math.max(0, B.rec - amt); if(g) g.fa = clamp((g.fa || 0) + clamp(amt/150, .2, .9), 0, 1); c.hyg = clamp((c.hyg ?? 60) - 14, 0, 100); }
+  if(c.rp) c.rp.uw = {k, t:G.t, ml:Math.round(amt)};
+  if(isPlayer(c)){ const E = c.emo; E.despair = clamp((E.despair ?? 0) + (k === "stool" ? 8 : 4), 0, 100); G.pAcc = {k, ml:Math.round(amt), why, t:G.t}; } }
+function bbWind(c, v){ const U = lhUnit(c), here = G.pLoc === "flat" && U ? lhPeople(U).filter(x => !isPlayer(x) && lhAt(x).rm === G.pRoom && lhAt(x).k !== "sleep") : [];
+  if(here.length && v > 70){ const x = pick(here); lpLog(`You break wind${v > 100 ? ", loudly" : ""}. ${x.name.split(" ")[0]} ${pick(["pretends not to hear", "looks up", "snorts", "wrinkles their nose"])}.`); } }
+// passing water: how much, how long, how it comes, what it looks like, what it feels like
+function bbPee(c){ const B = bbOf(c), R = c.rp || {}, D = R.dx || {}, bph = bbBph(c), v = Math.max(0, B.u - bph*220), flow = B.flow*(1 - bph*.6)*(B.u < 150 ? .6 : 1), aro = (R.arous || 0) > .6 && !isF(c);
+  const sec = (bph*20 + (aro ? 40 : 0)) + v/(flow*.6), conc = clamp((c.hyd || 0)*.6 + clamp(1.3 - (c.lastDrank ?? waterNeed(c))/waterNeed(c), 0, 1)*.6, 0, 1), out = [];
+  if(v < 15){ B.u = Math.max(0, B.u - v); B.lastU = G.t; B.wake = null; return {min:1, ml:Math.round(v), out:["A few drops. Nothing more comes."]}; }
+  out.push(`${mlOz(v)}${bph > .25 ? ", a weak stream that stops and starts and leaves you feeling not quite empty" : ""}${aro ? ", once the stiffness eases enough to let it come" : ""}.`);
+  out.push(`The urine is ${D.uti && D.uti.sev > .4 ? "cloudy, strong-smelling" + (D.uti.sev > .6 && chance(.5) ? ", tinged pink" : "") : conc > .7 ? "dark amber and strong" : conc > .45 ? "dark yellow" : conc > .2 ? "yellow" : "pale straw"}${(c.starveDays || 0) > 2 ? "; it smells faintly sweet, like nail varnish (ketones)" : ""}${D.hbv && D.hbv.sev > .6 ? "; dark as tea" : ""}.`);
+  if(D.uti) out.push(pick(["It burns all the way.", "A scalding sting, then the ache low in your belly again.", "It burns, and you feel you need to go again straight away."])); else if(D.gon || D.chl || D.trich) out.push(pick(["A stinging at the opening as it comes.", "It stings."]));
+  B.u = Math.max(0, B.u - v); B.lastU = G.t; if(B.wake) B.wake = null;
+  // passing water soon after vaginal sex flushes what was pushed up the urethra: fresh cystitis often never takes hold
+  const s = (R.sx || [])[0]; if(isF(c) && D.uti && (D.uti.days || 0) === 0 && s && G.t - (s.t + (s.dur || 15)) < 45 && chance(.5)){ rset(c, "uti", 0, true); }
+  return {min:Math.max(1, Math.ceil(sec/60)), ml:Math.round(v), out}; }
+// opening the bowels: the form decides how it goes
+function bbPoo(c){ const B = bbOf(c), R = c.rp || {}, D = R.dx || {}, k = Math.round(B.k), fis = activeInj(c).find(i => /anus|rect/.test(i.site || "")), out = [];
+  if(B.rec < 35 && k < 6) return {min:rnd(3, 6), g:0, out:["You sit and wait. Nothing comes."], k};
+  const part = k <= 2 ? .5 + Math.random()*.25 : k >= 6 ? 1 : .85 + Math.random()*.1, g = B.rec*part + (k >= 6 ? B.col*.15 : 0);
+  B.rec -= Math.min(B.rec, g); if(k >= 6) B.col *= .85; B.lastB = G.t; B.gas = Math.max(0, B.gas - 60);
+  const min = k <= 2 ? rnd(8, 18) : k >= 6 ? rnd(1, 4) : rnd(3, 7);
+  out.push({1:"Hard, separate lumps, passed with long straining.", 2:"A hard, lumpy log; you strain until your face burns.", 3:"Formed, with cracks on the surface.", 4:"Smooth and soft; easy.", 5:"Soft pieces with clear edges, passed easily.", 6:"Mushy and ragged, in a rush.", 7:"Watery, no solid pieces; it pours out of you."}[clamp(k, 1, 7)] + ` About ${ozW(g)}.`);
+  if(c.sick && c.dis === "dys") out.push("Blood and mucus in it."); else if(D.hbv && D.hbv.sev > .6) out.push("It is pale, clay-coloured.");
+  if(k <= 2){ B.hem = clamp(B.hem + .12, 0, 1); c.emo.pain = clamp((c.emo.pain ?? 0) + 6, 0, 100); }
+  if(fis){ fis.sev = clamp(fis.sev + (k <= 2 ? .05 : 0), 0, 1); out.push("It tears at the sore place; bright blood on the paper."); c.emo.pain = clamp((c.emo.pain ?? 0) + 12, 0, 100); }
+  else if(B.hem > .3 && chance(B.hem)) out.push("Bright red streaks on the paper: the piles again.");
+  return {min, g:Math.round(g), out, k}; }
+// someone else in the flat uses the toilet: the same body, without the window
+function bbUseNpc(x){ const B = bbOf(x); if(B.u > 40) bbPee(x); if(bbBowel(x) > 35) bbPoo(x); }
+const bbUrgeAll = c => Math.max(bbUrge(c), bbBowel(c));
+// ---- the toilet window: one visit ----
+let TW = null;
+const TWKIND = {wc:{n:"The toilet", sc:"toilet", paper:"a torn Breencast leaflet", flush:1, sink:1}, stall:{n:"A stall in the workers' toilets", sc:"toilet", paper:"the rough grey roll", flush:1, sink:1}, public:{n:"The station toilets", sc:"scan", paper:null, flush:1, sink:1}, clinic:{n:"The clinic toilet", sc:"nexus", paper:"proper paper", flush:1, sink:1},
+  bucket:{n:"The bucket in the corner", sc:"cell", paper:null, flush:0, sink:0, seen:"guard"}, outside:{n:"A corner out of sight", sc:"street", paper:null, flush:0, sink:0, seen:"street"}};
+function twOpen(kind){ const c = playerOf(); if(!c || MS || PX) return; TW = {kind, t0:G.t, log:[], pee:false, poo:false, wiped:false, hands:false, flushed:false, dirty:false}; twRender(); }
+function twSpend(min){ const c = playerOf(); G.pBusy = TW.kind === "wc" ? {k:"toilet", rm:"wc", t0:G.t} : null; for(let i = 0; i < min && !G.over && c.alive; i++){ step(); if(G.pWalkIn) break; }
+  G.pBusy = null; if(G.pWalkIn){ const x = byCid(G.pWalkIn.x); G.pWalkIn = null; if(x){ TW.log.push(`${x.name.split(" ")[0]} walks in on you. “${(x.traits || {}).temper > .6 ? "Hurry up in there!" : "Oh— sorry!"}” They back out.`); lhAfter(x, c, "wc", 3); G.fl[x.cid] = {rm:"corr", d:"waiting for the toilet", k:"wait", until:G.t + rnd(3, 8)}; } } }
+// outdoors and in the cell, someone may see
+function twSeen(c){ const T = TWKIND[TW.kind]; if(!T.seen) return; if(T.seen === "guard"){ if(chance(.25)){ TW.log.push("The slot in the door slides open. A guard watches, then closes it."); c.emo.despair = clamp((c.emo.despair ?? 0) + 4, 0, 100); } return; }
+  const P = LPL[G.pLoc] || {}, units = G.units.filter(u => u.alive && !u.gone && curSector(u) === P.a && !inRest(u)).length, people = free().filter(x => x.ag && x.ag.sec === P.a && ["wander", "street", "trade", "scavenge"].includes(x.ag.act)).length;
+  if(units && chance(.06*units*(curfewH(msHour()) ? .6 : 1))){ TW.log.push("“You! Citizen!” A Civil Protection unit has seen you. You fumble yourself together and hurry off."); c.fear = clamp((c.fear || 0) + 12, 0, 100); if(chance(.06)) detain(c, "public urination"); }
+  else if(people && chance(.04*people)) TW.log.push(pick(["Someone passes the end of the alley and looks away.", "A woman with a bag of washing sees you and quickens her step."])); }
+function twAct(k){ const c = playerOf(), T = TWKIND[TW.kind], w = G.policy.water || "open", wat = w === "open" || (w === "restricted" && [6, 7, 8, 18, 19, 20].includes(msHour())); if(!TW || !c) return;
+  if(k === "pee"){ const r = bbPee(c); twSpend(r.min); TW.pee = true; TW.dirty = TW.dirty || r.ml > 0; TW.log.push(...r.out); twSeen(c); }
+  else if(k === "poo"){ const r = bbPoo(c); twSpend(r.min); if(r.g){ TW.poo = true; TW.dirty = true; TW.k = r.k; } TW.log.push(...r.out); twSeen(c); }
+  else if(k.startsWith("wipe")){ const how = k.slice(5), g = c.age >= 18 ? ghOf(c) : null; twSpend(1); TW.wiped = true;
+    const q = {paper:.8, rag:.7, water:.95, hand:.3, none:0}[how] ?? .5; if(g){ g.fa = (g.fa || 0) + (TW.poo ? (1 - q)*(TW.k >= 6 ? .25 : .12) : 0); g.ur = (g.ur || 0) + (TW.pee && how === "none" && isF(c) ? .04 : 0); }
+    if(how !== "water") TW.handsDirty = TW.poo; TW.log.push({paper:`You wipe with ${T.paper}.`, rag:"You use your rag, and will have to wash it.", water:"You wash yourself clean with water from the jug.", hand:"Nothing else for it: your hand, and then the wall.", none:"You pull your clothes up as you are."}[how]);
+    if(TW.poo && (TW.k >= 6) && how !== "water") TW.log.push("It takes a long time to feel clean. The skin is getting sore."); }
+  else if(k === "hands"){ if(!T.sink || !wat){ TW.log.push(T.sink ? "The tap gives nothing at this hour." : "There is nowhere to wash your hands."); } else { twSpend(1); TW.hands = true; TW.handsDirty = false; TW.log.push("You wash your hands in cold water."); } }
+  else if(k === "flush"){ if(!T.flush) return; if(!wat){ TW.log.push("You pull the chain. Nothing: the cistern is dry. You pour in what is left in the bucket."); TW.flushed = TW.kind !== "wc" || chance(.5); } else { TW.flushed = true; TW.log.push("The cistern clanks and empties."); } }
+  else if(k === "leave"){ twClose(); return; }
+  twRender(); }
+function twClose(){ const c = playerOf(); if(!TW || !c){ TW = null; return; } const W = TW; TW = null;
+  // dirty hands carry what was on them: faecal-oral infections (dysentery and the rest) ride on low hygiene
+  if(W.handsDirty) c.hyg = clamp((c.hyg ?? 60) - (W.poo ? 4 : 1), 0, 100);
+  if(W.kind === "wc" && W.dirty && !W.flushed){ const U = lhUnit(c); if(U){ U.wcDirty = G.t; for(const x of lhPeople(U)) if(!isPlayer(x) && chance(.5)) lhAfter(x, c, "wc", 2); } }
+  lpLog(`You use ${TWKIND[W.kind].n.toLowerCase()}${W.pee || W.poo ? "" : ", but nothing comes"}.`); for(const x of W.log.slice(-3)) lpLog(x); closeModal(); dirty = true; refresh(true); }
+// an accident, shown when the screen is free
+function bbAccShow(){ const c = playerOf(), A = G.pAcc; if(!c || !A) return; G.pAcc = null; const U = lhUnit(c), here = G.pLoc === "flat" && U ? lhPeople(U).filter(x => !isPlayer(x) && lhAt(x).rm === G.pRoom && lhAt(x).k !== "sleep") : [];
+  const t = A.k === "urine" ? {full:"You can't hold it any longer. Warmth runs down your legs and soaks through.", asleep:"You wake in a wet bed, the sheet cold against you.", fear:"Your bladder lets go before you can stop it.", urgency:"A sudden urge, and a little escapes before you can clench.", reflex:"Without any warning, you feel the wet spreading."}[A.why] : {fear:"Your bowels let go.", loose:"The cramp comes, then it is too late.", full:"You couldn't hold it."}[A.why] || "An accident.";
+  for(const x of here){ lhAfter(x, c, "wc", 2); x.ag.aff[c.cid] = (x.ag.aff[c.cid] ?? 10) + ((x.traits || {}).empathy > .6 ? 4 : 0); }
+  lpLog(`${t}${here.length ? ` ${here.map(x => x.name.split(" ")[0]).join(" and ")} saw.` : ""}`, "warn");
+  luEvent(t, pick(A.k === "stool" ? ["No. No, no, no.", "Please let no one smell it."] : ["Oh God. Not here.", "Don't let anyone see.", "I couldn't— I just couldn't."]), here.length && (here[0].traits || {}).empathy > .55 ? [here[0].name.split(" ")[0], pick(["It's alright. It happens. Go and change.", "Here, I'll get you a cloth."])] : null,
+    [["clean", G.pLoc === "flat" ? "Go and clean yourself up" : "Carry on, wet"], ["ok", "Carry on"]], v => { if(v === "clean" && G.pLoc === "flat"){ G.pRoom = "wash"; lpWash(c, "basin"); lhUnder(c); } dirty = true; refresh(true); }); }
+function twRender(){ const c = playerOf(); if(!TW || !c) return; const T = TWKIND[TW.kind], B = bbOf(c), cap = bbCap(c), u = bbUrge(c), b = bbBowel(c), w = G.policy.water || "open", M = lhMens(c);
+  const bar = (n, v, s) => `<div class="twm"><div><b>${n}</b><span>${esc(s)}</span></div><i><s style="width:${Math.round(clamp(v, 0, 100))}%"></s></i></div>`;
+  const wipes = [["paper", T.paper ? `Wipe with ${T.paper}` : null], ["rag", "Wipe with your rag"], ["water", T.sink && w !== "shut" ? "Wash with water from the jug" : null], ["hand", "Use your hand"], ["none", "Don't wipe"]].filter(x => x[1]);
+  const html = `<div class="lustrip">${luStrip(T.sc, {night:msHour() >= 20 || msHour() < 6, seed:7})}<div class="lut"><b>${esc(T.n)}</b><span>${fmtT(G.t).replace(/^D\d+ /, "")}</span></div></div>
+    <div class="twms">${bar("Bladder", u, `${mlOz(B.u)} of about ${mlOz(cap)} · ${u > 90 ? "bursting" : u > 70 ? "urgent" : u > 40 ? "need to go" : u > 15 ? "aware of it" : "empty"}`)}${bar("Bowel", b, b > 90 ? "can't wait" : b > 70 ? "urgent" : b > 40 ? "need to go" : b > 15 ? "something there" : "nothing")}</div>
+    <div class="lacts">${!TW.pee ? `<button class="btn lact big" data-tw="pee">Pass water<small>${u > 15 ? "" : "there is little in there"}</small></button>` : ""}${!TW.poo ? `<button class="btn lact big" data-tw="poo">Open your bowels<small>${b > 15 ? "" : "you could try"}</small></button>` : ""}
+      ${(TW.pee || TW.poo) && !TW.wiped ? wipes.map(([k, n]) => `<button class="btn lact" data-tw="wipe:${k}">${esc(n)}</button>`).join("") : ""}
+      ${(TW.pee || TW.poo) && !TW.hands && T.sink ? `<button class="btn lact" data-tw="hands">Wash your hands</button>` : ""}${TW.dirty && !TW.flushed && T.flush ? `<button class="btn lact" data-tw="flush">Flush</button>` : ""}
+      ${M && TW.kind !== "outside" ? `<button class="btn lact" data-tw="pad">${esc(lhPadN(c))}</button>` : ""}<button class="btn lact" data-tw="leave">Leave</button></div>
+    ${TW.log.length ? `<div class="lfeed tw">${TW.log.map(x => `<div class="lfe"><small></small><span>${esc(x)}</span></div>`).join("")}</div>` : `<p class="lsm">${TW.kind === "wc" ? `The door ${(lhUnit(c) || {doors:{}}).doors.wc === "none" ? "is gone; a sheet hangs in the doorway" : (lhUnit(c) || {doors:{}}).doors.wc === "bolt" ? "has a bolt" : "does not lock"}.` : TW.kind === "outside" ? "Keep an eye on the end of the alley." : ""}</p>`}`;
+  if($("#modal").hidden || !$(".sheet").classList.contains("twin")) openModal("Toilet", `<div id="twbox">${html}</div>`, () => { $(".sheet").classList.add("lifeui", "twin"); });
+  else $("#twbox").innerHTML = html;
+  $("#twbox").onclick = e => { const t = e.target.closest("[data-tw]"); if(!t) return; if(t.dataset.tw === "pad"){ twSpend(5); lhPad(c); TW.log.push("You change your pad."); twRender(); return; } twAct(t.dataset.tw); }; }
+// at a climax: a weak pelvic floor and a full bladder may let a little go (coital incontinence, common after births); after it, the urge to pass water
+function bbClimax(c, log){ if(!c || G.mode !== "life") return; const B = bbOf(c), f = B.u/bbCap(c), pf = bbPf(c);
+  if(isF(c) && f > .45 && chance(clamp((f - .45)*(1.1 - pf)*1.6, 0, .6))){ const v = 8 + Math.random()*40; B.u = Math.max(0, B.u - v); const g = ghOf(c); if(g) g.ur = clamp((g.ur || 0) + .08, 0, 1); if(log) log("A little urine escapes as you come."); }
+  else if(f > .6 && log && chance(.4)) log(isF(c) ? "Your bladder presses, full, against it all." : "Afterwards the need to pee, which has to wait for the stiffness to go."); }
+// what the player reads is in US units; the body keeps metric
+const ozW = g => `${(g/28.35).toFixed(g < 284 ? 1 : 0)} oz`;
+const fmtAgo = m => m < 60 ? `${Math.max(1, Math.round(m))} min ago` : m < 1440 ? `${Math.round(m/60)} h ago` : `${Math.round(m/1440)} day${Math.round(m/1440) === 1 ? "" : "s"} ago`;
 const lhMine = c => G.mode === "life" && !!G.flats && !!c.flat && c.flat === (playerOf() || {}).flat && !isPlayer(c);
 // ---- what can be done at home: where (room), which need it answers (g), a few minutes (min) or an hour-by-hour activity (act), when it is offered ----
 const LHG = {rest:"Rest", body:"Body", food:"Food & drink", mind:"Mind", intimate:"Intimate", people:"People", things:"Things"};
@@ -18851,7 +19019,7 @@ const LHA = {
   pad:{n:"Change your pad", rm:"wash", g:"body", min:5, when:c => !!lhMens(c), t:"Your period", run:c => lhPad(c)},
   wound:{n:"Clean a wound", rm:"wash", g:"body", min:10, when:c => activeInj(c).some(i => !["fracture", "tbi", "amputation"].includes(i.k)), t:"Water and a strip of cloth", run:c => lhWound(c)},
   clothes:{n:"Wash your clothes", rm:"wash", g:"things", min:30, t:"In the basin; they dry on the radiator", run:c => lhClothes(c)},
-  toilet:{n:"Use the toilet", rm:"wc", g:"body", min:4, t:"The shared toilet", run:c => lhToilet(c)}
+  toilet:{n:"Use the toilet", rm:"wc", g:"body", now:1, t:"The shared toilet", run:c => twOpen("wc")}
 };
 const lhRm = (c, rm) => rm === "own" ? "r" + c.froom : rm;
 const lhOffer = (c, k) => { const A = LHA[k]; return (!A.adult || c.age >= 18) && (!A.when || A.when(c)); };
@@ -18870,7 +19038,7 @@ function lhDiary(c){ const E = c.emo || {}, top = [["hunger", "Hungry again."], 
   const last = (G.pFeed || []).filter(e => !/^«/.test(e.x) && G.t - e.t < 1440).slice(-1)[0], txt = `${top}${last ? ` ${last.x.replace(/^You /, "I ").replace(/ you /g, " I ")}` : ""}`;
   if(c.journal) journal(c, txt, true); lpLog(`You write: “${txt}”`, "th"); }
 function lhDrink(c){ const w = G.policy.water || "open", h = msHour(); if(w === "shut" || (w === "restricted" && !(h >= 6 && h < 9 || h >= 18 && h < 21))){ lpLog(w === "shut" ? "The tap coughs and gives nothing. The water is shut off." : "Nothing comes: the water runs only mornings and evenings now.", "warn"); return; }
-  c.drank = (c.drank || 0) + .3; c.hyd = Math.max(0, (c.hyd || 0) - .15); c.emo.thirst = clamp((c.emo.thirst ?? 0) - 28, 0, 100);
+  c.drank = (c.drank || 0) + .3; c.hyd = Math.max(0, (c.hyd || 0) - .15); c.emo.thirst = clamp((c.emo.thirst ?? 0) - 28, 0, 100); bbOf(c).bol.push({t:G.t, ml:300});
   lpLog(pick(["You drink two cups from the tap. It tastes of the pipes.", "Cold water, faintly metallic.", "You drink, and remember what they say: that they put something in it to make you forget."])); }
 function lhWash(c, how){ const w = G.policy.water || "open", q = ({open:.85, restricted:.5, shut:0})[w]; if(!q){ lpLog("You turn the tap. Nothing comes: the water is shut off.", "warn"); return; }
   c.hyg = clamp((c.hyg ?? 60) + (how === "hair" ? 6 : 5)*q, 0, 100); lpLog(how === "hair" ? "You wash your hair bent over the basin; the cold makes your scalp ache." : "Cold water on your face and hands. It wakes you a little."); }
@@ -18882,8 +19050,6 @@ function lhWound(c){ const L = activeInj(c).filter(i => !["fracture", "tbi", "am
   lpLog(`You clean the ${esc(i.site || "wound")} with ${w === "shut" ? "the last of the drinking water" : "water from the basin"} and bind it with a strip of cloth. It stings.`); }
 function lhClothes(c){ const w = G.policy.water || "open", X = bodyX(c); if(w === "shut"){ lpLog("No water to wash anything in.", "warn"); return; } if(X.lice) X.lice = X.lice*(w === "open" ? .45 : .7); c.hyg = clamp((c.hyg ?? 60) + 3, 0, 100);
   lpLog(`You scrub your clothes in the basin with the grey soap and hang them on the radiator.${X.lice ? " You crack what lice you find in the seams between your nails." : ""}`); }
-function lhToilet(c){ const w = G.policy.water || "open"; c.hyg = clamp((c.hyg ?? 60) - .5, 0, 100);
-  lpLog(w === "shut" ? "You use the toilet. The cistern is dry; you pour in a little water from the bucket to flush." : pick(["You use the toilet. The seat is cold and cracked.", "The shared toilet. Someone has left the window open; it is freezing.", "You use the toilet. The paper ran out days ago; a torn Breencast leaflet does instead."])); }
 function lhListen(c){ const U = lhUnit(c), L = lhPeople(U).filter(x => !isPlayer(x)); if(!L.length){ lpLog("The flat is quiet. You are alone in it."); return; }
   lpLog(L.map(x => { const S = lhAt(x); return S.k === "away" ? `${x.name.split(" ")[0]} is out` : `${x.name.split(" ")[0]} ${S.rm === "corr" ? "is in the corridor" : S.rm === "kit" ? "is in the kitchen" : S.rm === "wc" ? "is in the toilet" : S.rm === "wash" ? "is in the washroom" : S.rm === "r" + x.froom ? `is in ${isF(x) ? "her" : "his"} room` : "is about"}${["sex", "solo"].includes(S.k) && x.age >= 18 ? ", door shut" : ""}`; }).join("; ") + "."); }
 function lhThings(c){ const I = G.pInv || {}, A = c.ag || {}, M = lhMens(c), L = [[`${A.tok || 0} ration token${(A.tok || 0) === 1 ? "" : "s"}`, "in your sock"], ...(I.condom ? [[`${I.condom} condom${I.condom > 1 ? "s" : ""}`, "under the mattress"]] : []), ...(I.lube ? [[`lubricant (${I.lube} uses)`, "a small tin"]] : []), ...(I.jelly ? [[`petroleum jelly (${I.jelly} uses)`, "from the CMU"]] : []), ...(I.toy ? [["a toy", "black market, hidden in the mattress"]] : []), ...(M ? [[M.prod, "for your period"]] : []), ["a blanket, a cup, a spoon", "the issue"]];
@@ -18942,6 +19108,7 @@ function lhPerson(cid, said){ const c = playerOf(), x = byCid(cid); if(!c || !x)
   $(".sheet").classList.add("lifeui"); }
 // ---- what needs doing now, across the flat and the day ----
 function lhNow(c){ const E = c.emo || {}, h = msHour(), out = [], M = lhMens(c), w = G.policy.water || "open";
+  const ug = bbUrgeAll(c); if(ug > 55){ const b = lhBusy("wc"); out.push([ug + 10, "lha", "toilet", "Toilet", `${bbUrge(c) >= bbBowel(c) ? (ug > 88 ? "bladder bursting" : "you need to pee") : (ug > 88 ? "you can't wait" : "your bowels")}${b && b !== "you" ? ` · ${b.name.split(" ")[0]} is in there` : ""}`]); }
   if((E.thirst ?? 0) > 45) out.push([(E.thirst ?? 0), "lha", "drink", "Drink", w === "shut" ? "thirsty · the water is off" : "thirsty · the kitchen tap"]);
   if(M && G.t - (M.chg ?? M.t) > 240) out.push([70, "lha", "pad", lhPadN(c), `${Math.round((G.t - (M.chg ?? M.t))/60)} h since you changed`]);
   if((E.fatigue ?? 0) > 70) out.push([E.fatigue, "lha", curfewH(h) ? "sleep" : "nap", curfewH(h) ? "Sleep" : "Nap", "you are exhausted"]);
@@ -19034,7 +19201,7 @@ function pxMinute(){ const P = PX; if(!P || P.ended) return; const k = P.act, si
     X.br = clamp(X.br + (k ? (pace > 1 ? 3 : 2) : -2), 0, 100);
     // climax
     if(X.ar >= 1 && X.ref <= 0){ const can = isF(x) ? chance(1 - (SD.an || 0)*.8) : true;
-      if(!can){ X.ar = .93; continue; } X.or.push(P.min);
+      if(!can){ X.ar = .93; continue; } X.or.push(P.min); if(isPlayer(x)) bbClimax(x, pxLog);
       if(m){ let where = "outside";
         if(pxPen(k) && pxIns(P, k) === x){ if(P.condom && !P.broke) where = "in the condom"; else { const want = x === P.p ? P.finish : (P.ask === "out" ? (chance(P.kind === "client" ? .8 : .95) ? "out" : "in") : "in"); where = want === "out" ? (chance(.85) ? "pulled out" : "late pulling out") : "inside"; } }
         else if((k === "oralR" && x === P.p) || (k === "oralG" && x === P.o)) where = P.ask === "out" && chance(.9) ? "outside" : "in the mouth";
@@ -20336,7 +20503,7 @@ function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on"
   if(!hf) for(const key of msKeys(M)){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06*dt); } else { const w = "hf:" + (hf === "grind" && prone ? "prone" : hf); m.xp[w] = Math.min(1, (m.xp[w] || 0) + .008*dt); }   // a new way is learned over many sessions, not one
   // climax
   if(M.ar >= 1 && M.ref <= 0){ const can = f ? chance(1 - (SD.an || 0)*.8 - opi*.3) : !chance(opi*.4); if(!can){ M.ar = .94; if(!M.anSaid){ M.anSaid = 1; msLog(opi ? "The morphium: you are at the edge and it will not come." : "You are right at the edge and it will not come."); } }
-    else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fq > .8 ? .1 : 0) - (M.quiet ? .1 : 0) - alc*.15, 0, 1); M.or.push({at:Math.max(1, Math.round(M.min)), i:inten}); M.edges = 0; M.sfx = {k:"come", t:M.min}; msSpeak(M, 1, true); msSounds(M); luBuzz([90, 70, 90, 70, 140]);
+    else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fq > .8 ? .1 : 0) - (M.quiet ? .1 : 0) - alc*.15, 0, 1); M.or.push({at:Math.max(1, Math.round(M.min)), i:inten}); bbClimax(M.p, msLog); M.edges = 0; M.sfx = {k:"come", t:M.min}; msSpeak(M, 1, true); msSounds(M); luBuzz([90, 70, 90, 70, 140]);
       // only some women go on to more (in surveys roughly four in ten to half report multiple orgasms); for the others the clitoris is
       // too sensitive to touch afterwards. For those who can, each one after the first takes a little longer
       if(f){ if(m.multi === undefined) m.multi = seeded(parseInt(p.cid, 10)*7121 + 5)() < .45; if(m.multi) M.ar = .55; else { M.ar = .3; M.sens = Math.max(M.sens, 78); } const n = Math.round(3 + inten*9); msWetCome(M, inten); msLog(`You come${inten > .75 ? ", hard" : inten < .55 ? ", faintly" : ""}: ${n} contractions.${m.multi ? "" : " Afterwards it is too sensitive to touch."}`); if(M.view) msPulse(n); }

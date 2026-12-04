@@ -6,7 +6,7 @@
 # The log goes to dev/out/tests.log. What passing looks like is in dev/README.md.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p dev/out; LOG=dev/out/tests.log; : > $LOG
-CORE="d_minor g_back_minor x_minor mx_minor rexam_minor quirks nofield groom life life_places life_home life_gen life_px life_ms life_ms2 life_ms3 ms_minor ms_places ms_ways ms_ui ms_sound ms_px ms_look ms_layout rexam_test castr2 conv_test anat_test pose_test skin_test health_ui live_test hf_test sandbox_test child_test trauma_test aug_test res_ui man_chk sel_test rec_all custody_test sti_ui sxsim_test b_nan vv_state h_nan"
+CORE="d_minor g_back_minor x_minor mx_minor rexam_minor quirks nofield groom life life_places life_home life_bb life_gen life_px life_ms life_ms2 life_ms3 ms_minor ms_places ms_ways ms_ui ms_sound ms_px ms_look ms_layout rexam_test castr2 conv_test anat_test pose_test skin_test health_ui live_test hf_test sandbox_test child_test trauma_test aug_test res_ui man_chk sel_test rec_all custody_test sti_ui sxsim_test b_nan vv_state h_nan"
 EJ="e_rob e_after4 e_mem e_trail e_multi"
 case "$1" in ej) SET="$EJ";; all) SET="$CORE $EJ";; *) SET="$CORE";; esac
 bash dev/check.sh | tee -a $LOG
