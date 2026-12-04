@@ -10466,7 +10466,7 @@ function andFront(c){
   if(prca){ const r = 3 + prca*pR*.6; s += `<path d="M${F1(cx + pR*.45)} ${F1(py + pR*.3)} q${F1(r)} ${F1(-r*.4)} ${F1(r*.7)} ${F1(r*.7)} q${F1(-r*.2)} ${F1(r*.5)} ${F1(-r*.9)} ${F1(r*.1)}Z" style="fill:#5a2a24;stroke:#3a1410;stroke-width:.6"><title>Prostate cancer: ${prca < .4 ? "a small nodule in the outer gland" : prca < .6 ? "filling one side" : prca < .75 ? "breaking through the capsule" : "spread to the bones of the pelvis"}</title></path>${prca > .6 ? `<path d="M${F1(cx + pR*1.2)} ${F1(py + 2)} l10 6 l-4 5" style="fill:none;stroke:#5a2a24;stroke-width:1.6"/>` : ""}`; }
   // seminal vesicles behind the bladder, full or emptied; the vas on each side; ejaculatory ducts into the prostate
   const svL = andLive(c).svF; for(const sd of [-1, 1]){ const f = .55 + svL*.45, sx = cx + sd*(pR*.9 + 4), sy = py - pR*.8;
-    s += `<path d="M${F1(sx - sd*2)} ${F1(sy + 6)} q${F1(sd*10*f)} ${F1(-10*f)} ${F1(sd*26*f)} ${F1(-22*f)} q${F1(sd*7)} -5 ${F1(sd*12)} 0 q${F1(sd*3)} ${F1(6*f)} -${F1(sd*2)} ${F1(11*f)} q${F1(-sd*12)} ${F1(9*f)} ${F1(-sd*34*f)} ${F1(19*f)}Z" style="fill:${AND.sv};stroke:#a87a68;stroke-width:.8"><title>Seminal vesicle: ${Math.round(svL*100)}% refilled since the last ejaculation</title></path>`; }
+    s += `<path d="M${F1(sx - sd*2)} ${F1(sy + 6)} q${F1(sd*10*f)} ${F1(-10*f)} ${F1(sd*26*f)} ${F1(-22*f)} q${F1(sd*7)} -5 ${F1(sd*12)} 0 q${F1(sd*3)} ${F1(6*f)} ${F1(-sd*2)} ${F1(11*f)} q${F1(-sd*12)} ${F1(9*f)} ${F1(-sd*34*f)} ${F1(19*f)}Z" style="fill:${AND.sv};stroke:#a87a68;stroke-width:.8"><title>Seminal vesicle: ${Math.round(svL*100)}% refilled since the last ejaculation</title></path>`; }
   // the testes, low in the scrotum; volumes to scale; epididymis capping each; the cord above with its veins
   const sy0 = 312, sTop = 286, PXc = P, nT = ex ? 0 : R.testes ?? 2, crem = A.crem ?? .3;
   s += `<path d="M${cx - 64} ${sTop} Q${cx - 72} ${F1(sy0 + 72 + (1 - crem)*14)} ${cx - 26} ${F1(sy0 + 80 + (1 - crem)*14)} Q${cx} ${F1(sy0 + 84 + (1 - crem)*14)} ${cx + 26} ${F1(sy0 + 80 + (1 - crem)*14)} Q${cx + 72} ${F1(sy0 + 72 + (1 - crem)*14)} ${cx + 64} ${sTop}" style="fill:none;stroke:#c8a090;stroke-width:1;stroke-dasharray:3 2;opacity:.7"><title>Scrotum</title></path>`;
@@ -12410,7 +12410,7 @@ const hfBlur2 = (s, W, H, r) => { const a = hfBlur(s, W, H, r), b = hfBlur(a, W,
 async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && opt.exam);
   let tY = performance.now(); const brk = async () => { if(performance.now() - tY < 12) return; await new Promise(r => setTimeout(r, 0)); tY = performance.now(); if(live && !live()) throw HFSKIP; };
   const N = W*H, a = dH.data, b = dM ? dM.data : null, A = dA.data, h = hfBuf(N), T = HFN || (HFN = (() => { const t = new Float32Array(65536), r = seeded(9173); for(let i = 0; i < 65536; i++) t[i] = r() - .5; return t; })());
-  const HF = b && !EX ? hfBuf(N) : null; let anyF = false;
+  let HF = null;   // the liquid's own surface, made only where there is liquid
   const nz = (x, y, sc) => { const fx = x/sc, fy = y/sc, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, xa = x0 & 255, xb = (x0 + 1) & 255, ya = (y0 & 255) << 8, yb = ((y0 + 1) & 255) << 8; return (T[xa + ya]*(1 - tx) + T[xb + ya]*tx)*(1 - ty) + (T[xa + yb]*(1 - tx) + T[xb + yb]*tx)*ty; };
   // the fine relief of skin: a mesh of shallow lines, a pore in most of its fields, and a soft unevenness; fluid lying on the skin adds its own depth
   const SC = px*.95, SL = px*.7;
@@ -12420,26 +12420,32 @@ async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && op
     if(EX && b && b[o + 1] > 8) m += Math.min(1, b[o + 1]/60)*(b[o]/255)*(.011*nz(x + 11, y + 5, px*.8) + .007*nz(x + 57, y + 13, px*.34));
     // a fluid film fills the pores and fine lines of the skin under it, and has a faint unevenness of its own
     // (a faint blue, the cut-off tail of some blurred shape, is not liquid)
-    let fv = 0; if(b && b[o + 2] > 8 && !EX){ const fb = b[o + 2]; m *= 1 - .8*Math.min(1, fb/90); m += fb/255*.012*nz(x + 211, y + 97, px*1.8); fv = Math.max(0, fb - 60)/195*.07 + Math.min(1, (fb - 8)/82)*(.005*nz(x + 57, y + 173, px*1.4) + .018*nz(x + 311, y + 41, px*3.2)); anyF = true; }
-    h[k] = a[o]/255 + m; if(HF) HF[k] = fv; } }
-  const r0 = Math.max(1, Math.round(px*.2)); await brk(); const h1 = hfBlur2(h, W, H, r0); await brk(); const hb = hfBlur2(h, W, H, Math.round(px*1.6)); hfFree(h); await brk(); const hc = hfBlur2(hb, W, H, Math.round(px*5)); await brk(); const hd = hfBlur2(hc, W, H, Math.round(px*13)); await brk();
-  let F1b = null, FBb = null; if(HF){ if(anyF){ F1b = hfBlur2(HF, W, H, r0); await brk(); FBb = hfBlur2(HF, W, H, Math.round(px*1.6)); await brk(); } hfFree(HF); }
+    let fv = 0; if(b && b[o + 2] > 8 && !EX){ const fb = b[o + 2]; m *= 1 - .8*Math.min(1, fb/90); m += fb/255*.012*nz(x + 211, y + 97, px*1.8); fv = Math.max(0, fb - 60)/195*.07 + Math.min(1, (fb - 8)/82)*(.005*nz(x + 57, y + 173, px*1.4) + .018*nz(x + 311, y + 41, px*3.2)); if(!HF){ HF = hfBuf(N); HF.fill(0); } HF[k] = fv; }
+    h[k] = a[o]/255 + m; } }
+  const r0 = Math.max(1, Math.round(px*.2)), K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px;
+  // the liquid's surface at its two finer scales, folded at once into the one field its slope is read from (the slope is linear in them)
+  let FC = null; if(HF){ await brk(); FC = hfBlur2(HF, W, H, r0); await brk(); const fb2 = hfBlur2(HF, W, H, Math.round(px*1.6)); hfFree(HF); HF = null; for(let k = 0; k < N; k++) FC[k] = K1*FC[k] + K2*fb2[k]; hfFree(fb2); }
+  await brk(); const h1 = hfBlur2(h, W, H, r0); await brk(); const hb = hfBlur2(h, W, H, Math.round(px*1.6)); hfFree(h); await brk(); const hc = hfBlur2(hb, W, H, Math.round(px*5)); await brk(); const hd = hfBlur2(hc, W, H, Math.round(px*13)); await brk();
   // two lamps and the room: a key light from the upper left in front, a weak cool fill from the lower right, and light from everywhere that hollows see less of
   const Lx = EX ? -.12 : -.30, Ly = EX ? -.20 : -.52, Lz = EX ? .972 : .80, Ll = Math.hypot(Lx, Ly), ux = Lx/Ll, uy = Ly/Ll, rise = Lz/Ll, HS = px*13, F = (() => { const l = Math.hypot(.5, .3, .81); return [.5/l, .3/l, .81/l]; })(), Hh = (() => { const x = Lx, y = Ly, z = Lz + 1, l = Math.hypot(x, y, z); return [x/l, y/l, z/l]; })();
-  const K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px, steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20, 27].map(t => t*px/4), KD = EX ? .68 : .6, KF = EX ? .07 : .14, KA = EX ? .2 : .26, AOM = EX ? .7 : .55, AOK = EX ? 1.9 : 1.45, SPE = EX ? 150 : 90, SPK = EX ? 1.3 : 1, HA0 = Math.asin(Hh[0]), HA1 = Math.asin(Hh[1]);
+  const steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20, 27].map(t => t*px/4), KD = EX ? .68 : .6, KF = EX ? .07 : .14, KA = EX ? .2 : .26, AOM = EX ? .7 : .55, AOK = EX ? 1.9 : 1.45, SPE = EX ? 150 : 90, SPK = EX ? 1.3 : 1, HA0 = Math.asin(Hh[0]), HA1 = Math.asin(Hh[1]);
+  // the four scales of relief folded into one field for the slope and one for the hollows (both read pointwise), so three full-size
+  // buffers are freed before the lighting buffers are made; the picture is the same
+  for(let y = 0, k = 0; y < H; y++){ if(!(y & 63)) await brk(); for(let x = 0; x < W; x++, k++){ const v1 = h1[k], vb = hb[k], vc = hc[k], vd = hd[k]; hc[k] = Math.max(0, vb - v1)*2.6 + Math.max(0, vc - vb)*1.9 + Math.max(0, vd - vc)*.7; hd[k] = K1*v1 + K2*vb + K3*vc + K4*vd; } }
+  hfFree(hb); const CV = hc, GS = hd;
   const LT = hfBuf(N), SP = hfBuf(N), BN = hfBuf(N), DR = hfBuf(N);
   for(let y = 0, k = 0; y < H; y++){ if(!(y & 7)) await brk(); const ym = y > 0 ? -W : 0, yp = y < H - 1 ? W : 0;
     for(let x = 0; x < W; x++, k++){ const xm = x > 0 ? -1 : 0, xp = x < W - 1 ? 1 : 0, o = k*4;
-      const gx = (K1*(h1[k + xp] - h1[k + xm]) + K2*(hb[k + xp] - hb[k + xm]) + K3*(hc[k + xp] - hc[k + xm]) + K4*(hd[k + xp] - hd[k + xm]))*.5, gy = (K1*(h1[k + yp] - h1[k + ym]) + K2*(hb[k + yp] - hb[k + ym]) + K3*(hc[k + yp] - hc[k + ym]) + K4*(hd[k + yp] - hd[k + ym]))*.5;
+      const gx = (GS[k + xp] - GS[k + xm])*.5, gy = (GS[k + yp] - GS[k + ym])*.5;
       const il = 1/Math.sqrt(gx*gx + gy*gy + 1), nx = -gx*il, ny = -gy*il, nzc = il;
-      const cav = Math.max(0, hb[k] - h1[k])*2.6 + Math.max(0, hc[k] - hb[k])*1.9 + Math.max(0, hd[k] - hc[k])*.7, ao = 1 - Math.min(AOM, cav*AOK);
+      const cav = CV[k], ao = 1 - Math.min(AOM, cav*AOK);
       // shadow cast by what stands between here and the key light; it softens with distance from what casts it
       let sh = 0; const h0 = h1[k]*HS; for(let j = 0; j < 9; j++){ const t = steps[j], sx = Math.round(x + ux*t), sy = Math.round(y + uy*t); if(sx < 0 || sy < 0 || sx >= W || sy >= H) break; const dd = (h1[sy*W + sx]*HS - (h0 + t*rise))/(px*(.55 + t*.05)); if(dd > sh) sh = dd; } if(sh > 1) sh = 1;
       const occ = 1 - .8*(1 - a[o + 1]/255), dK = Math.max(0, nx*Lx + ny*Ly + nzc*Lz)/Lz*(1 - .62*sh), dF = Math.max(0, nx*F[0] + ny*F[1] + nzc*F[2])/F[2];
       const w = b ? Math.max(b[o], b[o + 2])/255 : 0, fl = b && !EX ? Math.min(1, Math.max(0, b[o + 2] - 8)/52) : 0;
       // the liquid's own surface for the highlights; light bent through a drop gathers on its far side (a faint caustic)
       let sxn = nx, syn = ny, szn = nzc, cau = 0;
-      if(F1b){ const fgx = (K1*(F1b[k + xp] - F1b[k + xm]) + K2*(FBb[k + xp] - FBb[k + xm]))*.5, fgy = (K1*(F1b[k + yp] - F1b[k + ym]) + K2*(FBb[k + yp] - FBb[k + ym]))*.5;
+      if(FC){ const fgx = (FC[k + xp] - FC[k + xm])*.5, fgy = (FC[k + yp] - FC[k + ym])*.5;
         if(fgx || fgy){ const gX = gx + fgx, gY = gy + fgy, i2 = 1/Math.sqrt(gX*gX + gY*gY + 1); sxn = -gX*i2; syn = -gY*i2; szn = i2; cau = Math.min(.12, Math.max(0, fgx*ux + fgy*uy)*.35)*fl; } }
       LT[k] = (KD*dK + KF*dF + KA*ao)*occ + cau; DR[k] = dK*occ; BN[k] = Math.min(1, cav*2.2)*occ;
       const nh = Math.max(0, sxn*Hh[0] + syn*Hh[1] + szn*Hh[2]), fr = .55 + 2.2*(1 - szn)*(1 - szn);
@@ -12450,7 +12456,7 @@ async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && op
         spv += fl*w*(strip*.14*(1 - .5*sh) + (1 - szn)*(1 - szn)*(1 - szn)*.04)*SPK*ao*occ; if(spv > .6) spv = .6 + (spv - .6)/(1 + (spv - .6)*2); }
       SP[k] = spv; } }
   // light spreads under the skin before it comes back out, red furthest: shadows get soft, warm edges
-  hfFree(h1, hb, hc, hd); if(F1b) hfFree(F1b, FBb); await brk(); const Tr = hfBlur2(LT, W, H, Math.max(1, Math.round(px*1.3))); await brk(); const Tg = hfBlur2(LT, W, H, Math.max(1, Math.round(px*.5))); await brk();
+  hfFree(h1, CV, GS); if(FC) hfFree(FC); await brk(); const Tr = hfBlur2(LT, W, H, Math.max(1, Math.round(px*1.3))); await brk(); const Tg = hfBlur2(LT, W, H, Math.max(1, Math.round(px*.5))); await brk();
   // the finished picture is written over the colour it was made from
   const out = dA, p = A, cxv = W/2, cyv = H*.46, rv = 1/(W*W*.25 + H*H*.25);
   const tone = v => v <= .82 ? v : .82 + (v - .82)/(1 + (v - .82)*3.2);
@@ -18600,7 +18606,7 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
   for(const P of W.P) if(msMuco(W, P.u, P.v)){ P.w0 = Math.max(P.w0, P.w); if(P.k === "spit"){ const [w, nv] = msTake(P, Math.min(1, .3*dt)); msAdd(W, P.u, P.v, "own", w, nv, {sh:P.sh}); } else if(P.k === "lube"){ msTake(P, 1 - Math.pow(.5, dt/45)); } }
   // drying: water leaves what is open to the air, faster at the rim of a small drop, in hair, outdoors in the cold, and where a hand keeps
   // spreading it thin; under a blanket much slower; what stays is the non-volatile part, tacky as the water goes
-  const shel = (P0.hide ? .2 : 1)*(P0.cold ? 1.4 : 1);
+  const shel = (P0.hide ? .2 : 1)*(P0.cold > 0 ? 1.4 : P0.cold < 0 ? 1.2 : 1);
   for(const P of W.P){ const K = MSK[P.k]; if(K.oil || msMuco(W, P.u, P.v) || P.w <= 0) continue; const Rm = 10*Math.sqrt(P.A/Math.PI), hair = f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, worked = msOv(W, P, z) > 0 ? (2.5 + 1.5*T.speed) : 1;
     const E = shel*(hair ? 1.5 : 1)*Math.max(5, 52/Math.max(.5, Rm))*worked, l = Math.min(P.w, E*P.A*1e-4*dt); P.w -= l;
     const df = 1 - P.w/Math.max(1e-9, P.w0); P.tk = msSmooth(.55, .9, df)*(1 - .5*msSmooth(.97, 1, df)); if(K.hum) P.tk = Math.max(P.tk, K.hum*.8*msSmooth(.9, 1, df)); P.fr *= Math.pow(.5, dt); }
@@ -18747,24 +18753,72 @@ const MSL = {pos:{lying:"Lying on your back", side:"On your side", sitting:"Sitt
 // how each lubricant behaves: how much a dose gives and how much of it is left a minute later (spit dries in a few minutes, a water-based
 // lubricant in ten or so, fat and petroleum jelly hardly at all; oils left inside the vagina are linked with bacterial vaginosis, Brown 2013)
 const MSLU = {none:[0, 0], spit:[.3, .8], grease:[.5, .94], lube:[.75, .9], jelly:[.7, .97]};
-// where: private (home), hidden (a place others pass, out of sight), public (in the open). pass: someone comes near, per minute; see: they
-// notice; hear: how far sound carries; cp: Civil Protection passes, per minute; cold: outdoors; walk: minutes to get there; pos: positions
+// where: private (home), hidden (a place others pass, out of sight), public (in the open), cell (in custody). Every location has its own
+// places, each with what makes it what it is: pass: someone comes near, per minute, and who: who that is (block: neighbours; job: workmates;
+// otherwise anyone); see: they notice; hear: how far a sound carries (machine noise or running water covers it, a stairwell or a lift
+// shaft rings with it); cp: a unit or a scanner catches you, per minute (cpx: how); cold: how cold it is (warm below zero); hide: a cover
+// over the hands; door: a door to knock on; gd: how often a guard looks in; walk: minutes to get there; day: only by day; out: outdoors
+// (curfew); pos: the ways one can be there; x: what it is like; step: who is coming
 const MSPL = {
-  bed:{n:"Your bed", k:"private", home:1, hear:1, pos:["lying", "side", "sitting", "prone"]},
-  blanket:{n:"Under the blanket", k:"hidden", home:1, hear:.8, hide:.65, pos:["lying", "side", "prone"]},
-  wash:{n:"The washroom, door shut", k:"private", home:1, door:1, hear:1.2, pos:["standing", "sitting"]},
-  stair:{n:"The stairwell landing", k:"hidden", walk:2, pass:.03, see:.55, hear:1.6, cp:.002, pos:["standing", "sitting"]},
-  roof:{n:"The roof of the block", k:"hidden", walk:4, pass:.006, see:.6, hear:.5, cp:.003, cold:1, pos:["standing", "sitting", "lying"]},
-  alley:{n:"A back alley, behind the bins", k:"hidden", walk:8, out:1, pass:.02, see:.5, hear:.8, cp:.01, cold:1, pos:["standing"]},
-  train:{n:"On the train, under a coat", k:"hidden", walk:15, out:1, pass:.15, see:.15, hear:.7, cp:.02, pos:["sitting"], day:1},
-  plaza:{n:"The plaza, in the open", k:"public", walk:10, out:1, pass:.25, see:.95, hear:.6, cp:.05, cold:.6, pos:["standing", "sitting"], day:1},
-  stall:{n:"A toilet stall at work", k:"hidden", work:1, walk:1, pass:.05, see:.08, hear:2, cp:.001, pos:["sitting", "standing"]},
-  cell:{n:"A holding cell", k:"cell", hear:1.5, pos:["lying", "sitting", "side", "standing"]}};
+  // home, in your own block
+  bed:{n:"Your bed", k:"private", home:1, hear:1, pos:["lying", "side", "sitting", "prone"], x:"Your own bed. The walls of the block are thin."},
+  blanket:{n:"Under the blanket", k:"hidden", home:1, hear:.8, hide:.65, pos:["lying", "side", "prone"], x:"Whoever comes in sees only a shape under the blanket."},
+  wash:{n:"The washroom, door shut", k:"private", home:1, door:1, hear:1.2, pos:["standing", "sitting"], x:"Bolted; cold tiles, and sooner or later someone wants it."},
+  stair:{n:"The stairwell landing", k:"hidden", walk:2, pass:.03, who:"block", see:.55, hear:1.6, cp:.002, pos:["standing", "sitting"], x:"Between floors; it echoes, and the whole block uses it.", step:"someone from the block is coming up the stairs"},
+  roof:{n:"The roof of the block", k:"hidden", walk:4, pass:.006, who:"block", see:.6, hear:.5, cp:.003, cold:1, pos:["standing", "sitting", "lying"], x:"Above the city: wind, and the hum of the Citadel. Hardly anyone comes up.", step:"someone is coming out onto the roof"},
+  // what some blocks have and others do not (each block has two of these, its own)
+  laundry:{n:"The basement laundry, behind the drying sheets", k:"hidden", walk:3, pass:.025, who:"block", see:.4, hear:.45, cp:.001, cold:-.4, pos:["standing", "sitting"], x:"Warm and damp; the old machines drown small sounds, and the sheets hide you until someone comes for theirs.", step:"someone is coming down for their washing"},
+  boiler:{n:"The boiler room under the block", k:"hidden", walk:4, pass:.006, who:"block", see:.5, hear:.3, cp:.001, cold:-.7, pos:["standing", "sitting", "lying"], x:"Hot, loud and dim. Only the caretaker has a reason to come down.", step:"the caretaker's keys rattle in the door"},
+  lift:{n:"The dead lift, its doors jammed half open", k:"hidden", walk:2, pass:.015, who:"block", see:.55, hear:1.5, cp:.001, pos:["standing", "sitting"], x:"A steel box stuck between floors. Every sound rings up the shaft.", step:"someone is peering into the lift"},
+  loft:{n:"The drying loft under the roof", k:"hidden", walk:4, pass:.008, who:"block", see:.45, hear:.8, cp:.001, cold:.5, pos:["standing", "sitting", "lying"], x:"Rafters, old washing lines and pigeons. Draughty; the hatch creaks when anyone comes up.", step:"the loft hatch creaks open"},
+  flat:{n:"An empty flat on the third floor, its door off", k:"hidden", walk:3, pass:.012, who:"block", see:.4, hear:1, cp:.002, cold:.3, pos:["standing", "sitting", "lying"], x:"The family that lived here was taken. Their mattress is still on the floor.", step:"someone is coming along the corridor"},
+  shelter:{n:"The old shelter in the cellar", k:"hidden", walk:5, pass:.004, who:"block", see:.35, hear:.3, cp:.001, cold:.4, pos:["standing", "sitting", "lying"], x:"Concrete and dark, built for a war already lost. Nothing carries out of here.", step:"a torch beam comes down the cellar steps"},
+  // the streets of the residential sector
+  alley:{n:"A back alley, behind the bins", k:"hidden", walk:8, out:1, pass:.02, see:.5, hear:.8, cp:.01, cold:1, pos:["standing"], x:"Out of the street's sight; scavengers and patrols cut through.", step:"someone is coming down the alley"},
+  courtyard:{n:"The courtyard behind the blocks, under the dead tree", k:"hidden", walk:3, out:1, pass:.03, who:"block", see:.6, hear:.9, cp:.006, cold:.6, pos:["standing", "sitting"], x:"Overlooked by a hundred windows, most of them dark.", step:"a window opens above you"},
+  shop:{n:"A burnt-out shopfront", k:"hidden", walk:6, out:1, pass:.015, see:.45, hear:.7, cp:.008, cold:.8, pos:["standing", "sitting"], x:"Blackened counters and broken glass, off the patrol route but not far from it.", step:"glass crunches in the doorway"},
+  // Factory 3
+  stall:{n:"A toilet stall at work", k:"hidden", work:1, walk:1, pass:.05, who:"job", see:.08, hear:2, cp:.001, pos:["sitting", "standing"], x:"The only door at Factory 3 that locks; feet show under the gap, and the foreman times breaks.", step:"someone is coming into the washroom"},
+  store:{n:"The storeroom behind the crates", k:"hidden", work:1, walk:2, pass:.03, who:"job", see:.45, hear:.6, cp:.003, pos:["standing", "sitting"], x:"Stacked crates of parts; workers come for stock, and the supervisor checks the count.", step:"a worker is coming for stock"},
+  locker:{n:"The locker room between shifts", k:"hidden", work:1, walk:1, pass:.06, who:"job", see:.7, hear:1.2, cp:.002, pos:["sitting", "standing"], x:"Empty until the shift changes: benches, a cracked mirror, no door that locks.", step:"the next shift is coming in"},
+  gantry:{n:"Under the conveyor gantry", k:"hidden", work:1, walk:2, pass:.02, who:"job", see:.35, hear:.15, cp:.006, pos:["standing", "sitting"], x:"The machines' roar covers anything, but a scanner drone sweeps the floor on its round.", step:"boots ring on the gantry above you", cpx:"A scanner drone sweeps under the gantry and holds on you."},
+  dock:{n:"The far end of the loading dock", k:"hidden", walk:4, out:1, pass:.015, who:"job", see:.5, hear:.7, cp:.01, cold:1, pos:["standing"], x:"Open to the yard and the wind; Civil Protection checks the trucks.", step:"a truck is backing in"},
+  // the canals and the waterworks
+  pump:{n:"The pump house, by the turbines", k:"hidden", work:1, walk:3, pass:.02, who:"job", see:.45, hear:.2, cp:.002, cold:.5, pos:["standing", "sitting"], x:"The turbines thunder; damp air and the smell of the water.", step:"a canal worker is coming to check the gauges"},
+  bridge:{n:"Under the canal bridge", k:"hidden", walk:5, out:1, pass:.01, see:.45, hear:.4, cp:.005, cold:1, pos:["standing", "sitting"], x:"Graffiti and the slap of the water; scavengers and runners use the ledge.", step:"someone is coming along the ledge"},
+  culvert:{n:"A dry drainage culvert", k:"hidden", walk:8, out:1, pass:.003, see:.25, hear:.6, cp:.002, cold:1.2, pos:["standing", "sitting", "lying"], x:"Cold concrete and almost no one. Things live further down.", step:"something moves further down the culvert"},
+  // the trainstation
+  train:{n:"On the train, under a coat", k:"hidden", walk:15, out:1, pass:.15, see:.15, hear:.7, cp:.02, pos:["sitting"], day:1, x:"The carriage rocks; a coat over your lap, strangers a seat away.", step:"someone is moving down the carriage"},
+  plaza:{n:"The plaza, in the open", k:"public", walk:10, out:1, pass:.25, see:.95, hear:.6, cp:.05, cold:.6, pos:["standing", "sitting"], day:1, x:"In plain sight, under the Breencast screens.", step:"people are crossing the plaza toward you"},
+  sttoilet:{n:"The station toilets, past the scanner", k:"hidden", walk:6, out:1, pass:.07, see:.12, hear:1.6, cp:.012, pos:["sitting", "standing"], x:"A cubicle with no lock; the scanner at the entrance logs everyone who comes in.", step:"someone is coming into the toilets", cpx:"A Civil Protection officer kicks the cubicle door open."},
+  platform:{n:"The far end of the platform, behind a pillar", k:"hidden", walk:8, out:1, pass:.08, see:.5, hear:.6, cp:.015, pos:["standing"], day:1, x:"Nearly empty between trains; the cameras turn slowly.", step:"a train is pulling in"},
+  waiting:{n:"The derelict waiting room", k:"hidden", walk:7, out:1, pass:.02, see:.4, hear:1.1, cp:.006, cold:.6, pos:["sitting", "lying", "standing"], x:"Boarded windows and a broken bench; the homeless sleep here some nights.", step:"someone pushes at the boarded door"},
+  // the Nexus
+  nexusrr:{n:"A washroom in the Nexus", k:"hidden", walk:3, pass:.06, see:.15, hear:1.4, cp:.02, pos:["sitting", "standing"], x:"Spotless, watched and bugged: the most dangerous door in the city.", step:"boots in the corridor outside", cpx:"A unit opens the cubicle: the Nexus washrooms are monitored."},
+  records:{n:"The records stairwell", k:"hidden", walk:4, pass:.025, see:.5, hear:1.6, cp:.01, pos:["standing", "sitting"], x:"Concrete stairs between filing floors; the clerks mostly take the lift.", step:"a clerk is coming down with files"},
+  // beyond the wall
+  ruin:{n:"A ruined house outside the wall", k:"hidden", walk:10, out:1, pass:.003, see:.4, hear:.4, cp:.004, cold:.9, pos:["standing", "sitting", "lying"], x:"Roofless rooms and a fallen stair, far from anyone, and far from help.", step:"someone is moving through the rubble"},
+  grass:{n:"The long grass by the fence", k:"hidden", walk:6, out:1, pass:.004, see:.3, hear:.3, cp:.009, cold:.8, pos:["lying", "sitting"], x:"Waist-high grass along the wire; a patrol walks the fence line.", step:"someone is walking the fence line", cpx:"A perimeter patrol has seen you in the grass."},
+  // in custody
+  cell:{n:"The cot in the holding cell", k:"cell", hear:1.5, gd:1, pos:["lying", "sitting", "side", "standing"], x:"In full view of the slot in the door."},
+  cellcorner:{n:"The cell's corner, back to the door", k:"cell", hear:1.5, gd:.55, pos:["sitting", "standing"], x:"The slot does not see straight down into this corner."},
+  cellblanket:{n:"Under the cell's thin blanket", k:"cell", hear:1.3, gd:.8, hide:.5, pos:["lying", "side"], x:"A blanket the guards can see through when they care to look."}};
 const msHour = () => Math.floor(G.t % 1440/60);
-// the places open to the player now: home and the block from home; at work the stall; out in the city the outdoor places; a cell in custody
-function msPlaces(p){ if(p.det) return ["cell"]; const A = p.ag || {}, act = A.act || "home", out = !!(LACT[act] || {}).out, h = msHour(), cur = curfewH(h);
-  const L = act === "work" ? ["stall"] : out ? ["alley", "stair"] : ["bed", "blanket", "wash", "stair", "roof", "alley"];
-  L.push("train", "plaza"); return L.filter(k => !(cur && MSPL[k].day)); }
+// each block's own two places, fixed for that block (the buildings differ: one has a boiler room, another a dead lift)
+const MSBLK = ["laundry", "boiler", "lift", "loft", "flat", "shelter"];
+// (the fifteen possible pairs dealt out to the twelve blocks in a fixed shuffle, so no two blocks have the same)
+const MSBP = (() => { const P = []; for(let i = 0; i < MSBLK.length; i++) for(let j = i + 1; j < MSBLK.length; j++) P.push([MSBLK[i], MSBLK[j]]); const r = seeded(4157); for(let i = P.length - 1; i > 0; i--){ const j = Math.floor(r()*(i + 1)); [P[i], P[j]] = [P[j], P[i]]; } return P; })();
+const msBlockSpots = blk => { const i = BLOCKS.indexOf(blk); return MSBP[(i < 0 ? 0 : i) % MSBP.length].slice(); };
+// where the player is: at home, at work (by job), out in a sector, or in custody
+const MSLOC = {street:["alley", "courtyard", "shop", "stair"], factory:["stall", "store", "locker", "gantry", "dock"], canal:["pump", "bridge", "culvert"], station:["train", "plaza", "sttoilet", "platform", "waiting"], nexus:["nexusrr", "records"], outlands:["ruin", "grass"], cell:["cell", "cellcorner", "cellblanket"]};
+function msLoc(p){ if(p.det) return "cell"; const A = p.ag || {}, act = A.act || "home";
+  if(act === "work") return {factory:"factory", canal:"canal", ration:"station", cmu:"nexus", sanit:"street"}[p.job] || "home";
+  if((LACT[act] || {}).out) return {S1:"nexus", S2:"station", S3:"street", S4:"factory", S5:"canal", S6:"outlands"}[A.sec] || "street";
+  return "home"; }
+// the places open to the player now, at the location they are in (from home: home, the block's own places, the streets nearby, the station)
+function msPlaces(p){ const loc = msLoc(p), cur = curfewH(msHour());
+  const L = loc === "home" ? ["bed", "blanket", "wash", ...msBlockSpots(p.block), "stair", "roof", "courtyard", "alley", "train", "plaza"] : MSLOC[loc].slice();
+  return L.filter(k => MSPL[k] && !(cur && MSPL[k].day)); }
 // the people in the fantasy: a partner, people one has been with, someone seen, a memory; never anyone under 18, never an attacker
 function msFants(p){ const R = p.rp || {}, o = partnerOf(p), L = [["none", "Nothing in particular"]], seen = new Set();
   if(o && o.age >= 18){ L.push(["c" + o.cid, `${o.name.split(" ")[0]}, your partner`]); seen.add(o.cid); }
@@ -18799,7 +18853,7 @@ function msAuto(M){ const T = M.tec, ks = msKeys(M), xp = Object.values(M.m.xp),
 // an interruption: the clock stops until the player answers
 function msEv(k, txt, opts, x){ const M = MS; M.ev = {k, txt, opts, x}; M.evs.push(k); clearTimeout(M.keepT); M.keepWas = M.keep; M.keep = 0; msLog(txt); }
 // an adult who happens by (never a child: anyone in the open is chosen from the adults about)
-function msPasser(p, block){ const L = G.citizens.filter(x => x.alive && !x.gone && !x.det && x.age >= 18 && x !== p && !isPlayer(x) && (!block || x.block === p.block)); return L.length ? pick(L) : null; }
+function msPasser(p, who){ const ok = x => who === "block" ? x.block === p.block : who === "job" ? x.job === p.job : true, L = G.citizens.filter(x => x.alive && !x.gone && !x.det && x.age >= 18 && x !== p && !isPlayer(x) && ok(x)); return L.length ? pick(L) : G.citizens.find(x => x.alive && !x.gone && !x.det && x.age >= 18 && x !== p && !isPlayer(x)) || null; }
 // one slice of time: dt in game minutes (1 for a step or "keep going", a fraction in real time); the city's clock moves on a whole minute
 function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on" || M.ev) return; const p = M.p, E = p.emo, SD = sdOf(p) || {}, m = M.m, T = M.tec, f = M.f, P = MSPL[M.pl], m0 = Math.floor(M.min + 1e-9);
   M.min = Math.round((M.min + dt)*1000)/1000; const whole = Math.floor(M.min + 1e-9) > m0; if(whole && !live) step();
@@ -18882,7 +18936,7 @@ function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on"
   // privacy: who is about, and what they notice
   const loud = M.noise/50, hearN = P.hear || 1;
   if(!M.caught && M.stage === "on"){
-    if(P.k === "cell"){ if(chance(.03*dt)){ M.caught = "guard"; msEv("guard", "A guard is watching through the slot.", [["stop", "Stop"], ["keep", "Keep going"]]); return; } }
+    if(P.k === "cell"){ if(chance(.03*(P.gd ?? 1)*dt)){ M.caught = "guard"; msEv("guard", "A guard is watching through the slot.", [["stop", "Stop"], ["keep", "Keep going"]]); return; } }
     else if(P.home){ const hide = P.hide || 0;
       if(M.partner && chance(.007*(.5 + loud)*dt)){ if(P.door){ msEv("knock", `${M.partner.name.split(" ")[0]} knocks on the washroom door.`, [["wait", "\"Just a minute\""], ["ignore", "Ignore it"], ["invite", "Let them in"]], M.partner); return; }
         if(chance(hide)){ msLog(`${M.partner.name.split(" ")[0]} comes in, and does not seem to notice.`); }
@@ -18891,8 +18945,8 @@ function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on"
         if(!chance(hide)){ M.caught = "kin"; msEv("walkin", `${x.name.split(" ")[0]} walks in.`, [["leave", "Ask them to leave"], ["nothing", "Say nothing"]], x); return; } }
       else if(chance(.002*loud*hearN*dt)){ M.caught = "heard"; msLog("Someone on the other side of the wall has gone quiet. They heard."); } }
     else { const busy = night ? .3 : 1;
-      if(chance((P.cp || 0)*(curfewH(h) && P.out ? 3 : 1)*dt)){ M.caught = "cp"; msEv("cp", "Civil Protection: a unit has seen you.", [["stop", "Stop"]]); return; }
-      if(chance((P.pass || 0)*busy*dt)){ const w = msPasser(p, M.pl === "stair"); if(w) msEv("steps", `Footsteps: someone is coming${M.pl === "stall" ? " into the washroom" : ""}.`, [["stop", "Stop"], ["cover", "Cover up and wait"], ["keep", "Keep going, quietly"]], w); return; }
+      if(chance((P.cp || 0)*(curfewH(h) && P.out ? 3 : 1)*dt)){ M.caught = "cp"; msEv("cp", P.cpx || "Civil Protection: a unit has seen you.", [["stop", "Stop"]]); return; }
+      if(chance((P.pass || 0)*busy*dt)){ const w = msPasser(p, P.who); if(w) msEv("steps", `Footsteps: ${P.step || "someone is coming"}.`, [["stop", "Stop"], ["cover", "Cover up and wait"], ["keep", "Keep going, quietly"]], w); return; }
       if(chance(.002*loud*hearN*dt)) msLog("Someone nearby has heard something."); } }
   // a weak heart feels it
   const hr = (p.ph ? p.ph.hr : 72) + M.ar*55 + stim*25; if(p.chronic && p.chronic.cad && hr > 120 && chance(.04*dt)){ msLog("A tight pain across your chest. It passes, slowly."); p.emo.pain = clamp((p.emo.pain ?? 0) + 20, 0, 100); }
@@ -19005,7 +19059,7 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
   if(M.stage === "setup"){ const o = M.partner, inv = G.pInv || {}, ate = (p.ate || 0) > 300, PL = msPlaces(p), A = andOf(p), dd = A && A.lastEj ? (G.t - A.lastEj)/1440 : null;
     const who = P.home ? `${o ? ` ${esc(o.name.split(" ")[0])} is home.` : ""}${M.kin.length ? ` ${esc(M.kin.map(x => x.name.split(" ")[0]).join(", "))} ${M.kin.length > 1 ? "are" : "is"} home.` : ""}${!o && !M.kin.length ? " You are alone; the walls are thin." : ""}` : P.k === "cell" ? " A guard may look in at any time." : P.k === "public" ? " People pass all the time, and Civil Protection patrols: this is public indecency." : ` Out of sight, but people pass${P.cp ? ", and Civil Protection patrols" : ""}.${P.walk ? ` ${P.walk} minutes to get there.` : ""}`;
     setHTML(box, `<div class="lbl">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${PL.map(k => `<button class="btn sm${M.pl === k ? " on" : ""}" data-ms="pl" data-v="${k}">${esc(MSPL[k].n)}<small style="display:block;font-size:10px;opacity:.7">${{private:"private", hidden:"hidden", public:"public", cell:"in custody"}[MSPL[k].k]}</small></button>`).join("")}</div>
-      <p style="margin:8px 0">${esc(P.n)}.${who}${curfewH(msHour()) && P.out ? " It is curfew: being out at all is an offence." : ""}</p>
+      <p style="margin:8px 0">${esc(P.n)}. ${P.x ? `<span class="dim">${esc(P.x)}</span>` : ""}${who}${curfewH(msHour()) && P.out ? " It is curfew: being out at all is an offence." : ""}</p>
       <div class="lbl">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${P.pos.map(k => B("set", "pos", k, MSL.pos[k])).join("")}</div>
       <div class="lbl" style="margin-top:8px">Lubrication</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.lube).filter(([k]) => (k !== "grease" || ate) && (k !== "lube" || inv.lube > 0) && (k !== "jelly" || inv.jelly > 0)).map(([k, n]) => B("set", "lube", k, n)).join("")}</div>
       <div class="lbl" style="margin-top:8px">Thinking of</div><div class="row" style="gap:4px;flex-wrap:wrap">${msFants(p).map(([k, n]) => B("set", "fant", k, n)).join("")}</div>
