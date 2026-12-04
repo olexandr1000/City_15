@@ -40,7 +40,10 @@ for i in edgeNear:
 # ---- patches: 1 = thigh on her left (x > 0), 2 = thigh on her right, 0 = trunk, -1 = under the strip ----
 # (beside the vulva and the perineum the thigh's patch reaches in to the strip: the narrow band of skin between the strip's edge and
 # the junction there goes with the thigh)
-eT = cKDTree(SP[np.concatenate([ePos, eNeg])]); dE = eT.query(BP)[0]; crotch = (BP[:, 2] < 40) & (BP[:, 1] > -80) & (BP[:, 1] < 60)
+# (only alongside the vulva and the front of the perineum: behind that the buttocks meet the strip)
+rowS = np.array(info['rowS']); Lm = info['L']; eAll = np.concatenate([ePos, eNeg]); eRowS = np.concatenate([rowS, rowS])
+eT = cKDTree(SP[eAll]); dE, jE = eT.query(BP); sNear = eRowS[jE]
+crotch = (sNear > Lm['sAV'] + 6) & (sNear < Lm['sAC'] - 8)
 lab = np.zeros(nB, int); lab[(BP[:, 0] >= 0) & ((G[:, 0] < 0) | (crotch & (G[:, 0] < 14) & (dE < 26)))] = 1
 lab[(BP[:, 0] < 0) & ((G[:, 1] < 0) | (crotch & (G[:, 1] < 14) & (dE < 26)))] = 2; lab[covered] = -1
 # keep each patch's main piece (stray bits join the trunk)
@@ -96,12 +99,18 @@ def junction_arc(L, gcol, edge):
         q = pts.copy(); q[1:-1] = .5*pts[1:-1] + .25*(pts[:-2] + pts[2:]); pts = q
         _, vi = bt.query(pts); n = NBn[vi]; pts = pts - ((pts - BP[vi])*n).sum(1)[:, None]*n
     pts = np.vstack([SP[edge[rF]], pts, SP[edge[rP]]])
+    # a smoothing spline through thinned points (small back-and-forth kinks in the traced junction would fold the patch's columns)
+    from scipy.interpolate import splprep, splev
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1); keep = np.concatenate([[True], seg > 1e-6]); pts = pts[keep]
+    sub = np.vstack([pts[0], pts[1:-1][::8], pts[-1]]); tck, _ = splprep(sub.T, s=len(sub)*4, k=3); pts = np.array(splev(np.linspace(0, 1, 2000), tck)).T
+    pts[0] = SP[edge[rF]]; pts[-1] = SP[edge[rP]]
+    _, vi = bt.query(pts); n = NBn[vi]; pts = pts - ((pts - BP[vi])*n).sum(1)[:, None]*n
     seg = np.linalg.norm(np.diff(pts, axis=0), axis=1); cum = np.concatenate([[0], np.cumsum(seg)]); m = max(8, int(cum[-1]/2.2))
     tt = np.linspace(0, cum[-1], m + 1); res = np.array([np.interp(tt, cum, pts[:, k]) for k in range(3)]).T
     _, vi = bt.query(res); n = NBn[vi]; res = res - ((res - BP[vi])*n).sum(1)[:, None]*n
     return res[1:-1], rF, rP, cum[-1]
 arcP, rFp, rPp, lp = junction_arc(1, 0, ePos); arcN, rFn, rPn, ln = junction_arc(2, 1, eNeg)
-print('junction arcs', len(arcP), len(arcN), 'rows', rFp, rPp, rFn, rPn, 'lengths', round(lp), round(ln))
+print('corner F+', np.round(SP[ePos[rFp]], 1), 'P+', np.round(SP[ePos[rPp]], 1), 'arc0', np.round(arcP[0], 1), 'arc-1', np.round(arcP[-1], 1)); print('junction arcs', len(arcP), len(arcN), 'rows', rFp, rPp, rFn, rPn, 'lengths', round(lp), round(ln))
 # ---- harmonic fields ----
 def cotan_L(P, I):
     i, j, w = [], [], []
@@ -179,7 +188,7 @@ RP = flow(1, rhoP, ref_pts(legP0), levL); RN = flow(2, rhoN, ref_pts(legN0), lev
 # the grid of each thigh patch evened over the skin: every point (not the start loop, not the cut ring) moves toward the middle of its
 # four neighbours and back onto the surface; this takes out the few places where traced lines crossed near the groin
 btree = cKDTree(BP)
-def relax_grid(R, start, n=40):
+def relax_grid(R, start, n=90):
     G = np.concatenate([start[None], R], 0)
     for it in range(n):
         M = .25*(np.roll(G, 1, axis=1) + np.roll(G, -1, axis=1) + np.concatenate([G[:1], G[:-1]]) + np.concatenate([G[1:], G[-1:]]))
@@ -188,6 +197,12 @@ def relax_grid(R, start, n=40):
         G[0] = start
     return G[1:]
 RP = relax_grid(RP, ref_pts(legP0)); RN = relax_grid(RN, ref_pts(legN0))
+def flips(R, start):
+    G = np.concatenate([start[None], R], 0); a = G[:-1]; b = np.roll(G[:-1], -1, axis=1); c = G[1:]
+    n = np.cross(b - a, c - a); _, vi = btree.query(a.reshape(-1, 3)); ref = NBn[vi].reshape(a.shape); dot = (n*ref).sum(-1)
+    sgn = np.sign(np.median(dot)); bad = np.argwhere(dot*sgn < 0)
+    w = np.linalg.norm(b - a, axis=-1); print('flipped quads', len(bad), 'at (ring,col)', bad[:6].tolist(), 'widest col gap', np.round(w.max(), 2), 'at col', int(np.unravel_index(w.argmax(), w.shape)[1]), 'of', w.shape[1])
+flips(RP, ref_pts(legP0)); flips(RN, ref_pts(legN0))
 # ---- one mesh ----
 V = [SP, arcP, arcN]; off = {'s': 0, 'a+': len(SP), 'a-': len(SP) + len(arcP)}; nxt = len(SP) + len(arcP) + len(arcN); F = [SI]
 def patch(ring0, rings):
@@ -302,6 +317,13 @@ II = np.array([t for t in CT + BTl if len(set(t)) == 3], np.int64)
 used = np.zeros(len(PP), bool); used[II.ravel()] = True; remap = -np.ones(len(PP), np.int64); remap[used] = np.arange(used.sum())
 col = np.vstack([col, np.tile([.9, .75, .55], (len(BP2), 1))])
 PP, II, col = PP[used], remap[II], col[used]
+# last tidy: drop slivers of no area, and turn any small triangle that faces against the skin around it (at the corners where the
+# strip, a thigh patch and the trunk meet a few come out wound the wrong way)
+fn = np.cross(PP[II[:, 1]] - PP[II[:, 0]], PP[II[:, 2]] - PP[II[:, 0]]); ar = np.linalg.norm(fn, axis=1); II = II[ar > 1e-6]; fn = fn[ar > 1e-6]
+vn = np.zeros_like(PP)
+for k in range(3): np.add.at(vn, II[:, k], fn)
+vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12); fu = fn/np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+bad = (fu*vn[II].mean(1)).sum(1) < -.2; II[bad] = II[bad][:, ::-1]; print('turned', int(bad.sum()), 'triangles')
 PP.astype(np.float32).tofile(out + '_pos.bin'); II.astype(np.uint32).tofile(out + '_idx.bin'); col.astype(np.float32).tofile(out + '_dbg.bin')
 np.save(out + '_isstrip.npy', np.arange(len(PP)) < len(SP))
 print('verts', len(PP), 'tris', len(II))
