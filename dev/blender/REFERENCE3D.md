@@ -1,7 +1,8 @@
 # Reference sheet for the 3D rebuild (Dec 4, 2026)
 
 The numbers and rules the rebuilt 3D model is built to. The full research, with every source and how sure each number is, is in
-`research/` (A: dimensions, B: 3D form, positions and bearing down, C: soft tissue, D: pubic hair and grooming). The research could
+`research/` (A: dimensions, B: 3D form, positions and bearing down, C: soft tissue, D: pubic hair and grooming, E: an index of 42
+reference images from Wikimedia Commons with their licences and what each shows about the 3D form). The research could
 read only search-result extracts and abstracts (the session's network allowed only Wikimedia for direct fetches), so numbers are tagged
 there as seen in a source, recalled, or estimated. Reference photographs (Wikimedia Commons, clinical and educational) were used to check
 forms and are not stored in the repository.
