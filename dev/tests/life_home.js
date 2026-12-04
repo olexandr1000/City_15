@@ -20,14 +20,14 @@ const r=await p.evaluate(()=>{ const out={}; out.dispFlats=!!G.flats; out.dispAp
   const z=lhPeople(U).find(y=>!isPlayer(y)&&y.age>=18), a0=lhAff(z,c); G.fl[z.cid]={rm:'wc',d:'on the toilet',k:'wc',until:G.t+30}; U.doors.wc='door'; G.pRoom='corr'; location.hash='#here'; route(); lhGoRoom('wc');
   out.doorOpts=[...document.querySelectorAll('[data-lev]')].map(x=>x.dataset.lev).join(','); document.querySelector('[data-lev="open"]').click(); out.walkin=/on the toilet/.test(($('#mbody h4')||{}).textContent||''); document.querySelector('[data-lev="out"]').click(); out.affDrop=lhAff(z,c)<a0;
   // a couple behind a curtain: the gap, and what it does to you
-  const x=lhPeople(U).find(y=>!isPlayer(y)&&partnerOf(y)&&partnerOf(y).flat===y.flat&&y.age>=18&&partnerOf(y).age>=18), y=partnerOf(x); x.ag.act=y.ag.act='home'; U.rooms[x.froom].door='curtain';
+  const x=lhPeople(U).find(y=>!isPlayer(y)&&partnerOf(y)&&partnerOf(y).flat===y.flat&&y.age>=18&&partnerOf(y).age>=18), y=partnerOf(x); x.ag.act=y.ag.act='home'; x.ag.lock=y.ag.lock=G.t+120; x.det=y.det=false; U.rooms[x.froom].door='curtain';
   for(const [a,o] of [[x,y],[y,x]]) G.fl[a.cid]={rm:'r'+x.froom,d:'in bed together',k:'sex',with:o.cid,until:G.t+20}; G.pRoom='corr'; const ar0=c.rp.arous||0; lhGoRoom('r'+x.froom);
   out.peekOpt=!!document.querySelector('[data-lev="peek"]'); document.querySelector('[data-lev="peek"]').click(); for(let i=0;i<3;i++){ const bb=document.querySelector('[data-lev="more"]'); if(bb) bb.click(); } const bb2=document.querySelector('[data-lev="go"]'); if(bb2) bb2.click(); if(!$('#modal').hidden) closeModal(); out.aroused=(c.rp.arous||0)>ar0;
   // washing with no door: a flatmate walks in
   U.doors.wash='none'; G.pRoom='r'+c.froom; for(const q of lhPeople(U)) if(!isPlayer(q)){ G.fl[q.cid]={rm:'r'+q.froom,d:'resting',k:'rest',until:G.t+1}; }
   const realP=lhPick; window.lhPick=()=>({rm:'wash',d:'washing',k:'wash',until:G.t+10}); lhAct('wfull'); window.lhPick=realP; out.walkedIn=/walks in on you/.test(($('#mbody h4')||{}).textContent||''); if(!$('#modal').hidden) document.querySelector('[data-lev]').click();
   // talking and sharing food
-  const t=lhPeople(U).find(q=>!isPlayer(q)&&q.age>=18); t.ag.act='home'; G.fl[t.cid]={rm:'kit',d:'eating',k:'kit',until:G.t+60}; G.pRoom='kit'; c.ate=1500; const ate0=t.ate||0; lhTalk(t.cid,'share'); out.shared=(t.ate||0)>ate0&&c.ate<1500; closeModal();
+  const t=lhPeople(U).find(q=>!isPlayer(q)&&q.age>=18); t.ag.act='home'; G.fl[t.cid]={rm:'kit',d:'eating',k:'kit',until:G.t+60}; G.pRoom='kit'; invAdd('bar',{kc:400},'pk'); const fk=()=>invFood().reduce((s,i)=>s+(i.kc??INV[i.k].kc??0),0), f0=fk(), ate0=t.ate||0; lhTalk(t.cid,'share'); out.shared=(t.ate||0)>ate0&&fk()<f0; closeModal();
   // the masturbation window at home: only adults may walk in
   MS=null; msStart(); out.msKinAdults=!!MS&&MS.kin.every(q=>q.age>=18); MS=null; closeModal();
   // the views
