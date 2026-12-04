@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--ARTIFACT-START-->
-<title>Overwatch Dispatch: City 15</title>
+<title>City 15</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -546,6 +546,109 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 :is(#msbox,#pxbox) .msev{border:1px solid var(--warn);background:rgba(227,164,61,.1);padding:12px 14px;border-radius:12px;margin-top:12px;font-size:15.5px;line-height:1.4}:is(#msbox,#pxbox) .msev .btn{padding:10px 12px}.mssnd{margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.msshd{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:4px}.msshd .lbl{margin:0!important}.msshd b{font-size:14px;font-weight:600}.msnb{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.msnb s{display:block;height:100%;text-decoration:none;background:linear-gradient(90deg,#7fc8a9,#c9a227 50%,#e05050);transition:width .6s}.mssr{display:grid;grid-template-columns:86px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:13.5px;line-height:1.35;padding:5px 0;border-top:1px solid rgba(255,255,255,.05)}.mssr span{color:var(--dim);font-size:12px}.mssr em{font-style:normal}.mssr i{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}.mssr s{display:block;height:100%;background:#c9a227;text-decoration:none}.mssr.own em{color:var(--dim);font-style:italic}.msshear{font-size:12.5px;color:var(--dim);margin-top:6px;line-height:1.4}.mssay{margin:2px 0 10px;padding:8px 13px;border-radius:14px 14px 14px 3px;background:rgba(240,166,100,.1);border:1px solid rgba(240,166,100,.45);color:#ffd9b3;font-size:15.5px;line-height:1.4}.mssay span{display:block;font:600 10px/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#e3a46d;margin-bottom:2px}.mssay.v0 q,.mssay.v1 q{font-style:italic;opacity:.85;font-size:14px}.mssay.v3 q{font-weight:600}.mssay.v4 q{font-weight:700;font-size:17.5px}.mssay.o{background:rgba(120,200,170,.1);border-color:rgba(120,200,170,.45);color:#c9f0de;border-radius:14px 14px 3px 14px;margin-left:18px}.mssay.o span{color:#7fc8a9}.mslog .sp span{color:#ffd9b3}.mslog .sp.o span{color:#c9f0de}.mslog .sp b{font-weight:600}.mslog .sp i{font-style:normal;color:var(--dim);font-size:11.5px}.mslog .sp.v0 span,.mslog .sp.v1 span{font-style:italic}.mslog .sp.v4 span{font-weight:600}.pxvw{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start}.pxvw .lbl{margin:0 0 3px!important;text-align:center}.msout{margin:10px 0;padding-left:18px;font-size:14px;line-height:1.6}.msout li::marker{color:var(--accent)}
 .crbody .bodyzoom,.youfig .bodyzoom{display:none}.crgen .gyv,.crgen svg{width:100%;height:auto;max-height:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
 body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
+/* ================= the life sim: one look for all of life mode, the menu and the creation screen =================
+   The palette of the intimacy windows becomes the palette of everything a citizen sees: warm charcoal, lamp amber, worn-paper text.
+   The dispatcher's console keeps its own look (nothing here applies without body.life, .start or .create). */
+body.life,.start,.create{--bg:#15110e;--panel:#1b1612;--panel2:#211a15;--raise:#2a211a;--line:#33291f;--line2:#4a3b2e;--fg:#efe4d6;--dim:#a8978a;--faint:#6f6256;
+  --accent:#e8a65a;--accent-ink:#1b120a;--accent-soft:rgba(232,166,90,.12);--ok:#8fcf9e;--warn:#e8b35a;--crit:#ee7462;--mal:#e0708a;--display:var(--sans);--r:10px;--mono:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --lbg:#15110e;--lpan:#1d1814;--lrai:#271f19;--lln:#3a2f26;--lln2:#4d3e31;--lfg:#efe4d6;--ldim:#a8978a;--lfaint:#6f6256;--lamb:#e8a65a;--lamb2:#f3c48c;--lcold:#b4d4ee;--lvoice:#cdbff3;--lsay:#f3bd8e;--lsayo:#a6dcc4;--ldng:#ee7462;--lok:#8fcf9e;
+  --lserif:"Iowan Old Style","Palatino Linotype",Palatino,Charter,"Book Antiqua",Georgia,serif}
+body.life::after{display:none}
+:is(body.life,.start,.create) .btn{font:600 13px/1.2 var(--sans);letter-spacing:.01em;text-transform:none;border-radius:10px;padding:8px 14px}
+:is(body.life,.start,.create) .btn.sm{padding:6px 11px;font-size:12.5px;border-radius:999px}
+:is(body.life,.start,.create) .lbl{font-family:var(--sans);font-weight:600;letter-spacing:.07em}
+:is(body.life,.start,.create) .pill{font-family:var(--sans);letter-spacing:.04em}
+body.life{font-variant-numeric:tabular-nums}
+body.life h1,body.life h2,body.life h3{letter-spacing:.01em}
+body.life .panel{border-radius:14px}body.life .panel-h{border-radius:14px 14px 0 0}
+body.life .inp,.create .inp{border-radius:10px}
+/* the top bar: City 15, who you are, what the body needs */
+.lbrand,.lneeds{display:none}
+body.life .brand{display:none}
+body.life .lbrand{display:block}body.life .lbrand b{display:block;font:700 17px/1.1 var(--sans);letter-spacing:.02em}body.life .lbrand small{display:block;font:500 12px/1.3 var(--sans);color:var(--dim)}
+body.life .lneeds{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.lneed{position:relative;overflow:hidden;font:600 11.5px/1 var(--sans);padding:6px 9px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--dim);white-space:nowrap}
+.lneed i{position:absolute;left:0;bottom:0;height:2px;width:var(--v);background:var(--ok)}.lneed.warn{color:var(--warn);border-color:rgba(232,179,90,.45)}.lneed.warn i{background:var(--warn)}.lneed.crit{color:var(--crit);border-color:rgba(238,116,98,.55)}.lneed.crit i{background:var(--crit)}
+.lneed.tok{color:var(--accent)}
+body.life .ticker{display:none}
+body.life #toast .toast{font:500 13.5px/1.45 var(--sans);border-radius:14px;background:#221b16;border-color:#4a3b2e;color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.5)}body.life #toast .toast.err{border-color:rgba(232,166,90,.55)}
+body.life .clock b{font-size:16px}body.life .speed{border-radius:999px}body.life .speed button{font:600 11.5px/1 var(--sans);padding:7px 10px}
+/* four places to look: where you are, the city, you, the people you know */
+body.life .shell{grid-template-columns:minmax(0,1fr)}
+body.life nav{display:flex;justify-content:center;gap:6px;min-height:0;border-right:0;border-bottom:1px solid var(--line);padding:6px max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px));background:var(--panel)}
+body.life nav a{display:flex;flex-direction:row;align-items:center;gap:7px;border:0;border-radius:999px;padding:8px 16px;font:600 13.5px/1.2 var(--sans);letter-spacing:.01em;text-transform:none;color:var(--dim);min-width:0}
+body.life nav a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.life nav a svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.life nav a.on{color:var(--accent);background:var(--accent-soft);border:0}
+body.life main{max-width:980px;margin:0 auto;width:100%}
+@media (max-width:900px){
+  body.life nav{position:fixed;left:0;right:0;bottom:0;z-index:55;justify-content:space-around;gap:2px;border-top:1px solid var(--line);border-bottom:0;padding:5px max(6px,env(safe-area-inset-right,0px)) calc(5px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));background:rgba(27,22,18,.97);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  body.life nav a{flex:1 1 0;flex-direction:column;gap:3px;padding:6px 4px;border-radius:12px;font-size:11px;text-align:center}
+  body.life nav a span{max-width:100%}
+  body.life main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  body.life #toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  body.life .lneeds{margin-left:0;width:100%}
+}
+/* the place you are in */
+.lhere,.ltown,.lpeople{display:grid;gap:12px}
+.lsec{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.lsec>.lbl{margin:0}
+.lsm{margin:0;font-size:12.5px;color:var(--dim)}
+.lnow{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.lnow>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.lnow>div b{font:650 16px/1.25 var(--sans);color:var(--fg)}.lnow>div small{flex-basis:100%;font-size:12.5px;color:var(--warn)}
+.lnow p{margin:0;font-size:13.5px;line-height:1.5;color:var(--dim)}
+.lnow .ytl{margin-top:2px}
+.lacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lacts .btn.lact{display:grid;justify-items:start;justify-content:stretch;align-content:start;text-align:left;gap:3px;min-height:58px;padding:10px 12px;white-space:normal;font:600 14px/1.25 var(--sans)}
+.lacts .btn.lact small{font:500 11.5px/1.3 var(--sans);color:var(--dim)}.lacts .btn.lact.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}.lacts .btn.lact[data-off]{opacity:.55}
+.lgo{grid-template-columns:auto minmax(0,1fr);align-items:center}.lgo>.btn.pri{min-height:46px;padding:10px 18px;font-size:14px}
+.lquick{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.lquick .btn small{font-weight:500;color:var(--dim);margin-left:4px}
+@media (max-width:520px){.lgo{grid-template-columns:minmax(0,1fr)}.lquick{justify-content:flex-start}}
+.lwhos{display:flex;flex-wrap:wrap;gap:6px}
+.lwho{display:grid;gap:1px;padding:6px 11px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);font-size:11.5px;color:var(--dim)}.lwho b{font:600 13px/1.25 var(--sans);color:var(--fg)}
+.lwho.cp{border-color:rgba(180,212,238,.4);background:rgba(180,212,238,.06)}.lwho.cp b{color:var(--lcold)}
+.lfeed{max-height:46vh;min-height:90px;overflow:auto;display:grid;gap:5px;align-content:start;overscroll-behavior:auto}
+.lfe{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;font-size:13.5px;line-height:1.45;color:#d4c6b6}.lfe small{font:500 11px/1.8 var(--mono);color:var(--faint)}
+.lfe.warn span{color:var(--lamb2)}.lfe.cold span{color:var(--lcold)}.lfe.hot span{color:#f4a7bd}
+.lfeed .lusep{justify-self:center;font:500 11px/1.2 var(--mono);color:var(--faint);padding:2px 10px;border-top:1px solid var(--line);margin-top:4px}
+/* the map */
+.lmapw{border:1px solid var(--lln);border-radius:14px;overflow:hidden;background:#120e0b}
+.lmap{display:block;width:100%;height:auto}
+.lmarea{fill:rgba(232,166,90,.04);stroke:#3a2f26;stroke-width:1.5}.lmarea.on{fill:rgba(232,166,90,.1);stroke:rgba(232,166,90,.5)}
+.lmap text{fill:#a8978a;font:600 19px var(--sans);letter-spacing:.02em}
+.lmdot{cursor:pointer}.lmdot circle:nth-child(2){fill:#cdb58a;stroke:#15110e;stroke-width:2}.lmdot.on circle:nth-child(2){fill:#e8a65a}.lmdot:hover circle:nth-child(2){fill:#f3c48c}
+.lmring{stroke:#e8a65a;stroke-width:2;animation:lmring 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes lmring{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.4)}}
+.lmgrp{display:grid;gap:6px}
+/* the city as you know it */
+.lkv{display:grid;gap:6px}.lkv div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;font-size:14px}.lkv div span:first-child{color:var(--dim);font-size:12.5px}.lkv b{color:var(--accent)}
+.lmood{margin:0;font-size:14px;color:var(--fg)}
+.lbcast,.lnews{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13.5px;line-height:1.45}.lbcast{color:var(--lcold);font-family:var(--lserif);font-style:italic}.lnews li::marker,.lbcast li::marker{color:var(--accent)}
+/* the people you know */
+.lpcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.lpcard{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line2);border-radius:12px;background:var(--panel2)}
+.lpcard.gone{opacity:.6}.lpcard b{display:block;font:600 14px/1.25 var(--sans)}.lpcard span{display:block;font-size:12.5px;color:var(--accent)}.lpcard small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.lpface{width:56px;height:56px;border-radius:10px;overflow:hidden;background:#120e0b}.lpface svg{width:100%;height:100%;display:block}
+.lplist{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px}.lplist li{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:4px 0;border-bottom:1px solid var(--line)}.lplist li span{color:var(--dim);font-size:12px;white-space:nowrap}
+/* the menu: City 15 */
+.start{background:radial-gradient(120% 60% at 50% 0%,#2a1f17 0%,#15110e 55%,#0e0b09 100%)}
+.start .start-box{width:min(760px,100%);gap:16px}
+.mbanner{position:relative;height:170px;border-radius:18px;overflow:hidden;border:1px solid #33291f;background:#120e0b;display:flex;align-items:flex-end}
+.mbanner svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mbanner .mt{position:relative;padding:0 20px 16px;text-shadow:0 2px 14px #000}
+.start .mbanner h1{font:750 46px/1 var(--sans);letter-spacing:.03em;text-transform:none;color:#f6ecdf}
+.mbanner .mt p{margin:6px 0 0;font:500 13.5px/1.4 var(--sans);color:#d8c8b6}
+.start .menu2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin:0}@media (max-width:820px){.start .menu2{grid-template-columns:minmax(0,1fr)}}
+.start .mcard{border-radius:16px;background:#1b1612;border:1px solid #33291f;padding:16px;display:grid;gap:10px;align-content:start}
+.start .mcard h3{font:650 18px/1.2 var(--sans);letter-spacing:.01em;margin:0}.start .mcard>p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.55}
+.start .mcard.mlife{border-color:rgba(232,166,90,.45);box-shadow:0 0 50px rgba(232,166,90,.07)}
+.start .lmodes{margin:0}.start .lmodes button{padding:12px 14px;font-size:14px}.start .lmodes button small{font-size:12px;opacity:.75}
+.start .brief{font:13px/1.6 var(--sans)}.start .brief b{color:var(--fg)}
+.start #resume{background:linear-gradient(180deg,#f0b46a,#d98f42);color:#1b120a;border-color:#e8a65a;padding:12px 18px;font-size:14px}
+.start .disclaim{font-family:var(--sans);text-align:center}
+/* the creation screen in the same look */
+.create{background:var(--bg);color:var(--fg)}
+body:has(> #start:not([hidden]))::before,body:has(> #create:not([hidden]))::before{background:#15110e}body:has(> #start:not([hidden]))::after,body:has(> #create:not([hidden]))::after{display:none}body:has(> #create:not([hidden])){background:#15110e}
 </style>
 <!--HEAD-END-->
 </head>
@@ -553,11 +656,14 @@ body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 <!--BODY-START-->
 <div id="start" class="start">
   <div class="start-box">
-    <div class="row" style="gap:14px">
-      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><circle cx="32" cy="32" r="11"/></g><circle cx="32" cy="32" r="4" fill="var(--accent)"/></svg>
-      <div><h1>Overwatch Dispatch</h1><div class="lbl">City 15 · Sector administration terminal</div></div>
-    </div>
-    <div class="menu2"><section class="mcard"><h3>Overwatch Dispatch</h3>
+    <div class="mbanner" id="mbanner"><div class="mt"><h1>City 15</h1></div></div>
+    <div class="row"><button class="btn" id="resume" hidden>Resume</button></div>
+    <div class="menu2"><section class="mcard mlife"><h3>Live in City 15</h3>
+        <p>Become one person and live their life. The city runs around you as it does for Overwatch: you go from place to place, work, queue for rations, rest, love, and stay out of Civil Protection's way. Everything you do burns what you eat.</p>
+        <div class="lmodes"><button class="btn" data-life="hardcore">Hardcore<small>A resident chosen at random: their body, history, illnesses and family as they are.</small></button>
+          <button class="btn" data-life="normal">Normal<small>Choose sex and ethnicity; the rest is theirs.</small></button>
+          <button class="btn" data-life="sandbox">Sandbox<small>Choose everything: age 18 to 70, height, build, hair, eyes, breasts, vulva or penis, pubic hair.</small></button></div></section>
+      <section class="mcard"><h3>Overwatch Dispatch</h3>
     <div class="brief">
       <p>You are <b>Overwatch Dispatch</b> for City 15. Civil Protection units are yours to deploy, the ration supply is yours to set, and every citizen in the residential blocks is yours to keep fed, working and compliant.</p><details><summary>How the city is judged</summary>
       <p>Each citizen is simulated: weight, metabolism, water, micronutrients, illness, fear and resentment. Rations cost credits. Workers fill the Factory 3 quota, and hungry or sick workers produce less. Cut rations and you save credits today, then pay for it in collapses, epidemics and unrest. Use too much force and resentment turns into resistance cells.</p>
@@ -570,13 +676,7 @@ body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
     <div class="row" id="nofieldrow" hidden><label class="chk"><input type="checkbox" id="nofield"> <span>Suppression field never on: for testing, a city where it was never installed. No one has ever been affected by it: periods, fertility, hormones and puberty are as they would be without it, couples have used contraception all along, and the children born over the years are growing up in the city.</span></label></div>
     <div class="row"><button class="btn pri" id="begin">Begin a new city</button></div>
     </section>
-      <section class="mcard"><h3>Live as a citizen <span class="pill">test</span></h3>
-        <p>Become one person in City 15 and survive. The city runs around you as it does for Overwatch; you choose what you do each hour. Work earns ration tokens, rations are only handed out to those in the queue, and everything you do burns what you eat.</p>
-        <div class="lmodes"><button class="btn" data-life="hardcore">Hardcore<small>A resident chosen at random: their body, history, illnesses and family as they are.</small></button>
-          <button class="btn" data-life="normal">Normal<small>Choose sex and ethnicity; the rest is theirs.</small></button>
-          <button class="btn" data-life="sandbox">Sandbox<small>Choose everything: age 18 to 70, height, build, hair, eyes, breasts, vulva or penis, pubic hair.</small></button></div></section>
     </div>
-    <div class="row"><button class="btn" id="resume" hidden>Resume</button></div>
     <p class="disclaim">Fan-made game in the Half-Life 2 setting. Not affiliated with Valve. Progress is saved in this browser.</p>
   </div>
 </div>
@@ -595,6 +695,7 @@ body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
       <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="3"><path d="M32 4 58 19v26L32 60 6 45V19Z"/><circle cx="32" cy="32" r="11"/></g><circle cx="32" cy="32" r="4" fill="var(--accent)"/></svg>
       <div><b>Overwatch Dispatch</b><small>CITY 15 // SECTOR ADMIN</small></div>
     </div>
+    <div class="lbrand"><b>City 15</b><small id="lwho"></small></div>
     <div class="clock"><b id="clk">D1 06:00</b><small id="clk2">DAY 1</small></div>
     <div class="speed" role="group" aria-label="Simulation speed">
       <button data-sp="0" title="Real time: one game minute per real minute (Space)">Real</button><button data-sp="1" title="Normal">1×</button><button data-sp="2" title="Fast">2×</button><button data-sp="3" title="Faster">4×</button><button data-sp="4" title="Fastest">8×</button>
@@ -602,6 +703,7 @@ body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
     <button class="btn sm" id="autopause" title="Pause automatically when a severity 3 or 4 incident is reported">Auto-pause: on</button>
     <button class="alert" id="alertpill" title="Alert level: open Directives"><i></i><span></span></button>
     <div class="vitals" id="vitals"></div>
+    <div class="lneeds" id="lneeds"></div>
   </div></header>
   <div class="ticker"><div class="ticker-in"><span class="lbl">Overwatch</span><span id="tick"></span></div></div>
   <div class="shell"><nav id="nav" aria-label="Terminal sections"></nav><main id="view"></main></div>
@@ -4887,13 +4989,13 @@ function setAct(c, act, o){
   A.act = act; A.sec = (o && o.sec) || (c.cp ? A.sec : ["sleep","home","bed","hide","care","drink","social"].includes(act) ? "S3" : A.sec) || "S3"; if(prev !== act){ A.since = G.t; A.why = o ? o.terms.filter(t => Math.abs(t[1]) >= 3).sort((a,b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4) : []; }
 }
 // detection: being seen doing something forbidden, or out after curfew
-function exposed(c, act, sec, h){
+function exposed(c, act, sec, h, f = 1){
   const L = LACT[act]; if(!L) return;
   let kind = L.ill || (L.out && curfewH(h) && act !== "queue" ? "curfew" : null); if(!kind) return;
   if(act === "protest") return;
   if(act === "meet"){ if(free().filter(x => x.res && x.ag && x.ag.act === "meet" && x.block === c.block).length < 3 || G.inc.some(i => i.type === "assembly" && i.block === c.block)) kind = "curfew"; }
   const base = {curfew:.7, market:.35, theft:1.3, assembly:1.4, escape:.75}[kind] || 1;
-  const p = sectorRisk(sec)*base*(1.25 - c.traits.courage*.5);
+  const p = sectorRisk(sec)*base*(1.25 - c.traits.courage*.5)*f;
   if(!chance(p)) return;
   G.today.caught = (G.today.caught || 0) + 1;
   const u = G.units.find(x => x.alive && !x.task && !inRest(x) && x.loc === sec && (x.duty === "patrol" || x.duty === "ration") && person(x));
@@ -5678,14 +5780,15 @@ function vitals(){
 
 const VIEWS = [["you","You"],["command","Command"],["city","City status"],["rations","Rations & supply"],["citizens","Citizens"],["units","Civil Protection"],["cells","Holding cells"],["res","Resistance"],["graves","Graveyard"],["cmu","CMU ward"],["directives","Directives"],["reports","Reports"],["manual","Field manual"]];
 function renderNav(){
+  if(G.mode === "life") return lifeNav();
   const openInc = G.inc.length, sev = G.inc.some(i => IT[i.type].sev >= 3);
   const cnt = {command:[openInc, sev], citizens:[living().length], units:[G.units.filter(u=>u.alive&&!u.gone).length], cells:[living().filter(inCell).length], reports:[G.reports.length]};
   const html = VIEWS.filter(([k]) => G.mode === "life" ? LIFEV.includes(k) : k !== "you").map(([k,l]) => `<a href="#${k}" class="${k===VIEW?"on":""}">${l}${cnt[k] ? `<em class="tab${cnt[k][1]?" hot":""}">${cnt[k][0]}</em>` : ""}</a>`).join("");
   if($("#nav").innerHTML !== html) $("#nav").innerHTML = html;
 }
 function route(){
-  const life = G && G.mode === "life", h = (location.hash || (life ? "#you" : "#command")).slice(1);
-  VIEW = VIEWS.some(([k]) => k === h) && (life ? LIFEV.includes(h) : h !== "you") ? h : life ? "you" : "command";
+  const life = G && G.mode === "life", h = (location.hash || (life ? "#here" : "#command")).slice(1);
+  VIEW = life ? (LIFEV.includes(h) ? h : "here") : VIEWS.some(([k]) => k === h) && h !== "you" ? h : "command";
   renderNav(); RENDER[VIEW](true); lastRefresh = performance.now(); dirty = false;
 }
 window.addEventListener("hashchange", () => { if(G && !$("#app").hidden) route(); });
@@ -5699,7 +5802,7 @@ document.addEventListener("change", e => { if(e.target.tagName === "SELECT" && $
 const interacting = () => ptrDown || performance.now() - ptrT < 600;
 function refresh(force){
   if(!G) return;
-  vitals(); bodyLive();
+  vitals(); bodyLive(); if(G.mode === "life") lifeTop();
   if(!force && interacting()) return;
   const now = performance.now();
   const ae = document.activeElement, typing = ae && $("#view").contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) && ae.type !== "checkbox" && ae.type !== "radio";
@@ -18184,7 +18287,7 @@ const RENDER = {you:vYou, command:vCommand, city:(f)=>{ if(!f && hovering($("#vi
 const LSPEEDS = [1/600, 1.5, 3, 6, 12];   // game minutes per 100 ms tick: 1x is half the dispatcher's, and each speed doubles it
 const isPlayer = c => !!(c && G && G.mode === "life" && c.cid === G.player);
 const playerOf = () => G && G.mode === "life" ? byCid(G.player) : null;
-const LIFEV = ["you", "city", "citizens", "graves", "reports", "manual"];
+const LIFEV = ["here", "town", "you", "people"];
 // how hard an hour of each activity works the body, as a multiple of the resting rate: sleep a little below it; a shift by the job,
 // sized so that the job's whole-day activity level comes out right for a ten-hour shift, eight hours' sleep and six hours about the home
 function lifeMET(c, act){ const J = JOBS[c.job] || {act:1.4}; return {sleep:.95, bed:1, home:1.2, social:1.5, care:1.8, queue:1.6, cmu:1.3, trade:1.8, scavenge:3.2, wander:2.5, drink:1.3, hide:1.2, steal:2.2,
@@ -18198,12 +18301,20 @@ LACT.street = {n:"Selling sex on the street", col:"#d06b9e", out:true, ill:"mark
 function lifeCan(c, act, h){ const shift = JOBS[c.job] && c.job !== "none" && c.job !== "exempt" && h >= (c.job === "ration" ? 7 : 8) && h < (c.job === "ration" ? 19 : c.job === "cmu" ? 20 : 18);
   if(act === "work") return shift ? "" : c.job === "none" || c.job === "exempt" ? "you have no work assignment" : `your shift is ${c.job === "ration" ? "07:00–19:00" : c.job === "cmu" ? "08:00–20:00" : "08:00–18:00"}`;
   if(act === "street") return (h >= 17 || h < 3) ? "" : "clients come after 17:00";
+  if(act === "escape") return curfewH(h) ? "" : "only in the dark, after 22:00";
   if(act === "trade") return !(h >= 17 || h < 2) ? "the market runs from 17:00" : ((c.ag || {}).tok || 0) < 1 ? "you have no ration tokens" : "";
   return ""; }
 function playerHour(c, h){ const A = c.ag, bed = c.mob === "bedbound" || (c.ph && c.ph.gcs < 12) || (c.sick && c.sev > .75);
-  let want = bed ? (curfewH(h) ? "sleep" : "bed") : G.pAct || "home"; if(!bed && lifeCan(c, want, h)) want = "home";
-  const opts = citizenOptions(c, h), o = opts[want] || {v:0, terms:[], sec:want === "queue" ? "S2" : want === "cmu" ? "S1" : want === "scavenge" ? (curfewH(h) ? "S6" : "S5") : "S3"};
-  setAct(c, want, {...o, terms:[[bed ? "too ill to get up" : "your choice", 10]]}); doAct(c, h);
+  // walking somewhere: out in the street for the minutes it takes (lpGo checks the curfew for the walk itself)
+  if(G.pGo){ setAct(c, "wander", {terms:[["walking", 10]], sec:A.sec}); A.tl[h] = "wander"; c._burn = (c._burn || 0) + bmr(c)/24*lifeMET(c, "wander"); lifeAlerts(c, h); return; }
+  lpSync(c);
+  // a choice made by a script or kept in an old save is done where it is done
+  if(!bed && G.pAct && !lpHas(G.pLoc, G.pAct)) G.pLoc = lpOf(c, G.pAct, A.sec);
+  // too ill to stay on your feet out there: you make your way home
+  if(bed && !LPL[G.pLoc].in && G.pLoc !== "cell"){ G.pLoc = "flat"; G.pAct = null; lpLog("Too ill to stay on your feet, you make your way home.", "warn"); }
+  let want = bed ? (curfewH(h) ? "sleep" : "bed") : G.pAct || LPL[G.pLoc].idle; if(!bed && lifeCan(c, want, h)) want = LPL[G.pLoc].idle;
+  const opts = citizenOptions(c, h), o = opts[want] || {v:0, terms:[]};
+  setAct(c, want, {...o, sec:LPL[G.pLoc].a, terms:[[bed ? "too ill to get up" : "your choice", 10]]}); doAct(c, h);
   c._burn = (c._burn || 0) + bmr(c)/24*lifeMET(c, A.act); lifeAlerts(c, h);
   G.pInv = G.pInv || {condom:0};
   if(A.act === "trade" && (A.tok || 0) >= 1 && chance(.2)){ A.tok--; G.pInv.condom++; logLine("YOU", "Traded a ration token for a condom.", ""); }
@@ -18219,7 +18330,7 @@ function playerHour(c, h){ const A = c.ag, bed = c.mob === "bedbound" || (c.ph &
 function lifeAlert(k, msg, every = 720){ const P = G.pAl = G.pAl || {}; if(P[k] && G.t - P[k] < every) return; P[k] = G.t; toast(msg, true); logLine("YOU", msg, "x"); if(G.speed) setSpeed(0); }
 function lifeAlerts(c, h){ const E = c.emo || {}, nx = (h + 1) % 24;
   if(G.policy.times.includes(nx) && G.pAct !== "queue") lifeAlert("ration" + nx, `Rations are handed out at ${pad(nx)}:00 and you are not in the queue.`, 600);
-  if(h === 21 && ["wander", "scavenge", "trade", "social"].includes(G.pAct)) lifeAlert("curfew", "Curfew begins at 22:00. Anyone out after it risks arrest.", 600);
+  if(h === 21 && (["wander", "scavenge", "trade", "street", "escape"].includes(G.pAct) || (LPL[G.pLoc] && !LPL[G.pLoc].in && G.pLoc !== "cell"))) lifeAlert("curfew", "Curfew begins at 22:00. Anyone out after it risks arrest.", 600);
   if(E.hunger > 75) lifeAlert("hunger", "You are starving."); if(E.thirst > 75) lifeAlert("thirst", "You are badly dehydrated.");
   if(E.fatigue > 85 && G.pAct !== "sleep") lifeAlert("tired", "You are exhausted."); if((E.pain ?? 0) > 70) lifeAlert("pain", "You are in severe pain.");
   if((c.health ?? 80) < 35) lifeAlert("health", "Your health is failing."); if(c.det) lifeAlert("det", "You have been detained by Civil Protection.", 1440);
@@ -18229,7 +18340,7 @@ function lifeAlerts(c, h){ const E = c.emo || {}, nx = (h + 1) % 24;
 function lifeDayStart(){ const p = playerOf(); if(!p) return; p._led = {ate:Math.round(p.ate || 0), burn:Math.round(p._burn || 0), w:p.w, t:G.t};
   (G.pHist = G.pHist || []).push(p._led); if(G.pHist.length > 60) G.pHist.shift(); p._burnDay = p._burn > 300 ? p._burn : null; p._burn = 0; }
 // the city still needs Civil Protection to answer it: the nearest free units go, enough for the job, with the gentlest posture allowed
-function autoDispatch(){ for(const i of G.inc){ if(i.hidden || i.workEnd || G.units.some(u => u.task && u.task.inc === i.id)) continue;
+function autoDispatch(){ for(const i of G.inc){ if(i.workEnd || G.units.some(u => u.task && u.task.inc === i.id)) continue;
     const P = postures(i), post = P.includes("detain") ? "detain" : P[0], av = G.units.filter(u => available(u) && !u.gone).sort((a, b) => travel(curSector(a), i.sec) - travel(curSector(b), i.sec));
     if(av.length) dispatch(i, av.slice(0, Math.max(1, Math.min(3, Math.ceil((i.diff || 1)/1.5)))), post); } }
 function lifeCheck(){ const p = byCid(G.player); if(G.over) return; if(!p || !p.alive || p.gone) lifeOver(p); }
@@ -18314,7 +18425,7 @@ const litSig = () => LITC.size + ":" + [...LITC.values()].map(e => e.key.slice(-
 function lcBegin(){ const S = LC, c = S.c; if(!c) return;
   if(!G.citizens.includes(c)){ const i = G.citizens.findIndex(x => x.alive && !x.cp && x.block === c.block && !(x.rel || []).length && !G.inc.some(n => n.cid === x.cid)); if(i >= 0) G.citizens.splice(i, 1, c); else G.citizens.push(c); c.arrived = G.t - rnd(30, 2000)*1440; }
   G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pInv = {condom:rnd(0, 2), lube:LC && LC.mode === "sandbox" ? 3 : 0, jelly:LC && LC.mode === "sandbox" ? 3 : 0, toy:LC && LC.mode === "sandbox" ? 1 : 0}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
-  logLine("YOU", `You are ${c.name}, ${c.age}, ${JOBS[c.job].n.toLowerCase()}, Block ${c.block}.`, "ow"); location.hash = "#you"; enter(); save(); }
+  logLine("YOU", `You are ${c.name}, ${c.age}, ${JOBS[c.job].n.toLowerCase()}, Block ${c.block}.`, "ow"); location.hash = "#here"; enter(); save(); }
 document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-lc]"); if(!el || !LC) return; const k = el.dataset.lc, f = LC.f, v = el.value;
   if(k === "sex"){ f.sex = v; f.h = undefined; if(LC.mode === "sandbox") f.h = v === "M" ? 176 : 163; } else if(k === "eth"){ f.eth = v; delete f.hairC; delete f.eye; delete f.curl; } else if(k === "name") f.name = v.trim() || undefined;
   else if(["job", "hairC", "eye", "bshape", "majSh", "groom"].includes(k)) f[k] = v; else if(k === "circ") f.circ = v === "1"; else f[k] = +v;
@@ -18332,9 +18443,9 @@ let YOUV = 0, YOUT = 0, YOUS = "";
 function vYou(full){ const c = playerOf(); if(!c){ $("#view").innerHTML = `<p class="dim">No life in progress.</p>`; return; }
   if(full || !$("#youfig")){ $("#view").innerHTML = `<div class="vhead"><div><h2>${esc(c.name)}</h2><p>${c.age}, ${esc(JOBS[c.job].n)}, Block ${esc(c.block)} ${esc(c.apt)}. Live through it: eat, rest, work, and stay out of Civil Protection's way.</p></div></div>
     <div class="yougrid"><div class="panel"><div class="panel-h"><span class="lbl">You</span><span class="row" style="gap:4px">${[[0, "Clothed"], [1, "Unclothed"], [3, "Back"]].map(([k, n]) => `<button class="btn sm" data-yv="${k}">${n}</button>`).join("")}<button class="btn sm" data-yexam>Examine closely</button></span></div><div class="panel-b"><div id="youfig" class="youfig"></div></div></div>
-    <div class="ycol"><div class="panel"><div class="panel-h"><span class="lbl">Survival</span><span class="mono dim" id="youclk"></span></div><div class="panel-b" id="youstat"></div></div><div class="panel"><div class="panel-h"><span class="lbl">What you are doing</span></div><div class="panel-b" id="youact"></div></div></div></div>
+    <div class="ycol"><div class="panel"><div class="panel-h"><span class="lbl">Survival</span><span class="mono dim" id="youclk"></span></div><div class="panel-b" id="youstat"></div></div></div></div>
     <div class="panel" id="dossier" style="margin-top:12px"></div>`; YOUT = 0; YOUS = ""; }
-  youFig(c); youStat(c); youAct(c); CSEL = c.cid; drawDossier(); }
+  youFig(c); youStat(c); CSEL = c.cid; drawDossier(); }
 function youFig(c){ const box = $("#youfig"); if(!box) return; const sig = litSig(); if(G.t - YOUT < 60 && sig === YOUS && box.firstChild) return; YOUT = G.t; YOUS = sig; const z = BODYZ; BODYZ = {k:1, x:.5, y:.5};
   try { box.innerHTML = bodyZoomed((YOUV === 3 ? bodyBackSvg(c, true) : bodyFigureSvg(c, YOUV === 1)).svg); } catch(e){ box.innerHTML = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { BODYZ = z; }
   for(const b of document.querySelectorAll("[data-yv]")) b.classList.toggle("on", +b.dataset.yv === YOUV); }
@@ -18348,16 +18459,196 @@ function youStat(c){ const E = c.emo || {}, A = c.ag || {}, h = Math.floor(G.t %
     <div><span>Next ration</span><span>${pad(nx)}:00${A.act === "queue" ? " · you are in the queue" : ""}</span></div><div><span>Ration tokens</span><span>${A.tok ?? 0}</span></div>
     <div><span>Work</span><span>${esc(JOBS[c.job].n)}${lifeCan(c, "work", 10) ? "" : ""}</span></div>${dx.length || c.sick ? `<div><span>Unwell</span><span class="warn">${esc([c.sick ? (DIS[c.dis] && DIS[c.dis].n) || "ill" : "", ...dx].filter(Boolean).join(", "))}</span></div>` : ""}</div>
     <div style="margin-top:8px">${bar("Hunger", E.hunger ?? 0, 1)}${bar("Thirst", E.thirst ?? 0, 1)}${bar("Tiredness", E.fatigue ?? 0, 1)}${bar("Pain", E.pain ?? 0, 1)}${bar("Health", c.health ?? 0, 0)}${bar("Hygiene", c.hyg ?? 60, 0)}${bar("Hope", E.hope ?? 0, 0)}</div>`, `ys${c.cid}`); }
-function youAct(c){ const A = c.ag || {}, h = Math.floor(G.t % 1440/60), tl = A.tl || [];
-  setHTML($("#youact"), `<p style="margin:0 0 8px">Now: <b>${esc((LACT[A.act] || {n:"At home"}).n)}</b>${A.act !== G.pAct && G.pAct ? ` <span class="dim">(you chose ${esc(PACTS.find(p => p[0] === G.pAct)[1].toLowerCase())}: ${esc(lifeCan(c, G.pAct, h) || "from the next hour")})</span>` : ""}</p>
-    <div class="pacts">${PACTS.map(([k, n, t]) => { const why = lifeCan(c, k, h); return `<button class="btn sm pact${G.pAct === k ? " on" : ""}" data-pact="${k}" title="${esc(t)}${why ? `: ${esc(why)}` : ""}"${why ? ' data-off="1"' : ""}>${n}${why ? `<small>${esc(why)}</small>` : ""}</button>`; }).join("")}</div>
-    <div class="lbl" style="margin-top:10px">Intimacy</div><div class="pacts">${(() => { const [o, why] = pxPartnerHere(c), home = ["home", "sleep", "bed"].includes(A.act), sw = c.sw ? ` · ${c.sw.n} client${c.sw.n === 1 ? "" : "s"} so far` : "";
-      return `<button class="btn sm pact" data-pxa="solo">Masturbate${c.det ? "<small>in the cell: a guard may look in</small>" : home ? "" : "<small>somewhere out of sight, or not</small>"}</button><button class="btn sm pact" data-pxa="ask"${o ? "" : ' data-off="1"'}>${o ? `Ask ${esc(o.name.split(" ")[0])}` : "Your partner"}${o ? "" : `<small>${esc(why)}</small>`}</button><span class="dim" style="align-self:center;font-size:12px">Condoms: ${(G.pInv || {}).condom || 0}${sw}</span>`; })()}</div>
-    <div class="ytl" title="Today, hour by hour">${Array.from({length:24}, (_, i) => `<i style="background:${tl[i] && LACT[tl[i]] ? LACT[tl[i]].col : "transparent"}" title="${pad(i)}:00 ${tl[i] && LACT[tl[i]] ? esc(LACT[tl[i]].n) : ""}"></i>`).join("")}</div>`, `ya${c.cid}`); }
-document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pact],[data-yv],[data-yexam],[data-pxa]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
-  if(t.dataset.pact){ G.pAct = t.dataset.pact; const h = Math.floor(G.t % 1440/60); if(c.ag && !lifeCan(c, G.pAct, h)) setAct(c, G.pAct, {terms:[["your choice", 10]], sec:G.pAct === "queue" ? "S2" : G.pAct === "cmu" ? "S1" : "S3"}); dirty = true; youAct(c); }
-  else if(t.dataset.pxa){ if(t.dataset.off) return; if(t.dataset.pxa === "solo") msStart(); else pxAsk(); }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-yv],[data-yexam],[data-pxa]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
+  if(t.dataset.pxa){ if(t.dataset.off) return; if(t.dataset.pxa === "solo") msStart(); else pxAsk(); }
   else if(t.dataset.yv !== undefined){ YOUV = +t.dataset.yv; YOUT = 0; youFig(c); } else if(t.hasAttribute("data-yexam")) openBody(c); });
+// ================= the life sim's own screens: where you are, the city as you know it, the people you know =================
+// You are in one place at a time. Places sit in the six districts of the city map (SECT); walking between them takes real minutes,
+// from the distance on the map (one map unit is about 4 m; streets are never straight, so a quarter more) and how fast this body walks today.
+const LAREA = {S3:"Residential blocks", S2:"Trainstation Plaza", S1:"The Nexus", S4:"Factory 3", S5:"The canals", S6:"The outlands"};
+// a: district; sc: the scene drawn at the top; in: inside your own building (no curfew, no patrols); idle: what the simulation records while you
+// are there doing nothing in particular; do: what can be done there (LDO); job: the work done there; who: what the people you would see there are doing;
+// ms: which set of places the masturbation setup offers from here (MSLOC, or the home list)
+const LPL = {
+  flat:{a:"S3", n:"Your flat", sc:"bed", in:1, idle:"home", do:["sleep", "wash"], ms:"home", x:"Two rooms on a thin wall. The radiator ticks when it works at all."},
+  block:{a:"S3", n:"Your block", sc:"stair", in:1, idle:"home", do:["visit"], ms:"home", x:"The stairwell, the landings and the doors of the people you live among."},
+  streets:{a:"S3", n:"The streets", sc:"street", X:260, Y:200, idle:"wander", do:["walk", "street", "work"], job:"sanit", who:["wander", "street", "steal", "protest", "work"], ms:"street", x:"Between the blocks: puddles, shuttered shops, a scanner on a pole."},
+  market:{a:"S3", n:"The back-alley market", sc:"shop", X:225, Y:258, idle:"wander", do:["trade"], who:["trade"], ms:"street", x:"Behind the burnt-out shops, after the evening ration. Tokens change hands quickly here."},
+  plaza:{a:"S2", n:"The plaza", sc:"plaza", X:430, Y:86, idle:"wander", do:["walk"], who:["wander", "protest", "steal"], ms:"station", x:"The big screen, the fountain that does not run, Civil Protection at every corner."},
+  terminal:{a:"S2", n:"The ration terminal", sc:"scan", X:478, Y:58, idle:"wander", do:["queue", "work"], job:"ration", who:["queue", "work"], ms:"station", x:"The dispensers behind the barrier; the line forms an hour before."},
+  station:{a:"S2", n:"The station", sc:"platform", X:545, Y:96, idle:"wander", do:[], who:[], ms:"station", x:"Trains in, nobody out. The waiting room, the platform, the toilets past the scanner."},
+  cmu:{a:"S1", n:"The CMU medical station", sc:"nexus", X:185, Y:62, idle:"wander", do:["clinic", "work"], job:"cmu", who:["cmu", "work"], ms:"nexus", x:"A ward in the Nexus annexe. You wait on a bench until someone calls your number."},
+  floor:{a:"S4", n:"The factory floor", sc:"gantry", X:500, Y:214, idle:"wander", do:["work"], job:"factory", who:["work"], ms:"factory", x:"Factory 3: the presses, the line, the foreman's gantry above it all."},
+  lockers:{a:"S4", n:"The locker room", sc:"locker", X:526, Y:262, idle:"wander", do:["shower"], who:[], ms:"factory", x:"Benches, dented lockers and a row of showers that run before and after each shift."},
+  canals:{a:"S5", n:"Along the canals", sc:"canal", X:300, Y:326, idle:"wander", do:["scav", "work"], job:"canal", who:["scavenge", "work"], ms:"canal", x:"Black water, the pump house, the bridges. Things wash up here."},
+  ruins:{a:"S6", n:"The ruins past the perimeter", sc:"ruin", X:58, Y:120, idle:"wander", do:["scav"], who:["scavenge"], ms:"outlands", x:"Houses nobody lives in any more. Headcrabs nest in the cellars."},
+  fence:{a:"S6", n:"The perimeter fence", sc:"grass", X:40, Y:272, idle:"wander", do:["escape"], who:["escape"], ms:"outlands", x:"The long grass, the wire and the lights. Beyond it, the outlands."},
+  cell:{a:"S1", n:"A holding cell", sc:"cell", X:240, Y:98, idle:"home", do:["sleep"], lock:1, ms:"cell", x:"A cot, a slot in the door, and the hum of the lights."}
+};
+// what can be done: act (an hour-by-hour activity in the simulation, kept until you stop or it can no longer go on) or min (a few minutes, done at once)
+const LDO = {
+  rest:{n:"Rest", act:"home", t:"Stay in and rest", v:"settle in to rest"},
+  sleep:{n:"Sleep", act:"sleep", t:"Lie down and sleep", v:"lie down to sleep"},
+  wash:{n:"Wash", min:20, t:"At the basin, with what water comes", run:c => lpWash(c, "basin")},
+  visit:{n:"Visit neighbours", act:"social", t:"Knock on a door; company eases loneliness", v:"go knocking on doors"},
+  walk:{n:"Walk about", act:"wander", t:"Out in the air; after 22:00 it breaks curfew", v:"walk about"},
+  street:{n:"Sell sex", act:"street", t:"Wait for clients; paid in ration tokens", v:"wait for clients"},
+  work:{n:"Work your shift", act:"work", t:"You earn ration tokens", v:"start your shift"},
+  queue:{n:"Queue for rations", act:"queue", t:"Only those in line are handed a ration", v:"join the line"},
+  clinic:{n:"Wait for treatment", act:"cmu", t:"Sit on the bench until your number is called", v:"take a number and wait"},
+  trade:{n:"Trade", act:"trade", t:"Ration tokens for food, and other things", v:"look for someone to trade with"},
+  scav:{n:"Scavenge", act:"scavenge", t:"Search for food: hard work, and dangerous", v:"start searching"},
+  shower:{n:"Shower", min:15, t:"The workers' showers", run:c => lpWash(c, "shower")},
+  escape:{n:"Get through the fence", act:"escape", t:"Hours in the dark; there is no coming back", v:"start for the fence", ask:1}
+};
+const lpLog = (x, k = "") => { const F = G.pFeed = G.pFeed || []; F.push({t:G.t, x, k}); if(F.length > 120) F.splice(0, F.length - 120); };
+// where the player is: the cell while detained; home again when let go
+function lpSync(c){ if(!c.ag) initAgent(c); if(c.det){ if(G.pLoc !== "cell"){ G.pLoc = "cell"; G.pAct = null; } return; }
+  if(G.pLoc === "cell"){ G.pLoc = "flat"; G.pAct = null; lpLog("You are let out, and walk home.", "cold"); }
+  if(!LPL[G.pLoc]) G.pLoc = lpOf(c, (c.ag || {}).act || "home", (c.ag || {}).sec); }
+const lpHere = c => { lpSync(c); return G.pLoc; };
+// where an activity is done (for a choice made by a script or kept in an old save)
+function lpOf(c, act, sec){ const J = {factory:"floor", canal:"canals", sanit:"streets", ration:"terminal", cmu:"cmu"};
+  return {work:J[c.job] || "flat", queue:"terminal", cmu:"cmu", trade:"market", scavenge:curfewH(msHour()) || sec === "S6" ? "ruins" : "canals", street:"streets", social:"block", escape:"fence",
+    wander:{S1:"cmu", S2:"plaza", S4:"floor", S5:"canals", S6:"ruins"}[sec] || "streets"}[act] || "flat"; }
+const lpHas = (k, act) => { const P = LPL[k]; return !!P && (act === P.idle || P.do.some(d => LDO[d].act === act)); };
+// what this place offers this person: their own work only where they do it; sleep only in a bed
+const lpOffer = (c, k, d) => d !== "work" || (LPL[k].job && c.job === LPL[k].job);
+// map position: your flat and block are where your block stands among the four rows (A to D) and three numbers
+const lpXY = (c, k) => { const P = LPL[k]; if(P.in){ const b = String(c.block || "A-1"), L = Math.max(0, "ABCD".indexOf(b[0])), N = (+b[2] || 1) - 1; return [160 + L*67, 160 + N*45]; } return [P.X, P.Y]; };
+// how fast this body walks today, in metres a minute: about 80 at an easy adult pace (1.3 m/s); slower past 60, tired, in pain, ill, with a walking aid,
+// very heavy or starved, or with a hurt leg or foot
+function lpPace(c){ const E = c.emo || {}, b = bmi(c); let v = 80*(c.age > 60 ? 1 - (c.age - 60)*.012 : 1)*(1 - Math.max(0, (E.fatigue ?? 0) - 55)/100*.6)*(1 - (E.pain ?? 0)/100*.5)*(c.sick ? 1 - (c.sev || 0)*.4 : 1)*(c.mob === "aided" ? .55 : 1)*(b > 35 ? .85 : b < 16 ? .8 : 1);
+  if(activeInj(c).some(i => /leg|foot/.test(i.site || i.loc || ""))) v *= .6; return clamp(v, 18, 95); }
+// minutes on foot: stairs down and out of your own building; the scanners at the Nexus and the station; a gap in the wire for the outlands
+function lpWalk(c, from, to){ if(from === to) return 0; const A = LPL[from], B = LPL[to]; if(A.in && B.in) return 1;
+  const [x0, y0] = lpXY(c, from), [x1, y1] = lpXY(c, to), m = Math.hypot(x1 - x0, y1 - y0)*4*1.25/lpPace(c);
+  const chk = (A.a !== B.a && ["S1", "S2"].includes(A.a) ? 2 : 0) + (A.a !== B.a && ["S1", "S2"].includes(B.a) ? 3 : 0) + (A.a !== B.a && (A.a === "S6" || B.a === "S6") ? 4 : 0);
+  return Math.max(2, Math.round(m + chk + (A.in || B.in ? 2 : 0))); }
+// why you cannot set off
+function lpCant(c, to){ if(c.det) return "You are in a cell."; if(MS || PX) return "Not now."; if(c.mob === "bedbound") return "You cannot get out of bed.";
+  if(c.mob === "housebound" && !LPL[to].in) return "You cannot manage the stairs and the street any more."; return ""; }
+// what you would be told before setting off: the curfew, a closed market, the fence, a shift you are late for
+function lpNote(c, to, m){ const h = Math.floor((G.t + m) % 1440/60), P = LPL[to], out = [];
+  if(!P.in && curfewH(h)) out.push("curfew: anyone out risks arrest");
+  if(to === "market" && !(h >= 17 || h < 2)) out.push("the market opens at 17:00");
+  if(to === "terminal") { const nx = G.policy.times.find(t => t >= h) ?? G.policy.times[0]; out.push(`rations at ${pad(nx)}:00`); }
+  if(P.job && P.job === c.job) out.push("where you work"); if(to === "fence") out.push("beyond it, the outlands");
+  return out.join(" · "); }
+// the walk: the clock runs minute by minute and the city goes on; the body works; out after curfew, every district crossed is a chance of being stopped
+function lpGo(to){ const c = playerOf(); if(!c || !LPL[to]) return; const from = lpHere(c); if(from === to) return; const why = lpCant(c, to); if(why){ toast(why, true); return; }
+  const m = lpWalk(c, from, to), A = c.ag, a0 = LPL[from].a, a1 = LPL[to].a, h0 = msHour(), out = !(LPL[from].in && LPL[to].in);
+  G.pGo = {from, to, t0:G.t, m}; G.pAct = null; if(out) setAct(c, "wander", {terms:[["walking", 10]], sec:a0});
+  for(let i = 0; i < m && !G.over && !c.det && c.alive; i++){ if(i === Math.floor(m/2)) A.sec = a1; step(); }
+  G.pGo = null; if(G.over) return;
+  if(out){ c._burn = (c._burn || 0) + bmr(c)/1440*2.1*m; c.emo.fatigue = clamp((c.emo.fatigue ?? 0) + m*.04, 0, 100); }
+  if(out && !c.det) for(const [s, f, hh] of a0 === a1 ? [[a0, m/60, h0]] : [[a0, m/120, h0], [a1, m/120, msHour()]]){ if(curfewH(hh)) exposed(c, "wander", s, hh, f*1.6); if(c.det) break; }
+  if(c.det){ G.pLoc = "cell"; lpLog(`Stopped by Civil Protection on the way to ${LPL[to].n.toLowerCase()}.`, "cold"); }
+  else { G.pLoc = to; setAct(c, LPL[to].idle, {terms:[["arrived", 10]], sec:a1}); lpLog(out ? `You walk to ${to === "flat" ? "your flat" : LPL[to].n.replace(/^The /, "the ")} (${m} min).` : `You go ${to === "flat" ? "back up to your flat" : "out onto the landing"}.`); }
+  dirty = true; if(VIEW !== "here") location.hash = "#here"; else refresh(true); }
+// washing: the body and the groin (sweat, smegma, discharge, urine), and whatever a session left; how well depends on the water the city lets through
+function lpWash(c, how){ const w = G.policy.water || "open", q = how === "shower" ? ({open:.95, restricted:.8, shut:.45})[w] : ({open:.85, restricted:.5, shut:0})[w];
+  if(!q){ lpLog("You turn the tap. Nothing comes: the water is shut off.", "warn"); return; }
+  c.hyg = clamp((c.hyg ?? 60) + 26*q, 0, 100); const g = c.age >= 18 ? ghOf(c) : null;
+  if(g){ g.w = G.t; for(const x of ["sm", "dc", "ur", "sw", "fa"]) g[x] = (g[x] || 0)*(1 - q); if(g.msr && q > .6) g.msr = null; }
+  lpLog(how === "shower" ? (q > .9 ? "A hot shower, for once: the water runs until you are clean." : "A thin shower, lukewarm, but you come out cleaner.") : q > .8 ? "You wash at the basin, all over, with a rag and the grey soap." : "You wash what you can with the trickle from the tap."); }
+// doing something here: a few minutes at once, or an activity that goes on hour by hour (tap it again to stop)
+function lpDo(k){ const c = playerOf(), D = LDO[k]; if(!c || !D || MS || PX) return; const here = lpHere(c), h = msHour();
+  if(!LPL[here].do.includes(k) || !lpOffer(c, here, k)) return;
+  if(D.min){ for(let i = 0; i < D.min && !G.over && c.alive; i++) step(); if(!G.over) D.run(c); dirty = true; refresh(true); return; }
+  if(G.pAct === D.act){ G.pAct = null; setAct(c, LPL[here].idle, {terms:[["you stopped", 10]], sec:LPL[here].a}); lpLog(`You stop.`); dirty = true; refresh(true); return; }
+  // not possible at all (no work, no tokens) is refused; not yet (the shift, the market, the dark) is waited for here, and begins on the hour
+  const why = lifeCan(c, D.act, h); if(why && /^you have no|^you are/.test(why)){ toast(why[0].toUpperCase() + why.slice(1) + ".", true); return; }
+  const go = () => { G.pAct = D.act; if(!why) setAct(c, D.act, {terms:[["your choice", 10]], sec:LPL[here].a}); lpLog(why ? `You wait to ${D.n.toLowerCase()}: ${why}.` : `You ${D.v}.`); dirty = true; refresh(true); };
+  if(D.ask) openModal("Get through the fence?", `<p>Once you are through, there is no coming back: your life in City 15 ends here, whatever waits outside. It takes about three hours in the dark, and the fence is watched.</p><div class="row"><button class="btn pri" id="lpesc">Go</button><button class="btn" id="lpno">Not tonight</button></div>`, () => { $("#lpesc").onclick = () => { closeModal(); go(); }; $("#lpno").onclick = closeModal; });
+  else go(); }
+// who you would see here, as the simulation has them now: the household at home, neighbours visiting on the landings, people at work or in line,
+// Civil Protection on patrol in the district; named if you know them (family, friends, your block, your work), otherwise as they look
+function lpWho(c, k){ const P = LPL[k], ok = x => x !== c && x.alive && !x.gone && x.ag && !x.cp; let L = [];
+  if(k === "flat") L = free().filter(x => ok(x) && x.block === c.block && x.apt === c.apt && ["home", "sleep", "bed", "care", "drink", "hide", "social"].includes(x.ag.act));
+  else if(k === "block") L = free().filter(x => ok(x) && x.block === c.block && x.apt !== c.apt && ["social", "care", "drink"].includes(x.ag.act));
+  else if(k === "cell") L = living().filter(x => ok(x) && inCell(x)).slice(0, 6);
+  else L = free().filter(x => ok(x) && x.ag.sec === P.a && (P.who || []).includes(x.ag.act) && (x.ag.act !== "work" || x.job === P.job));
+  const cp = P.in || k === "cell" ? [] : G.units.filter(u => u.alive && !u.gone && curSector(u) === P.a && !inRest(u));
+  return {L, cp}; }
+const lpKnown = (c, x) => (c.rel || []).find(r => r.cid === x.cid) || x.block === c.block || (x.job === c.job && JOBS[c.job] && c.job !== "none");
+const lpLooks = x => { const pr = x.sex === "F" ? "her" : "his"; return x.age < 13 ? "a child" : x.age < 18 ? (x.sex === "F" ? "a girl" : "a boy") : `${x.sex === "F" ? "a woman" : "a man"} ${x.age >= 60 ? "past sixty" : x.age < 24 ? `in ${pr} early twenties` : `in ${pr} ${["", "", "twenties", "thirties", "forties", "fifties"][Math.floor(x.age/10)]}`}`; };
+const lpDoing = x => ({home:"at home", sleep:"asleep", bed:"in bed, ill", care:"looking after someone", drink:"drinking", hide:"keeping out of sight", social:"visiting", wander:"about", street:"waiting for clients", steal:"loitering near the dispensers", protest:"shouting at the barrier", work:"working", queue:"in the line", cmu:"waiting to be seen", trade:"trading", scavenge:"searching", escape:"keeping low near the wire"})[x.ag.act] || "";
+// the stream of what has happened to you: what you did, where you went, what the city did to you, oldest first
+function lpFeedH(c){ const seen = new Set(), L = [...(G.pFeed || []).map(e => ({t:e.t, x:e.x, k:e.k})), ...G.log.filter(e => e.u === "YOU").slice(0, 40).map(e => ({t:e.t, x:e.x, k:e.cls === "x" ? "warn" : ""})), ...((c.ag || {}).log || []).map(e => ({t:e.t, x:e.x, k:/Civil Protection|Seen by|detain|arrest/i.test(e.x) ? "cold" : ""}))]
+    .filter(e => { const id = e.t + e.x; if(seen.has(id)) return false; seen.add(id); return true; }).sort((a, b) => a.t - b.t).slice(-40);
+  let out = "", day = null; for(const e of L){ const d = Math.floor(e.t/1440); if(d !== day){ out += `<div class="lusep">Day ${d + 1}</div>`; day = d; } out += `<div class="lfe ${e.k || ""}"><small>${fmtT(e.t).replace(/^D\d+ /, "")}</small><span>${esc(e.x)}</span></div>`; }
+  return `<div class="lfeed" data-feed="1">${out || `<p class="dim" style="margin:0">Nothing yet.</p>`}</div>`; }
+function vHere(full){ const c = playerOf(); if(!c){ $("#view").innerHTML = `<p class="dim">No life in progress.</p>`; return; }
+  let box = $("#lhere"); if(full || !box){ $("#view").innerHTML = `<div id="lhere" class="lhere"></div>`; box = $("#lhere"); }
+  const k = lpHere(c), P = LPL[k], h = msHour(), A = c.ag || {}, tl = A.tl || [], night = h >= 20 || h < 6;
+  const name = k === "flat" ? "Your flat" : k === "block" ? `Block ${c.block}` : P.n, sub = `${k === "flat" ? `Block ${c.block}, ${c.apt}` : LAREA[P.a]} · ${fmtT(G.t).replace(/^D\d+ /, "")}`;
+  const chose = G.pAct && A.act !== G.pAct ? lifeCan(c, G.pAct, h) : "", doing = A.act === P.idle && !G.pGo ? ({flat:"At home", block:"On the landing", cell:"Held"}[k] || (curfewH(h) ? "Out after curfew" : "Standing about")) : (LACT[A.act] || {n:"Here"}).n;
+  const acts = P.do.filter(d => lpOffer(c, k, d)).map(d => { const D = LDO[d], why = D.act ? lifeCan(c, D.act, h) : "", on = D.act && G.pAct === D.act && D.act !== P.idle;
+    return `<button class="btn lact${on ? " on" : ""}" data-ldo="${d}"${why && /^you have no|^you are/.test(why) ? ' data-off="1"' : ""}>${esc(on ? `Stop: ${D.n.toLowerCase()}` : D.n)}<small>${esc(why ? why[0].toUpperCase() + why.slice(1) : D.min ? `${D.min} min · ${D.t}` : D.t)}</small></button>`; }).join("");
+  const [o, owhy] = P.in ? pxPartnerHere(c) : [null, ""], ms = c.age >= 18 && msPlaces(c).length;
+  const intim = c.age >= 18 ? `<button class="btn lact" data-pxa="solo"${ms ? "" : ' data-off="1"'}>Masturbate<small>${k === "cell" ? "a guard may look in" : P.in ? "at home, or somewhere in the block" : "somewhere out of sight, or not"}</small></button>${P.in && partnerOf(c) ? `<button class="btn lact" data-pxa="ask"${o ? "" : ' data-off="1"'}>${o ? `Ask ${esc(o.name.split(" ")[0])}` : "Your partner"}<small>${esc(o ? "if they are in the mood" : owhy)}</small></button>` : ""}` : "";
+  const W = lpWho(c, k), who = W.L.slice(0, 10).map(x => `<span class="lwho"><b>${esc(lpKnown(c, x) ? x.name : lpLooks(x))}</b>${esc(lpDoing(x))}</span>`).join("") + (W.L.length > 10 ? `<span class="lwho"><b>${W.L.length - 10} more</b></span>` : "")
+    + (W.cp.length ? `<span class="lwho cp"><b>Civil Protection</b>${W.cp.length === 1 ? "one unit about" : `${W.cp.length} units about`}</span>` : "");
+  const quick = [["flat", "Home"], [Object.keys(LPL).find(x => LPL[x].job && LPL[x].job === c.job), "Work"], ["terminal", "Rations"], ["market", "Market"]].filter(([x]) => x && x !== k && LPL[x]).map(([x, n]) => `<button class="btn sm" data-lto="${x}">${n}<small>${lpWalk(c, k, x)} min</small></button>`).join("");
+  setHTML(box, `<div class="lustrip">${luStrip(P.sc, {night, seed:(P.X || 160) + k.length*31})}<div class="lut"><b>${esc(name)}</b><span>${esc(sub)}</span></div></div>
+    <div class="lnow"><div><span class="lbl">Now</span><b>${esc(doing)}</b>${chose ? `<small>You chose ${esc((Object.values(LDO).find(D => D.act === G.pAct) || {n:G.pAct}).n.toLowerCase())}: ${esc(chose)}</small>` : ""}</div><p>${esc(P.x)}</p>
+      <div class="ytl" title="Today, hour by hour">${Array.from({length:24}, (_, i) => `<i style="background:${tl[i] && LACT[tl[i]] ? LACT[tl[i]].col : "transparent"}" title="${pad(i)}:00 ${tl[i] && LACT[tl[i]] ? esc(LACT[tl[i]].n) : ""}"></i>`).join("")}</div></div>
+    ${acts || intim ? `<div class="lsec"><span class="lbl">Here you can</span><div class="lacts">${acts}${intim}</div>${c.age >= 18 ? `<p class="lsm">Condoms: ${(G.pInv || {}).condom || 0}${c.sw ? ` · ${c.sw.n} client${c.sw.n === 1 ? "" : "s"} so far` : ""}</p>` : ""}</div>` : ""}
+    ${P.lock ? `<div class="lsec"><p class="lsm">You are held here until Civil Protection lets you go.</p></div>` : `<div class="lsec lgo"><button class="btn pri" data-lgo="1">Go somewhere</button><div class="lquick">${quick}</div></div>`}
+    <div class="lsec"><span class="lbl">Who is here</span><div class="lwhos">${who || `<span class="dim">No one.</span>`}</div></div>
+    <div class="lsec"><span class="lbl">What has happened</span>${lpFeedH(c)}</div>`, "lh" + k);
+  const fd = box.querySelector("[data-feed]"); if(fd && (full || !fd._pin)){ fd.scrollTop = fd.scrollHeight; fd._pin = 1; } }
+// the map of the city as you walk it: the districts, every place you can go, how long it takes, what you would be walking into
+function lpMap(){ const c = playerOf(); if(!c) return; const here = lpHere(c), why = lpCant(c, "streets");
+  const dots = Object.keys(LPL).filter(k => k !== "cell" && k !== "block").map(k => { const [x, y] = lpXY(c, k), on = k === here; return `<g class="lmdot${on ? " on" : ""}" data-lto="${k}"><circle cx="${x}" cy="${y}" r="20" fill="transparent"/><circle cx="${x}" cy="${y}" r="${on ? 11 : 8}"/>${on ? `<circle cx="${x}" cy="${y}" r="18" fill="none" class="lmring"/>` : ""}</g>`; }).join("");
+  const svg = `<svg class="lmap" viewBox="0 0 600 380" role="img" aria-label="The city: districts and places">${Object.entries(SECT).map(([s, S]) => `<polygon points="${S.poly}" class="lmarea${s === LPL[here].a ? " on" : ""}"/><text x="${S.x}" y="${S.y - 22}" text-anchor="middle">${esc(LAREA[s].replace(/^The /, ""))}</text>`).join("")}${dots}</svg>`;
+  const list = Object.keys(LAREA).map(s => { const ks = Object.keys(LPL).filter(k => LPL[k].a === s && k !== "cell" && k !== here); if(!ks.length) return "";
+    return `<div class="lmgrp"><span class="lbl">${esc(LAREA[s])}</span><div class="luplaces">${ks.map(k => { const m = lpWalk(c, here, k), n = lpNote(c, k, m); return `<button class="luplace" data-lto="${k}">${esc(k === "flat" ? "Your flat" : k === "block" ? `Your block (${c.block})` : LPL[k].n)}<small${/curfew/.test(n) ? ' class="public"' : ""}>${m} min${n ? ` · ${esc(n)}` : ""}</small></button>`; }).join("")}</div></div>`; }).join("");
+  openModal("Go somewhere", `<div class="lmapw">${svg}</div>${why ? `<p class="lsm">${esc(why)}</p>` : ""}${list}`); $(".sheet").classList.add("lifeui"); }
+// ---- the city as a citizen knows it: the rules on the wall, what the screens say, what people are saying ----
+function vTown(full){ const c = playerOf(); if(!c) return; let box = $("#ltown"); if(full || !box){ $("#view").innerHTML = `<div id="ltown" class="ltown"></div>`; box = $("#ltown"); }
+  const h = msHour(), P = G.policy, nx = [...P.times].sort((a, b) => a - b).find(t => t > h) ?? Math.min(...P.times), tier = (P.tier || {})[c.status] ?? 1, A = c.ag || {}, day = Math.floor(G.t/1440) + 1;
+  const mood = {STABLE:"The broadcasts are routine. Patrols keep to their rounds.", MARGINAL:"More spot checks than usual; the curfew is kept to the minute.", UNREST:"Civil Protection everywhere. Any group in the street is broken up.", JW:"The screens announce a judgment waiver: officers may use lethal force at their discretion.", AJ:"Autonomous judgment. The city is locked down; Overwatch soldiers have been seen."}[G.alert] || "";
+  const water = {open:"The taps run.", restricted:"Water is rationed: the taps run a few hours a day.", shut:"The taps are shut. Water comes only with the ration."}[P.water] || "";
+  // what reaches you: deaths and arrests among the people you know, and what happened in your block or district in the last three days
+  const near = x => (c.rel || []).some(r => r.cid === x.cid) || x.block === c.block, news = [];
+  for(const x of G.citizens){ if(x === c || x.cp || !near(x)) continue; if(!x.alive && x.died != null && G.t - x.died < 3*1440) news.push([x.died, `${x.name} ${x.block === c.block ? `from Block ${x.block} ` : ""}died${x.cause ? ` (${String(x.cause).toLowerCase()})` : ""}.`]);
+    else if(x.alive && x.det && inCell(x) && (c.rel || []).some(r => r.cid === x.cid)) news.push([G.t, `${x.name} has been taken by Civil Protection.`]); else if(x.alive && x.det && x.block === c.block) news.push([G.t - 1, `Civil Protection took ${x.name} from your block.`]); }
+  for(const i of G.inc || []) if(!i.hidden && (i.block === c.block || i.sec === (LPL[lpHere(c)] || {}).a) && IT[i.type]) news.push([i.t || G.t, `People are talking: ${IT[i.type].n.toLowerCase()}${i.block ? ` in Block ${i.block}` : ` in the ${(SECT[i.sec] || {s:"city"}).s.toLowerCase()}`}.`]);
+  if(A.seenBeat && G.t - A.seenBeat.t < 2880) news.push([A.seenBeat.t, A.seenBeat.heard ? "Someone told you about a beating by Civil Protection." : "You saw Civil Protection beat someone."]);
+  const say = news.sort((a, b) => b[0] - a[0]).slice(0, 8).map(([, x]) => `<li>${esc(x)}</li>`).join("");
+  setHTML(box, `<div class="lustrip">${luStrip("plaza", {night:h >= 20 || h < 6, seed:15})}<div class="lut"><b>City 15</b><span>Day ${day} · ${fmtT(G.t).replace(/^D\d+ /, "")}${G.wx ? ` · ${degF0(G.wx.out)}` : ""}</span></div></div>
+    <div class="lsec"><span class="lbl">On the wall</span><div class="lkv"><div><span>Curfew</span><span>22:00 to 06:00${curfewH(h) ? " · <b>now</b>" : ""}</span></div><div><span>Rations</span><span>${P.times.map(t => `${pad(t)}:00`).join(" and ")} at the terminal · next at ${pad(nx)}:00</span></div>
+      <div><span>Your ration</span><span>about ${Math.round(P.kcal*tier/10)*10} kcal a day for a ${esc(String(c.status || "citizen").toLowerCase())}${tier !== 1 ? ` (${tier > 1 ? "more" : "less"} than most)` : ""}</span></div><div><span>Water</span><span>${esc(water)}</span></div>
+      <div><span>Your tokens</span><span>${A.tok || 0} ration token${(A.tok || 0) === 1 ? "" : "s"}</span></div></div></div>
+    <div class="lsec"><span class="lbl">On the screens</span><p class="lmood">${esc(mood)}</p><ul class="lbcast">${AMBIENT.map(x => `<li>“${esc(x)}”</li>`).join("")}</ul></div>
+    <div class="lsec"><span class="lbl">What people are saying</span>${say ? `<ul class="lnews">${say}</ul>` : `<p class="dim" style="margin:0">Nothing you have heard.</p>`}</div>`, "lt");
+}
+// ---- the people you know: those close to you, the block you live in, the people you work beside ----
+function vPeople(full){ const c = playerOf(); if(!c) return; if(!full && $("#lpeople") && $("#lpeople").dataset.h === String(Math.floor(G.t/60))) return;
+  const aff = x => { const v = (c.ag && c.ag.aff || {})[x.cid] ?? 10; return v > 70 ? "very close" : v > 40 ? "close" : v > 15 ? "on good terms" : v > -15 ? "distant" : v > -50 ? "strained" : "hostile"; };
+  const state = x => !x.alive ? `died ${fmtT(x.died ?? G.t).replace(/ \d\d:\d\d$/, "")}` : x.gone ? (x.canal ? "gone to the canals" : "gone from the city") : x.det ? "held by Civil Protection" : x.block === c.block && x.apt === c.apt ? (["home", "sleep", "bed"].includes(x.ag && x.ag.act) ? "at home" : "out") : `Block ${x.block}`;
+  const card = (x, rel) => `<div class="lpcard${!x.alive || x.gone ? " gone" : ""}"><div class="lpface">${portraitSvg(x, {k:"lp"})}</div><div><b>${esc(x.name)}</b><span>${esc(rel)}${x.age ? ` · ${x.age}` : ""}</span><small>${esc(aff(x))} · ${esc(state(x))}${x.alive && JOBS[x.job] ? ` · ${esc(JOBS[x.job].n.toLowerCase())}` : ""}</small></div></div>`;
+  const close = (c.rel || []).map(r => [byCid(r.cid), r.t]).filter(([x]) => x && !x.cp).sort((a, b) => (b[1] === "partner") - (a[1] === "partner"));
+  const kn = new Set(close.map(([x]) => x.cid)), blk = living().filter(x => x !== c && x.block === c.block && !kn.has(x.cid)).sort((a, b) => a.apt < b.apt ? -1 : 1), wk = JOBS[c.job] && !["none", "exempt"].includes(c.job) ? living().filter(x => x !== c && x.job === c.job && x.block !== c.block && !kn.has(x.cid)).slice(0, 24) : [];
+  const line = x => `<li><b>${esc(x.name)}</b><span>${x.age} · ${esc(x.block === c.block ? x.apt : `Block ${x.block}`)}${x.det ? " · held by Civil Protection" : ""}</span></li>`;
+  $("#view").innerHTML = `<div id="lpeople" class="lpeople" data-h="${Math.floor(G.t/60)}"><div class="lsec"><span class="lbl">Close to you</span>${close.length ? `<div class="lpcards">${close.map(([x, t]) => card(x, t[0].toUpperCase() + t.slice(1))).join("")}</div>` : `<p class="dim" style="margin:0">No one. You are on your own in this city.</p>`}</div>
+    <div class="lsec"><span class="lbl">Block ${esc(c.block)}</span><p class="lsm">The people you pass on the stairs every day.</p><ul class="lplist">${blk.map(line).join("")}</ul></div>
+    ${wk.length ? `<div class="lsec"><span class="lbl">At work</span><p class="lsm">${esc(JOBS[c.job].n)}.</p><ul class="lplist">${wk.map(line).join("")}</ul></div>` : ""}</div>`; }
+// the bar along the top in life mode: your name, and what your body needs at a glance
+function lifeTop(){ const c = playerOf(), box = $("#lneeds"); if(!c || !box) return; const E = c.emo || {}, A = c.ag || {};
+  const n = (k, v, warn, crit) => `<span class="lneed${v >= crit ? " crit" : v >= warn ? " warn" : ""}" title="${k}"><i style="--v:${Math.round(clamp(v, 0, 100))}%"></i>${k} ${Math.round(v)}</span>`;
+  const html = n("Hunger", E.hunger ?? 0, 50, 75) + n("Thirst", E.thirst ?? 0, 50, 75) + n("Tired", E.fatigue ?? 0, 65, 85) + ((E.pain ?? 0) > 8 ? n("Pain", E.pain, 40, 70) : "") + `<span class="lneed tok">${A.tok || 0} token${(A.tok || 0) === 1 ? "" : "s"}</span>`;
+  if(box.innerHTML !== html) box.innerHTML = html; const w = $("#lwho"); if(w && w.textContent !== c.name) w.textContent = c.name; }
+const LICO = {here:`<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>`, town:`<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l4-2v14M9 21V4l6 3v14M15 21v-9l4-2v11"/></svg>`, you:`<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.6-4.4 3.3-7 7-7s6.4 2.6 7 7"/></svg>`, people:`<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 20c.5-3.8 2.6-6 5.5-6s5 2.2 5.5 6M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.4 0 4.1 1.9 4.5 5"/></svg>`};
+function lifeNav(){ const c = playerOf(), k = c ? lpHere(c) : null, here = k === "flat" ? "Your flat" : k === "block" ? "Your block" : k ? (n => n[0].toUpperCase() + n.slice(1))(LPL[k].n.replace(/^The /, "")) : "Here";
+  const html = [["here", here], ["town", "City"], ["you", "You"], ["people", "People"]].map(([v, n]) => `<a href="#${v}" class="${v === VIEW ? "on" : ""}">${LICO[v]}<span>${esc(n)}</span></a>`).join("");
+  if($("#nav").innerHTML !== html) $("#nav").innerHTML = html; lifeTop(); }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-ldo],[data-lgo],[data-lto]"); if(!t || !G || G.mode !== "life") return;
+  if(t.dataset.ldo){ if(t.dataset.off){ const s = t.querySelector("small"); toast(s ? s.textContent : "Not now.", true); return; } lpDo(t.dataset.ldo); }
+  else if(t.dataset.lgo) lpMap(); else if(t.dataset.lto){ if(!$("#modal").hidden) closeModal(); lpGo(t.dataset.lto); } });
+RENDER.here = vHere; RENDER.town = vTown; RENDER.people = vPeople;
 
 // ---- life mode: intimacy as you choose it (masturbation, a partner, selling sex) ----
 // What you do with your own body and with another person is yours to choose, minute by minute; what they do is theirs. Every
@@ -19162,7 +19453,7 @@ const MSBP = (() => { const P = []; for(let i = 0; i < MSBLK.length; i++) for(le
 const msBlockSpots = blk => { const i = BLOCKS.indexOf(blk); return MSBP[(i < 0 ? 0 : i) % MSBP.length].slice(); };
 // where the player is: at home, at work (by job), out in a sector, or in custody
 const MSLOC = {street:["alley", "courtyard", "shop", "stair"], factory:["stall", "store", "locker", "gantry", "dock"], canal:["pump", "bridge", "culvert"], station:["train", "plaza", "sttoilet", "platform", "waiting"], nexus:["nexusrr", "records"], outlands:["ruin", "grass"], cell:["cell", "cellcorner", "cellblanket"]};
-function msLoc(p){ if(p.det) return "cell"; const A = p.ag || {}, act = A.act || "home";
+function msLoc(p){ if(p.det) return "cell"; if(isPlayer(p) && G.pLoc && LPL[G.pLoc]) return LPL[G.pLoc].ms; const A = p.ag || {}, act = A.act || "home";
   if(act === "work") return {factory:"factory", canal:"canal", ration:"station", cmu:"nexus", sanit:"street"}[p.job] || "home";
   if((LACT[act] || {}).out) return {S1:"nexus", S2:"station", S3:"street", S4:"factory", S5:"canal", S6:"outlands"}[A.sec] || "street";
   return "home"; }
@@ -20078,6 +20369,7 @@ function gameOver(kind){
 /* ---------------- boot ---------------- */
 function showStart(){
   $("#app").hidden = true; $("#start").hidden = false; document.body.classList.remove("life");
+  const mb = $("#mbanner"); if(mb && !mb.querySelector("svg")) mb.insertAdjacentHTML("afterbegin", luStrip("plaza", {night:true, seed:15}));
   const s = loadSave();
   const r = $("#resume");
   if(s && !s.over){ r.hidden = false; r.textContent = `${s.mode === "life" ? "Resume your life" : "Resume the city"} · Day ${Math.floor(s.t/1440)+1}`; r.onclick = () => { G = s; enter(); }; } else r.hidden = true;
@@ -20088,7 +20380,7 @@ function enter(){
   $("#start").hidden = true; $("#app").hidden = false;
   G.units.forEach(u => { if(u.task && u.task.k === "room") u.task = null; });
   $("#autopause").textContent = `Auto-pause: ${G.autoPause === false ? "off" : "on"}`;
-  document.body.classList.toggle("life", G.mode === "life"); setSpeed(G.over ? 0 : 1); if(G.mode === "life") location.hash = "#you"; else if(!location.hash || location.hash === "#you") location.hash = "#command";
+  document.body.classList.toggle("life", G.mode === "life"); setSpeed(G.over ? 0 : 1); if(G.mode === "life") location.hash = "#here"; else if(!location.hash || location.hash === "#you") location.hash = "#command";
   route(); vitals();
 }
 let tickAcc = 0;

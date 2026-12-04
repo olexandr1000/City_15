@@ -4,7 +4,7 @@ This file is read automatically by Claude Code. It is the handover for any agent
 
 ## What this is
 
-**Overwatch Dispatch: City 15**, a single-file browser simulation set in the Half-Life 2 roleplay world. The player is the Combine's dispatcher for City 15: they run Civil Protection units, incidents, rations, detention and policy, while every citizen lives a simulated life (physiology hour by hour, injuries, illness, drugs, emotions, relationships, reproduction, ageing) with a full medical and reproductive file that can be examined in procedurally drawn, lit anatomical views. There is also the canal population and the Resistance outside the walls. A second mode, **Live as a citizen** (test), puts the player in one citizen's body on the same simulation (SYSTEMS part G).
+**Overwatch Dispatch: City 15**, a single-file browser simulation set in the Half-Life 2 roleplay world. The player is the Combine's dispatcher for City 15: they run Civil Protection units, incidents, rations, detention and policy, while every citizen lives a simulated life (physiology hour by hour, injuries, illness, drugs, emotions, relationships, reproduction, ageing) with a full medical and reproductive file that can be examined in procedurally drawn, lit anatomical views. There is also the canal population and the Resistance outside the walls. The mode the work now goes into is **Live in City 15** (the life sim, SYSTEMS part G): the player is one citizen on the same simulation, seen from their own eyes, moving from place to place; everything else runs in the background. The menu is titled "City 15".
 
 | Path | What it is |
 |---|---|
@@ -28,6 +28,7 @@ This file is read automatically by Claude Code. It is the handover for any agent
 6. **Test runs stay within 60 days of game time.**
 7. **Git:** develop on the branch the session names (historically `claude/metro-police-hl2-database-vhi4rl`), commit and push when a task is done, never open a pull request unless asked. Never put model names or IDs in commits, code, comments, docs or the artifact. End commit messages with the attribution lines the session's system reminder gives.
 8. **Publish** the updated page to the user's existing artifact when a user-visible change is done (see "Publishing").
+9. **All work goes to the life sim (Dec 4, 2026).** The dispatcher game stays exactly as it is, with no changes: its views, look, navigation and controls. Shared simulation code may change only in ways that leave the dispatcher's behaviour the same (`dev/tests/life_places.js` checks its navigation, colours and header). The life sim has its own look (`body.life`), its own four screens (the place you are in, City, You, People) and places you walk between; new features go there.
 
 ## How to work in this file
 

@@ -1,4 +1,4 @@
-// life mode: the menu, character creation in all three starts (with sandbox controls taking effect), beginning a life, and
+// life mode: the menu, character creation in all three starts (with sandbox controls taking effect), beginning a life (in your flat, then You), and
 // a week lived two ways: diligent (works, queues at every ration, sleeps at night) and careless (stays at home)
 const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html'), __OUT=require('path').resolve(__dirname,'../out')+'/'; require('fs').mkdirSync(__OUT,{recursive:true});
 const {chromium,devices}=require('playwright');
@@ -29,9 +29,13 @@ await p.selectOption('[data-lc="sex"]','M'); await p.waitForTimeout(800); await 
 console.log('sandbox M', await p.evaluate(()=>{ const c=LC.c, G2=genGenes(c), A=andPenisGeo(c,0,0), B=andPenisGeo(c,1,0); return JSON.stringify({len:G2.len, circ:G2.circ, fsk:maleGenes(c).fsk, grow:maleGenes2(c).grow, softCm:Math.round((A.Lf??A.L)*10)/10, erectCm:Math.round((B.Le??B.L)*10)/10, label:document.querySelector('[data-lcv="len"]').textContent}); }));
 // begin
 await p.click('#crgo'); await p.waitForTimeout(2500);
-const yo=await p.evaluate(()=>({mode:G.mode, view:VIEW, hash:location.hash, fig:!!document.querySelector('#youfig svg'), acts:document.querySelectorAll('[data-pact]').length, dossier:!!document.querySelector('#dossier .tabs'), nav:[...document.querySelectorAll('#nav a')].map(a=>a.textContent.replace(/\d+$/,'')).join('|'), saved:JSON.parse(localStorage.getItem(KEY)||'{}').mode}));
-console.log('you view', JSON.stringify(yo)); await p.screenshot({path:__OUT+'life_you.png', fullPage:true});
-await p.click('[data-pact="work"]'); await p.waitForTimeout(300); console.log('pAct', await p.evaluate(()=>G.pAct));
+// a life begins in your flat: the place screen, four entries in the navigation; then You (the figure and the file)
+const yo=await p.evaluate(()=>({mode:G.mode, view:VIEW, hash:location.hash, loc:G.pLoc, here:!!document.querySelector('#lhere .lustrip'), acts:document.querySelectorAll('[data-ldo]').length, nav:[...document.querySelectorAll('#nav a')].map(a=>a.textContent).join('|'), saved:JSON.parse(localStorage.getItem(KEY)||'{}').mode}));
+console.log('here view', JSON.stringify(yo)); await p.screenshot({path:__OUT+'life_here.png', fullPage:true});
+await p.click('#nav a[href="#you"]'); await p.waitForTimeout(1200);
+console.log('you view', JSON.stringify(await p.evaluate(()=>({view:VIEW, fig:!!document.querySelector('#youfig svg'), dossier:!!document.querySelector('#dossier .tabs')})))); await p.screenshot({path:__OUT+'life_you.png', fullPage:true});
+await p.evaluate(()=>{ const c=playerOf(), k=Object.keys(LPL).find(x=>LPL[x].job&&LPL[x].job===c.job); if(k) lpGo(k); }); await p.waitForTimeout(400);
+if(await p.$('[data-ldo="work"]')) await p.click('[data-ldo="work"]'); await p.waitForTimeout(300); console.log('pAct', await p.evaluate(()=>[G.pAct, G.pLoc]));
 // a week two ways, headless
 const run=await p.evaluate(()=>{ const out={};
   for(const style of ['diligent','careless']){ newGame('sandbox'); const c=G.citizens.find(x=>x.alive&&!x.cp&&x.age>=20&&x.age<45&&x.job==='factory'); G.mode='life'; G.player=c.cid; G.pAct='home'; G.pT0=G.t; G.pW0=c.w; G.speed=1;
