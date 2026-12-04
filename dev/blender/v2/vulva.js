@@ -54,13 +54,23 @@ function deepPath(f){ const F = (y, z) => f([.05, y, z], 1), e = .05, G = (y, z)
 // ---- her landmarks along the deep midline (arc length s, mm) ----
 function landmarks(P, pose){ const ar = pose.ar || 0, gl = P.glansL*(1 + .3*ar);
   const sIt = P.introL/2, sIb = -P.introL/2, sF = sIb - 2.5, sPC = sF - 7, sAV = sF - P.perL, sA = sAV - 8, sAVB = sA - 8;
-  const sU = sIt + P.urIntro, sG = sU + P.clitUr, sFr = sG - gl*.55 - 1.2, sMg = sG - gl*(.5 - .9*(1 - P.hoodCover)), sAC = sG + P.hoodL*.85;
+  const sU = sIt + P.urIntro, sG = sU + P.clitUr, sFr = sG - gl*.55 - 1.2, sMg = sG - gl*(.5 - .9*(1 - P.hoodCover)), sAC = sG + P.hoodL*1.3;
   return {sIt, sIb, sF, sPC, sAV, sA, sAVB, sU, sG, sFr, sMg, sAC, lmTop:sFr + 2, lmBot:sF + 1}; }
 
 function make(P, pose){ pose = pose || {};
   const ar = pose.ar || 0, legs = pose.legs || 0, push = pose.push || 0, part = pose.part || 0;
   const B0 = VBODY.make(Object.assign({}, P, {noMaj:1})), path = deepPath(B0.sdfSide), L = landmarks(P, pose);
   const BF = P.fat, fatK = clamp((BF - 16)/24, 0, 1.3);
+  // ---- the body's own floor under the outer labia: its height along each station's normal, by arc length s and distance across u
+  // (a table, every 0.5 mm of s and 1 mm across; held from climbing the thigh's side, where the pads end) ----
+  const fS0 = L.sPC - 24, fS1 = L.sAC + 26, fNS = Math.round((fS1 - fS0)*2) + 1, fNU = 66, fT = new Float32Array(fNS*fNU);
+  for(let i = 0; i < fNS; i++){ const fr = path.frame(fS0 + i/2); let prev = 0;
+    for(let u = 0; u < fNU; u++){ const F = h => B0.sdfSide([u + .05, fr.M[1] + fr.n[1]*h, fr.M[2] + fr.n[2]*h], 1);
+      let lo = -30, hi = 30; if(F(lo) > 0 || F(hi) < 0){ fT[i*fNU + u] = prev; continue; }
+      for(let k = 0; k < 30; k++){ const m = (lo + hi)/2; if(F(m) < 0) lo = m; else hi = m; } let h = (lo + hi)/2;
+      if(u > 0) h = Math.min(h, prev + .6); fT[i*fNU + u] = prev = h; } }
+  function floorH(s, u){ const x = clamp((s - fS0)*2, 0, fNS - 1.001), y = clamp(u, 0, fNU - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, T = (ii, jj) => fT[ii*fNU + jj];
+    return (T(i, j)*(1 - b) + T(i, j + 1)*b)*(1 - a) + (T(i + 1, j)*(1 - b) + T(i + 1, j + 1)*b)*a; }
   // ---- the inner labia: a blade per side from Hart's line, standing up and leaning in to meet its pair at rest ----
   const lmEnv = s => { const t = clamp((L.lmTop - s)/(L.lmTop - L.lmBot), 0, 1), pk = {ant:.3, mid:.5, post:.72, even:.5}[P.lmShape], u = t < pk ? t/(2*pk) : .5 + (t - pk)/(2*(1 - pk));
     return Math.pow(Math.max(0, Math.sin(Math.PI*u)), P.lmShape === "even" ? .4 : .8); };
@@ -73,7 +83,7 @@ function make(P, pose){ pose = pose || {};
   // how deep the cleft between them is (1 = down to the floor): it shallows toward both commissures, the pads joining from the
   // bottom up, so each end of the cleft is a rounded notch
   const slit = s => sst(L.sPC, L.sF, s)*(1 - sst(L.sAC - 6, L.sAC, s));
-  const majH0 = (12 + .35*(BF - 15))*P.majF*(1 - .25*legs)*(1 - .15*ar), majWd = P.majW*(.85 + .3*fatK);
+  const majH0 = (10.5 + .35*(BF - 15))*P.majF*(1 - .25*legs)*(1 - .15*ar), majWd = P.majW*(.85 + .3*fatK);
   const asym = sd => 1 + sd*P.lmAsym/Math.max(8, P.lmW)*.5;
   const intro = s => sst(L.sIt + 1, L.sIt - 1, s)*sst(L.sIb - 1, L.sIb + 1, s);
   // the blade at station s on side sd: its centre line, thickness and faces in (u across, h out of the floor)
@@ -129,10 +139,10 @@ function make(P, pose){ pose = pose || {};
     // (width about 4 times the height), rounder behind (about 2). Its inner side is cut by the boundary above.
     const H = (majH0*Math.pow(env, .7) + .6)*(1 - .4*sst(L.sAC - 34, L.sAC + 4, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 14, c.s));
     // (heights from the floor, which curves back into the body away from the midline: about 0.004 x x, as the body's floor table)
-    const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = -.0036*c.u*c.u;
+    const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = floorH(c.s, c.u), fl1 = floorH(c.s, c.u + .5);
     // (where the cleft is open the two lips dip to meet in it; where they have joined, one rounded top)
     const hp = fl + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.25*sst(tc, 1.45, t)));
-    const dh = -.0072*c.u + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.25*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
+    const dh = (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.25*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
     const d = Math.max((c.h - hp)/Math.sqrt(1 + dh*dh), c.u - 1.55*W);
     if(sl <= 0) return d; const hCl = fl + .8*H*(1 - sl);
     return -smin(-d, -(majInner(c.s, sd, c.h) - c.u - 40*sst(hCl + .8, hCl - .8, c.h)), 2.2); }

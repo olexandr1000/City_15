@@ -50,7 +50,9 @@ function make(P){ const UBM = 54;
   const pelvis = {c:[0, -26, 62], r:[170*g, 88*g, 205]};
   const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 33, 12, 0, -1, 3, 6, 18, 40, 90, 300];
   const floorT = pchip(FY.slice().reverse(), FZ.slice().reverse()), floorZ = (x, y) => floorT(clamp(y, FY[FY.length - 1], FY[0])) - .004*x*x;
-  const mons = {c:[0, 36 + tM*.45, 88], r:[66 + .7*tM, 22 + .45*tM, 48 + .3*tM]};  // the fat pad over the symphysis
+  // the fat pad over the symphysis: a dome whose lower edge stops at the top of the vulva (it does not curl back under itself; the
+  // floor rises steeply from the urethral opening past the glans to the anterior commissure just under the dome, rig: (33,33), (45,58))
+  const mons = {c:[0, 38 + tM*.45, 92], r:[64 + .7*tM, 24 + .45*tM, 38 + .3*tM]};
   // the side of the hip: a long, gentle fullness from the iliac crest over the trochanter into the outer thigh (gluteus medius above,
   // the trochanteric fat and the outer thigh below), blended wide so the contour runs on without a step; with more fat the outer
   // thigh fills out lower down (the gynoid depot)
@@ -97,7 +99,9 @@ function make(P){ const UBM = 54;
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
     d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), 45);
-    d = smin(d, ell(p, mons.c, mons.r), 30);
+    // (the mons is a triangle seen from the front: wide at the top, narrowing down to the width of the outer labia at the commissure,
+    // its sloping sides the groin creases)
+    { const rx = mons.r[0]*mix(.42, 1.05, ss(mons.c[2] - mons.r[2]*.95, mons.c[2] + mons.r[2]*.6, p[2])); d = smin(d, ell(p, mons.c, [rx, mons.r[1], mons.r[2]]), 30); }
     d = smin(d, ell(p, sac.c, sac.r), 44);
     { const ub = ubS(s); d = smin(d, Math.max(ubD(p, s, ub), .4 - s*p[0]), 40); }
     if(!P.noMaj) d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);      // (left out when the detailed vulva strip is laid on the body)
