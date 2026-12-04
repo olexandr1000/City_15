@@ -431,7 +431,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .msnow{margin-top:12px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(180deg,var(--raise),var(--panel2))}.mslast{font-size:15.5px;line-height:1.45;color:var(--fg);margin-bottom:10px}
 .msmood,.mswants{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;align-items:baseline;font-size:14.5px}.msmood .lbl,.mswants .lbl{margin:0!important}.msmood.ok span:last-child{color:var(--ok)}.msmood.warn span:last-child{color:var(--warn)}.msmood.crit span:last-child{color:#ff7a6e}.msmood.acc span:last-child{color:#f0a6c0}.msmood.dim span:last-child{color:var(--fg)}
 .mswants{margin-top:8px}.mswants>div{display:flex;flex-wrap:wrap;gap:6px}.mswant{font:500 13px/1.2 var(--sans);padding:6px 11px;border-radius:999px;border:1px dashed rgba(240,166,192,.7);background:rgba(240,138,168,.1);color:#f6bfd0;cursor:pointer}.mswant:hover{background:rgba(240,138,168,.2)}.mswant:disabled{opacity:.45}.mswant.vague{cursor:default;border-color:var(--line2);color:var(--dim);background:none;font-style:italic}
-.msthought{margin-top:12px;padding:9px 12px;border-left:3px solid #9a84d8;background:rgba(154,132,216,.1);border-radius:0 8px 8px 0;font-style:italic;color:#d9d0f5;font-size:14.5px;line-height:1.4}.mstog{gap:6px;flex-wrap:wrap;margin-top:12px}
+.msthought{margin:2px 0 12px;padding:10px 13px;font-size:16px!important;border-left:3px solid #9a84d8;background:rgba(154,132,216,.1);border-radius:0 8px 8px 0;font-style:italic;color:#d9d0f5;font-size:14.5px;line-height:1.4}.mstog{gap:6px;flex-wrap:wrap;margin-top:12px}
 .mstabs{display:flex;margin-top:14px;border-bottom:1px solid var(--line2);gap:2px;overflow-x:auto}.mstb{flex:1 0 auto;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:600 13px/1 var(--sans);padding:11px 10px;cursor:pointer}.mstb.on{color:var(--accent);border-bottom-color:var(--accent)}.mstab{padding-top:10px}.mstab[hidden]{display:none}.msnote{font-size:13px;color:var(--dim);margin:2px 0 12px;line-height:1.45}
 .mslog{margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);max-height:340px;overflow:auto}.mslog>div:not(.lbl){display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13.5px;line-height:1.45}.mslog>div:nth-child(2){font-size:14.5px;color:var(--fg)}.mslog small{color:var(--faint);font:500 11px/1.8 var(--mono)}.mslog .th span{font-style:italic;color:#cbbff2}
 #msbox .msg .msst{gap:2px}#msbox .msg .msmt{font-size:11px;line-height:1.2}#msbox .msg .msfacts{font-size:11px;line-height:1.35}.msbev{grid-template-columns:1fr!important}.msbev .btn{padding:11px 8px!important}@media (min-width:601px){.msbev{grid-template-columns:repeat(auto-fit,minmax(0,1fr))!important}}.msbar{position:sticky;bottom:0;z-index:4;margin:14px 0 0;padding:10px 0 calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(13,24,33,.88),var(--panel) 35%);border-top:1px solid var(--line2);display:grid;gap:6px}.msb1,.msb2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}.msb1 .btn{padding:13px 6px;font-size:12px}.msb2 .btn.sm{justify-content:center;text-align:center}
@@ -19074,37 +19074,98 @@ function msWants(M){ if(M.stage !== "on" || M.ev || (M.ar < .2 && M.min < 2)) re
   if(msFab(M) && M.ar > .6 && msDressOK(M, "inside")) W.push({t:"Your hand under the cloth", k:"dress", v:"inside"});
   if(M.noise > 55 && !M.quiet && !(MSPL[M.pl] || {}).home) W.push({t:"To be quieter", k:"quiet"});
   return W.slice(0, 4); }
-// What goes through their head: short, every few minutes or at a turning point, from what is happening (too much, chafing, almost there,
-// frustration, the mind wandering, the risk of the place, the machine, the water, the cold, the taken family's mattress, the mirror, the
-// person in the fantasy, a memory, despair or hope). The most pressing kind wins; not the same line twice running. Can be switched off
-function msThought(M){ const p = M.p, E = p.emo, P = MSPL[M.pl] || {}, po = msPo(M), D = msDr(M), f = M.f, fp = M.fant[0] === "c" ? byCid(M.fant.slice(1)) : null, fn = fp ? fp.name.split(" ")[0] : "", risky = !P.home, L = [], last = M.or.length ? M.or[M.or.length - 1] : null;
-  const add = (w, ...xs) => { for(const x of xs) L.push([w, x]); };
-  if(M.stage !== "on"){ if(M.arrest) add(5, "Stupid. Stupid. Where will they take you?"); else if(M.or.length) add(5, f ? "That was good. That was yours." : "Clean up before anyone comes.", "For a minute there was no Combine at all."); else add(5, "Not today, then.", "Your body would not follow you."); }
-  else { if(last && M.min - last.at < 2) add(5, ...(f ? (M.m.multi ? ["Again. Maybe again.", "Don't stop yet."] : ["Too much now. Leave it."]) : ["There. Done.", "Clean up before anyone comes."]));
-    if(M.sens > 70) add(5, "Too much. Ease off.", "Gentler, gentler.");
-    if(M.fric > 40) add(5, "It stings. It needs to be wetter.", "You are rubbing yourself raw.");
-    if(M.ar > .9) add(4, "Almost…", "Don't stop now. Don't stop.", "Just a little more.");
-    if((M.fq ?? 1) < .3 && M.min > 4) add(3, "Why isn't this working?", "Not like that.", "Come on.");
-    if(M.foc < .35) add(3, "Tomorrow's shift. The ration line. Stop it.", "Your mind will not stay here.");
-    if(risky && M.ar < .85) add(3, ...(P.k === "public" ? ["Anyone could look this way.", "If a unit turns the corner now…"] : P.k === "cell" ? ["The slot. Is the guard there?"] : ["If anyone comes now…", "Listen. Is that a door?", "Keep it quiet. Keep it quiet."]));
-    if(D.cov >= .7 && risky) add(2, "Just sitting here. Nobody can tell.");
-    if(po.vib) add(2, M.vOn ? "Keep spinning. Please keep spinning." : "Start again. Come on.");
-    if(po.hf === "water") add(2, "The water is freezing and you do not care.", "Don't let the water stop.");
-    if(po.hf === "squeeze") add(2, "Squeeze. Let go. Squeeze.");
-    if(po.warm) add(1, "The warmth soaks into you.");
-    if(msCold(M, true) > .6) add(2, "Your fingers are numb with cold.");
-    if(po.sad) add(3, "They slept here. Then the Combine came for them.", "Their mattress. You should not be here.");
-    if(po.mirror) add(2, "Look at yourself.", "Is that what you look like, like this?");
-    if(fp) add(3, `You picture ${fn} watching you.`, `${fn}'s hands instead of yours.`, `What would ${fn} say if they knew?`, `The way ${fn} looked at you once.`);
-    if(M.fant === "memory") add(3, "A real bed, before the war. Summer, a window open.", "Someone whose name you have lost, laughing.");
-    if((E.despair ?? 0) > 60) add(2, "What is the point of anything here?", "This, at least, they cannot ration.");
-    if((E.hope ?? 0) > 60) add(1, "This, at least, is yours.");
-    if(M.ar > .3 && M.ar <= .9) add(1, "There. Right there.", "Slower. Make it last.", "That's it.");
-    add(0, "Don't think. Just this."); }
-  const recent = M.thL || (M.thL = []), top = Math.max(...L.map(x => x[0])), pool = L.filter(x => x[0] >= top - 1 && !recent.includes(x[1])); if(!pool.length) return null;
-  const t = pick(pool)[1]; recent.push(t); if(recent.length > 6) recent.shift(); return t; }
-// once a minute (or at a turning point): what the body wants now, and perhaps a thought
-function msThink(M, force){ M.wants = msWants(M); if(G.msTh === false) return; if(force || M.min - (M.thAt ?? -9) >= 3 + Math.random()*3){ const t = msThought(M); if(t){ M.th = t; M.thAt = M.min; msLog(`“${t}”`); } } }
+// What goes through their head: inner speech, first person, exactly as the person would think it to themselves. It is how the player
+// knows them: it carries what they feel and what their body has started to want, and its register follows arousal. At rest it is whole
+// sentences, self-conscious, wandering to the day, the danger of the place, the person they are thinking of; as the body wakes it notices
+// it (wet, hard, swelling, leaking); aroused it wants, in shorter, cruder words (harder, faster, inside, that person's mouth); close it
+// breaks into fragments, repeats itself, swears; at the edge it is barely words. Whatever hurts, frightens or frustrates cuts in at any
+// level, in that level's voice. Every line is built from the session's state (wetness, erection, pre-ejaculate, sensitivity, chafing,
+// the fit of what the hand does, the wants, the fantasy, the machine, the water, the cold, the clothes, noise, the risk of the place,
+// guilt, despair, drink, tiredness), so no two sessions think alike. Thoughts come every few minutes at first and every minute near the
+// end, and at once when something happens (an interruption, a new want, a new level, coming)
+const msLvOf = M => M.stage !== "on" ? -1 : M.ar < .3 ? 0 : M.ar < .6 ? 1 : M.ar < .85 ? 2 : M.ar < .97 ? 3 : 4;
+// a want, as they would think it, by level (at rest, stirring, aroused, close, at the edge)
+function msWantSay(M, w, lv){ const f = M.f, up = w.v > (M.tec[w.k] ?? 0), Lv = a => a[Math.min(a.length - 1, Math.max(0, lv))];
+  if(!w.k) return Lv(w.t === "More" ? ["More... I want more.", "More. Something more.", "More— I need more—", "more— more—"] : ["Something's not right.", "Not like that... something else.", "Not that— something— I don't know what I want—", "something— anything— please—"]);
+  const k = w.k, v = w.v, S = {
+    press:up ? ["A little firmer...", "Firmer. Press harder.", "Harder. Fuck, harder.", "harder— harder—"] : ["Gentler...", "Too hard. Softer.", "Softer— it's too much—", "softer— softer—"],
+    grip:up ? ["Grip it tighter...", "Tighter.", "Squeeze it. Tighter.", "tighter— tighter—"] : ["Looser...", "Too tight. Ease up.", "Looser— let it slide—", "looser— god—"],
+    speed:up ? ["A bit faster, maybe.", "Faster.", "Faster. Come on, faster.", "faster faster faster—"] : ["Slow down.", "Slower. Make it last.", "Slower— slow— don't rush it—", "slow— slow—"],
+    spot:{clitD:["I want it right on my clit.", "Right on my clit.", "On my clit— right on it—", "my clit— there— there—"], clitH:["Not so direct. Through the hood.", "Gentler on the clit... through the hood.", "Through the hood— not right on it—", "around it— around—"], labia:["Just the lips... tease it.", "Tease the lips first.", "The lips— slide along them—", "the lips—"], inside:["I want something inside me.", "I want my fingers in me.", "I need something in me. Fingers— now—", "in me— in me—"], wall:["Deeper. Curl them.", "Curl my fingers... that spot.", "That spot— curl them— there—", "there— there— that spot—"]}[v],
+    motion:{circle:["Little circles.", "Circles. Slow circles.", "Circles— keep circling—", "circles— circles—"], side:["Side to side.", "Side to side, like that.", "Side to side— faster—", "side— side—"], tap:["Tap it.", "Little taps.", "Tap it— tap— like that—", "tap— tap—"]}[v],
+    focus:{glans:["The tip.", "Rub the tip.", "The head— rub the head—", "the tip— the tip—"], frenulum:["Right under the head.", "That spot under the head.", "Under the head— right there—", "there— under— there—"], shaft:["The whole length.", "All of it, the whole shaft.", "The whole cock— all of it—", "all of it—"]}[v],
+    stroke:{full:["Long strokes.", "All the way. Long strokes.", "All the way down— all the way up—", "all the way— all the way—"], short:["Short strokes, just the top.", "Short. Quick.", "Short— quick— just the top—", "quick— quick—"]}[v],
+    second:{nipples:["Touch my nipples.", "My nipples... pinch them.", "Pinch them— my nipples— harder—", "nipples— pinch—"], inside:["Fingers inside too.", "I want fingers in me as well.", "Fill me up— fingers in me—", "in me— both—"], testes:["Cup my balls.", "Squeeze my balls a little.", "My balls— squeeze them—", "balls— tight—"], prostate:["A finger inside... there.", "I want a finger in me. Right there.", "Inside— press it— there—", "there— press— there—"], anal:["A finger at my ass...", "Touch my ass.", "My ass— a finger— yes—", "there— yes—"]}[v],
+    spit:["It's getting dry. Spit.", "Too dry. I need spit.", "Wetter— spit on it— now—", "wet— wetter—"],
+    quiet:["Quieter. Someone'll hear.", "Shh. Quiet.", "Shut up— shut up— quiet—", "quiet— can't— quiet—"],
+    dress:["I want my hand under there.", "Get my hand under the cloth.", "Skin— I need to touch skin—", "under— get under—"],
+    pos:["I'd rather do it my way.", "I want it my way.", "My way— I need it my way—", "my way— please—"]}[k];
+  if(!S) return null; if(k === "pos"){ const ph = (MSPO[v] || {}).hf, b = (MSPO[v] || {}).b; const own = ph === "grind" && b === "prone" ? (f ? ["Face down. I want to be face down on the bed.", "Face down... grinding into the bed.", "Face down— grind into it—", "into the bed— grind—"] : ["Face down. That's what works.", "On my front. Into the mattress.", "Face down— fuck the mattress—", "into it— into it—"]) : ph === "grind" ? (f ? ["Something to ride. The pillow.", "I want something between my legs to grind on.", "Grind on it— ride it—", "ride it— ride—"] : ["Something to push into.", "I want something to thrust into.", "Push into it— hard—", "into it—"]) : ph === "squeeze" ? ["Cross my legs. Squeeze.", "Squeeze my thighs. That's my way.", "Squeeze— squeeze— my thighs—", "squeeze—"] : ph === "water" ? ["The tap. I want the water on me.", "The water. That always works.", "The water— on my clit— the water—", "water—"] : null; return own ? Lv(own) : Lv(S); }
+  return Array.isArray(S) ? Lv(S) : null; }
+function msThought(M){ const p = M.p, E = p.emo, P = MSPL[M.pl] || {}, po = msPo(M), D = msDr(M), f = M.f, hf = msHF(M), W = M.wf, lv = msLvOf(M), tr = p.traits || {};
+  const fp = M.fant[0] === "c" ? byCid(M.fant.slice(1)) : null, fn = fp ? fp.name.split(" ")[0] : "", fs = fp ? fp.sex === "F" : false, ptn = partnerOf(p), isP = !!(fp && ptn && fp.cid === ptn.cid), pn = ptn ? ptn.name.split(" ")[0] : "";
+  const he = fs ? "she" : "he", risky = !P.home, last = M.or.length ? M.or[M.or.length - 1] : null, recent = M.thL || (M.thL = []), alc = clamp((p.bac || 0)/.15, 0, 1);
+  const R = a => { a = (a || []).filter(Boolean); const c = a.filter(x => !recent.includes(x)); return c.length ? pick(c) : a.length ? pick(a) : null; }, Lv = a => a[Math.min(a.length - 1, Math.max(0, lv))];
+  if(last && M.min - last.at < 1 && !M.ev) return R(f ? ["Oh— oh god— yes— yes—", "I'm coming— I'm— oh fuck—", "yes— yes— don't stop— don't—"] : ["Fuck— fuck— there it— oh—", "coming— oh god— coming—", "yes— fuck— yes—"]);
+  // after: the afterglow, the mess, the shame, the fear
+  if(lv < 0){ const L = [];
+    if(M.arrest) L.push("Stupid. Stupid. Where are they taking me?", "They'll put it in my file. Everyone will know.");
+    else if(M.caught || M.seenBy.length) L.push("They saw. They saw me.", "Don't think about it. Don't think about their face.");
+    else if(M.or.length){ L.push(...(f ? ["That was... god.", "Mm. I needed that.", "My legs are still shaking."] : ["Fuck. That was a lot.", "...God, I needed that.", "Clean up before anyone comes."]));
+      if((tr.conformity ?? .5) > .6) L.push("What's wrong with me.", "Don't think about it. It's normal. It's normal.");
+      if(fp && !isP) L.push(`I can't look at ${fn} tomorrow.`); if(risky) L.push("Did anyone see? Nobody saw. Nobody saw."); }
+    else L.push("Not today, then.", "Nothing. Great.", "My body just won't.");
+    return R(L); }
+  // what cuts in, at any level, in that level's voice
+  if(M.ev){ const k = M.ev.k; return R({steps:lv >= 3 ? ["Fuck— someone's— stop— stop moving—", "no— not now— someone's coming—"] : ["Shit. Someone's coming. Don't move.", "Footsteps. Don't breathe."], knock:["Shit— not now. Not now.", "Go away. Please go away."], walkin:["Oh god. Oh no, no, no.", "Oh god— they're looking right at me—"], guard:lv >= 2 ? ["He's watching. Let him. No— stop—", "Bastard. Let him watch."] : ["The guard. He's watching.", "Don't look at the slot."], cp:["No. No no no. They saw.", "It's over. They saw me."], intr:["Not that. Please, not now.", "Not him. Not now. Breathe.", "Stop it. Stop remembering."]}[k] || ["Shit."]); }
+  if(last && M.min - last.at < 3 && f) return R(M.m.multi ? ["More. I'm not done yet.", "Again. Slower this time.", "Again— I want it again—"] : ["Too much now. Don't touch it.", "Oh... leave it. It's too sensitive.", "Done. God."]);
+  const Ls = a => a[Math.min(a.length - 1, Math.max(0, lv))], urg = [];
+  if(M.sens > 70) urg.push(...Ls([["Ow. That's too much.", "Too sensitive right now."], ["Too much. Ease off.", "Gentler. It's too sensitive."], ["Too much— too sensitive— ease off—", "ow— fuck— too much—"], ["too much— too— fuck—"]]));
+  if(M.fric > 40) urg.push(...Ls([["Ow. It's getting sore.", "It's starting to chafe."], ["It's rubbing raw. I need it wetter.", "Ow. Too dry."], ["It burns— too dry— spit—", "raw— it's raw—"], ["raw— don't care— don't stop—"]]));
+  if(M.edgeOn) urg.push(...Ls([["Not yet."], ["Not yet. Hold it.", "Easy. Not yet."], ["Hold it— hold it— not yet—", "not yet— breathe—"], ["not yet— not yet— hold—", "hold— hold it—"]]));
+  if(M.min > 5 && (M.fq ?? 1) < .3) urg.push(...Ls([["This isn't doing anything.", "Why isn't this working?", "Maybe I'm too tired for this.", "Nothing's happening.", "I'm just rubbing. Nothing."], ["Come on. Come on.", "Not like that.", "It was getting good. Where did it go?"], ["Close— but not— come on—", "Why won't it— come on— come on—"], ["please— please—", "come on— come on—"]]));
+  if(risky && M.noise > 45 && !M.quiet) urg.push(...Ls([["Quiet. Someone'll hear."], ["Shh. Too loud.", "Bite your lip."], ["Shut up— shut up— they'll hear—", "too loud— too loud—"], ["can't— be quiet— can't—"]]));
+  if(M.foc < .3 && lv <= 1) urg.push("Rations tomorrow. The queue. ...No. Stop thinking.", "The Breencast's still droning somewhere. Ignore it.", "Did I lock the door? ...Focus.", "Tomorrow's shift. No. Not now.");
+  // the body, the wants, the person in the fantasy, the place
+  const w = (M.wants || []).filter(x => x), wl = w.length ? msWantSay(M, pick(w.slice(0, 2)), lv) : null, sl = M.slickUI || 0, er = M.lastErect ?? 0, pre = (W.preTot || 0) > .05, cr = ((W.tot || {}).cream || 0) > .2, clT = Object.values(M.cl || {}).reduce((a, b) => a + b, 0), good = (M.fq ?? 0) > .8;
+  const body = f ? [Lv([sl > .3 ? "I'm already a little wet." : "Not wet yet. Give it time.", sl > .5 ? "I'm getting wet." : "Mm. That's starting to feel nice.", sl > .6 ? R(["God, I'm so wet.", "I'm soaking.", "I can hear how wet I am."]) : R(["Fuck, that's good.", "My clit's swelling."]), R(["so wet—", "my clit— throbbing—", "it's building— building—", "so fucking wet—", "fuck— fuck— my clit—", "don't stop— don't you stop—", "fuck me—"]), R(["oh god—", "right there— right there—", "I'm gonna come—", "yes— yes—", "fuck— now— now—"])]),
+      lv >= 2 && cr ? "I'm creaming all over my fingers." : null, clT > 1 && lv >= 1 ? "My knickers are soaked through." : null, lv >= 2 && good ? Lv(["", "", "That's it. Right there.", "right there— right there— don't change anything—"]) : null]
+    : [Lv([er < .3 && M.min > 3 ? "Come on. Get hard." : "Easy. Take your time.", R(["Getting hard.", "Mm. There it is."]), R(["So hard.", "Fuck, that's good.", "It's throbbing."]), R(["so hard— so close—", "fuck— it's building—", "throbbing— throbbing—", "harder— fuck— harder—", "fuck— I'm gonna—", "don't stop— don't stop—"]), R(["gonna come— gonna—", "now— oh fuck— now—", "fuck— fuck—", "here it comes—"])]),
+      lv >= 2 && pre ? Lv(["", "", "I'm leaking already.", "leaking everywhere—"]) : null, lv >= 3 && msSink(M) === "cloth" ? "I'm going to come in my pants— fuck it—" : null, lv >= 2 && good ? Lv(["", "", "That's it. Just like that.", "just like that— don't stop—"]) : null];
+  if((p.ph ? p.ph.hr : 72) + M.ar*55 > 125 && lv >= 2) body.push(lv >= 3 ? "heart— pounding—" : "My heart's going crazy.");
+  let fan = [];
+  if(fp){ const gl = !isP && ptn && (tr.conformity ?? .5) > .5 && lv <= 1 ? `${pn} would hate this. Thinking about ${fn}.` : null;
+    fan = [gl, ...Lv([isP ? [`Wish ${fn} was here.`, `${fn} would know exactly what to do.`] : [`${fn}... the way ${he} looked at me.`, `What would ${fn} think if ${he} knew?`, `I shouldn't think about ${fn}. ...But I am.`],
+      [`${fn}'s hands. On me.`, `Imagine ${fn} watching me do this.`, `${fn}'s mouth on my neck...`],
+      f ? (fs ? [`${fn}'s mouth on me.`, `${fn}'s fingers inside me.`, `I want ${fn} between my legs.`] : [`I want ${fn} inside me.`, `${fn} on top of me. Heavy.`, `${fn}'s mouth on me.`]) : (fs ? [`I want to be inside ${fn}.`, `${fn}'s mouth on my cock.`, `${fn} riding me.`] : [`${fn}'s hand on my cock.`, `${fn}'s mouth on me.`, `${fn} on his knees.`]),
+      f ? (fs ? [`${fn}— your tongue— yes—`, `${fn}— don't stop—`] : [`${fn}— fuck me— harder—`, `${fn}— inside me— yes—`]) : (fs ? [`${fn}— fuck— ${fn}—`, `inside you— ${fn}—`] : [`${fn}— your mouth— yes—`, `${fn}— don't stop—`]),
+      [`${fn}— ${fn}—`, `oh— ${fn}—`]])]; }
+  else if(M.fant === "memory") fan = [Lv(["Before the war. A real bed. Sun through the window.", "Someone's hands, a long time ago.", "Like that summer. Exactly like that.", "like then— remember— yes—", "yes—"])];
+  else if(lv >= 2) fan = [Lv(["", "", "Don't think. Just feel it.", "don't think— just— yes—"])];
+  const vt = po.vib ? (M.vOn ? Lv(["The machine's going.", "Feel it shaking...", "The machine— right into me—", "don't stop spinning— don't stop—"]) : Lv(["It stopped.", "Come on. Start again.", "No— start again— start—", "start— please—"])) : null;
+  const env = [vt, hf === "water" ? ((M.envQ ?? .8) < .3 ? "No— come back— the water—" : Lv(["Cold. God, it's cold.", "The water's drumming on me.", "The water— right there— right on it—", "don't stop— the water—"])) : null,
+    hf === "squeeze" ? Lv(["Just sitting here. Squeeze.", "Squeeze... and let go. Squeeze.", "Squeeze— harder— squeeze—", "squeeze—"]) : null,
+    msCold(M, true) > .6 && lv <= 1 ? "My fingers are freezing." : null, po.warm && lv <= 1 ? "The warmth's soaking into me." : null, po.sad && lv <= 1 ? "Their mattress. Their smell. I shouldn't be here." : null,
+    po.mirror ? Lv(["Look at me.", "Is that what I look like?", "Look at me— look at me doing this—", "look at me—"]) : null,
+    risky ? Lv(P.k === "public" ? ["Anyone could look this way.", "If a unit turns the corner now...", "Anyone could see— I don't care—", "I don't care— I don't care who sees—"] : P.k === "cell" ? ["Is he at the slot?", "Let him look.", "Let him watch— I don't care—", "don't care—"] : ["If anyone comes now...", "Listen. Was that a door?", "Don't come in— nobody come in—", "don't care— don't care—"]) : null,
+    D.cov >= .7 && risky && lv <= 1 ? "Just sitting here. Nobody can tell." : null, msFab(M) && lv >= 2 && (M.fq ?? 1) < .6 ? Lv(["", "", "Through my clothes— it's not enough—", "not enough— not enough—"]) : null,
+    alc > .4 && lv <= 2 ? "Everything's warm and slow." : null, (E.fatigue ?? 0) > 70 && lv === 0 ? "I should be asleep." : null, (E.hunger ?? 0) > 70 && lv === 0 ? "My stomach's growling. Ignore it." : null,
+    (E.despair ?? 0) > 60 && lv === 0 ? R(["What's even the point.", "Nothing changes. At least this is mine."]) : null, (E.hope ?? 0) > 60 && lv <= 1 ? "This is mine. They can't ration this." : null];
+  // compose: every voice competes, what cuts in weighted most, a want strongly once there is one, the fantasy more as arousal rises;
+  // nothing said lately; one calm sentence or two at rest, a run of fragments near the end
+  const C = [], addC = (wt, ch, xs) => { for(const x of xs || []) if(x) C.push([wt, x, ch]); };
+  addC(5, "u", urg); addC(lv >= 1 ? 3.5 : 2.5, "w", [wl]); addC(lv >= 2 ? 3 : 2, "f", fan); addC(M.sens > 70 || M.fric > 40 ? 0 : 2, "b", body);   // (nothing feels nice while it hurts) addC(lv >= 3 ? 1 : 1.6, "e", env);
+  const pickC = (ex) => { const c = C.filter(x => !recent.includes(x[1]) && !ex.includes(x[2])), c2 = c.length ? c : C.filter(x => !ex.includes(x[2])); if(!c2.length) return null; let t = Math.random()*c2.reduce((a, x) => a + x[0], 0); for(const x of c2){ t -= x[0]; if(t <= 0) return x; } return c2[c2.length - 1]; };
+  const n = lv === 0 ? (chance(.4) ? 2 : 1) : lv === 4 ? 2 : lv === 3 ? 3 : 2, used = [], chs = [];
+  for(let i = 0; i < n; i++){ const x = pickC(chs.length >= 2 ? chs : chs.filter(c => c !== "w").concat(chs.includes("u") ? ["u"] : [])); if(!x) break; if(used.includes(x[1])) continue; used.push(x[1]); chs.push(x[2]); }
+  let parts = used; if(!parts.length) return null; for(const x of parts) recent.push(x); while(recent.length > 14) recent.shift();
+  if(lv >= 3){ parts = parts.map(x => x.replace(/[.!?…]+$/, "").replace(/—+$/, "") + "—"); if(chance(.5)){ const s0 = parts[parts.length - 1]; if(!/— \S/.test(s0) && s0.length < 22) parts.push(s0); } }   // (a single fragment said twice, the way a mind loops near the end)
+  return parts.join(" "); }
+// once a minute (or when something happens): what the body wants now, and a thought, more often the more aroused (every 3 to 5 minutes
+// at rest, every minute near the end); at once on a new level, a new want or an interruption
+function msThink(M, force){ M.wants = msWants(M); const lv = msLvOf(M), gap = [4, 2.5, 1.6, 1, 1][Math.max(0, lv)], nw = (M.wants && M.wants[0] && M.wants[0].t) || "";
+  if(force || lv > (M.thLv ?? -1) || (nw && nw !== M.thW && M.min - (M.thAt ?? -9) >= gap*.6) || M.min - (M.thAt ?? -9) >= gap*(.75 + Math.random()*.5)){ let t = msThought(M); if(t && t === M.th) t = msThought(M); if(t && t !== M.th){ M.thP = M.th; M.th = t; M.thAt = M.min; msLog(`“${t}”`); } }
+  M.thLv = lv; M.thW = nw; }
 function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) return; const f = isF(p), PL = msPlaces(p), o = !p.det ? pxPartnerHere(p)[0] : null;
   const kin = !p.det ? (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act)) : [], R = p.rp;
   const sore = R.msSore ? R.msSore.v*Math.exp(-(G.t - R.msSore.t)/1440/1.2) : 0;
@@ -19134,7 +19195,7 @@ function msAuto(M){ const T = M.tec, ks = msKeys(M), xp = Object.values(M.m.xp),
   if(hf){ msLog(k === "motion" ? `Your hips find their way: ${MSL.hips[v].toLowerCase()}.` : k === "speed" ? `You find a ${MSL.speed[v].toLowerCase()} rhythm.` : `You press ${["lightly", "harder", "hard"][v]}.`); return; }
   msLog(`Your hand finds ${k === "spot" || k === "focus" ? MSL[k][v].toLowerCase() : k === "motion" || k === "stroke" ? MSL[k][v].toLowerCase() : `${MSL[k === "grip" ? "grip" : k === "press" ? "press" : "speed"][v].toLowerCase()} ${k === "speed" ? "pace" : k === "grip" ? "grip" : "pressure"}`}.`); }
 // an interruption: the clock stops until the player answers
-function msEv(k, txt, opts, x){ const M = MS; M.ev = {k, txt, opts, x}; M.evs.push(k); clearTimeout(M.keepT); M.keepWas = M.keep; M.keep = 0; msLog(txt); }
+function msEv(k, txt, opts, x){ const M = MS; M.ev = {k, txt, opts, x}; M.evs.push(k); clearTimeout(M.keepT); M.keepWas = M.keep; M.keep = 0; msLog(txt); msThink(M, true); }
 // an adult who happens by (never a child: anyone in the open is chosen from the adults about)
 function msPasser(p, who){ const ok = x => who === "block" ? x.block === p.block : who === "job" ? x.job === p.job : true, L = G.citizens.filter(x => x.alive && !x.gone && !x.det && x.age >= 18 && x !== p && !isPlayer(x) && ok(x)); return L.length ? pick(L) : G.citizens.find(x => x.alive && !x.gone && !x.det && x.age >= 18 && x !== p && !isPlayer(x)) || null; }
 // one slice of time: dt in game minutes (1 for a step or "keep going", a fraction in real time); the city's clock moves on a whole minute
@@ -19375,13 +19436,13 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
       <div class="lbl" style="margin-top:8px">Thinking of</div><div class="row" style="gap:4px;flex-wrap:wrap">${msFants(p).map(([k, n]) => B("set", "fant", k, n)).join("")}</div>
       <p class="dim" style="font-size:12px;margin:8px 0 0">${[M.sore > 15 ? "Still sore from last time." : "", dd !== null && !f ? `Last ejaculated ${dd < 1 ? `${Math.round(dd*24)} hours` : `${r1(dd)} days`} ago.` : "", inv.toy ? "You have a black-market toy." : ""].filter(Boolean).join(" ")}</p>
       <div class="msbar"><div class="msb1"><button class="btn pri" data-ms="begin">${P.walk ? `Go (${P.walk} min) and begin` : "Begin"}</button></div><div class="msb2"><button class="btn sm" data-ms="wash"${M.washed || !P.home ? " disabled" : ""}>${M.washed ? "Washed" : "Wash first (5 min)"}</button><button class="btn sm" data-ms="cancel">Not now</button></div></div>`, "ms-setup"); return; }
-  const moodNow = () => { const md = msMood(M); return `<div class="msmood ${md[1]}"><span class="lbl">Feeling</span><span>${esc(md[0])}</span></div>${G.msTh !== false && M.th ? `<div class="msthought">“${esc(M.th)}”</div>` : ""}`; };
-  const logBox = n => `<div class="mslog"><div class="lbl">What has happened</div>${M.log.filter(x => G.msTh !== false || !/“/.test(x)).slice(0, n).map(x => { const mm = x.match(/^(\d+ min) · ([\s\S]*)$/), st = mm ? mm[1] : "start", tx = mm ? mm[2] : x; return `<div${/^“/.test(tx) ? ' class="th"' : ""}><small>${st}</small><span>${esc(tx)}</span></div>`; }).join("")}</div>`;
+  const moodNow = () => { const md = msMood(M); return `<div class="msmood ${md[1]}"><span class="lbl">Feeling</span><span>${esc(md[0])}</span></div>${M.th ? `<div class="msthought">“${esc(M.th)}”</div>` : ""}`; };
+  const logBox = n => `<div class="mslog"><div class="lbl">What has happened</div>${M.log.slice(0, n).map(x => { const mm = x.match(/^(\d+ min) · ([\s\S]*)$/), st = mm ? mm[1] : "start", tx = mm ? mm[2] : x; return `<div${/^“/.test(tx) ? ' class="th"' : ""}><small>${st}</small><span>${esc(tx)}</span></div>`; }).join("")}</div>`;
   if(M.stage === "done"){ setHTML(box, `<div class="mshd"><div class="mstt"><b>${esc(P.n)}</b><span>${M.min} minutes</span></div></div><div class="msnow">${moodNow()}<ul class="msout">${M.out.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="dim" style="font-size:12.5px;margin:0">The record is in your file, under Reproductive, Sexual activity.</p></div>${logBox(30)}<div class="msbar"><div class="msb1"><button class="btn pri" data-ms="close">Close</button></div></div>`, "ms-done"); return; }
   if(M.stage === "after"){ setHTML(box, `<div class="mshd"><div class="mstt"><b>${esc(P.n)}</b><span>${Math.floor(M.min + 1e-9)} min</span></div></div><div class="pxg msg"><div class="msnow" style="margin-top:0">${moodNow()}</div>${view}</div>${logBox(12)}${((M.ej && !M.ej.dry) || Object.values(M.wf.tot || {}).reduce((a, b) => a + b, 0) > .05 || M.wf.P.length) && !M.slept && !M.arrest && !M.joined ? `<div class="lbl" style="margin-top:8px">Clean up</div><div class="row" style="gap:4px;flex-wrap:wrap"><button class="btn sm" data-ms="end" data-v="hand">Wipe it off with your hand</button><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button>${P.home ? `<button class="btn sm" data-ms="end" data-v="wash">Wash (5 min)</button>` : ""}<button class="btn sm" data-ms="end" data-v="leave">Leave it</button></div>` : `<div class="row" style="margin-top:8px"><button class="btn pri" data-ms="end" data-v="">${M.joined ? `Go to ${esc(M.joined.name.split(" ")[0])}` : "Done"}</button></div>`}`, "ms-after"); attach(); return; }
   // the session: what is happening and how it feels on top (with the picture), then what the body wants and what goes through the head,
   // then the controls in three tabs, then everything that has happened; the time controls stay at the bottom, under the thumbs
-  const inv = G.pInv || {}, objs = [null, ...SXOBJ.filter(o => !/toy/.test(o.n) || inv.toy)], sites = f ? ["vaginal", "anal"] : ["anal"], E2 = M.ev, dis = !!E2, th = G.msTh !== false, tab = M.tab || "hands";
+  const inv = G.pInv || {}, objs = [null, ...SXOBJ.filter(o => !/toy/.test(o.n) || inv.toy)], sites = f ? ["vaginal", "anal"] : ["anal"], E2 = M.ev, dis = !!E2, th = true, tab = M.tab || "hands";
   const stg = M.ar < .3 ? 0 : M.ar < .6 ? 1 : M.ar < .85 ? 2 : M.ar < .97 ? 3 : 4, mood = msMood(M), tot = Object.values(M.cl || {}).reduce((a, b) => a + b, 0), wt = M.wf.tot || {}, onYou = Object.keys(wt).filter(k => wt[k] >= .05).sort((a, b) => wt[b] - wt[a]);
   const meter = (n, v, c2) => `<div class="msmt"><span>${n}</span><i><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${c2}"></s></i><b>${Math.round(v)}</b></div>`;
   const facts = [`Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)}`, M.edges ? `edged ${M.edges}×` : "", M.or.length ? `came ${M.or.length}×` : "", M.ref > 0 ? "refractory" : "", po.vib ? `${po.vib.nm} ${M.vOn ? "running" : "still"}` : "", hf === "water" ? `water ${Math.round((M.envQ ?? .8)*100)}%` : "", tot > .2 ? `underwear ${r1(tot)} mL` : ""].filter(Boolean).join(" · ");
@@ -19402,11 +19463,10 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
       ${meter("Too much", M.sens, "#d07050")}${meter("Chafing", M.fric, "#e05050")}${meter("Focus", M.foc*100, "#7fc8a9")}${meter("Noise", M.noise, "#c9a227")}${meter("Wet", (M.slickUI ?? M.lubeAmt)*100, "#8fcde6")}
       <div class="msfacts">${esc(facts)}${onYou.length ? `<br>On you: ${onYou.map(k => `${MSK[k].n} ${r1(wt[k])} mL`).join(" · ")}` : ""}</div></div>${view}</div>
     ${E2 ? `<div class="msev"><b>${esc(E2.txt)}</b><div class="dim" style="font-size:12.5px;margin-top:4px">Choose below.</div></div>` : ""}
-    <div class="msnow">${!E2 && lastAct ? `<div class="mslast">${esc(split(lastAct)[1])}</div>` : ""}
+    <div class="msnow">${!E2 && lastAct ? `<div class="mslast">${esc(split(lastAct)[1])}</div>` : ""}${M.th ? `<div class="msthought">“${esc(M.th)}”</div>` : ""}
       <div class="msmood ${mood[1]}"><span class="lbl">Feeling</span><span>${esc(mood[0])}</span></div>
       ${(M.wants || []).length ? `<div class="mswants"><span class="lbl">Wanting</span><div>${M.wants.map((w, i) => w.k ? `<button class="mswant" data-ms="want" data-v="${i}"${dis ? " disabled" : ""}>${esc(w.t)}</button>` : `<span class="mswant vague">${esc(w.t)}</span>`).join("")}</div></div>` : ""}
-      ${th && M.th && M.min - (M.thAt ?? -99) < 4 ? `<div class="msthought">“${esc(M.th)}”</div>` : ""}
-      <div class="row mstog"><button class="btn sm${M.auto ? " on" : ""}" data-ms="auto">Let your body lead</button><button class="btn sm${M.quiet ? " on" : ""}" data-ms="quiet">Stay quiet</button><button class="btn sm${th ? " on" : ""}" data-ms="thoughts">Thoughts</button></div></div>
+      <div class="row mstog"><button class="btn sm${M.auto ? " on" : ""}" data-ms="auto">Let your body lead</button><button class="btn sm${M.quiet ? " on" : ""}" data-ms="quiet">Stay quiet</button></div></div>
     <div class="mstabs">${tabB("hands", hf ? "Your body" : "Your hand")}${tabB("pos", "Position, clothes")}${tabB("more", "Other hand, objects")}</div>
     <div class="mstab"${tab === "hands" ? "" : " hidden"}>${handsT}${row("Speed", MSL.speed.map((n, i) => B("tec", "speed", i, n, known("speed", i))).join(""))}${wetB ? row("Wetter", wetB) : ""}</div>
     <div class="mstab"${tab === "pos" ? "" : " hidden"}>${posT}</div>
@@ -19429,7 +19489,6 @@ document.addEventListener("click", e => { const t = e.target.closest && e.target
     M.envQ = .8; M.vOn = undefined; msLog(`${P.n}. ${msPo(M).n}; ${MSDR[M.dress].n.toLowerCase()}${M.lube !== "none" ? `, with ${MSL.lube[M.lube].toLowerCase()}` : ""}.`); msEnv(M, 0); { const V = msPo(M).vib; if(V) msLog(M.vOn ? `${V.nm[0].toUpperCase() + V.nm.slice(1)} is running.` : `${V.nm[0].toUpperCase() + V.nm.slice(1)} is still, for now.`); } if(M.lube !== "none") msApply(M, M.lube, MSDOSE[M.lube], "hand"); msSlick(M); }
   else if(a === "chg"){ M.chg = !M.chg; }
   else if(a === "tab"){ M.tab = v; }
-  else if(a === "thoughts"){ G.msTh = G.msTh === false; if(G.msTh) msThink(M, true); }
   else if(a === "want"){ const w = (M.wants || [])[+v]; if(w && w.k && M.stage === "on" && !M.ev){ M.wants.splice(+v, 1);
       if(w.k === "spit"){ const kk = M.lube === "none" ? "spit" : M.lube; if(M.lube === "none") M.lube = "spit"; msApply(M, kk, MSDOSE[kk]*(kk === "spit" ? 1 : .8), "hand"); }
       else if(w.k === "quiet"){ M.quiet = true; } else if(w.k === "pos" || w.k === "dress"){ M[w.k] = w.v; if(w.k === "pos") M.vOn = undefined; msFix(M); msEnv(M, 0); }
