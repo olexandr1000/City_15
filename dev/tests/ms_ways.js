@@ -43,7 +43,7 @@ const r=await p.evaluate(()=>{ const out={}, bad=[]; newGame('sandbox');
   // 8. thigh pressing: hands free, works best for the one whose way it is
   fresh('train','crossed','over'); delete MS.m.xp['hf:squeeze']; MS.m.way='hand'; MS.m.sq=.1; const q0=msHFst(MS,.6,1,.3).st; MS.m.way='squeeze'; MS.m.sq=.9; const q1=msHFst(MS,.6,1,.3).st; out.squeeze=[Math.round(q0*1000)/1000, Math.round(q1*1000)/1000]; MS=null;
   // 9. the window: the place's positions and the clothes, at setup and mid-way
-  fresh('stall','feetup','inside'); MS.stage='setup'; openModal('Alone','<div id="msbox"></div>'); msRender(); const h=document.querySelector('#msbox').innerHTML; out.ui={feet:/Feet up on the seat/.test(h), clothes:/Through your trousers/.test(h)}; MS.stage='on'; MS.chg=true; msRender(); out.ui.shift=/data-ms="mv"/.test(document.querySelector('#msbox').innerHTML); MS=null; closeModal();
+  fresh('stall','feetup','inside'); MS.stage='setup'; openModal('Alone','<div id="msbox"></div>'); msRender(); const h=document.querySelector('#msbox').innerHTML; out.ui={feet:/Feet up on the seat/.test(h), clothes:/Through your trousers/.test(h)}; MS.stage='on'; MS.tab='pos'; msRender(); out.ui.shift=/data-ms="mv"/.test(document.querySelector('#msbox').innerHTML); MS=null; closeModal();
   return out; });
 console.log(JSON.stringify(r,null,0));
 const ok=r.nBad===0&&r.placesOK&&r.overLube===0&&r.spitThroughCloth===0&&r.manOver.cl>.2&&r.manOver.out.length>0&&!r.flyTestes&&r.flyReach[0]>=.28&&r.womanUnder.cl>0&&r.womanUnder.look===0&&!r.womanUnder.inside&&r.womanUnder.clitH
