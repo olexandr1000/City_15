@@ -10372,7 +10372,7 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
       const tOf = r2 => Math.pow(2, r2[1]) - 1, anyW = PFn.rings.some(r2 => r2[0] >= .1), anyD = PFn.rings.some(r2 => r2[4] > 0);
       const iG = Math.floor((PFn.sG || .8)*12);
       if(anyW){ s += lg("w", (r2, i) => i >= iG ? {c:"#4a0614", o:.2*r2[0]} : {c:"#2a0a10", o:.16*r2[0]}) + `<path d="${outl}" style="fill:url(#${gid}w)"/>`;
-        if(X.lit) X.M.push(lg("m", r2 => ({c:`rgb(${Math.round(255*(1 - Math.exp(-tOf(r2)/25)))},0,${Math.round(Math.min(60, tOf(r2)*1.2))})`, o:Math.min(1, r2[0]*1.2)})) + `<path d="${outl}" style="fill:url(#${gid}m)"/>`); }
+        if(X.lit) X.M.push(lg("m", r2 => ({c:`rgb(${Math.round(255*(1 - Math.exp(-tOf(r2)/12)))},0,${Math.round(Math.min(60, tOf(r2)*1.2))})`, o:Math.min(1, r2[0]*1.2)})) + `<path d="${outl}" style="fill:url(#${gid}m)"/>`); }
       if(anyD){ s += lg("d", r2 => ({c:"#ece8de", o:.05*r2[4]})) + `<path d="${outl}" style="fill:url(#${gid}d)"/>`; if(X.lit) X.M.push(lg("e", r2 => ({c:"rgb(70,0,25)", o:.15*r2[4]})) + `<path d="${outl}" style="fill:url(#${gid}e)"/>`); } }
     { const iG = Math.floor((PFn.sG || .8)*12); let a = -1; const runs = []; PFn.rings.forEach((r2, i) => { if(r2[0] > .5 && a < 0) a = i; if((r2[0] <= .5 || i === 11) && a >= 0){ runs.push([a, r2[0] > .5 ? i : i - 1]); a = -1; } });
       for(const [ia, ib] of runs){ if(ib - ia < 1 && ia < iG) continue; const pts = []; for(let k = 0; k <= 8; k++){ const sv = svOf((ia + (ib + 1 - ia)*k/8)/12); pts.push(P(sv, -pfW(sv)*.42)); } const d = "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L");
@@ -18478,8 +18478,9 @@ function msPen(M, dt){ const W = M.wf, p = M.p, T = M.tec, pf = msPenGeo(M), A =
   for(const k in pf.bead){ const b = pf.bead[k], Vr = k === "pre" ? .04 : .02; if(b > Vr && !tipIn && tum > .4){ pf.riv.push({k, s:.97, ml:b*.8, sd:(W.cid*31 + pf.riv.length*7 + Math.round(W.min*10)) % 99991, t:W.min}); pf.bead[k] = b*.2; } }
   for(const r of pf.riv){ r.s -= dt*.08*(.5 + Math.min(1, r.ml*10)); const i = ring(clamp(r.s, 0, .999)); const lay = r.ml*.15*dt; r.ml -= lay; msRing(pf, r.k)[i] += lay; if(r.s <= 0){ msAdd(W, .1, -.02, r.k, r.ml*MSK[r.k].wat, r.ml*(1 - MSK[r.k].wat), {sh:"glob"}); r.ml = 0; } }
   pf.riv = pf.riv.filter(r => r.ml > .002); while(pf.riv.length > 4){ const r = pf.riv.shift(); msRing(pf, r.k)[ring(clamp(r.s, 0, .999))] += r.ml; }
-  // drying, ring by ring (under a covering foreskin hardly at all); what is left is a glaze
-  for(const k in pf.f){ const g = pf.f[k], K = MSK[k]; if(K.oil) continue; for(let i = 0; i < 12; i++){ if(g[i] <= 0) continue; const cov = pf.unc && pf.cov0 > .8 && i >= 9 && !tipIn ? .05 : i >= i0 && i <= i1 ? .25 : 1, E = 5*cov, l = Math.min(g[i]*K.wat, E*pf.A[i]*1e-4*dt); g[i] -= l; pf.hs[i] = Math.min(40, pf.hs[i] + l*(1 - K.wat)/K.wat*1e4/pf.A[i]); } } }
+  // drying, ring by ring: under a covering foreskin hardly at all, in the stroke little (the skin is under the hand most of each pass, in
+  // the humid air of the fist), elsewhere as open wet skin; what is left is a glaze
+  for(const k in pf.f){ const g = pf.f[k], K = MSK[k]; if(K.oil) continue; for(let i = 0; i < 12; i++){ if(g[i] <= 0) continue; const cov = pf.unc && pf.cov0 > .8 && i >= 9 && !tipIn ? .05 : i >= i0 && i <= i1 ? .1 : 1, E = 5*cov, l = Math.min(g[i]*K.wat, E*pf.A[i]*1e-4*dt); g[i] -= l; pf.hs[i] = Math.min(40, pf.hs[i] + l*(1 - K.wat)/K.wat*1e4/pf.A[i]); } } }
 // what the penis film looks like, for the picture: per ring how wet, how thick, which kind, froth and glaze; the drop, the sac, rivulets
 function msPenOut(M){ const pf = M.wf.pf; if(!pf) return null; const rings = []; for(let i = 0; i < 12; i++){ let ml = 0, best = "pre", bm = 0; for(const k in pf.f){ const v = pf.f[k][i]; ml += v; if(v > bm){ bm = v; best = k; } }
     const t = ml*1e4/pf.A[i]; rings.push([Math.round(clamp(1 - Math.exp(-t/12), 0, 1)*8)/8, Math.min(9, Math.round(Math.log2(1 + t))), best, Math.round(pf.fr[i]*2)/2, Math.min(4, Math.round(pf.hs[i]/5))]); }
@@ -18572,9 +18573,9 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
   for(const P of W.P){ const K = MSK[P.k]; if(K.oil || msMuco(W, P.u, P.v) || P.w <= 0) continue; const Rm = 10*Math.sqrt(P.A/Math.PI), hair = f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, worked = msOv(W, P, z) > 0 ? (2.5 + 1.5*T.speed) : 1;
     const E = shel*(hair ? 1.5 : 1)*Math.max(5, 52/Math.max(.5, Rm))*worked, l = Math.min(P.w, E*P.A*1e-4*dt); P.w -= l;
     const df = 1 - P.w/Math.max(1e-9, P.w0); P.tk = msSmooth(.55, .9, df)*(1 - .5*msSmooth(.97, 1, df)); if(K.hum) P.tk = Math.max(P.tk, K.hum*.8*msSmooth(.9, 1, df)); P.fr *= Math.pow(.5, dt); }
-  // the hand's load dries too, over its skin (about 80 cm², at most 10 µm a minute in the open; a fist closed round the penis, or fingers
-  // working against the skin, keep most of it covered)
-  const hOpen = prone ? .3 : f ? .5 : .2; for(const H of [W.H, W.H2 || {}]) for(const k in H){ const K = MSK[k]; if(K.oil) continue; H[k] = Math.max(0, H[k] - Math.min(H[k]*K.wat, .08*hOpen*dt*(H[k]/(Object.values(H).reduce((a, b) => a + b, 0) || 1)))); }
+  // the hand's load dries too, over its skin (about 80 cm², about 5 µm of water a minute where it is open to the air: 0.04 mL a minute; a
+  // fist closed round the penis leaves only the edges of the wet palm in the air, fingers working against the skin about half)
+  const hOpen = prone ? .3 : f ? .5 : .06; for(const H of [W.H, W.H2 || {}]) for(const k in H){ const K = MSK[k]; if(K.oil) continue; H[k] = Math.max(0, H[k] - Math.min(H[k]*K.wat, .04*hOpen*dt*(H[k]/(Object.values(H).reduce((a, b) => a + b, 0) || 1)))); }
   // what is more than the skin holds runs off under gravity (into the bed when face down): it collects at the patch's low edge until there is
   // enough to move, then runs, a trail behind it that stays wet for a while
   const g = prone ? null : M.pos === "standing" ? {u:0, v:1, s:1.2} : M.pos === "sitting" ? {u:0, v:1, s:.6, stop:2.25} : M.pos === "side" ? {u:W.side || (W.side = chance(.5) ? 1 : -1), v:.35, s:.6} : {u:0, v:1, s:.5};
