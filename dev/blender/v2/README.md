@@ -10,7 +10,10 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
 - `body.js`: the large form as a smooth signed distance (lower torso from above the navel, pelvis, buttocks, thighs to mid-thigh, mons),
   sized by body fat with the fat-thickness fits from the research, the thighs swung about the hip joints by the pose; each side has its
   own field so the inner thighs and the natal cleft meet as contact surfaces. `bodygrid.js` + `mcube.py` mesh it for a quick look.
-  Status: first blocking; a ledge where the torso meets the thighs, the exam swing needs work.
+  Rebuilt from overlapping masses (waist, lower belly, pelvis closed by the floor between the legs, mons, outer hips, buttocks, egg-shaped
+  thighs growing out of the hips) sized from measured women; `measure()` reports widths, depths, the inner-thigh gap and thigh girths
+  against the targets; `bodyshot.sh <prefix> <body fat>` renders front, side, back and three-quarter. The exam position will be made by
+  skinning the finished mesh about the hip joints, not by moving these masses.
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from
