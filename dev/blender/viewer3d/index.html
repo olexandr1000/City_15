@@ -1,0 +1,264 @@
+<meta charset="utf-8">
+<title>Vulva 3D Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a clinical model to study and shape, quiet and exact
+   IDEA an examination lamp over a dark couch, with the instrument tray of controls at hand
+   PICTURE the live 3D model filling the screen, turned by touch, reshaped by the sliders, a new woman at each press
+   COLOUR near-black warm ground, bone-white ink, lamp-amber for what is active
+   TYPE Schibsted Grotesk 700 for the name, 500 for controls and labels
+   LAYOUT laptop: model full-bleed, name top-left, controls along the bottom, the Adjust panel on the right; phone: same, the panel as a bottom sheet */
+:root{color-scheme:dark;--bg:#0b0a09;--ink:#efe8de;--dim:#a39888;--line:#2c2620;--acc:#e8a65a;--panel:rgba(20,17,14,.78)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) 30px max(16px,env(safe-area-inset-left,0px));pointer-events:none;background:linear-gradient(rgba(11,10,9,.92),rgba(11,10,9,.6) 62%,rgba(11,10,9,0))}
+.top h1{margin:0;font-weight:700;font-size:clamp(20px,4vw,28px);line-height:1.05;letter-spacing:-.02em}
+.top p{margin:4px 0 0;color:var(--dim);font-size:13px;max-width:44em}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(rgba(11,10,9,0),rgba(11,10,9,.75))}
+.grp{flex:none;display:flex;border:1px solid var(--line);border-radius:999px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden}
+.grp button{appearance:none;border:0;background:none;color:var(--dim);font:500 14px/1 "Schibsted Grotesk",system-ui,sans-serif;padding:0 13px;min-height:44px;cursor:pointer;white-space:nowrap}
+.grp button[aria-pressed=true]{color:var(--acc);background:rgba(232,166,90,.13)}
+.grp button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#new{color:var(--bg);background:var(--acc);font-weight:700;padding:0 18px}
+#busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:14px;pointer-events:none}
+#tip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 32px));padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--dim);font-size:13px;text-align:center;pointer-events:none}
+#err{position:fixed;inset:auto 16px 120px;color:#f0a090;font-size:13px;text-align:center}
+#adj{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 90px);bottom:84px;width:min(340px,92vw);overflow:auto;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#adj h2{margin:14px 0 8px;font:700 13px/1.2 "Schibsted Grotesk",sans-serif;color:var(--dim)}#adj h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:0 0 8px}.row label{grid-row:1;grid-column:1}.row output{grid-row:1;grid-column:2}.row input,.row select{grid-row:2}
+.row label{font-size:13px;color:var(--ink)}.row output{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.row input[type=range]{grid-column:1/3;width:100%;accent-color:var(--acc);height:28px}
+.row select{grid-column:1/3;width:100%;min-height:36px;background:#17130f;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:500 14px "Schibsted Grotesk",sans-serif;padding:0 8px}
+@media(max-width:700px){#adj{left:0;right:0;width:auto;top:auto;bottom:0;max-height:58vh;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:5}}
+</style>
+<canvas id="c"></canvas>
+<div class="top"><h1 id="nm">Zofia Weber, 37</h1><p id="ds">Loading…</p></div>
+<div id="busy">Loading the model…</div>
+<div id="tip" hidden>Drag a part: an inner labium aside, the hood up, the opening, the outer labia apart. Let go and it settles back.</div>
+<div id="err" hidden></div>
+<div class="bar">
+  <div class="grp"><button id="new">New woman</button></div>
+  <div class="grp" role="group" aria-label="State"><button data-s="natural" aria-pressed="true">Natural</button><button data-s="aroused" aria-pressed="false">Aroused</button><button data-s="parted" aria-pressed="false">Parted</button></div>
+  <div class="grp" role="group" aria-label="View"><button data-v="front" aria-pressed="true">Front</button><button data-v="side" aria-pressed="false">Side</button><button data-v="low" aria-pressed="false">Below</button><button data-v="close" aria-pressed="false">Close</button><button data-v="inside" aria-pressed="false">Inside</button></div>
+  <div class="grp" role="group" aria-label="Show"><button id="th" aria-pressed="true">Hair</button><button id="tf" aria-pressed="true">Fluids</button><button id="tt" aria-pressed="false">Touch</button><button id="ta" aria-pressed="false">Adjust</button></div>
+</div>
+<div id="adj" hidden><h2>Pose</h2><div id="pose"></div><h2>Her body</h2><div id="traits"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="deform.js"></script>
+<script src="woman.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), cv = $("#c");
+const R = new THREE.WebGLRenderer({canvas:cv, antialias:true, powerPreference:"high-performance"});
+R.setPixelRatio(+new URLSearchParams(location.search).get("pr") || Math.min(devicePixelRatio || 1, 2)); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.physicallyCorrectLights = true;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x0b0a09);
+const cam = new THREE.PerspectiveCamera(24, 1, 2, 3000), ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = .08; ctl.minDistance = 30; ctl.maxDistance = 600; ctl.rotateSpeed = .7; ctl.zoomSpeed = .8;
+// a studio of soft panels, for the reflections that show skin oil and wetness
+{ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.BoxGeometry(6, 6, 6), new THREE.MeshBasicMaterial({color:0x1a1714, side:THREE.BackSide})));
+  const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k), side:THREE.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+  panel(2.4, 1.6, -1.8, 1.6, 1.9, 0xfff1e0, 3.2); panel(2.6, 1.8, 2.2, -.4, 1.8, 0xe8f0ff, 1.3); panel(1.2, .8, .2, 2.5, .9, 0xffffff, 4); panel(3, 1, 0, 2.6, -1.5, 0xffe8d0, .6);
+  S.environment = pm.fromScene(es, .02).texture; pm.dispose(); }
+const key = new THREE.DirectionalLight(0xfff0e2, 2.0); key.position.set(-.24, .22, .30); S.add(key);
+const fill = new THREE.DirectionalLight(0xe6eeff, .5); fill.position.set(.3, -.08, .28); S.add(fill);
+// the examination lamp: a light from where you look, so you can see into the canal
+const lamp = new THREE.PointLight(0xfff4e8, .55, 0, 0); S.add(lamp);
+// the detail maps (pores, furrows, mucosal folds, mottle) come as base64 text: the artifact host serves text files only
+const detail = new THREE.Texture(); detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.anisotropy = 4;
+fetch("detail.txt").then(r => r.text()).then(t => { const im = new Image(); im.onload = () => { detail.image = im; detail.needsUpdate = true; }; im.src = "data:image/webp;base64," + t.trim(); });
+// ---- skin ----
+// colour from the vertex (at rest and aroused, mixed by the arousal channel); fine relief from detail maps fixed to the tissue (pores and
+// furrows on skin, softer folds on mucosa) as a bump; light softened under the surface, red most (a wrapped diffuse per channel: the
+// stand-in for subsurface scattering), and passing through thin tissue (the inner labia, the hood); a sharp oil lobe and a wet film
+// (clear coat); creases and the depths of the canal shaded by the baked occlusion, except for the lamp you look with
+const U = {uAr:{value:0}, uDetail:{value:detail}, uTile:{value:9}, uBump:{value:1}};
+// a patch that must find its target: three.js renames its shader chunks between versions, and a silent miss leaves the skin wrong
+const pt = (src, a, b) => { if(src.indexOf(a) < 0) throw new Error("skin shader: no '" + a.slice(0, 48) + "'"); return src.replace(a, b); };
+const chunk = (name, ...pairs) => { let s = THREE.ShaderChunk[name]; for(let i = 0; i < pairs.length; i += 2) s = pt(s, pairs[i], pairs[i + 1]); return s; };
+const skin = new THREE.MeshPhysicalMaterial({side:THREE.DoubleSide, vertexColors:true, roughness:.55, sheen:.12, sheenRoughness:.6, sheenColor:new THREE.Color(0xffc8b0), clearcoat:1, clearcoatRoughness:.04, envMapIntensity:.55, specularIntensity:.55});
+skin.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); let v = sh.vertexShader, f = sh.fragmentShader;
+  v = pt(v, "#include <common>", `#include <common>
+attribute vec3 aColA; attribute vec3 aRef; attribute float aMuc, aWet0, aWetA, aThin, aAO, aDeep; uniform float uAr; varying float vMuc, vWet, vThin, vAO, vOcc; varying vec3 vRef, vRefN;`);
+  v = pt(v, "#include <color_vertex>", "#include <color_vertex>\nvColor.xyz = mix(color.xyz, aColA, uAr);");
+  v = pt(v, "#include <begin_vertex>", "#include <begin_vertex>\nvMuc = aMuc; vWet = mix(aWet0, aWetA, uAr); vThin = aThin; vAO = aAO; vRef = aRef; vRefN = normal; vOcc = mix(0.25, 1.0, pow(aAO, 1.5)) * (1.0 - 0.9 * aDeep);");
+  // direct light: shadowed in creases and down the canal (except light from where you look), softened under the skin, through thin folds
+  const lp = chunk("lights_physical_pars_fragment",
+    "vec3 irradiance = dotNL * directLight.color;", "float lOcc = mix(vOcc, 1.0, smoothstep(0.82, 0.97, dot(directLight.direction, geometry.viewDir)));\n\tvec3 irradiance = dotNL * directLight.color * lOcc;",
+    "vec3 ccIrradiance = dotNLcc * directLight.color;", "vec3 ccIrradiance = dotNLcc * directLight.color * lOcc;",
+    "reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );", `float ndl0 = dot( geometry.normal, directLight.direction );
+	vec3 wr = vec3( 0.45, 0.2, 0.12 ) * ( 1.0 + 0.5 * vMuc );
+	vec3 wrapped = clamp( ( vec3( ndl0 ) + wr ) / ( 1.0 + wr ), 0.0, 1.0 );
+	float bk = pow( saturate( dot( geometry.viewDir, -directLight.direction + geometry.normal * 0.35 ) ), 4.0 ) * vThin;
+	reflectedLight.directDiffuse += directLight.color * lOcc * ( wrapped + bk * vec3( 0.85, 0.28, 0.2 ) ) * BRDF_Lambert( material.diffuseColor );`);
+  // roughness: dry skin is matte with an oily sheen that varies over the pores; mucosa is smoother; a wet film is near glass
+  const rm = chunk("roughnessmap_fragment", "float roughnessFactor = roughness;", "float roughnessFactor = mix( mix( roughness + 0.16 * ( dt.r - 0.5 ) + 0.1 * ( mott - 0.5 ), 0.24, vMuc ), 0.06, vWet );");
+  // the clear coat is the wet film: only where she is wet
+  const lf = chunk("lights_physical_fragment", "material.clearcoat = clearcoat;", "material.clearcoat = clearcoat * smoothstep( 0.05, 0.6, vWet );");
+  f = pt(f, "#include <common>", `#include <common>
+uniform sampler2D uDetail; uniform float uTile, uBump; varying float vMuc, vWet, vThin, vAO, vOcc; varying vec3 vRef, vRefN;
+vec4 tri( vec3 p, vec3 n, float tile ){ vec3 w = pow( abs( n ), vec3( 4.0 ) ); w /= ( w.x + w.y + w.z + 1e-5 ); return texture2D( uDetail, p.yz / tile ) * w.x + texture2D( uDetail, p.xz / tile ) * w.y + texture2D( uDetail, p.xy / tile ) * w.z; }`);
+  f = pt(f, "#include <lights_physical_pars_fragment>", lp);
+  // colour: a slow mottle (blood in the dermis is uneven), finer variation over the pores, a little redness where the mottle is low
+  f = pt(f, "#include <color_fragment>", `#include <color_fragment>
+vec3 rn = normalize( vRefN ); vec4 dt = tri( vRef, rn, uTile ); float mott = tri( vRef, rn, uTile * 7.0 ).a; float mott2 = tri( vRef * 1.7 + 3.1, rn, uTile * 3.0 ).a;
+float sk = 1.0 - vMuc;
+diffuseColor.rgb *= mix( 1.0, ( 0.86 + 0.26 * mott ) * ( 0.92 + 0.12 * dt.r ), sk ) * mix( 1.0, 0.93 + 0.14 * mott2, vMuc );
+diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.06, 0.92, 0.92 ), clamp( 1.0 - mott2 * 1.4, 0.0, 1.0 ) * 0.6 );`);
+  f = pt(f, "#include <roughnessmap_fragment>", rm);
+  // relief: pores and fine furrows on skin, a softer fold pattern on mucosa, flattened under a wet film (heights in mm)
+  f = pt(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+{ float hgt = mix( dt.r * 0.6 + dt.g * 0.4, dt.b, vMuc ); float depth = mix( 0.07, 0.03, vMuc ) * ( 1.0 - 0.6 * smoothstep( 0.1, 0.7, vWet ) ) * uBump;
+  vec3 sx = dFdx( -vViewPosition ), sy = dFdy( -vViewPosition ); vec2 dh = vec2( dFdx( hgt ), dFdy( hgt ) ) * depth;
+  vec3 r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 ) * faceDirection; vec3 grad = sign( det ) * ( dh.x * r1 + dh.y * r2 ); normal = normalize( abs( det ) * normal - grad ); }`);
+  f = pt(f, "#include <lights_physical_fragment>", lf);
+  f = pt(f, "#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= vAO * vOcc; reflectedLight.indirectSpecular *= mix( 0.2, 1.0, vAO ) * mix( 0.3, 1.0, vOcc );");
+  // a debug view of one channel (?dbg=wet, muc, ao, occ, thin, n, rough) for checking the maps on the surface
+  const DBG = {wet:"vec3(vWet)", muc:"vec3(vMuc)", ao:"vec3(vAO)", occ:"vec3(vOcc)", thin:"vec3(vThin)", n:"normal*.5+.5", rough:"vec3(roughnessFactor)", cc:"vec3(material.clearcoat)"}[new URLSearchParams(location.search).get("dbg")];
+  if(DBG) f = pt(f, "#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor = vec4(" + DBG + ", 1.0);");
+  sh.vertexShader = v; sh.fragmentShader = f; };
+const own = new THREE.MeshPhysicalMaterial({color:0xf2f7f8, roughness:.02, transmission:1, ior:1.335, thickness:1.2, envMapIntensity:1.5, specularIntensity:1});
+const creamM = new THREE.MeshPhysicalMaterial({color:0xefe9da, roughness:.3, clearcoat:.5, clearcoatRoughness:.08, transmission:.35, thickness:.6, ior:1.36});
+// hair: each strand lit as a thin cylinder (light falls off with the angle between the strand and the light; a highlight runs along it
+// where the strand is at the mirror angle), darker at the root, thinning and fading toward the tip
+const HU = {uL1:{value:new THREE.Vector3()}, uL2:{value:new THREE.Vector3()}};
+const hairM = new THREE.LineBasicMaterial({vertexColors:true, transparent:true, depthWrite:false});
+hairM.onBeforeCompile = sh => { Object.assign(sh.uniforms, HU); let v = sh.vertexShader, f = sh.fragmentShader;
+  v = pt(v, "#include <common>", "#include <common>\nattribute vec3 aTan; attribute float aS; uniform vec3 uL1, uL2; varying float vA;");
+  v = pt(v, "#include <fog_vertex>", `#include <fog_vertex>
+{ vec3 T = normalize( normalMatrix * aTan ), V = normalize( -mvPosition.xyz ); float sp = 0.0, df = 0.0;
+  for( int i = 0; i < 2; i ++ ){ vec3 L = i == 0 ? uL1 : uL2; float w = i == 0 ? 1.0 : 0.35; float tl = dot( T, L ); df += w * sqrt( max( 0.0, 1.0 - tl * tl ) );
+    vec3 H = normalize( L + V ); float th = dot( T, H ); sp += w * pow( sqrt( max( 0.0, 1.0 - th * th ) ), 70.0 ); }
+  vColor.rgb = vColor.rgb * ( 0.3 + 0.8 * df ) * mix( 0.7, 1.0, smoothstep( 0.0, 0.25, aS ) ) + vec3( 0.32, 0.29, 0.26 ) * sp;
+  vA = mix( 0.95, 0.35, smoothstep( 0.55, 1.0, aS ) ); }`);
+  f = pt(f, "#include <common>", "#include <common>\nvarying float vA;");
+  f = pt(f, "#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= vA;");
+  sh.vertexShader = v; sh.fragmentShader = f; };
+// ---- the template ----
+let T, B, Mr, W = null, mesh = null, hairL = null, fluids = null, woman = VWOM.ZOFIA, busy = false;
+async function loadTemplate(){ const meta = await (await fetch("tpl.json")).json(), txt = await (await fetch("tpl.txt")).text(), bin = atob(txt), u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const ab = u8.buffer, nv = meta.nv, nt = meta.nt; let o = 0; const q = new Uint16Array(ab, o, nv*3); o += nv*6; const part = new Uint8Array(ab, o, nv*3); o += nv*3; const w8 = new Uint8Array(ab, o, nv*3); o += nv*3; const ao = new Uint8Array(ab, o, nv); o += nv + meta.pad;
+  const idx = new Uint32Array(ab, o, nt*3), pos = new Float32Array(nv*3), w = new Float32Array(nv*3), AO = new Float32Array(nv);
+  for(let i = 0; i < nv*3; i++){ const a = i % 3; pos[i] = meta.lo[a] + q[i]/65535*(meta.hi[a] - meta.lo[a]); w[i] = w8[i]/255; } for(let i = 0; i < nv; i++) AO[i] = ao[i]/255;
+  T = {nv, pos, part, w, idx, AO, ref:meta.ref}; await tick("Fitting the parts…"); Mr = VDEF.model(meta.ref, VDEF.CH0, true); B = VDEF.bind(T, Mr); }
+const tick = m => { $("#busy").textContent = m; $("#busy").hidden = false; return new Promise(r => setTimeout(r, 30)); };
+// ---- a woman on the screen ----
+const CHN = VDEF.CHN, chv = Object.fromEntries(CHN.map(c => [c, 0])), cht = Object.fromEntries(CHN.map(c => [c, 0]));
+function catmull(pts, sOut){ const out = [], k = pts.length; let prev = pts[0], sp = 0;
+  for(let j = 0; j < k - 1; j++){ const p0 = pts[Math.max(0, j - 1)], p1 = pts[j], p2 = pts[j + 1], p3 = pts[Math.min(k - 1, j + 2)];
+    for(let s = 1; s <= 3; s++){ const t = s/3, t2 = t*t, t3 = t2*t, cur = [0, 1, 2].map(a => .5*((2*p1[a]) + (-p0[a] + p2[a])*t + (2*p0[a] - 5*p1[a] + 4*p2[a] - p3[a])*t2 + (-p0[a] + 3*p1[a] - 3*p2[a] + p3[a])*t3)); out.push(...prev, ...cur);
+      const sc = (j + t)/(k - 1); if(sOut) sOut.push(sp, sc); sp = sc; prev = cur; } } return out; }
+async function show(){ if(busy) return; busy = true; try {
+  await tick("Shaping her…"); const t0 = performance.now(); W = VWOM.build(woman, T, B, Mr); const nv = T.nv;
+  if(mesh){ mesh.geometry.dispose(); S.remove(mesh); } if(hairL){ hairL.geometry.dispose(); S.remove(hairL); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(W.base, 3)); g.setAttribute("normal", new THREE.BufferAttribute(W.nb, 3)); g.setIndex(new THREE.BufferAttribute(T.idx, 1));
+  g.setAttribute("color", new THREE.BufferAttribute(W.C0, 3)); g.setAttribute("aColA", new THREE.BufferAttribute(W.CA, 3)); g.setAttribute("aRef", new THREE.BufferAttribute(T.pos, 3));
+  for(const [k, a] of [["aMuc", W.MU], ["aWet0", W.W0], ["aWetA", W.WA], ["aThin", W.TH], ["aAO", T.AO], ["aDeep", W.DP]]) g.setAttribute(k, new THREE.BufferAttribute(a, 1));
+  g.morphAttributes.position = CHN.map(c => new THREE.BufferAttribute(W.layers[c].d, 3)); g.morphAttributes.normal = CHN.map(c => new THREE.BufferAttribute(W.layers[c].n, 3)); g.morphTargetsRelative = true;
+  mesh = new THREE.Mesh(g, skin); mesh.updateMorphTargets(); S.add(mesh);
+  // hair, with its own layers for arousal and the spread
+  const hp = [], hc = [], hs = [], hl = {ar:[], spread:[]}; W.hair.pts.forEach((pts, i) => { const sm = catmull(pts, hs); hp.push(...sm); const col = W.hair.col[i]; for(let q = 0; q < sm.length/3; q++) hc.push(col[0], col[1], col[2]);
+    for(const c of ["ar", "spread"]){ const s2 = catmull(W.hair.layers[c][i]); for(let q = 0; q < s2.length; q++) hl[c].push(s2[q] - sm[q]); } });
+  const ht = new Float32Array(hp.length); for(let i = 0; i < hp.length; i += 6){ let dx = hp[i + 3] - hp[i], dy = hp[i + 4] - hp[i + 1], dz = hp[i + 5] - hp[i + 2]; const n = Math.hypot(dx, dy, dz) || 1; dx /= n; dy /= n; dz /= n; ht.set([dx, dy, dz, dx, dy, dz], i); }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute("color", new THREE.Float32BufferAttribute(hc, 3)); hg.setAttribute("aTan", new THREE.BufferAttribute(ht, 3)); hg.setAttribute("aS", new THREE.Float32BufferAttribute(hs, 1));
+  hg.morphAttributes.position = [new THREE.Float32BufferAttribute(hl.ar, 3), new THREE.Float32BufferAttribute(hl.spread, 3)]; hg.morphTargetsRelative = true;
+  hairL = new THREE.LineSegments(hg, hairM); hairL.updateMorphTargets(); hairL.visible = $("#th").getAttribute("aria-pressed") === "true"; S.add(hairL);
+  buildFluids(); applyPose(true);
+  $("#nm").textContent = woman.name ? `${woman.name}, ${woman.age}` : `A woman of ${woman.age}`; $("#ds").textContent = VWOM.describe(woman); renderTraits();
+  console.log("built in", Math.round(performance.now() - t0), "ms");
+} catch(e){ const er = $("#err"); er.hidden = false; er.textContent = "Could not build her: " + e.message; console.error(e); }
+  $("#busy").hidden = true; busy = false; }
+// ---- fluids, hung from points on the surface so they move with it ----
+const sph = new THREE.SphereGeometry(1, 14, 10);
+function buildFluids(){ if(fluids) S.remove(fluids); fluids = new THREE.Group(); fluids.visible = $("#tf").getAttribute("aria-pressed") === "true"; S.add(fluids); const A = W.anchors, dk = woman.dis;
+  const drop = (v, r, mat, kind) => { const m = new THREE.Mesh(sph, mat); m.userData = {v, r, kind}; fluids.add(m); };
+  for(const v of A.rim) drop(v, [2.1, 2.4, 1.3], own, "lube"); A.run.forEach((v, i) => drop(v, [1.1*(1 - i/A.run.length) + .5, 1.4, .45], own, "lube")); for(const v of A.beads) drop(v, [.5, .65, .45], own, "lube");
+  for(const v of A.cream || []) drop(v, [1.0, .85, .4], creamM, "cream");
+  // her ordinary discharge, by her cycle: sticky and white, creamy, or clear and stretchy
+  const dv = [...A.rim, ...A.run.slice(0, 2)]; dv.forEach((v, i) => drop(v, (dk === "creamy" ? [.9, 1.1, .26] : dk === "stretchy" ? [.8, 1.2, .4] : [.6, .75, .2]).map(x => x*(1 - .25*i)), dk === "stretchy" ? own : creamM, "dis"));
+  if(A.strand){ const m = new THREE.Mesh(new THREE.BufferGeometry(), own); m.userData = {strand:A.strand}; fluids.add(m); } }
+const vpos = (v, out) => { out.set(W.base[3*v], W.base[3*v + 1], W.base[3*v + 2]); for(const c of CHN){ const k = chv[c]; if(k) out.x += k*W.layers[c].d[3*v], out.y += k*W.layers[c].d[3*v + 1], out.z += k*W.layers[c].d[3*v + 2]; } return out; };
+const vnrm = (v, out) => { out.set(W.nb[3*v], W.nb[3*v + 1], W.nb[3*v + 2]); for(const c of CHN){ const k = chv[c]; if(k) out.x += k*W.layers[c].n[3*v], out.y += k*W.layers[c].n[3*v + 1], out.z += k*W.layers[c].n[3*v + 2]; } return out.normalize(); };
+const tp = new THREE.Vector3(), tn = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+function placeFluids(){ if(!fluids || !W) return; const lube = Math.max(0, (chv.ar - .15)/.85);
+  for(const m of fluids.children){ const d = m.userData;
+    if(d.strand){ const show = chv.ar > .45 || (woman.dis === "stretchy" && chv.spread > .5); m.visible = show; if(!show) continue; const a = vpos(d.strand[0], new THREE.Vector3()), b = vpos(d.strand[1], new THREE.Vector3()), pts = [];
+      for(let i = 0; i < 24; i++){ const u = i/23, sg = Math.sin(Math.PI*u); pts.push([a.x + (b.x - a.x)*u, a.y + (b.y - a.y)*u - 2.4*sg, a.z + (b.z - a.z)*u - .8*sg, (.24*(1 - .62*sg) + .05)*Math.min(1, chv.ar*1.4 + .3)]); }
+      m.geometry.dispose(); m.geometry = tube(pts); continue; }
+    const k = d.kind === "dis" ? 1 : d.kind === "cream" ? Math.max(0, chv.ar - .4)*1.6 : lube; m.visible = k > .03; if(!m.visible) continue;
+    vpos(d.v, tp); vnrm(d.v, tn); m.position.copy(tp).addScaledVector(tn, d.r[2]*.45*k); m.quaternion.setFromUnitVectors(Z, tn); m.scale.set(d.r[0]*(.4 + .6*k), d.r[1]*(.4 + .6*k), d.r[2]*k); } }
+function tube(pts){ const n = pts.length, seg = 8, P = pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), pos = [], idx = [];
+  for(let i = 0; i < n; i++){ const t = P[Math.min(n - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize(), a = new THREE.Vector3(0, 0, 1).cross(t).normalize(), b = t.clone().cross(a), r = pts[i][3];
+    for(let j = 0; j < seg; j++){ const th = j/seg*Math.PI*2, v = P[i].clone().addScaledVector(a, Math.cos(th)*r).addScaledVector(b, Math.sin(th)*r); pos.push(v.x, v.y, v.z); } }
+  for(let i = 0; i < n - 1; i++) for(let j = 0; j < seg; j++){ const a = i*seg + j, b = i*seg + (j + 1)%seg; idx.push(a, a + seg, b, b, a + seg, b + seg); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+// ---- pose: channels ease toward their targets, every frame ----
+const STATES = {natural:{}, aroused:{ar:1}, parted:{spread:.9, pullL:.85, pullR:.85, open:.35}}, stt = Object.fromEntries(CHN.map(c => [c, 0]));
+function setState(s){ for(const c of CHN) cht[c] = stt[c] = STATES[s][c] || 0; syncPose(); }
+function applyPose(now){ if(!mesh) return; for(const c of CHN){ if(now) chv[c] = cht[c]; } CHN.forEach((c, i) => mesh.morphTargetInfluences[i] = chv[c]); U.uAr.value = chv.ar;
+  if(hairL){ hairL.morphTargetInfluences[0] = chv.ar; hairL.morphTargetInfluences[1] = chv.spread; } placeFluids(); }
+let last = performance.now();
+function frame(){ requestAnimationFrame(frame); const now = performance.now(), dt = Math.min(.1, (now - last)/1000); last = now; let moving = false;
+  for(const c of CHN){ const d = cht[c] - chv[c]; if(Math.abs(d) > 1e-4){ chv[c] += d*Math.min(1, dt*(c === "ar" ? 1.6 : 4)); moving = true; } else chv[c] = cht[c]; }
+  if(moving) applyPose(false); ctl.update(); lamp.position.copy(cam.position); cam.updateMatrixWorld();
+  HU.uL1.value.copy(key.position).normalize().transformDirection(cam.matrixWorldInverse); HU.uL2.value.copy(fill.position).normalize().transformDirection(cam.matrixWorldInverse); R.render(S, cam); }
+// ---- touch: a drag on the model moves the tissue under the finger (the same channels the sliders move); released, it eases back ----
+// (which part: from where the finger lands, against her landmarks; how far: the drag across the screen in the direction that part moves)
+let touchOn = false, drag = null; const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function partAt(p){ const L = W.land, ax = Math.abs(p.x);
+  if(p.y > L.yG - 2 && p.y < L.yA + 4 && ax < 9) return {c:["hoodBack"], dir:[0, 1]};
+  if(p.y > L.yI - 7 && p.y < L.yI + 6 && ax < 6 && p.z < W.floorAt(p.x, p.y) + 1.5) return {c:["open"], dir:[0, -1]};
+  if(p.y > L.yF - 4 && p.y < L.yG && ax < 4 + W.lipReach) return {c:[p.x < 0 ? "pullL" : "pullR"], dir:[Math.sign(p.x) || 1, 0]};
+  if(p.y > L.yF - 12 && p.y < L.yA + 10 && ax < 40) return {c:["spread"], dir:[Math.sign(p.x) || 1, 0]};
+  return null; }
+cv.addEventListener("pointerdown", e => { if(!touchOn || !mesh || drag) return; const r = cv.getBoundingClientRect(); ndc.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1); ray.setFromCamera(ndc, cam);
+  const hit = ray.intersectObject(mesh, false)[0]; if(!hit) return; const part = partAt(hit.point); if(!part) return;
+  ctl.enabled = false; cv.setPointerCapture(e.pointerId); drag = {id:e.pointerId, x:e.clientX, y:e.clientY, part, k0:Object.fromEntries(part.c.map(c => [c, cht[c]]))}; }, {capture:true});
+cv.addEventListener("pointermove", e => { if(!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = -(e.clientY - drag.y), d = drag.part.dir, amt = (dx*d[0] + dy*d[1])/(Math.min(innerWidth, innerHeight)*.28);
+  for(const c of drag.part.c) cht[c] = clamp01(drag.k0[c] + amt); });
+const endDrag = e => { if(!drag || e.pointerId !== drag.id) return; for(const c of drag.part.c) cht[c] = stt[c]; drag = null; ctl.enabled = true; };
+cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+// ---- views ----
+const VIEWS = {front:[[0, -45, 340], [0, -12, 0]], side:[[-150, -55, 260], [0, -6, -2]], low:[[20, -240, 170], null], close:[[-30, -45, 170], null], inside:[[0, -60, 95], "in"]};
+function go(v, now){ const L = W.land, [p, t0] = VIEWS[v], t = t0 === "in" ? [0, L.yI - 4, -14] : t0 || [0, (L.yI + L.yG)/2 - (v === "close" ? 2 : 0), -4], p2 = t0 === "in" ? [0, L.yI + 22, 85] : p;
+  if(now || matchMedia("(prefers-reduced-motion: reduce)").matches){ cam.position.set(...p2); ctl.target.set(...t); ctl.update(); return; }
+  const a = cam.position.clone(), b = new THREE.Vector3(...p2), ta = ctl.target.clone(), tb = new THREE.Vector3(...t), t1 = performance.now();
+  const stp = () => { const k = Math.min(1, (performance.now() - t1)/700), e = k < .5 ? 2*k*k : 1 - (-2*k + 2)**2/2; cam.position.lerpVectors(a, b, e); ctl.target.lerpVectors(ta, tb, e); ctl.update(); if(k < 1) requestAnimationFrame(stp); }; stp(); }
+function size(){ const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w/h; cam.fov = w < h ? 27 : 22; cam.updateProjectionMatrix(); }
+addEventListener("resize", size); size();
+// ---- the Adjust panel: the pose channels (what touch will drive) and her traits ----
+const PL = [["ar", "Arousal"], ["spread", "Outer labia spread"], ["pullL", "Left inner labium drawn aside"], ["pullR", "Right inner labium drawn aside"], ["hoodBack", "Hood drawn back"], ["open", "Opening widened"]];
+function syncPose(){ for(const [c] of PL){ const el = document.getElementById("p_" + c); if(el){ el.value = cht[c]; el.nextElementSibling.textContent = Math.round(cht[c]*100) + "%"; } } }
+$("#pose").innerHTML = PL.map(([c, n]) => `<div class="row"><label for="p_${c}">${n}</label><input type="range" id="p_${c}" min="0" max="1" step="0.01" value="0"><output>0%</output></div>`).join("");
+document.querySelectorAll("#pose input").forEach(el => el.oninput = () => { cht[el.id.slice(2)] = stt[el.id.slice(2)] = +el.value; el.nextElementSibling.textContent = Math.round(el.value*100) + "%"; document.querySelectorAll("[data-s]").forEach(x => x.setAttribute("aria-pressed", false)); });
+const TR = [["v.lm", "Inner labia size", 0, 1, .01], ["v.wid", "Inner labia width", .6, 1.5, .01], ["v.thick", "Inner labia thickness", .5, 1.7, .01], ["v.ruf", "Ruffling of the edge", 0, 1, .01], ["v.asym", "Asymmetry (right longer)", -.45, .45, .01],
+  ["v.hood", "Hood size", .4, 1.6, .01], ["v.hoodL", "Hood length", .55, 1.6, .01], ["v.glans", "Glans", .5, 1.6, .01], ["v.majF", "Outer labia fullness", .7, 1.35, .01], ["v.gap", "Outer labia parted", 0, 1, .01],
+  ["v.cleftL", "Length of the cleft", .8, 1.22, .01], ["v.per", "Perineum (cm)", 2.2, 4.8, .05], ["v.monsHi", "Mons", .7, 1.35, .01], ["len", "Vagina length (mm)", 70, 95, 1], ["v.pig", "Edge pigment", 0, .7, .01],
+  ["age", "Age", 18, 62, 1], ["fat", "Body fat (%)", 16, 42, .5], ["parity", "Births", 0, 4, 1], ["skin", "Skin tone", 0, 6, 1]];
+const SEL = [["v.majSh", "Outer labia shape", ["full", "flat", "avg", "long"]], ["v.hue", "Colour", Object.keys(VWOM.VV_HUE)], ["v.pigPat", "Pigment pattern", ["edge", "even", "two", "mottle", "pale"]], ["v.flare", "Inner labia widest", ["top", "even", "bottom"]],
+  ["v.dbl", "Double hood", ["no", "yes"]], ["v.groom", "Hair", ["natural", "trim", "shaved"]], ["hair", "Hair colour", Object.keys(VWOM.HAIRC)], ["dis", "Discharge", ["sticky", "creamy", "stretchy"]]];
+const getP = (o, k) => k.split(".").reduce((a, b) => a[b], o), setP = (o, k, v) => { const ks = k.split("."), l = ks.pop(); ks.reduce((a, b) => a[b], o)[l] = v; };
+function renderTraits(){ $("#traits").innerHTML = TR.map(([k, n, a, b, s]) => `<div class="row"><label for="t_${k}">${n}</label><input type="range" id="t_${k}" min="${a}" max="${b}" step="${s}" value="${getP(woman, k)}"><output>${(+getP(woman, k)).toFixed(s < 1 ? 2 : 0)}</output></div>`).join("")
+  + SEL.map(([k, n, opts]) => { const cur = k === "v.dbl" ? (woman.v.dbl ? "yes" : "no") : getP(woman, k); return `<div class="row"><label for="t_${k}">${n}</label><select id="t_${k}">${opts.map(o => `<option${o === cur ? " selected" : ""}>${o}</option>`).join("")}</select></div>`; }).join("");
+  document.querySelectorAll("#traits input").forEach(el => { el.oninput = () => { el.nextElementSibling.textContent = (+el.value).toFixed(+el.step < 1 ? 2 : 0); }; el.onchange = () => { own1(); setP(woman, el.id.slice(2), +el.value); rebuild(); }; });
+  document.querySelectorAll("#traits select").forEach(el => el.onchange = () => { own1(); const k = el.id.slice(2); setP(woman, k, k === "v.dbl" ? el.value === "yes" : el.value); rebuild(); }); }
+// a change to Zofia makes a copy of her, so the reference stays as the simulation has her
+const own1 = () => { if(woman === VWOM.ZOFIA) woman = JSON.parse(JSON.stringify(woman)); };
+let rbT = 0; const rebuild = () => { clearTimeout(rbT); rbT = setTimeout(show, 150); };
+// ---- controls ----
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-s]").forEach(x => x.setAttribute("aria-pressed", x === b)); setState(b.dataset.s); });
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-v]").forEach(x => x.setAttribute("aria-pressed", x === b)); if(W) go(b.dataset.v); });
+$("#new").onclick = () => { if(busy) return; woman = VWOM.randomWoman((Math.random()*1e9) >>> 0); show(); };
+$("#th").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); if(hairL) hairL.visible = on; };
+$("#tf").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); if(fluids) fluids.visible = on; };
+$("#tt").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); touchOn = on; $("#tip").hidden = !on; };
+$("#ta").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); $("#adj").hidden = !on; };
+// a read-only handle on the pose channels for the screenshot and touch tests (dev/blender/viewer3d/shots.js)
+window.__v3d = {chv, cht, stt, land:() => W && W.land};
+(async () => { try { await loadTemplate(); await show(); go("front", true); frame(); } catch(e){ $("#busy").hidden = true; const er = $("#err"); er.hidden = false; er.textContent = "Could not load: " + e.message; console.error(e); } })();
+}
+</script>

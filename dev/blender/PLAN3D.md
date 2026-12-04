@@ -5,43 +5,62 @@ that is a base to improve on night after night; animations planned for touch-dri
 textures (detail normal maps, reflections); more depth and realistic shaping of the vagina. Adults only (the exporter and the viewer's
 women are 18 and over). Clinical tone in all text.
 
+Published (private) at https://claude.ai/artifact/DGe11avJEwMpo7mK5pS14W (the same link as the first viewer, updated in place).
+Code: `dev/blender/vulva3d_template.py` (template), `dev/blender/vulva3d_tex.py` (detail maps), `dev/blender/viewer3d/` (page,
+`deform.js`, `woman.js`, `build.sh`). Build: `PY=<python with bpy> bash dev/blender/viewer3d/build.sh` → `dev/out/viewer3d/`.
+
 ## Why a template and not a rebuild
 The first generator rebuilt a new mesh for every woman (signed distances and meshing: seconds on a phone, and no smooth motion).
 The template approach: one high-quality mesh built once, offline; every vertex bound to the anatomical parts it belongs to; a woman
-is a set of parameters that move the parts; the vertices follow. Changes take a fraction of a second, and states blend on the GPU.
+is a set of parameters that move the parts; the vertices follow. A new woman takes about 2.5 s on a desktop CPU; states and touch
+blend on the GPU with no rebuild.
 
 ## Pieces
-1. **Template (offline, `vulva3d_template.py`)**: the signed-distance builder (`vulva3d_geom.py`) at reference proportions with the
-   vaginal canal open and at full depth, meshed, reduced (Blender), then for each vertex: its parts (up to three), for each part the
-   coordinates on that part and the offset from its surface in the part's local frame, and blend weights from the parts' distances
-   (smooth across the fillets where parts meet). Also the reference position (for textures fixed to the skin), and baked ambient
-   occlusion. Exported as base64 text (the artifact host serves text only).
-   Parts and their coordinates: body (x, y, height offset over the body surface; the outer labia, mons, perineum, cleft walls and
-   floor, anus); inner labium left/right (t along, w across, offset in the sheet's frame: normal offset scaled by thickness);
-   prepuce folds and frenulum (position along a centre line, offset); hood (t along, angle round, offset); glans (offset from its
-   centre, scaled by its radius); canal (depth, angle round, relative radius to the wall: the cross-section is a function of depth
-   and state, the end cap is the vault with the cervix).
-2. **Deformer (browser, `vulva3d_viewer/deform.js`)**: builds each part's frame from a woman's parameters (the same formulas as the
-   builder and the 2D system's `vulvaGenes`), moves each vertex to the weighted sum of its parts' positions, recomputes normals.
-3. **Morph layers per woman**: the natural shape is the base; layers (deltas) for: aroused, parted, and the touch channels: inner
-   labium pulled left, right; outer labia spread; hood drawn back; opening widened. three.js blends them on the GPU
-   (morphTargetInfluences), so animation between any mix is smooth. A trait change rebuilds the layers.
-4. **Vagina**: canal length from the woman (the simulation's 7 to 9.5 cm); at the introitus a sagittal slit between the labia, turning
-   deeper in into the transverse H of the collapsed canal (anterior and posterior walls touching, lateral sulci); transverse rugae on
-   both walls; the anterior column over the urethra; the vault with the cervix (portio and external os; nulliparous round os, a
-   transverse slit after births). Arousal: the inner two thirds balloon (tenting) and lengthen 2 to 3 cm, the outer third swells
-   (the orgasmic platform). Parting and the opening channel show the first few centimetres; an exam light follows the camera.
-5. **Skin**: tileable detail maps generated offline (pores, fine wrinkles and follicles for skin; smoother, finely folded mucosa),
-   sampled triplanar on the reference position so they stay fixed to the tissue; albedo and roughness micro-variation; wrapped
-   diffuse per colour channel (red scatters furthest) as the subsurface stand-in, light through thin tissue (inner labia, hood);
-   two specular lobes (skin oil, sharp; skin, broad) and a wet film (clear coat) from the wetness; baked ambient occlusion in the
-   creases; studio reflections; shadows if they behave.
-6. **Hair**: roots bound to the body part; strands follow the surface. **Fluids**: wetness per vertex and state; droplets and strands
-   anchored to vertices so they move with the surface; later the simulation's wet field mapped onto the surface.
-7. **Touch (next)**: one-finger drags on the model drive the touch channels (pull a labium aside, draw the hood back, open the
-   introitus), with tissue easing back when released; later fingers and the sim's session hands.
+1. **Template (offline, `vulva3d_template.py`, about a minute)**: the reference woman (`template_ref.json`: long inner labia, a double
+   hood, the canal open and 85 mm deep) as signed distances: the body height field `Hb` (pelvis in the exam position, mons, outer labia,
+   cleft walls and floor, perineum, anus), the soft parts as clouds of spheres along the same surfaces the viewer rebuilds (inner labia
+   sheets, prepuce folds, the hood's core and its two folds, frenulum), ellipsoids (glans, urethral papilla), cut-outs (meatus, fossa,
+   the canal). The hood joins the floor with a wide fillet (2 mm), the small parts with a tight one (1.1 mm). Marching cubes at 0.3 mm,
+   Taubin smoothing, Blender's collapse decimation to 220 k triangles, then 12 rounds of tangential relaxation with re-projection onto
+   the distance field (the collapse leaves long thin triangles over the smooth outer labia). Per vertex: up to three parts with weights
+   from their distances; baked ambient occlusion from the distance field. Exported as base64 text (`tpl.txt`, `tpl.json`).
+2. **Deformer (`viewer3d/deform.js`)**: `model(P, channels)` rebuilds every part's frame from a woman's parameters (the same formulas
+   as the template and the 2D system's `vulvaGenes`); `bind` stores each vertex's coordinates on its parts (body: x, y and height over
+   the reference surface; sheets and lines: nearest node and offset in its frame; glans: offset over its radii; canal: depth, angle,
+   relative radius); `deform` puts each vertex at the weighted sum of its parts' positions; `relax` smooths the displacement over the
+   seam zone (vertices bound to more than one part, plus eight rings of body round them) by over-relaxation, holding the template's own
+   curvature, so where parts move apart (the canal's entrance closing to a slit, an inner labium pulled aside) the skin between follows
+   both instead of tearing. The body's height is read from a 1.25 mm grid by Catmull-Rom (linear interpolation left a crease at every
+   grid line). The outer labia's length envelope closes with zero slope (no crease where they end).
+3. **Morph layers per woman (`viewer3d/woman.js`)**: the natural shape is the base; one layer per channel (arousal, outer labia spread,
+   left and right inner labium drawn aside, hood drawn back, opening widened), each a full deform of the parts that channel moves, with
+   its own normals. three.js blends them on the GPU (`morphTargetInfluences`), so any mix animates smoothly. Hair has layers for arousal
+   and spread. A trait change rebuilds the woman.
+4. **Vagina**: length from the woman (7 to 9.5 cm, +30% aroused); a sagittal slit at the introitus turning into the transverse H of the
+   collapsed canal deeper in; rugae; the anterior column; the vault with the cervix (round os, a transverse slit after births); arousal
+   tents the inner two thirds and swells the outer third (the orgasmic platform). The canal darkens with depth; an exam light follows
+   the camera (the only light that reaches the deep canal).
+5. **Skin (`index.html`, `onBeforeCompile` on MeshPhysicalMaterial)**: every patch is checked (a renamed chunk in a future three.js
+   throws, not a silent miss; the first version silently missed two and coated the whole body in a wet film). Detail maps (pores,
+   furrows, mucosal folds, mottle; `vulva3d_tex.py`) sampled triplanar on the template position so they stay fixed to the tissue; a
+   derivative bump in millimetres (pores 0.07 mm, mucosa 0.03 mm, flattened under a wet film); colour mottle at two scales; roughness
+   from skin (0.55, varying over the pores) to mucosa (0.24) to wet (0.06); clear coat only where wet; wrapped diffuse per colour channel
+   (red reaches furthest: the subsurface stand-in); light through thin tissue (inner labia, hood); baked occlusion on ambient and
+   direct light, except light from the viewer's direction. `?dbg=wet|muc|ao|occ|thin|n|rough|cc` shows one channel.
+6. **Hair**: strands from roots by grooming, with a lie that turns slowly over the skin (neighbours share it), an arc and a loose coil;
+   drawn as lines lit as thin cylinders (Kajiya-Kay: diffuse from the angle to the light, a highlight along the strand), darker at the
+   root, fading at the tip. **Fluids**: droplets, a run, beads, her discharge by kind (sticky, creamy, stretchy) as small flat beads,
+   a strand when aroused; each hung from a vertex so it moves with the surface.
+7. **Touch**: the Touch button makes one-finger drags on the model move the tissue under the finger (an inner labium aside, the hood up,
+   the opening, the outer labia apart) through the same channels; released, it eases back to the state. Two fingers still zoom.
 
-## Order of work
-Session 1: template + deformer + morph layers + canal + skin shading + trait sliders + random woman + states (natural, aroused,
-parted) + publish. Then: touch input; fluids from the sim's wet field; hair as shaded ribbons; better hood and double hood; textures
-from photographs if the user provides licensed scans; a GPU deformer if traits need to change while animating.
+## Known limits and next steps
+- The hood is better (a low, wide ridge that sinks into the floor, a soft second fold for a double hood) but still reads somewhat
+  cylindrical on long hoods; a sheet model like the inner labia's would be the next step.
+- Small dark specks along the inner labia's roots when a woman's labia are much smaller than the template's (the compressed sheet
+  touches the floor); try a second template with short labia, or push the sheet's root clear of the floor.
+- The canal's vertices do not reproduce the template exactly (up to about 2 mm near the entrance); harmless for the look, but the
+  binding should be made exact.
+- A new woman costs about 2.5 s on a desktop CPU (more on a phone): move the build to a Web Worker, or deform on the GPU.
+- Touch picks a part from where the finger lands against her landmarks; next: fingers drawn on the model, pressure, the sim's hands.
+- Fluids from the simulation's wet field mapped onto the surface; wet hair clumping; hair as shaded ribbons up close.
