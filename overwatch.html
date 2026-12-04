@@ -18833,14 +18833,14 @@ const LHG = {rest:"Rest", body:"Body", food:"Food & drink", mind:"Mind", intimat
 const lhMens = c => { const M = isF(c) && c.rp && c.rp.mens; return M && G.t - M.t < M.days*1440 ? M : null; };
 const LHA = {
   sleep:{n:"Sleep", rm:"own", g:"rest", act:"sleep", t:"Lie down on your mattress"},
+  ms:{n:"Masturbate", rm:"own", g:"intimate", pxa:"solo", t:"On your mattress, or somewhere in the block", adult:1},
+  ask:{n:"Ask your partner", rm:"own", g:"intimate", pxa:"ask", adult:1, when:c => !!pxPartnerHere(c)[0] && lhAt(pxPartnerHere(c)[0]).rm === "r" + c.froom, t:"If they are in the mood"},
   nap:{n:"Nap for an hour", rm:"own", g:"rest", min:60, sleep:1, t:"If sleep comes", run:c => lpLog(c.emo.fatigue > 40 ? "You doze for an hour and wake heavier than you lay down." : "You lie with your eyes shut for an hour. Sleep does not come.")},
   window:{n:"Look out of the window", rm:"own", g:"mind", min:3, t:"The street below", run:c => lhWindow(c)},
   wall:{n:"Listen through the wall", rm:"own", g:"mind", min:3, t:"The next flat", run:c => lhWall(c)},
   diary:{n:"Write in your diary", rm:"own", g:"mind", min:10, t:"A stub of pencil, a few lines", run:c => lhDiary(c)},
   mirror:{n:"Look at yourself", rm:"own", g:"body", t:"The cracked mirror", now:1, run:c => openBody(c)},
   under:{n:"Change your underwear", rm:"own", g:"body", min:2, t:"Your other pair", run:c => lhUnder(c)},
-  ms:{n:"Masturbate", rm:"own", g:"intimate", pxa:"solo", t:"On your mattress, or somewhere in the block", adult:1},
-  ask:{n:"Ask your partner", rm:"own", g:"intimate", pxa:"ask", adult:1, when:c => !!pxPartnerHere(c)[0] && lhAt(pxPartnerHere(c)[0]).rm === "r" + c.froom, t:"If they are in the mood"},
   things:{n:"Your things", rm:"own", g:"things", now:1, t:"What you own, and where it is", run:c => lhThings(c)},
   drink:{n:"Drink from the tap", rm:"kit", g:"food", min:1, t:"Whatever comes out of it", run:c => lhDrink(c)},
   sit:{n:"Sit at the table", rm:"kit", g:"people", act:"social", t:"Company, if there is any"},
@@ -18959,7 +18959,7 @@ function vHome(c, box, full){ lhHouse(); lhPlace(c); const U = lhUnit(c); if(!U)
   const tabH = lens === "rooms" ? tabs.map(([k, n]) => `<button class="lrm${k === rm ? " on" : ""}" data-lrm="${k}">${esc(n)}${inRm(k).length ? `<em class="${busyK(k) ? "busy" : "two"}"></em>` : ""}</button>`).join("")
     : Object.entries(LHG).map(([k, n]) => `<button class="lrm${k === need ? " on" : ""}" data-lneed="${k}">${esc(n)}</button>`).join("");
   const btn = (k, main) => { const X = LHA[k], why = X.act ? lifeCan(c, X.act, h) : "", on = X.act && G.pAct === X.act, rk = lhRm(c, X.rm), b = (rk === "wc" || rk === "wash") && rk !== rm ? lhBusy(rk) : null;
-    return `<button class="btn lact${on ? " on" : ""}${main ? " big" : ""}" data-lha="${k}">${esc(on ? `Stop: ${X.n.toLowerCase()}` : k === "pad" ? lhPadN(c) : X.n)}<small>${esc(b && b !== "you" ? `taken: ${b.name.split(" ")[0]} is in there` : why || (lens === "needs" && rk !== rm ? `${rk === mine ? "your room" : LHR[rk] ? LHR[rk].n.toLowerCase() : ""} · ` : "") + (X.min ? `${X.min} min · ` : "") + X.t)}</small></button>`; };
+    return `<button class="btn lact${on ? " on" : ""}${main ? " big" : ""}" ${X.pxa ? `data-pxa="${X.pxa}"` : `data-lha="${k}"`}>${esc(on ? `Stop: ${X.n.toLowerCase()}` : k === "pad" ? lhPadN(c) : X.n)}<small>${esc(b && b !== "you" ? `taken: ${b.name.split(" ")[0]} is in there` : why || (lens === "needs" && rk !== rm ? `${rk === mine ? "your room" : LHR[rk] ? LHR[rk].n.toLowerCase() : ""} · ` : "") + (X.min ? `${X.min} min · ` : "") + X.t)}</small></button>`; };
   const here = Object.keys(LHA).filter(k => lhRm(c, LHA[k].rm) === rm && lhOffer(c, k));
   const main = here.slice(0, 4), more = here.slice(4);
   // in the corridor: the doors of the flat
