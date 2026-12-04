@@ -129,7 +129,7 @@ Some `const`s are defined later in the file than functions that use them (for ex
     - men (`AGV`): front, side, testis, ext, micro.
   - Panes are `[data-gyp=k]`, filled lazily by `rpSvg(c, k)`. One delegated document click handler (about line 12160) runs the view controls.
   - Under 18 the whole organs block, the exam button and the diagnostic sub-tab show "Not examined under 18."
-- **Modals.** `openModal(title, html)` / `closeModal()`. The full-body examination (`openBody`, `BODYX`: 0 clothed, 1 exam, 3 back, 2 face, 4 hands and feet; the side view is disabled) is refreshed by `bodyLive` at most once a second. `bodyLive` is patched with key `b{cid}m{BODYX}`.
+- **Modals.** `openModal(title, html)` / `closeModal()`. While `#modal` is shown the page behind is pinned: a `MutationObserver` on its `hidden` attribute (so every way of opening it is covered, including `startRoom`) sets `body` to `position:fixed` at `top:-scrollY` and restores the scroll on hide; `.modal`, `.sheet` and `.start` have `overscroll-behavior:contain`. Do not scroll the window (`window.scrollTo`, `scrollIntoView` on page content) while a modal is open: the document has no scroll of its own then (`scrollY` reads 0). The full-body examination (`openBody`, `BODYX`: 0 clothed, 1 exam, 3 back, 2 face, 4 hands and feet; the side view is disabled) is refreshed by `bodyLive` at most once a second. `bodyLive` is patched with key `b{cid}m{BODYX}`.
 
 ## 6. Saving
 
@@ -166,7 +166,7 @@ Some `const`s are defined later in the file than functions that use them (for ex
 
 Each renderer, the examination views and the ejaculation simulation are described in detail in `docs/SYSTEMS.md`, part E.
 
-- **Life-mode styling.** The intimacy windows (solo `#msbox`, encounters `#pxbox`) carry their own theme: `.sheet.lifeui` with `--l*` variables, set by their renderers and cleared by `closeModal`. Shared component classes (`.msnow`, `.mssnd`, `.mstab`, …) are styled for both boxes through `:is(#msbox,#pxbox)`. Keep dispatch styling out of these windows and life-mode styling out of the rest.
+- **Life-mode styling.** The intimacy windows (solo `#msbox`, encounters `#pxbox`) carry their own theme: `.sheet.lifeui` with `--l*` variables, set by their renderers and cleared by `closeModal`. Shared component classes (`.msnow`, `.mssnd`, `.mstab`, …) are styled for both boxes through `:is(#msbox,#pxbox)`. Keep dispatch styling out of these windows and life-mode styling out of the rest. Layout inside the boxes: `#msbox`/`#pxbox` are grids with a 12px gap and their direct children have no vertical margins (one gap replaces the older margins); the sticky `.luhero` folds when pinned (`luStick`, class `.lustuck` on `.sheet` with `--lud` margin and `--luk` picture factor), and the sticky `.msbar` is solid and full width (negative side margins over the 16px sheet padding; the sheet body has no bottom padding in life mode).
 
 ## 9. Memory rules (phones)
 

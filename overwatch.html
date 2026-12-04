@@ -445,16 +445,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .sheet.lifeui :is(.msnow,.mssnd,.mslog){background:var(--lpan);border-color:var(--lln)}
 .sheet.lifeui .mstabs{border-color:var(--lln)}.sheet.lifeui .mstb{color:var(--ldim);min-height:44px}.sheet.lifeui .mstb.on{color:var(--lamb2);border-bottom-color:var(--lamb)}
 .sheet.lifeui .msnote{color:var(--ldim)}
-.sheet.lifeui .msbar{background:linear-gradient(180deg,rgba(21,17,14,0),var(--lbg) 28%);border-top-color:var(--lln)}
+.sheet.lifeui .msbar{background:var(--lbg);border-top-color:var(--lln);margin-left:-16px;margin-right:-16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -14px 18px -10px rgba(0,0,0,.65)}.sheet.lifeui .sheet-b{padding-bottom:0}
 .sheet.lifeui .mswant{border-color:rgba(243,189,142,.6);background:rgba(232,166,90,.1);color:var(--lamb2);min-height:40px}
 .sheet.lifeui .mswant.long{border-color:rgba(205,191,243,.5);background:rgba(205,191,243,.08);color:var(--lvoice)}
 .sheet.lifeui .msmood.ok span:last-child{color:var(--lok)}.sheet.lifeui .msmood.acc span:last-child{color:#f4a7bd}.sheet.lifeui .msmood.warn span:last-child{color:var(--lamb)}.sheet.lifeui .msmood.crit span:last-child{color:var(--ldng)}
 .sheet.lifeui .mssr span,.sheet.lifeui .msshear{color:var(--ldim)}.sheet.lifeui .mssr s,.sheet.lifeui .msnb s{background:linear-gradient(90deg,#8fcf9e,var(--lamb) 55%,var(--ldng))}
 .sheet.lifeui .msg{background:var(--lbg)!important;border-color:var(--lln)!important}
 /* the place */
-.lustrip{position:relative;height:84px;border-radius:14px;overflow:hidden;border:1px solid var(--lln);background:#120e0b}
+.lustrip{position:relative;min-height:84px;display:flex;align-items:flex-end;border-radius:14px;overflow:hidden;border:1px solid var(--lln);background:#120e0b}
 .lustrip svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.lustrip .lut{position:absolute;left:12px;right:12px;bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;text-shadow:0 1px 6px #000,0 0 2px #000}
+.lustrip .lut{position:relative;flex:1;min-width:0;padding:30px 12px 8px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;text-shadow:0 1px 6px #000,0 0 2px #000}
 .lustrip .lut b{font:650 15.5px/1.2 var(--sans);color:#f6ecdf}.lustrip .lut span{font:500 12.5px/1.2 var(--sans);color:#d8c8b6;white-space:nowrap}
 .lutags{display:flex;gap:5px;flex-wrap:wrap}.lutags span{font:500 12px/1.2 var(--sans);padding:4px 10px;border-radius:999px;background:rgba(232,166,90,.1);border:1px solid rgba(232,166,90,.3);color:var(--lamb2)}.lutags span.cold{background:rgba(180,212,238,.08);border-color:rgba(180,212,238,.35);color:var(--lcold)}
 @keyframes luflick{0%,100%{opacity:1}42%{opacity:.82}45%{opacity:.35}48%{opacity:.9}70%{opacity:.75}}
@@ -467,7 +467,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .lustrip .flick{animation:luflick 2.6s infinite}.lustrip .shake{animation:lushake .11s infinite;transform-box:fill-box}.lustrip .rise{animation:lurise 4s infinite;transform-box:fill-box}.lustrip .fall{stroke-dasharray:3 9;animation:lufall .35s linear infinite}
 .lustrip .pass{animation:lupass 3.2s linear infinite}.lustrip .sweep{animation:lusweep 5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}.lustrip .ripple{stroke-dasharray:14 26;animation:luripple 3s linear infinite}
 /* the picture and the pulse */
-.luhero{position:sticky;top:0;z-index:4;background:var(--lbg);padding:6px 0 8px;margin-top:-6px;border-bottom:1px solid var(--lln);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.luhero{position:sticky;top:0;z-index:4;background:var(--lbg);padding:6px 0 8px;border-bottom:1px solid var(--lln);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
 .luhero.nopic,.luhero.two{grid-template-columns:minmax(0,1fr)}.luhero.two{position:static}.luhero:not(.nopic):not(.two){grid-template-columns:minmax(0,1fr) minmax(0,42%)}.luhero .lupic .msv{margin:0 auto}.lutake .lutk p.lufe.th{color:var(--lvoice);font-size:16px}.sheet.lifeui .msout li::marker{color:var(--lamb)}.sheet.lifeui .msfacts{color:var(--ldim)}
 .luhero.lucome{animation:lucome 1.6s ease-out}
 @keyframes lucome{0%{box-shadow:inset 0 0 0 0 rgba(244,167,189,0)}20%{box-shadow:inset 0 0 60px 6px rgba(244,167,189,.35)}100%{box-shadow:inset 0 0 0 0 rgba(244,167,189,0)}}
@@ -522,6 +522,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .luplace.on{border-color:var(--lamb);background:rgba(232,166,90,.12);box-shadow:0 0 0 1px var(--lamb) inset}
 .lusum{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--lln);border-radius:14px;background:var(--lpan)}.lusum div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;font-size:14px}.lusum div span:first-child{color:var(--ldim);font-size:12.5px}
 .lulast{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px dashed rgba(232,166,90,.5);border-radius:14px;background:rgba(232,166,90,.06)}.lulast p{margin:0;flex:1;font-size:13px;color:var(--ldim)}
+/* spacing: every block of the window stands 12px from the next; one gap replaces the older margins */
+:is(#msbox,#pxbox){display:grid;gap:12px;align-content:start;min-width:0}:is(#msbox,#pxbox)>*{margin-top:0!important;margin-bottom:0!important;min-width:0}:is(#msbox,#pxbox)>.mstab{padding-top:0}:is(#msbox,#pxbox) .mstab>.msrow:last-child,:is(#msbox,#pxbox)>div>.msrow:last-child{margin-bottom:0}
+/* pinned: once you scroll past it the pulse panel folds to a slim band (the trace flattens, the picture halves); luStick keeps the height it gave up as margin, so nothing below jumps */
+.sheet.lustuck .luhero{--luk:.5;box-shadow:0 14px 18px -12px rgba(0,0,0,.75)}.sheet.lustuck .luhero .lupulse svg{height:14px}.sheet.lustuck .luhero :is(.msfacts,.lucues,.lupic>.dim){display:none}:is(#msbox,#pxbox)>.luhero{margin-bottom:var(--lud,0px)!important}
+.sheet.lifeui .msb2 .btn.sm{min-height:40px;padding:7px 10px}.sheet.lifeui .msb2.two{grid-template-columns:1fr 1fr}.sheet.lifeui .msbar>.lbl{margin:0}
+/* setup: the pieces of each step kept apart */
+.lulast{margin-bottom:12px}.luhero:not(.nopic) .luyou .msmood{grid-template-columns:minmax(0,1fr);gap:2px}:is(.luplaces,.lusum)+.msnote{margin-top:10px!important}
+/* a window holds its own scrolling: nothing behind it moves */
+.modal,.sheet,.start{overscroll-behavior:contain}.lutake{overflow:auto;overscroll-behavior:contain}
 @media (prefers-reduced-motion: reduce){.sheet.lifeui *{animation:none!important;transition:none!important}}
 :is(#msbox,#pxbox) .btn.sm{font:500 13px/1.25 var(--sans);letter-spacing:0;text-transform:none;padding:6px 11px;border-radius:999px}:is(#msbox,#pxbox) .btn.sm small{font-size:10.5px!important;letter-spacing:.02em}:is(#msbox,#pxbox) .msrow{gap:6px;flex-wrap:wrap;margin:5px 0 12px}:is(#msbox,#pxbox) .lbl{margin-top:4px}
 .mshd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;margin-bottom:10px}.mstt b{font-size:16px;color:var(--fg);font-weight:600}.mstt span{color:var(--dim);font-size:12.5px;margin-left:8px}.mschips{display:flex;gap:5px;flex-wrap:wrap}.mschips span{font-size:11.5px;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(99,199,232,.25)}
@@ -5627,8 +5636,15 @@ function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = 
    ===================================================================== */
 function toast(msg, err=false){ const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg; $("#toast").appendChild(el); setTimeout(() => el.remove(), 3800); }
 function openModal(title, html, onReady){ $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").hidden = false; if(onReady) onReady($("#mbody")); }
-function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide", "lifeui"); $(".sheet").style.removeProperty("--ar"); luAmbStop(); }
+function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide", "lifeui", "lustuck"); $(".sheet").style.removeProperty("--ar"); $(".sheet").style.removeProperty("--lud"); luAmbStop(); }
 $("#mclose").onclick = closeModal;
+// While a window is open the page under it must stay where it is. A fixed overlay alone does not stop iOS Safari from scrolling the page through it,
+// so the body is pinned at its scroll position while the window shows and put back exactly there when it closes. Watching the attribute covers every way a window opens.
+(() => { const m = $("#modal"); let y = 0, on = false; const K = ["position", "top", "left", "right", "width"];
+  const lock = () => { const open = !m.hidden; if(open === on) return; on = open; const b = document.body.style;
+    if(open){ y = window.scrollY || 0; Object.assign(b, {position:"fixed", top:`-${y}px`, left:"0", right:"0", width:"100%"}); }
+    else { for(const k of K) b[k] = ""; const h = document.documentElement, sb = h.style.scrollBehavior; h.style.scrollBehavior = "auto"; window.scrollTo(0, y); h.style.scrollBehavior = sb; } };
+  new MutationObserver(lock).observe(m, {attributes:true, attributeFilter:["hidden"]}); lock(); })();
 $("#modal").addEventListener("click", e => { if(e.target.id === "modal") closeModal(); });
 let wasSpeed = 1;
 document.addEventListener("keydown", e => {
@@ -19577,7 +19593,7 @@ function sxViewEl(P, x){ if(!x || x.age < 18) return null; const X = P.S[x.cid],
   catch(e){ s = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { EXTV = keep; R.arous = a0; }
   if(!el){ el = document.createElement("div"); el.className = "rpview msv"; el.dataset.cid = x.cid; P.vEl[x.cid] = el; }
   const vb = (s.match(/viewBox="([^"]+)"/) || [])[1], q = vb ? vb.trim().split(/[\s,]+/).map(Number) : null, ratio = q && q[3] > 0 ? q[2]/q[3] : .5;
-  el.style.maxWidth = `min(100%, calc(24vh * ${ratio.toFixed(4)}))`; el.innerHTML = `<div class="gyp" data-gyp="px">${s}</div>`; P.vKey[x.cid] = key; return el; }
+  el.style.maxWidth = `min(100%, calc(24vh * var(--luk, 1) * ${ratio.toFixed(4)}))`; el.innerHTML = `<div class="gyp" data-gyp="px">${s}</div>`; P.vKey[x.cid] = key; return el; }
 function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) return; const f = isF(p), PL = msPlaces(p), o = !p.det ? pxPartnerHere(p)[0] : null;
   const kin = !p.det ? (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act)) : [], R = p.rp;
   const sore = R.msSore ? R.msSore.v*Math.exp(-(G.t - R.msSore.t)/1440/1.2) : 0;
@@ -19835,7 +19851,7 @@ function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, s
   // sized like the file's own views (the picture fills the width, its height follows), with the width limited so the height stays within
   // about a third of the screen: an inline SVG left to size itself from the viewBox is drawn differently by Safari and Chrome
   const vb = (s.match(/viewBox="([^"]+)"/) || [])[1], q = vb ? vb.trim().split(/[\s,]+/).map(Number) : null, ratio = q && q[3] > 0 ? q[2]/q[3] : .5;
-  M.vEl.style.maxWidth = `min(100%, calc(28vh * ${ratio.toFixed(4)}))`; M.vEl.innerHTML = `<div class="gyp" data-gyp="ms">${s}</div>${s2 ? `<div class="gyp msq" data-gyp="ms2" style="position:absolute;left:0;top:0;right:0;opacity:0;pointer-events:none">${s2}</div>` : ""}`; return M.vEl; }
+  M.vEl.style.maxWidth = `min(100%, calc(28vh * var(--luk, 1) * ${ratio.toFixed(4)}))`; M.vEl.innerHTML = `<div class="gyp" data-gyp="ms">${s}</div>${s2 ? `<div class="gyp msq" data-gyp="ms2" style="position:absolute;left:0;top:0;right:0;opacity:0;pointer-events:none">${s2}</div>` : ""}`; return M.vEl; }
 // ---- life mode: the windows for being alone and being with someone ----
 // Their own look (see the life-mode styles): the place as a softly drawn strip that reacts to what happens there, the picture (if shown)
 // with the heart beating under it, the meters that matter at the moment, one feed of everything (what happens, what is said, what goes
@@ -19903,7 +19919,18 @@ function luFeed(log, fresh, extra){ const L = log.slice(0, 70).reverse(); let ou
     else if(/^“/.test(tx)) out += `<div class="lufe th${nw}">${esc(tx)}</div>`;
     else out += `<div class="lufe nar${/Civil Protection|scanner|a unit|patrol|guard|Nexus|arrest|The unit/i.test(tx) ? " cold" : /^You come|comes \(|comes\.|^You come,|contractions/.test(tx) ? " hot" : /^Footsteps|knocks|walks in|opens the door|memory|chafe|sore|hurts|burn|splinter|winces/i.test(tx) ? " warn" : ""}${nw}">${esc(tx)}</div>`; });
   return `<div class="lufeed" data-feed="1">${out}${extra || ""}</div>`; }
-const luFeedPin = (box, S) => { const fd = box.querySelector("[data-feed]"); if(!fd) return; if(S.feedPin !== false) fd.scrollTop = fd.scrollHeight; fd.onscroll = () => { S.feedPin = fd.scrollTop + fd.clientHeight >= fd.scrollHeight - 40; }; };
+// the pulse panel is pinned (sticky) once the block above it has scrolled away; past that it folds down, and the height it gave up stays as margin under it,
+// so the page below never jumps and the pinned state cannot flicker. re: contents changed (a render), so measure again.
+function luStick(re){ const sh = $(".sheet"); if(!sh) return; if(!sh._lus){ sh._lus = 1; sh.addEventListener("scroll", () => luStick(), {passive:true}); } if(re) sh._lud = null;
+  const h = sh.classList.contains("lifeui") ? sh.querySelector(".luhero") : null, pv = h && h.previousElementSibling, was = sh.classList.contains("lustuck"), set = v => { sh.classList.toggle("lustuck", v); if(v) sh.style.setProperty("--lud", sh._lud + "px"); else sh.style.removeProperty("--lud"); };
+  // how far the panel has been carried past the point where it pins
+  const past = pv && getComputedStyle(h).position === "sticky" ? sh.getBoundingClientRect().top + sh.clientTop + 1 - pv.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(h.parentElement).rowGap) || 0) : -1;
+  if(past < 0){ if(was) set(false); return; }
+  // how much it folds: measured once per render, open and folded
+  if(sh._lud == null){ set(false); const h0 = h.offsetHeight; sh.classList.add("lustuck"); sh._lud = Math.max(0, h0 - h.offsetHeight); sh.classList.remove("lustuck"); }
+  // fold only once the room it gives up has itself scrolled out of sight, so no gap ever shows under the band
+  const on = past >= sh._lud; if(on !== sh.classList.contains("lustuck") || (on && !was)) set(on); else if(on) sh.style.setProperty("--lud", sh._lud + "px"); }
+const luFeedPin = (box, S) => { luStick(1); const fd = box.querySelector("[data-feed]"); if(!fd) return; if(S.feedPin !== false) fd.scrollTop = fd.scrollHeight; fd.onscroll = () => { S.feedPin = fd.scrollTop + fd.clientHeight >= fd.scrollHeight - 40; }; };
 // an interruption over everything: what is happening, what goes through the head, the choices; in real time, a few seconds to choose
 function luTake(t, th, opts, attr, cold, left, total){ return `<div class="lutake${cold ? " cold" : ""}" role="alertdialog" aria-label="${esc(t)}"><div class="lutk"><h4>${esc(t)}</h4>${th ? `<p class="lufe th" style="max-width:none">“${esc(th.replace(/^“|”$/g, ""))}”</p>` : ""}${left > 0 ? `<div class="lutime"><s style="width:${Math.round(left/total*100)}%;animation-duration:${left.toFixed(1)}s;--w0:${Math.round(left/total*100)}%"></s></div>` : ""}<div class="lutc">${opts.map(([k, n], j) => `<button class="btn${j ? "" : " pri"}" ${attr}="ev" data-v="${k}">${esc(n)}</button>`).join("")}</div></div></div>`; }
 const luEvDef = ev => { const ks = ev.opts.map(o => o[0]), d = {steps:"cover", knock:"ignore", guard:"keep", intr:"breathe", cp:"stop"}[ev.k]; return d && ks.includes(d) ? d : ks.includes("nothing") ? "nothing" : ks.includes("leave") ? "leave" : ks[0]; };
@@ -19952,7 +19979,7 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
   if(M.stage === "done"){ const fr = fin(); setHTML(box, `${strip(`${M.min} minutes`)}<div class="luyou">${moodH}<ul class="msout">${M.out.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="msnote" style="margin:0">The record is in your file, under Reproductive, Sexual activity.</p></div>${luFeed(M.log, fr)}<div class="msbar"><div class="msb1"><button class="btn pri" data-ms="close">Close</button></div></div>`, "ms-done"); luFeedPin(box, M); amb(); return; }
   if(M.stage === "after"){ const fr = fin(), mess = ((M.ej && !M.ej.dry) || Object.values(M.wf.tot || {}).reduce((a, b) => a + b, 0) > .05 || M.wf.P.length) && !M.slept && !M.arrest && !M.joined;
     setHTML(box, `${strip(`${Math.floor(M.min + 1e-9)} min`)}<div class="luhero${M.view ? "" : " nopic"}"><div class="luyou" style="border:0;padding:0;background:none">${moodH}</div>${pic()}</div>${M.view ? "" : showB}${luFeed(M.log, fr)}
-      <div class="msbar">${mess ? `<div class="lbl">Clean up</div><div class="msb2"><button class="btn sm" data-ms="end" data-v="hand">Wipe it off with your hand</button><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button>${P.home ? `<button class="btn sm" data-ms="end" data-v="wash">Wash (5 min)</button>` : ""}<button class="btn sm" data-ms="end" data-v="leave">Leave it</button></div>` : `<div class="msb1"><button class="btn pri" data-ms="end" data-v="">${M.joined ? `Go to ${esc(M.joined.name.split(" ")[0])}` : "Done"}</button></div>`}</div>`, "ms-after"); attach(); luFeedPin(box, M); amb(); return; }
+      <div class="msbar">${mess ? `<div class="lbl">Clean up</div><div class="msb2 two"><button class="btn sm" data-ms="end" data-v="hand">Wipe it off with your hand</button><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button>${P.home ? `<button class="btn sm" data-ms="end" data-v="wash">Wash (5 min)</button>` : ""}<button class="btn sm" data-ms="end" data-v="leave">Leave it</button></div>` : `<div class="msb1"><button class="btn pri" data-ms="end" data-v="">${M.joined ? `Go to ${esc(M.joined.name.split(" ")[0])}` : "Done"}</button></div>`}</div>`, "ms-after"); attach(); luFeedPin(box, M); amb(); return; }
   // ---- the session ----
   const inv = G.pInv || {}, objs = [null, ...SXOBJ.filter(o => !/toy/.test(o.n) || inv.toy)], sites = f ? ["vaginal", "anal"] : ["anal"], dis = !!ev, tab = M.tab || "hands", hr = M.hr || (p.ph ? Math.round(p.ph.hr) : 72), pv = M.mPrev || {};
   const tot = Object.values(M.cl || {}).reduce((a, b) => a + b, 0), wt = M.wf.tot || {}, onYou = Object.keys(wt).filter(k => wt[k] >= .05).sort((a, b) => wt[b] - wt[a]), risky = !P.home;
@@ -19982,7 +20009,7 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
     <div class="mstab"${tab === "hands" ? "" : " hidden"}>${handsT}${row("Speed", MSL.speed.map((n, k) => B("tec", "speed", k, n, known("speed", k))).join(""))}${wetB ? row("Wetter", wetB) : ""}</div>
     <div class="mstab"${tab === "pos" ? "" : " hidden"}>${posT}</div><div class="mstab"${tab === "more" ? "" : " hidden"}>${moreT}</div>
     <div class="msbar"><div class="msb1"><button class="btn pri" data-ms="go"${dis ? " disabled" : ""}>1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1"${dis ? " disabled" : ""}>${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2"${dis ? " disabled" : ""}>${M.keep === 2 ? "Pause" : "Live"}</button></div>
-      <div class="msb2"><button class="btn sm" data-ms="edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off at the edge</button><button class="btn sm" data-ms="refocus">Breathe, refocus</button><button class="btn sm bad" data-ms="stop">Stop</button></div></div>${take}`, "ms-on");
+      <div class="msb2"><button class="btn sm" data-ms="edge" title="Ease off at the edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off</button><button class="btn sm" data-ms="refocus" title="Breathe, refocus">Refocus</button><button class="btn sm bad" data-ms="stop">Stop</button></div></div>${take}`, "ms-on");
   attach(); luFeedPin(box, M); amb(); }
 function msTick(){ const M = MS; if(!M || M.stage !== "on" || M.ev){ if(M && !M.ev) M.keep = 0; if(M) msRender(); return; } const now = performance.now();
   if(M.keep === 2){ const dt = clamp((now - (M.keepAt || now - 2000))/60000, 0, .1); msMinute(dt, true); } else msMinute(1); M.keepAt = now;
