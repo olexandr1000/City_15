@@ -10123,7 +10123,7 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
   const hull = sv => { if(sv > G0 + glL*.5) return Math.max(gwid(sv), wO0*.9) + 1.3; const h = hwS(Math.min(sv, shE0)), lo = clamp((sv - (G0 - cz - glL*.5))/(glL*.5), 0, 1), g = Math.max(gwid(sv), sv <= G0 + glL*.12 ? gw*1.02*lo*lo*(3 - 2*lo) : 0), u = clamp((sv - G0)/(glL*.3), 0, 1); return Math.max(g, h*(1 - u) + g*u) + 1.3; };
   const full = cov >= 1, over = Math.max(0, cov - 1)*glL*1.15, s0 = G0 - glL*.6, sE = full ? Lp - glL*(.03 + .11*clamp(over/(glL*.3), 0, 1)) : G0 + glL*cov, tipO = full ? Lp + 1.5 + over : sE, endS = covd ? sE : shE0;
   const skW = sv => { if(!covd) return sv > G0 ? Math.min(hwS(sv), Math.max(.5, gwid(sv) - 1.6)) : hwS(sv); if(sv <= s0) return hwS(sv); const e = clamp((sv - s0)/(glL*.4), 0, 1), b = e*e*(3 - 2*e); return hwS(Math.min(sv, shE0))*(1 - b) + hull(sv)*b; };
-  const RES = SH.res && SH.res.lvl > .04 ? SH.res : null, PFn = (SH.N || {}).pf, preP = PFn ? clamp((PFn.sac || 0)/.15, 0, 1) : tum > .5 && !SH.post ? clamp((SH.ar - .55)/.45, 0, 1)*clamp((MG.preE - .15)/.7, 0, 1.2) : 0;   // in a session the film says where his pre-ejaculate is
+  const RES = SH.res && SH.res.lvl > .04 ? SH.res : null, PFn = (SH.N || {}).pf, PFl = PFn && !PFn.res ? PFn : null, preP = PFl ? clamp((PFl.sac || 0)/.15, 0, 1) : tum > .5 && !SH.post ? clamp((SH.ar - .55)/.45, 0, 1)*clamp((MG.preE - .15)/.7, 0, 1.2) : 0;   // in a session the film says where his pre-ejaculate is
   const wv = [q()*6.28, q()*6.28], shE = shE0, s00 = -wp*.3, wob = (sv, k) => 1 + .022*Math.sin(sv/wp*(1.7 + k*.2) + wv[k]), root = sv => sv < 0 ? 1 + sv/wp*1.1 : 1;
   const sA = G0 - cz - glL*.55, edge = tf => covd && endS > sA ? crv(tf, s00, sA, 16).concat(crv(tf, sA, endS, 16).slice(1)) : crv(tf, s00, endS, 22);
   const eL = edge(sv => -skW(Math.max(0, sv))*wob(sv, 0)*root(sv)), eR = edge(sv => skW(Math.max(0, sv))*wob(sv, 1)*root(sv)), eRr = eR.slice().reverse();
@@ -10348,7 +10348,7 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
   { const hs1 = D.hsv && D.hsv.ob > G.t && (D.hsv.days ?? 99) < 30; if(D.syph || hs1) for(const sd of [-1, 1]){ const x = cx + sd*(wp*.5 + 62), y = by + 4; s += `<ellipse cx="${F1(x + 1.5)}" cy="${F1(y + 3)}" rx="15" ry="8" transform="rotate(${sd*28} ${F1(x)} ${F1(y)})" style="fill:${shS};opacity:.25" filter="url(#${id}f)"/><ellipse cx="${F1(x)}" cy="${F1(y)}" rx="14" ry="7.5" transform="rotate(${sd*28} ${F1(x)} ${F1(y)})" style="fill:${hs1 ? mixC(skin, "#d8605a", .35) : mixC(skin, "#ffffff", .22)};opacity:.75" filter="url(#${id}f)"><title>${sd < 0 ? "Right" : "Left"} groin: an enlarged lymph node, ${hs1 ? "red and tender (first herpes outbreak)" : "rubbery and painless (syphilis)"}</title></ellipse>`; } }
   if(c.rp.peyr && c.rp.peyr.deg > 15){ const p = P(sh*.45, -wp*.2*(Gn.curve >= 0 ? 1 : -1)); s += `<ellipse cx="${F1(p[0])}" cy="${F1(p[1])}" rx="${F1(wp*.18)}" ry="${F1(wp*.12)}" style="fill:${shL};opacity:.4" filter="url(#${id}f0)"><title>A hard scar plaque in the shaft; erect, it bends about ${Math.round(c.rp.peyr.deg)}° (Peyronie's disease)</title></ellipse>`; }
   // fluid: a clear bead of pre-ejaculate at high arousal in the men who make it; semen and the sheen of intercourse for a while after
-  if(preP > .05 && !(N.semen > .05) && !PFn){ const cv = unc && cov > .6, rr2 = 1.2 + preP*2.2, o0 = cv ? tipP : P(mS + mL*.6, tl), runL = preP > .35 ? (preP - .3)*(cv ? glL*.9 : glL*1.1) : 0, sA = cv ? tipS - 2 : mS, off = cv ? wOx*.5 : .8;
+  if(preP > .05 && !(N.semen > .05) && !PFl){ const cv = unc && cov > .6, rr2 = 1.2 + preP*2.2, o0 = cv ? tipP : P(mS + mL*.6, tl), runL = preP > .35 ? (preP - .3)*(cv ? glL*.9 : glL*1.1) : 0, sA = cv ? tipS - 2 : mS, off = cv ? wOx*.5 : .8;
     const pT = `<title>Pre-ejaculate: clear fluid ${cv ? "collecting inside the foreskin, beading at its opening" : "beading at the opening"}${runL > 4 ? " and running down the underside" : ""} (arousal ${Math.round(SH.ar*100)}%)</title>`;
     if(!cv) s += `<ellipse cx="${F1(P(Lp - glL*.14, tl)[0])}" cy="${F1(P(Lp - glL*.14, tl)[1])}" rx="${F1(glL*.12 + preP*3)}" ry="${F1(tipW*.5 + preP*2)}" transform="rotate(${deg(Lp - glL*.14)} ${F1(P(Lp - glL*.14, tl)[0])} ${F1(P(Lp - glL*.14, tl)[1])})" style="fill:#fff;opacity:${F1(.1 + preP*.14)}" filter="url(#${id}f)"/>`;
     if(runL > 4){ const d = `M${F1(o0[0])} ${F1(o0[1])} Q${PS(sA - runL*.5, off + 1.6)} ${PS(sA - runL, off + (q() - .5)*2)}`, e = P(sA - runL, off);
@@ -10358,8 +10358,8 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
     if(X.lit){ HP("h1", `<ellipse cx="${F1(o0[0])}" cy="${F1(o0[1])}" rx="${F1(rr2*.8)}" ry="${F1(rr2*.95)}" style="fill:rgb(255,255,0);opacity:.6"/>`); X.M.push(`<ellipse cx="${F1(o0[0])}" cy="${F1(o0[1])}" rx="${F1(rr2*.8)}" ry="${F1(rr2*.95)}" style="fill:rgb(255,0,150)"/>`); s += `<ellipse cx="${F1(o0[0])}" cy="${F1(o0[1])}" rx="${F1(rr2*.8)}" ry="${F1(rr2*.95)}" style="fill:#eef6fa;opacity:.26">${pT}</ellipse>`; }
     else s += `<ellipse cx="${F1(o0[0])}" cy="${F1(o0[1])}" rx="${F1(rr2*.8)}" ry="${F1(rr2*.95)}" style="fill:#eef6fa;opacity:.55">${pT}</ellipse><ellipse cx="${F1(o0[0] - rr2*.3)}" cy="${F1(o0[1] - rr2*.35)}" rx="${F1(rr2*.32)}" ry="${F1(rr2*.22)}" style="fill:#fff;opacity:.95"/>`; }
   if(N.semen > .05){ const dir = P(Lp - 12 - N.semen*20, (q() - .5)*6); if(X.lit){ const g = `<ellipse cx="${F1(tipP[0])}" cy="${F1(tipP[1])}" rx="${F1(1.8 + N.semen*2.4)}" ry="${F1(1.6 + N.semen*2)}" style="fill:@C@"/><path d="M${F1(tipP[0])} ${F1(tipP[1])} Q${F1((tipP[0] + dir[0])/2 + 3)} ${F1((tipP[1] + dir[1])/2)} ${F1(dir[0])} ${F1(dir[1])}" style="fill:none;stroke:@C@;stroke-width:${F1(1 + N.semen*1.4)};stroke-linecap:round"/>`; HP("h1", `<g style="opacity:.55">${g.split("@C@").join("rgb(255,255,0)")}</g>`); X.M.push(g.split("@C@").join("rgb(255,0,220)")); } s += `<ellipse cx="${F1(tipP[0])}" cy="${F1(tipP[1])}" rx="${F1(1.8 + N.semen*2.4)}" ry="${F1(1.6 + N.semen*2)}" style="fill:#efe9da;opacity:.9"><title>Semen at the urethral opening (ejaculation ${agoT(N.last.m)})</title></ellipse><path d="M${F1(tipP[0])} ${F1(tipP[1])} Q${F1((tipP[0] + dir[0])/2 + 3)} ${F1((tipP[1] + dir[1])/2)} ${F1(dir[0])} ${F1(dir[1])}" style="fill:none;stroke:#efe9da;stroke-width:${F1(1 + N.semen*1.4)};opacity:.85;stroke-linecap:round"/><ellipse cx="${F1(tipP[0] - .6)}" cy="${F1(tipP[1] - .6)}" rx=".8" ry=".5" style="fill:#fff;opacity:.8"/>`; }
-  if(X.lit && (N.wet > .05 || N.cond) && !PFn){ const wv2 = Math.max(N.wet || 0, N.cond ? .6 : 0); X.M.push(`<g style="opacity:${F1(clamp(.3 + wv2*.7, 0, 1))}"><path d="${shaft}" style="fill:rgb(${Math.round(110 + wv2*130)},40,${Math.round(wv2*46)})"/><path d="${glans}" style="fill:rgb(${Math.round(130 + wv2*120)},70,${Math.round(wv2*50)})"/></g>`); }
-  if((N.wet > .05 || N.cond) && !PFn) s += `<path d="M${sm(crv(sv => -hwS(Math.min(sv, shE))*.55, sh*.15, Lp*.9, 6))}" style="fill:none;stroke:#fff;stroke-width:${F1(2.2 + Math.max(N.wet, N.cond ? .6 : 0)*2)};opacity:${F1((.1 + Math.max(N.wet, N.cond ? .5 : 0)*.2)*(X.lit ? .25 : 1))};stroke-linecap:round" filter="url(#${id}f)"><title>${N.wk || (N.cond ? "The sheen of a condom's lubricant" : "The skin still moist from intercourse")}${N.wk ? "" : ` (${agoT(N.last.m)})`}</title></path>`;
+  if(X.lit && (N.wet > .05 || N.cond) && !PFl){ const wv2 = Math.max(N.wet || 0, N.cond ? .6 : 0); X.M.push(`<g style="opacity:${F1(clamp(.3 + wv2*.7, 0, 1))}"><path d="${shaft}" style="fill:rgb(${Math.round(110 + wv2*130)},40,${Math.round(wv2*46)})"/><path d="${glans}" style="fill:rgb(${Math.round(130 + wv2*120)},70,${Math.round(wv2*50)})"/></g>`); }
+  if((N.wet > .05 || N.cond) && !PFl) s += `<path d="M${sm(crv(sv => -hwS(Math.min(sv, shE))*.55, sh*.15, Lp*.9, 6))}" style="fill:none;stroke:#fff;stroke-width:${F1(2.2 + Math.max(N.wet, N.cond ? .6 : 0)*2)};opacity:${F1((.1 + Math.max(N.wet, N.cond ? .5 : 0)*.2)*(X.lit ? .25 : 1))};stroke-linecap:round" filter="url(#${id}f)"><title>${N.wk || (N.cond ? "The sheen of a condom's lubricant" : "The skin still moist from intercourse")}${N.wk ? "" : ` (${agoT(N.last.m)})`}</title></path>`;
   // In a session: the film of fluid along him, ring by ring from the root (see msPen): each ring wet as far as it is covered, the skin under
   // it a shade darker; streaks along the shaft where the hand drew it; a ridge where the stroke turns, frothy if it was worked fast; a
   // clear drop at the opening, true to scale (a sessile drop is a spherical cap: 10 µL stands about 1.7 mm high), with the light bent
@@ -10367,26 +10367,36 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
   if(PFn){ const pfW = sv => Math.max(sv <= shE ? hwS(Math.max(0, sv)) : 0, sv > G0 - cz && sv <= Lp + 1 ? gwid(sv) : 0, covd && sv > s0 && sv <= tipS ? hull(Math.min(sv, sE)) : 0, 1), qp = seeded(parseInt(c.cid, 10)*6421 + 5), svOf = s2 => clamp(s2, 0, 1)*Lp;
     const band = (i, f0, f1, wf) => { const pts = []; for(let j = 0; j <= 3; j++){ const sv = svOf((i + f0 + (f1 - f0)*j/3)/12); pts.push(P(sv, -pfW(sv)*wf)); } for(let j = 3; j >= 0; j--){ const sv = svOf((i + f0 + (f1 - f0)*j/3)/12); pts.push(P(sv, pfW(sv)*wf)); } return "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L") + "Z"; };
     { const a0 = P(0, 0), a1 = P(Lp, 0), gid = `${id}pfg`, all = []; for(let j = 0; j <= 24; j++){ const sv = Lp*j/24; all.push(P(sv, -pfW(sv)*.94)); } for(let j = 24; j >= 0; j--){ const sv = Lp*j/24; all.push(P(sv, pfW(sv)*.94)); }
-      const outl = "M" + all.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L") + "Z", st = f => PFn.rings.map((r2, i) => `<stop offset="${F1((i + .5)/12)}" stop-color="${f(r2).c}" stop-opacity="${F1(f(r2).o)}"/>`).join(""), lg = (k, f) => `<linearGradient id="${gid}${k}" gradientUnits="userSpaceOnUse" x1="${F1(a0[0])}" y1="${F1(a0[1])}" x2="${F1(a1[0])}" y2="${F1(a1[1])}">${st(f)}</linearGradient>`;
+      const outl = "M" + all.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L") + "Z", st = f => PFn.rings.map((r2, i) => { const v = f(r2, i); return `<stop offset="${f3((i + .5)/12)}" stop-color="${v.c}" stop-opacity="${f3(v.o)}"/>`; }).join(""), lg = (k, f) => `<linearGradient id="${gid}${k}" gradientUnits="userSpaceOnUse" x1="${F1(a0[0])}" y1="${F1(a0[1])}" x2="${F1(a1[0])}" y2="${F1(a1[1])}">${st(f)}</linearGradient>`;
       const tOf = r2 => Math.pow(2, r2[1]) - 1, anyW = PFn.rings.some(r2 => r2[0] >= .1), anyD = PFn.rings.some(r2 => r2[4] > 0);
-      if(anyW){ s += lg("w", r2 => ({c:"#2a0a10", o:.06*r2[0]})) + `<path d="${outl}" style="fill:url(#${gid}w)"/>`;
+      const iG = Math.floor((PFn.sG || .8)*12);
+      if(anyW){ s += lg("w", (r2, i) => i >= iG ? {c:"#4a0614", o:.2*r2[0]} : {c:"#2a0a10", o:.16*r2[0]}) + `<path d="${outl}" style="fill:url(#${gid}w)"/>`;
         if(X.lit) X.M.push(lg("m", r2 => ({c:`rgb(${Math.round(255*(1 - Math.exp(-tOf(r2)/25)))},0,${Math.round(Math.min(60, tOf(r2)*1.2))})`, o:Math.min(1, r2[0]*1.2)})) + `<path d="${outl}" style="fill:url(#${gid}m)"/>`); }
       if(anyD){ s += lg("d", r2 => ({c:"#ece8de", o:.05*r2[4]})) + `<path d="${outl}" style="fill:url(#${gid}d)"/>`; if(X.lit) X.M.push(lg("e", r2 => ({c:"rgb(70,0,25)", o:.15*r2[4]})) + `<path d="${outl}" style="fill:url(#${gid}e)"/>`); } }
+    { const iG = Math.floor((PFn.sG || .8)*12); let a = -1; const runs = []; PFn.rings.forEach((r2, i) => { if(r2[0] > .5 && a < 0) a = i; if((r2[0] <= .5 || i === 11) && a >= 0){ runs.push([a, r2[0] > .5 ? i : i - 1]); a = -1; } });
+      for(const [ia, ib] of runs){ if(ib - ia < 1 && ia < iG) continue; const pts = []; for(let k = 0; k <= 8; k++){ const sv = svOf((ia + (ib + 1 - ia)*k/8)/12); pts.push(P(sv, -pfW(sv)*.42)); } const d = "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L");
+        if(X.lit) X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,90);stroke-width:1.3;stroke-linecap:round"/>`); else s += `<path d="${d}" style="fill:none;stroke:#fff;stroke-width:.6;opacity:.15;stroke-linecap:round" filter="url(#${id}f0)"/>`; }
+      const gw = PFn.rings.slice(iG).reduce((m2, r2) => Math.max(m2, r2[0]), 0);
+      if(gw > .3){ const sC = svOf(PFn.sG || .8), wC = pfW(sC)*.95, a1 = P(sC, -wC), b1 = P(sC, wC), m1 = P(sC - wC*.12, 0), dC = `M${F1(a1[0])} ${F1(a1[1])} Q${F1(m1[0])} ${F1(m1[1])} ${F1(b1[0])} ${F1(b1[1])}`, gp = [];
+        for(let k = 0; k <= 8; k++){ const sv = sC + (Lp - sC)*(.1 + .8*k/8); gp.push(P(sv, -pfW(sv)*.3*(1 - .5*Math.pow(k/8, 2)))); } const dG = "M" + gp.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L");
+        if(X.lit) X.M.push(`<path d="${dC}" style="fill:none;stroke:rgb(255,0,160);stroke-width:.9;stroke-linecap:round"/><path d="${dG}" style="fill:none;stroke:rgb(255,0,110);stroke-width:${F1(1 + gw)};stroke-linecap:round"/>`);
+        else s += `<path d="${dG}" style="fill:none;stroke:#fff;stroke-width:.7;opacity:${f3(.18*gw)};stroke-linecap:round" filter="url(#${id}f0)"/>`; } }
     // streaks along the shaft in the stroke, and the ridges at its ends
     const [r0, r1] = PFn.reach || [0, 1], wetR = PFn.rings.filter((r2, i) => r2[0] > .3 && (i + .5)/12 >= r0 && (i + .5)/12 <= r1).length;
     if(wetR >= 2) for(let j = 0; j < 9; j++){ const tO = (qp() - .5)*1.5, a1 = svOf(r0 + (r1 - r0)*qp()*.4), b1 = svOf(r1 - (r1 - r0)*qp()*.3), pts = []; for(let k = 0; k <= 6; k++){ const sv = a1 + (b1 - a1)*k/6; pts.push(P(sv, (tO + (qp() - .5)*.08)*pfW(sv)*.85)); }
       const d = "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L"), w = .6 + qp()*1.6; if(X.lit) X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,${30 + (qp()*40 | 0)});stroke-width:${F1(w)};stroke-linecap:round"/>`); else s += `<path d="${d}" style="fill:none;stroke:#fff;stroke-width:${F1(w*.3)};opacity:.15;stroke-linecap:round"/>`; }
-    for(const re of [r0, r1]){ const i = clamp(Math.floor(re*12), 0, 11), rg = PFn.rings[i]; if(!rg || rg[0] < .25 || re > .9) continue; const sv = svOf(re), w = pfW(sv)*.92, a1 = P(sv, -w), b1 = P(sv, w), m1 = P(sv + (re === r0 ? -1 : 1)*w*.15, 0), d = `M${F1(a1[0])} ${F1(a1[1])} Q${F1(m1[0])} ${F1(m1[1])} ${F1(b1[0])} ${F1(b1[1])}`;
+    for(const re of r1 > r0 ? [r0, r1] : []){ const i = clamp(Math.floor(re*12), 0, 11), rg = PFn.rings[i]; if(!rg || rg[0] < .25 || re > .9) continue; const sv = svOf(re), w = pfW(sv)*.92, a1 = P(sv, -w), b1 = P(sv, w), m1 = P(sv + (re === r0 ? -1 : 1)*w*.15, 0), d = `M${F1(a1[0])} ${F1(a1[1])} Q${F1(m1[0])} ${F1(m1[1])} ${F1(b1[0])} ${F1(b1[1])}`;
       if(X.lit) X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,${150 + (qp()*70 | 0)});stroke-width:${F1(1.5 + qp()*1.5)};stroke-linecap:round"/>`);
       if(rg[3] >= .5){ s += `<path d="${d}" style="fill:none;stroke:#f4f4f0;stroke-width:${F1(1.2 + rg[3])};opacity:${F1(.08 + rg[3]*.1)};stroke-linecap:round" filter="url(#${id}f0)"/>`; if(X.lit) for(let j = 0; j < 12; j++){ const t2 = qp()*2 - 1, sp2 = P(sv + (qp() - .5)*2, t2*w); X.M.push(`<circle cx="${F1(sp2[0])}" cy="${F1(sp2[1])}" r="${F1(.25 + qp()*.4)}" style="fill:rgb(255,0,230)"/>`); } } }
     // the drop at the opening
     if(PFn.bead > 0 && !(unc && cov > .6)){ const r = 1.9*Math.cbrt(3*PFn.bead/(2*Math.PI)), o0 = tipP; s += `<circle cx="${F1(o0[0])}" cy="${F1(o0[1])}" r="${F1(r)}" style="fill:none;stroke:${mixC(glC, "#2a0814", .45)};stroke-width:.35;opacity:.5"><title>A clear drop of pre-ejaculate at the opening (about ${PFn.bead} µL)</title></circle><ellipse cx="${F1(o0[0] + r*.28)}" cy="${F1(o0[1] + r*.32)}" rx="${F1(r*.38)}" ry="${F1(r*.3)}" style="fill:${mixC(glC, "#ffffff", .4)};opacity:.2" filter="url(#${id}f0)"/>`;
-      if(X.lit){ X.M.push(`<circle cx="${F1(o0[0])}" cy="${F1(o0[1])}" r="${F1(r)}" style="fill:rgb(255,0,235)"/>`); HP("h1", `<circle cx="${F1(o0[0])}" cy="${F1(o0[1])}" r="${F1(r*.9)}" style="fill:rgb(255,255,0);opacity:.55"/>`); } else s += `<circle cx="${F1(o0[0] - r*.35)}" cy="${F1(o0[1] - r*.35)}" r="${F1(r*.28)}" style="fill:#fff;opacity:.85"/>`; }
+      if(X.lit){ X.M.push(`<radialGradient id="${id}pfb">${[0, .3, .55, .75, .9, 1].map(r3 => `<stop offset="${r3}" stop-color="rgb(255,0,${Math.round(255*Math.sqrt(Math.max(0, 1 - r3*r3)))})"/>`).join("")}</radialGradient><circle cx="${F1(o0[0])}" cy="${F1(o0[1])}" r="${F1(r)}" style="fill:url(#${id}pfb)"/>`); HP("h1", `<circle cx="${F1(o0[0])}" cy="${F1(o0[1])}" r="${F1(r*.9)}" style="fill:rgb(255,255,0);opacity:.55"/>`); } else s += `<circle cx="${F1(o0[0] - r*.35)}" cy="${F1(o0[1] - r*.35)}" r="${F1(r*.28)}" style="fill:#fff;opacity:.85"/>`; }
     // rivulets from the tip down the shaft, a drop at each head
+    if(X.lit && (PFn.riv || []).length) X.M.push(`<radialGradient id="${id}pfr">${[0, .3, .55, .75, .9, 1].map(r3 => `<stop offset="${r3}" stop-color="rgb(255,0,${Math.round(235*Math.sqrt(Math.max(0, 1 - r3*r3)))})"/>`).join("")}</radialGradient>`);
     for(const [rs, ul, rk, rsd] of PFn.riv || []){ const qr = seeded(rsd || 3), t0 = (qr() - .5)*.4, pts = []; for(let k = 0; k <= 8; k++){ const sv = svOf(.97 - (.97 - rs)*k/8); pts.push(P(sv, (t0 + (qr() - .5)*.1)*pfW(sv))); }
       const d = "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L"), e = pts[pts.length - 1], rh = 1.9*Math.cbrt(3*Math.max(2, ul)/(2*Math.PI)), cl2 = (MSK[rk] || MSK.pre).col;
       s += `<path d="${d}" style="fill:none;stroke:${mixC(glC, "#2a0814", .3)};stroke-width:.3;opacity:.25;stroke-linecap:round"><title>${esc((MSK[rk] || MSK.pre).n)} running down the shaft</title></path>`;
-      if(X.lit){ X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,200);stroke-width:${F1(Math.max(.6, rh*.6))};stroke-linecap:round"/><circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh)}" style="fill:rgb(255,0,235)"/>`); HP("h1", `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh*.85)}" style="fill:rgb(255,255,0);opacity:.5"/>`); }
+      if(X.lit){ X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,200);stroke-width:${F1(Math.max(.6, rh*.6))};stroke-linecap:round"/><circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh)}" style="fill:url(#${id}pfr)"/>`); HP("h1", `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh*.85)}" style="fill:rgb(255,255,0);opacity:.5"/>`); }
       else s += `<path d="${d}" style="fill:none;stroke:${cl2};stroke-width:${F1(rh*.6)};opacity:.25;stroke-linecap:round"/><circle cx="${F1(e[0] - rh*.3)}" cy="${F1(e[1] - rh*.3)}" r="${F1(rh*.3)}" style="fill:#fff;opacity:.8"/>`; } }
   // the frame is set by his erect length, so it does not jump as the arousal shown changes
   const gM = andPenisGeo(c, 1, X.fatHide || 0), ext = (gM.L + Math.max(0, gM.cov - 1)*gM.glL*1.15)*PX + 16, cur = [P(tipS + 6, -wp/2), P(tipS + 6, wp/2), P(tipS + 6, 0)];
@@ -10415,7 +10425,7 @@ function andCastrSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
     { let f = ""; for(let j = 0; j < 22; j++){ const y = y0 + 8 + pr()*(y1 - y0 - 10), sd = pr() < .5 ? -1 : 1, l = 3 + pr()*6; f += `<path d="M${F1(cx + sd*2)} ${F1(y)} l${F1(sd*l)} ${F1((pr() - .5)*3)}" style="fill:none;stroke:rgb(0,190,60);stroke-width:1;opacity:${F1(.08 + pr()*.08)};stroke-linecap:round"/>`; } HP("h0", f); }
     if(conv || healing){ let f = "", mm = ""; for(let y = y0 + 10; y < y1 - 3; y += conv ? 9 : 8){ const d = conv ? `M${cx - 5} ${F1(y)} L${cx + 5} ${F1(y)}` : `M${cx - 4} ${F1(y)} L${cx + 4} ${F1(y + 1)}`; f += `<path d="${d}" style="fill:none;stroke:rgb(255,255,0);stroke-width:${conv ? 2 : 1.3};opacity:${conv ? .6 : .36}"/>`; if(conv) mm += `<path d="${d}" style="fill:none;stroke:rgb(235,0,0);stroke-width:1.6"/>`; } HP("h0", f); if(mm && X.M) X.M.push(mm); }
     HP("h1", `<circle cx="${cx}" cy="${F1(y0 - 1)}" r="5" style="fill:none;stroke:rgb(255,255,30);stroke-width:2.2;opacity:.4"/><circle cx="${cx}" cy="${F1(y0 - 1)}" r="3" style="fill:rgb(0,120,20);opacity:.55"/>`);
-    if(X.M) X.M.push(`<circle cx="${cx}" cy="${F1(y0 - 1)}" r="3.4" style="fill:rgb(150,120,30)"/>` + (infd ? `<ellipse cx="${cx + 2}" cy="${F1((y0 + y1)/2)}" rx="3" ry="5" style="fill:rgb(230,0,160)"/>` : "")); }
+    if(X.M) X.M.push(`<circle cx="${cx}" cy="${F1(y0 - 1)}" r="3.4" style="fill:rgb(150,120,0)"/>` + (infd ? `<ellipse cx="${cx + 2}" cy="${F1((y0 + y1)/2)}" rx="3" ry="5" style="fill:rgb(230,0,160)"/>` : "")); }
   if(fresh || infd) s += `<path d="M${cx} ${F1(y0)} L${cx} ${F1(y1)}" style="stroke:${infd ? "#d84a3a" : "#c85a5a"};stroke-width:18;opacity:.3;stroke-linecap:round" filter="url(#${id}f)"><title>${infd ? "The wound is infected: red, swollen and hot" : "Fresh wound, still swollen"}</title></path>`;
   s += `<path d="M${cx - 26} ${F1(y0)} Q${cx} ${F1(y0 - 5)} ${cx + 26} ${F1(y0)}" style="fill:none;stroke:${scC};stroke-width:${fresh ? 2.6 : 2.2};stroke-linecap:round"><title>Where the penis was cut away (${c.castr ? castrN(c) : "conversion"})</title></path>`;
   s += `<path d="M${cx} ${F1(y0 + 6)} Q${cx + 1.5} ${F1((y0 + y1)/2)} ${cx} ${F1(y1)}" style="fill:none;stroke:${scC};stroke-width:${fresh ? 2.4 : 2};stroke-linecap:round"><title>The closed line where the scrotum and testes were removed</title></path>`;
@@ -11321,7 +11331,7 @@ function gynVulva(c, o = {}){
   const at = (V.epi ?? .7) < .38, ga = S.ga, preg = p && !p.ect, pp = S.ppd < 60, par = Math.min(R.p || 0, 4), X2 = bodyX(c), O = c.org || {}, va = visAge(c);
   const fatP = c.fat && c.w ? c.fat/c.w : .25, bmiV = bmi(c), starve = clamp((18 - bmiV)/4, 0, 1), fatF = clamp(.75 + (fatP - .18)*1.6, .6, 1.4)*(1 - starve*.2)*(at ? .85 : 1);
   const pig = clamp(.12 + v.pig*.35 + par*.06 + (preg && ga > 14 ? .18 : 0) - (at ? .08 : 0), 0, .8), skinD = mixC(skin, "#2a1410", pig*.55), skinDD = mixC(skin, "#1e0e0a", .25 + pig*.5);
-  const MSo = o.ms || (c.age >= 18 && c.gh && c.gh.msr && !excised(c) ? msResMS(c) : null) || {}, FS = fluidState(c), arV = shut ? 0 : clamp((FS.ar - .35)/.5, 0, 1), wet = shut ? 0 : clamp(FS.wet, 0, 1);
+  const MSo = o.ms || (c.age >= 18 && c.gh && c.gh.msr && !excised(c) && !msLiveFor(c) ? msResMS(c) : null) || {}, MSlive = !!(o.ms && o.ms.wet), FS = fluidState(c), arV = shut ? 0 : clamp((FS.ar - .35)/.5, 0, 1), wet = shut ? 0 : clamp(FS.wet, 0, 1);
   // where she is in her cycle: 1 about ovulation (fuller, pinker, wetter), 2 the days before a period (congested, a little swollen, duskier)
   const cyc = !MALE && R.cycling && !p && !S.men && !shut ? (Math.abs(S.x) <= 1.5 ? 1 : S.x > 9 ? 2 : 0) : 0;
   // held apart by her own fingers (stroking the lips, fingers inside, an object) the lips open as far as the hand holds them
@@ -11340,7 +11350,7 @@ function gynVulva(c, o = {}){
   // The relief of the whole field is painted as a height map while the colour art is drawn (red: height, 128 the resting skin; green: direct
   // light, lower where a fold shuts the light out; blue: how much fine skin texture the surface carries) and, lit, is laid over the colour.
   // The layers are kept by how soft their edges are: hmA broad forms, hmB, hmC, hmD, then hmE the crisp detail; hV1..hV5 the vulva itself in order
-  let hmA = "", hmB = "", hmC = "", hmD = "", hmE = "", hV1 = "", hV2 = "", hV3 = "", hV4 = "", hV5 = "", cut0 = -1, cut1 = -1, clD = "", HK = ""; const wetD = [], thinD = [];
+  let hmA = "", hmB = "", hmC = "", hmD = "", hmE = "", hV1 = "", hV2 = "", hV3 = "", hV4 = "", hV5 = "", cut0 = -1, cut1 = -1, clD = "", HK = "", wpF = null, wpU = ""; const wetD = [], thinD = [];
   const rl = (h, g = 255, t = 0) => `rgb(${Math.round(clamp(h, 0, 255))},${Math.round(clamp(g, 0, 255))},${Math.round(clamp(t, 0, 255))})`, G4 = (k, x) => x ? `<g filter="url(#${id}${k})">${x}</g>` : "";
   // what was just painted in colour, again as relief: the same shapes at one height
   const reliefOf = (frag, h, g = 255) => frag.replace(/<title>[^<]*<\/title>/g, "").replace(/ (filter|class)="[^"]*"/g, "").replace(/style="([^"]*)"/g, (m, st) => `style="${st.replace(/(fill|stroke):(?!none)[^;"]+/g, `$1:${rl(h, g)}`)}"`);
@@ -11350,13 +11360,13 @@ function gynVulva(c, o = {}){
     if(LIT){ MAT(`<path d="${d}" style="fill:none;stroke:rgb(255,0,${clr ? 120 : 165});stroke-width:${F1(w)};${lc}"/>`); return (o.stain ? `<path d="${d}" style="fill:none;stroke:${col};stroke-width:${F1(w*2.8)};opacity:${F1(o.stain)};${lc}" filter="url(#${id}h2)"/>` : "") + `<path d="${d}" style="fill:none;stroke:${col};stroke-width:${F1(w)};opacity:${F1(op*(clr ? .5 : 1))};${lc}">${o.ttl || ""}</path>`; }
     return (o.stain ? `<path d="${d}" style="fill:none;stroke:${col};stroke-width:${F1(w*2.8)};opacity:${F1(o.stain)};${lc}" filter="url(#${id}h2)"/>` : "") +
       `<path d="${d}" transform="translate(.3 .5)" style="fill:none;stroke:#000;stroke-width:${F1(w + .5)};opacity:${F1(op*.22)};${lc}" filter="url(#${id}f0)"/>` +
-      `<path d="${d}" style="fill:none;stroke:${dk};stroke-width:${F1(w + .5)};opacity:${F1(op*.75)};${lc}"/><path d="${d}" style="fill:none;stroke:${col};stroke-width:${F1(Math.max(.3, w - .25))};opacity:${F1(op)};${lc}">${o.ttl || ""}</path>` +
-      (gl > 0 ? `<path d="${d}" transform="translate(${F1(-w*.2)} ${F1(-w*.1)})" style="fill:none;stroke:#fff;stroke-width:${F1(Math.max(.25, w*.24))};opacity:${F1(gl*.8)};stroke-linecap:round;stroke-dasharray:${o.dash || "6 4 2.5 8 4 11"}" filter="url(#${id}f0)"/>` : "") +
+      `<path d="${d}" style="fill:none;stroke:${dk};stroke-width:${F1(w + .5)};opacity:${f3(op*(clr ? .3 : .75))};${lc}"/><path d="${d}" style="fill:none;stroke:${col};stroke-width:${F1(Math.max(.3, w - .25))};opacity:${F1(op)};${lc}">${o.ttl || ""}</path>` +
+      (gl > 0 ? `<path d="${d}" transform="translate(${F1(-w*.2)} ${F1(-w*.1)})" style="fill:none;stroke:#fff;stroke-width:${F1(Math.max(.25, w*.24))};opacity:${f3(Math.min(.45, gl*.6))};stroke-linecap:round;stroke-dasharray:${o.dash || "6 4 2.5 8 4 11"}" filter="url(#${id}f0)"/>` : "") +
       (o.drip ? `<path d="${d}" class="gl-drip" style="fill:none;stroke:${mixC(col, "#ffffff", .25)};stroke-width:${F1(w*.4)};stroke-dasharray:5 9;opacity:.6;stroke-linecap:round"/>` : ""); };
   const fluBead = (x, y, rx, ry, col, o = {}) => { const op = o.op ?? .92, gl = o.gloss ?? .8, rot = o.rot ? ` transform="rotate(${F1(o.rot)} ${F1(x)} ${F1(y)})"` : "", clr = (o.edge ?? .4) <= .3, LIT = o.lit ?? SURF, MAT = o.mat || (x2 => { matF += x2; });
     if(LIT){ MAT(`<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot} style="fill:rgb(255,0,${gl > 0 ? 235 : 150})"/>`); return `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot} style="fill:${col};opacity:${F1(op*(clr ? .5 : 1))}">${o.ttl || ""}</ellipse>`; }
-    return `<ellipse cx="${F1(x + .3)}" cy="${F1(y + .6)}" rx="${F1(rx + .4)}" ry="${F1(ry + .4)}"${rot} style="fill:#000;opacity:${F1(op*.22)}" filter="url(#${id}f0)"/><ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot} style="fill:${col};stroke:${mixC(col, "#1a0606", o.edge ?? .4)};stroke-width:${F1(Math.min(.6, rx*.25))};opacity:${F1(op)}">${o.ttl || ""}</ellipse>` +
-      (gl > 0 ? `<ellipse cx="${F1(x - rx*.3)}" cy="${F1(y - ry*.34)}" rx="${F1(rx*.34)}" ry="${F1(ry*.2)}"${rot} style="fill:#fff;opacity:${F1(gl)}"/><ellipse cx="${F1(x + rx*.28)}" cy="${F1(y + ry*.44)}" rx="${F1(rx*.4)}" ry="${F1(ry*.15)}"${rot} style="fill:#fff;opacity:${F1(gl*.22)}"/>` : ""); };
+    return `<ellipse cx="${F1(x + .3)}" cy="${F1(y + .6)}" rx="${F1(rx + .4)}" ry="${F1(ry + .4)}"${rot} style="fill:#000;opacity:${F1(op*.22)}" filter="url(#${id}f0)"/><ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(rx)}" ry="${F1(ry)}"${rot} style="fill:${col};stroke:${clr ? "none" : mixC(col, "#1a0606", o.edge ?? .4)};stroke-width:${F1(Math.min(.6, rx*.25))};opacity:${F1(op)}">${o.ttl || ""}</ellipse>` +
+      (gl > 0 ? `<ellipse cx="${F1(x - rx*.3)}" cy="${F1(y - ry*.34)}" rx="${F1(rx*.34)}" ry="${F1(ry*.2)}"${rot} style="fill:#fff;opacity:${f3(Math.min(.5, gl))}" filter="url(#${id}f0)"/><ellipse cx="${F1(x + rx*.28)}" cy="${F1(y + ry*.44)}" rx="${F1(rx*.4)}" ry="${F1(ry*.15)}"${rot} style="fill:#fff;opacity:${F1(gl*.22)}"/>` : ""); };
   // a film over the moist surfaces (the vestibule and the inner lips), centred at a height and fading out from there
   let ffN = 0; const fluFilm = (col, op, cy, ry, ttl = "") => { if(!wetD.length) return ""; const g = `${id}ff${ffN++}`; return `<radialGradient id="${g}"><stop offset="0" stop-color="${col}"/><stop offset=".55" stop-color="${col}" stop-opacity=".85"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient><g clip-path="url(#${id}wf)"><ellipse cx="${cx}" cy="${F1(cy)}" rx="${F1(Math.max(14, ry*.9))}" ry="${F1(ry*1.25)}" style="fill:url(#${g});opacity:${F1(op)}">${ttl}</ellipse></g>`; };
   // What a session leaves on the skin (msWet), drawn as liquid lying on the lit surface, true to scale (19 view units to the cm).
@@ -11368,94 +11378,172 @@ function gynVulva(c, o = {}){
   // (dull), and leaves what was dissolved in it: a ring at the rim where the drop was pinned (the coffee-ring effect), a glaze, a crust.
   // Cream is an opaque paste with lumps, smeared along the fingers' path and heaviest round the lower rim of the opening; saliva carries
   // froth and pulls into a string that beads before it breaks (beads-on-a-string, Bhat 2010). Every detail is seeded per patch.
-  const thick0 = k => k === "cream" || k === "jelly" || k === "grease" || k === "skene" || k === "semen", msHZ = [];
-  // a seeded outline: a few low lobes, so no puddle or film is a perfect ellipse (unit radius; the transform scales it)
-  const blobD = (q, n, amp) => { const a = [3, 4, 5, 6].map(k => amp*(.4 + q()*.6)/(k - 2)), ph = [0, 1, 2, 3].map(() => q()*6.283), pts = [];
-    for(let j = 0; j < n; j++){ const t = j/n*6.283; let r = 1; for(let k = 0; k < 4; k++) r += a[k]*Math.sin((k + 3)*t + ph[k]); pts.push([Math.cos(t)*r, Math.sin(t)*r]); }
-    const f = v => v.toFixed(3), mid = (p, r2) => [(p[0] + r2[0])/2, (p[1] + r2[1])/2], m0 = mid(pts[n - 1], pts[0]); let d = `M${f(m0[0])} ${f(m0[1])}`;
-    for(let j = 0; j < n; j++){ const p = pts[j], m = mid(p, pts[(j + 1) % n]); d += ` Q${f(p[0])} ${f(p[1])} ${f(m[0])} ${f(m[1])}`; } return d + "Z"; };
+  const msHZ = [];
+  // a seeded outline: a few low lobes, so no puddle or film is a perfect ellipse. The points are placed straight into the view (centre,
+  // half-axes, turn), so the patterns and gradients on it tile at true scale and the lighting pass can bound each shape
+  const blobPts = (q, n, amp) => { const a = [3, 4, 5, 6].map(k => amp*(.4 + q()*.6)/(k - 2)), ph = [0, 1, 2, 3].map(() => q()*6.283), pts = [];
+    for(let j = 0; j < n; j++){ const t = j/n*6.283; let r = 1; for(let k = 0; k < 4; k++) r += a[k]*Math.sin((k + 3)*t + ph[k]); pts.push([Math.cos(t)*r, Math.sin(t)*r]); } return pts; };
+  const smoothC = P => { const n = P.length, mid = (p, r2) => [(p[0] + r2[0])/2, (p[1] + r2[1])/2], m0 = mid(P[n - 1], P[0]); let d = `M${f3(m0[0])} ${f3(m0[1])}`;
+    for(let j = 0; j < n; j++){ const p = P[j], m = mid(p, P[(j + 1) % n]); d += ` Q${f3(p[0])} ${f3(p[1])} ${f3(m[0])} ${f3(m[1])}`; } return d + "Z"; };
+  const placeP = (pts, x, y, ax, ay, ang = 0) => { const ca = Math.cos(ang*Math.PI/180), sa = Math.sin(ang*Math.PI/180); return pts.map(p => [x + p[0]*ax*ca - p[1]*ay*sa, y + p[0]*ax*sa + p[1]*ay*ca]); };
+  const blobAt = (pts, x, y, ax, ay, ang = 0) => smoothC(placeP(pts, x, y, ax, ay, ang));
+  // the part of an outline that faces a direction (a meniscus gathers on the downhill side of a film)
+  const edgeD = (pts, x, y, ax, ay, ang, dir, th) => { const ca = Math.cos(ang*Math.PI/180), sa = Math.sin(ang*Math.PI/180), P = placeP(pts, x, y, ax, ay, ang), n = pts.length, ok = pts.map(p => { const l = Math.hypot(p[0], p[1]) || 1, nx = (p[0]*ca - p[1]*sa)/l, ny = (p[0]*sa + p[1]*ca)/l; return nx*dir[0] + ny*dir[1] > th; });
+    const s0 = ok.indexOf(false); if(s0 < 0) return ""; const seq = []; for(let j = 1; j <= n; j++){ const i = (s0 + j) % n; if(ok[i]) seq.push(P[i]); else if(seq.length) break; } return seq.length > 2 ? "M" + seq.map(p => `${f3(p[0])} ${f3(p[1])}`).join(" L") : ""; };
   // the colour of wet skin: each channel deepened, more on dark skin than on light
   const wetTone = col => "#" + [1, 3, 5].map(i => { const c = Math.max(.02, parseInt(col.slice(i, i + 2), 16)/255), f = Math.pow(clamp(((c - .05)/.95)/c, .55, 1), 1.15); return Math.round(c*f*255).toString(16).padStart(2, "0"); }).join("");
   // a tapered ribbon along points (a run: narrow where it started, full at its head)
-  const ribbon = (pt, W0) => { const n = pt.length, L = [], Rr = []; for(let i = 0; i < n; i++){ const a = pt[Math.max(0, i - 1)], b = pt[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = W0*(.55 + .45*Math.pow(i/Math.max(1, n - 1), .7))/2;
-      L.push([pt[i][0] - dy/m*w, pt[i][1] + dx/m*w]); Rr.push([pt[i][0] + dy/m*w, pt[i][1] - dx/m*w]); } const P = [...L, ...Rr.reverse()]; return "M" + P.map(p => `${F1(p[0])} ${F1(p[1])}`).join(" L") + "Z"; };
-  const wetPaint = (Wt, C, lit, mat) => { if(!Wt || (!Wt.P.length && !Wt.R.length)) return ""; let col = "", colS = "", top = "", mt = "", mt2 = ""; const lum = (() => { const h = skin.replace("#", ""); return (parseInt(h.slice(0, 2), 16)*.3 + parseInt(h.slice(2, 4), 16)*.59 + parseInt(h.slice(4, 6), 16)*.11)/255; })(), dkS = clamp(1 - lum, 0, 1); const U2 = 19, skW = mixC(wetTone(skin), "#5a2a1a", .06), dm = t => `url(#${id}dm${t > 600 ? 3 : t > 200 ? 2 : 1})`, fo = {lit, mat};
+  const ribbon = (pt, W0) => { const n = pt.length, L = [], Rr = []; for(let i = 0; i < n; i++){ const a = pt[Math.max(0, i - 1)], b = pt[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = W0*(.45 + .55*Math.pow(i/Math.max(1, n - 1), .7))/2;
+      L.push([pt[i][0] - dy/m*w, pt[i][1] + dx/m*w]); Rr.push([pt[i][0] + dy/m*w, pt[i][1] - dx/m*w]); } const P = [...L, ...Rr.reverse()]; return "M" + P.map(p => `${f3(p[0])} ${f3(p[1])}`).join(" L") + "Z"; };
+  // one side of a ribbon, as a line (the bright edge of a rivulet on the side the lamp is, its darker far edge)
+  const sideL = (pt, W0, sg, k) => "M" + pt.map((p, i) => { const a = pt[Math.max(0, i - 1)], b = pt[Math.min(pt.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = W0*(.45 + .55*Math.pow(i/Math.max(1, pt.length - 1), .7))/2*k; return `${f3(p[0] - sg*dy/m*w)} ${f3(p[1] + sg*dx/m*w)}`; }).join(" L");
+  // a run's path: smoothed through its points (Catmull-Rom), finely resampled, wandering a little from side to side as a rivulet does
+  // (contact-line pinning on the skin's texture), the wander fixed per run
+  const crS = (P, n, q, amp) => { const m = P.length, at = t => { const f = t*(m - 1), i = Math.min(m - 2, Math.floor(f)), u = f - i, p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(m - 1, i + 2)], c = k => .5*((2*p1[k]) + (-p0[k] + p2[k])*u + (2*p0[k] - 5*p1[k] + 4*p2[k] - p3[k])*u*u + (-p0[k] + 3*p1[k] - 3*p2[k] + p3[k])*u*u*u); return [c(0), c(1), p1[2] + (p2[2] - p1[2])*u]; };
+    const k1 = 1.5 + q()*2, k2 = 3.5 + q()*3, f1 = q()*6.283, f2 = q()*6.283, out = []; for(let j = 0; j < n; j++){ const t = j/(n - 1), p = at(t), a = at(Math.max(0, t - .01)), b = at(Math.min(1, t + .01)), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = amp*Math.sin(Math.PI*Math.min(1, t*1.4))*(.7*Math.sin(k1*6.283*t + f1) + .3*Math.sin(k2*6.283*t + f2));
+      out.push([p[0] - dy/l*w, p[1] + dx/l*w, p[2]]); } return out; };
+  const wetPaint = (Wt, C, lit, mat) => { if(!Wt || (!Wt.P.length && !Wt.R.length)) return ""; let col = "", colS = "", top = "", mt = "", mtF = "", mt2 = ""; const lum = (() => { const h = skin.replace("#", ""); return (parseInt(h.slice(0, 2), 16)*.3 + parseInt(h.slice(2, 4), 16)*.59 + parseInt(h.slice(4, 6), 16)*.11)/255; })(), dkS = clamp(1 - lum, 0, 1); const U2 = 19, skW = mixC(wetTone(skin), "#5a2a1a", .06), fo = {lit, mat};
     const dome = (k, pk) => `<radialGradient id="${id}${k}">${[[0, 1], [.35, .93], [.6, .8], [.8, .6], [.94, .3], [1, 0]].map(([o2, f]) => `<stop offset="${o2}" stop-color="rgb(255,0,${Math.round(pk*f)})"${o2 === 1 ? ' stop-opacity="0"' : ""}/>`).join("")}</radialGradient>`;
     const bq = seeded(cidN*913 + 7), angs = new Set(Wt.P.filter(P => P.sh === "film").map(P => Math.round((P.ang || 0)/15)*15));
-    let defs = dome("dm1", 110) + dome("dm2", 170) + dome("dm3", 255) + `<radialGradient id="${id}wbw"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
-    // beading where a film breaks up as it dries (small domes); streaks along the hand's path (long, thin domes), one pattern per direction
+    let defs = dome("dm1", 110) + dome("dm2", 170) + dome("dm3", 255);
+    // The height of liquid on skin, for the material: a small drop is a spherical cap; a puddle wider than about 5 mm is flat-topped, its
+    // height held near the capillary length of water (about 2.7 mm), and only its edge, over about that distance, rolls down to the skin
+    const prof = (r, fr) => fr >= 1 ? Math.sqrt(Math.max(0, 1 - r*r)) : r <= 1 - fr ? 1 : Math.sqrt(Math.max(0, 1 - Math.pow((r - 1 + fr)/fr, 2)));
+    let gN = 0; const gT = (x, y, ax, ay, ang) => `gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${f3(x)} ${f3(y)}) rotate(${F1(ang)}) scale(${f3(Math.max(.3, ax))} ${f3(Math.max(.3, ay))})"`;
+    const lgr = (x, y, ax, ay, ang, R0, pk, fr) => { const gk = `${id}lq${gN++}`, st = []; for(let i = 0; i <= 12; i++){ const r = i/12; st.push(`<stop offset="${f3(r)}" stop-color="rgb(${R0},0,${Math.round(pk*prof(r, fr))})"${r > .92 ? ` stop-opacity="${f3((1 - r)/.08)}"` : ""}/>`); } defs += `<radialGradient id="${gk}" ${gT(x, y, ax, ay, ang)}>${st.join("")}</radialGradient>`; return `url(#${gk})`; };
+    // a body of colour with no edge: full in the middle, fading to nothing at the rim (a smeared jelly, a thinning film)
+    const fgr = (x, y, ax, ay, ang, c0) => { const gk = `${id}lf${gN++}`; defs += `<radialGradient id="${gk}" ${gT(x, y, ax, ay, ang)}><stop offset="0" stop-color="${c0}"/><stop offset=".7" stop-color="${c0}" stop-opacity=".6"/><stop offset="1" stop-color="${c0}" stop-opacity="0"/></radialGradient>`; return `url(#${gk})`; };
+    // beading where a film breaks up as it dries (small domes, 0.2-0.5 mm), and in hair or on an oil (larger)
     const pat = (k, sz, n, r0, r1, tr = 0) => `<pattern id="${id}${k}" patternUnits="userSpaceOnUse" width="${sz}" height="${sz}" patternTransform="rotate(${F1(tr)})">${Array.from({length:n}, () => `<circle cx="${F1(bq()*sz)}" cy="${F1(bq()*sz)}" r="${F1(r0 + bq()*(r1 - r0))}" style="fill:url(#${id}dm2)"/>`).join("")}</pattern>`;
     defs += pat("wb1", 5, 7, .35, .9, 17) + pat("wb2", 11, 6, 1.1, 2.6, 41);
-    for(const a of angs){ const sz = [6.3, 9.7, 13.1][(a/15) % 3 | 0]; defs += `<pattern id="${id}sm${a}" patternUnits="userSpaceOnUse" width="${sz}" height="${sz}" patternTransform="rotate(${a - 90})">${Array.from({length:7}, () => { const rx = 2.5 + bq()*2.5, ry = .25 + bq()*.25, cx0 = bq()*sz, cy0 = bq()*sz; return [0, -sz, sz].map(o2 => `<ellipse cx="${F1(cx0 + o2)}" cy="${F1(cy0)}" rx="${F1(rx)}" ry="${F1(ry)}" style="fill:url(#${id}dm2)"/>`).join(""); }).join("")}</pattern>`; }
+    // the streaks a hand leaves: many fine, low lines along the stroke (a fraction of a millimetre wide, a few long), each its own length,
+    // tilt and strength, so they come and go over the stroked skin rather than repeating; one pattern per direction of stroke
+    for(const a of angs){ const sz = 15 + (((Math.round(a/45) % 3) + 3) % 3)*4, n = 25 + (bq()*16 | 0); defs += `<pattern id="${id}sm${a}" patternUnits="userSpaceOnUse" width="${sz}" height="${sz}" patternTransform="rotate(${a - 90})">${Array.from({length:n}, () => { const rx = 1.5 + bq()*4.5, ry = .18 + bq()*.17, cx0 = bq()*sz, cy0 = bq()*sz, tl = (bq() - .5)*16, op = .3 + bq()*.7; return [0, -sz, sz].map(o2 => `<ellipse cx="${F1(cx0 + o2)}" cy="${F1(cy0)}" rx="${F1(rx)}" ry="${f3(ry)}" transform="rotate(${F1(tl)} ${F1(cx0 + o2)} ${F1(cy0)})" style="fill:url(#${id}dm1);opacity:${f3(op)}"/>`).join(""); }).join("")}</pattern>`; }
+    // which way is downhill in the picture (none lying face down or in the record of what was left: then liquid stays in the hollows), and
+    // the hollows where liquid gathers: hers, the fossa and fourchette below the opening, the groove at the anus, the cleft; his, the creases
+    // of the groins, where the root meets the scrotum, the navel
+    const gv = Wt.g ? (() => { const l = Math.hypot(Wt.g.u, Wt.g.v) || 1; return [Wt.g.u/l, Wt.g.v/l]; })() : null;
+    const basin = (u, v) => W0f ? (Math.abs(u) < .25 && v > .95 && v < 1.35) || (Math.abs(u) < .3 && v > 1.75 && v < 2.2) || (Math.abs(u) < .2 && v > 2.2) : (Math.abs(u) > 1 && Math.abs(u) < 1.4 && v > -.3 && v < .4) || (Math.abs(u) < .6 && v > -.1 && v < .2) || (Math.abs(u) < .2 && v < -3.4);
+    let wfm = ""; const pc = x2 => C.wfD && C.wfD.length ? (wfm || (wfm = `${id}wfm`, defs += `<mask id="${wfm}" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1800" height="1800"><g filter="url(#${id}h1)">${C.wfD.map(d2 => `<path d="${d2}" style="fill:#fff"/>`).join("")}</g></mask>`), `<g mask="url(#${wfm})">${x2}</g>`) : x2;
     // residue first, then the wet thin to thick, so a thicker film is never covered by a thinner one
     const L = Wt.P.slice().sort((a, b) => ((a.df > .85 ? 0 : 1) - (b.df > .85 ? 0 : 1)) || (a.t - b.t));
     for(const P of L){ const K = MSK[P.k] || MSK.own, q = seeded(P.sd || 7), x = C.X(P.u), y = C.Y(P.v), rc = Math.sqrt(P.A/Math.PI), ax = Math.max(.5, rc/Math.sqrt(P.el || 1)*U2), ay = Math.max(.5, rc*Math.sqrt(P.el || 1)*U2);
-      const tw = P.tw ?? P.t, wv = 1 - Math.exp(-tw/25), dried = P.df > .85 && !K.oil, cl = P.col || K.col, glob = P.sh === "glob", clr = !!K.clear, gl2 = P.k === "spit" || P.k === "pre" || P.k === "own" || P.k === "lube";
-      const tr = `translate(${F1(x)} ${F1(y)}) rotate(${F1(P.ang || 0)}) scale(${ax.toFixed(2)} ${ay.toFixed(2)})`, d = blobD(q, glob ? 14 : 18, glob ? .07 : .13), PT = (st, x2 = "") => `<path d="${d}" transform="${tr}" style="${st}"${x2}/>`;
+      const tw = P.tw ?? P.t, wv = 1 - Math.exp(-tw/25), dried = P.df > .85 && !K.oil, cl = P.col || K.col, glob = P.sh === "glob", clr = !!K.clear, gl2 = P.k === "spit" || P.k === "pre" || P.k === "own" || P.k === "lube", ang = P.ang || 0, left = P.left ?? 1;
+      const liq = P.k === "semen" && (P.liq || 0) > .5, hairy = W0f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, ca = Math.cos(ang*Math.PI/180), sa = Math.sin(ang*Math.PI/180), loc = (lx, ly) => [x + lx*ax*ca - ly*ay*sa, y + lx*ax*sa + ly*ay*ca];
+      const pts = blobPts(q, glob ? 14 : 18, glob ? .07 : .13), DP = (k = 1) => blobAt(pts, x, y, ax*k, ay*k, ang), d = DP(), PT = (st, x2 = "") => `<path d="${d}" style="${st}"${x2}/>`;
       // where the session's fluid lies in pubic hair, the hair takes it (see the hair pass)
-      if(!P.mu && tw > 8) msHZ.push([Math.round(x*100)/100, Math.round(y*100)/100, Math.round(ax*1.15*100)/100, Math.round(ay*1.15*100)/100, Math.round(Math.min(1, wv*1.1)*(dried ? .4 : 1)*100)/100, P.k === "cream" ? (dried ? "dcream" : "cream") : P.k === "semen" ? (dried ? "dsemen" : "semen") : K.oil ? "grease" : "wet"]);
-      if(P.sh === "strand"){ // saliva pulled into a thread: thin, beading along its length
-        const len = Math.max(2, (P.len || .5)*U2), a0 = ((P.ang || 0) - 90)*Math.PI/180, x1 = x + Math.cos(a0)*len, y1 = y + Math.sin(a0)*len, sag = len*.12, ds = `M${F1(x)} ${F1(y)} Q${F1((x + x1)/2)} ${F1((y + y1)/2 + sag)} ${F1(x1)} ${F1(y1)}`;
-        top += `<path d="${ds}" style="fill:none;stroke:${mixC(skin, "#ffffff", .35)};stroke-width:.3;opacity:${F1(.35*wv)};stroke-linecap:round"/>`; if(lit) mat(`<path d="${ds}" style="fill:none;stroke:rgb(255,0,60);stroke-width:.45;stroke-linecap:round"/>`);
-        const nb = 3 + Math.floor(q()*5); for(let j = 1; j <= nb; j++){ const t = j/(nb + 1), bx = (1 - t)*(1 - t)*x + 2*t*(1 - t)*(x + x1)/2 + t*t*x1, by = (1 - t)*(1 - t)*y + 2*t*(1 - t)*((y + y1)/2 + sag) + t*t*y1, r = (1.2 - t*.8)*.9;
-          if(lit) mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${F1(bx - r*.3)}" cy="${F1(by - r*.3)}" r="${F1(r*.3)}" style="fill:#fff;opacity:.6"/>`; } continue; }
-      // colour: the skin deepened where it is wet (not the lining, which is wet anyway); a fluid with a body in its own colour
-      if(!P.mu && wv > .03 && !dried) colS += PT(`fill:#1a0804;opacity:${F1((.07 + .05*dkS)*wv)}`);
-      if(P.k === "spit" && glob && !dried) col += PT(`fill:#e9eef0;opacity:${F1(.06*wv)}`);
-      else if(P.k === "jelly" && tw > 300) col += PT(`fill:${cl};opacity:${F1(clamp(.15 + (tw - 300)/1200, .15, .5))}`);
-      else if(P.k === "grease") col += PT(`fill:${cl};opacity:${F1(.12 + .18*Math.min(1, tw/300))}`);
-      else if(P.k === "skene" || P.k === "semen"){ top += PT(`fill:${cl};opacity:${F1((P.k === "semen" ? .28 : .22) + .3*Math.min(1, tw/400))}`) + (P.k === "semen" && tw > 200 ? `<path d="${d}" transform="${tr} scale(.55)" style="fill:${mixC(cl, "#ffffff", .2)};opacity:.3"/>` : "") + PT(`fill:none;stroke:${mixC(cl, "#6a6050", .4)};stroke-width:.4;opacity:.2`, ' vector-effect="non-scaling-stroke"'); }
-      // the material: a puddle is a dome (one highlight), a film is flat with streaks along the stroke; tacky is dull; dried is a matte glaze
+      if(!P.mu && tw > 8){ const bx = Math.hypot(ax*ca, ay*sa), by = Math.hypot(ax*sa, ay*ca); msHZ.push([Math.round(x/2)*2, Math.round(y/2)*2, Math.round(bx*1.15/2)*2 || 2, Math.round(by*1.15/2)*2 || 2, Math.round(Math.min(1, wv*1.1)*(dried ? .4 : 1)*10)/10, P.k === "cream" ? (dried ? "dcream" : "cream") : P.k === "semen" ? (dried ? "dsemen" : "semen") : K.oil ? "grease" : "wet"]); }
+      if(P.sh === "strand"){ // saliva pulled into a thread that has settled slack beside its drop: two gentle bends, thinning to the free end,
+        // beaded along its length as it breaks up (beads on a string)
+        const len = Math.max(2, (P.len || .5)*U2), a0 = (ang - 90)*Math.PI/180, ux = Math.cos(a0), uy = Math.sin(a0), nx = -uy, ny = ux, sg = q() < .5 ? -1 : 1, sag = len*(.15 + q()*.15), b2 = len*(.06 + q()*.08)*(q() < .5 ? -1 : 1);
+        const p0 = [x, y], p2 = [x + ux*len*.5 + nx*b2, y + uy*len*.5 + ny*b2], p4 = [x + ux*len, y + uy*len], c1 = [x + ux*len*.25 + nx*sag*sg, y + uy*len*.25 + ny*sag*sg], c2 = [x + ux*len*.75 - nx*sag*sg*.7, y + uy*len*.75 - ny*sag*sg*.7];
+        const qb = (A0, C0, B0, t) => [(1 - t)*(1 - t)*A0[0] + 2*t*(1 - t)*C0[0] + t*t*B0[0], (1 - t)*(1 - t)*A0[1] + 2*t*(1 - t)*C0[1] + t*t*B0[1]], at = t => t < .5 ? qb(p0, c1, p2, t*2) : qb(p2, c2, p4, t*2 - 1);
+        const Lf = [], Rt = []; for(let i = 0; i <= 16; i++){ const t = i/16, a = at(Math.max(0, t - .02)), b = at(Math.min(1, t + .02)), dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = (.5*(1 - t) + .12)/2, c0 = at(t); Lf.push(`${f3(c0[0] - dy/m*w)} ${f3(c0[1] + dx/m*w)}`); Rt.unshift(`${f3(c0[0] + dy/m*w)} ${f3(c0[1] - dx/m*w)}`); }
+        const sd2 = `M${Lf.join(" L")} L${Rt.join(" L")}Z`; top += `<path d="${sd2}" style="fill:${mixC(skin, "#ffffff", .45)};opacity:${f3(.4*wv)}"/>`; if(lit) mat(`<path d="${sd2}" style="fill:rgb(255,0,70)"/>`);
+        const nb = 3 + Math.floor(q()*5); for(let j = 1; j <= nb; j++){ const t = clamp((j - .3 + q()*.6)/(nb + 1), 0, 1), [bx, by] = at(t), r = (1.1 - t*.6)*(.6 + q()*.5);
+          top += `<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:#eef3f4;opacity:${f3(.22*wv)}"/>`; if(lit) mat(`<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${f3(bx - r*.35)}" cy="${f3(by - r*.35)}" r="${f3(r*.3)}" style="fill:#fff;opacity:${f3(.55*wv)}"/>`; } continue; }
+      // colour: the skin deepened where it is wet, more the thicker the film and the darker the skin (not the lining, which is wet anyway:
+      // there a film only deepens the red a little, less light being scattered back from its surface); a fluid with a body in its own colour
+      if(!P.mu && wv > .03 && !dried) colS += PT(`fill:#1a0804;opacity:${f3((.07 + .05*dkS)*wv*(1 + .6*Math.min(1, tw/300)*dkS))}`);
+      if(P.mu && clr && wv > .05 && !dried) colS += PT(`fill:#5a0610;opacity:${f3(.06*wv)}`);
+      if(P.k === "spit" && glob && !dried) col += PT(`fill:#e9eef0;opacity:${f3(.06*wv)}`);
+      else if(P.k === "jelly" && tw > 80){ const op = clamp(.12 + (tw - 80)/900, .12, .5)*(.4 + .6*left); col += `<path d="${d}" style="fill:${fgr(x, y, ax*1.05, ay*1.05, ang, cl)};opacity:${f3(op)}"/>`;
+        // dragged by the fingers: low ridges and furrows along the stroke
+        const ns = 3 + (q()*4 | 0); for(let j = 0; j < ns; j++){ const o2 = (q() - .5)*1.2, l2 = (.35 + q()*.45)*Math.sqrt(1 - o2*o2), A1 = loc(o2, -l2), A2 = loc(o2 + (q() - .5)*.15, l2), Cm = loc(o2 + (q() - .5)*.2, 0), dj = `M${f3(A1[0])} ${f3(A1[1])} Q${f3(Cm[0])} ${f3(Cm[1])} ${f3(A2[0])} ${f3(A2[1])}`;
+          top += `<path d="${dj}" style="fill:none;stroke:${mixC(cl, "#ffffff", .35)};stroke-width:.35;opacity:${f3(.3*op)};stroke-linecap:round"/>`; if(lit) mt += `<path d="${dj}" style="fill:none;stroke:rgb(255,0,140);stroke-width:.6;stroke-linecap:round"/>`; } }
+      else if(P.k === "grease") col += `<path d="${d}" style="fill:${fgr(x, y, ax*1.05, ay*1.05, ang, cl)};opacity:${f3((.12 + .18*Math.min(1, tw/300))*(.4 + .6*left))}"/>`;
+      else if(P.k === "skene" || P.k === "semen"){ if(liq) top += PT(`fill:${mixC(cl, "#efe6a8", .35)};opacity:${f3(.12 + .08*Math.min(1, tw/400))}`);   // liquefied: thin, watery, faintly yellow
+        else top += PT(`fill:${cl};opacity:${f3((P.k === "semen" ? .28 : .22) + .3*Math.min(1, tw/400))}`) + (P.k === "semen" && tw > 200 ? `<path d="${DP(.55)}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:.3"/>` : "") + PT(`fill:none;stroke:${mixC(cl, "#6a6050", .4)};stroke-width:.4;opacity:.2`); }
+      // the material: a drop or puddle has the height profile of liquid (one highlight on a small drop, a flat sheen with a bright rim on a
+      // puddle); a film is flat, its edge feathered (a film under a tenth of a millimetre has no edge to see, only a change in gloss), with
+      // the streaks the hand left; tacky is dull; dried is a matte glaze
       if(lit){ if(dried){ mt += PT(`fill:rgb(${Math.round(70 + 60*(1 - P.df))},0,${Math.round(20 + Math.min(80, P.hs*.6))});opacity:.6`); }
         else if(P.tk > .3){ mt += PT(`fill:rgb(${Math.round(120 + 80*(1 - P.tk))},0,25);opacity:.85`) + PT(`fill:url(#${id}wb1);opacity:.3`); }
-        else if(glob || P.k === "cream" && tw > 150){ mt2 += PT(`fill:rgb(${Math.round(255*wv)},0,${Math.round(30 + 60*Math.min(1, tw/400))})`) + PT(`fill:${dm(tw)};opacity:${F1(Math.min(1, tw/1500 + .55))}`); }
-        else { mt += PT(`fill:rgb(${Math.round(255*wv)},0,${Math.round(18 + 110*clamp(tw/400, 0, 1))});opacity:.95`);
-          if(P.sh === "film" && !P.mu) mt += PT(`fill:url(#${id}sm${Math.round((P.ang || 0)/15)*15});opacity:${F1(clamp(.25 + wv*.55, 0, .85))}`);
-          const hairy = W0f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1; if(!P.mu && (P.df > .6 && tw < 15 || hairy && gl2 || K.oil)) mt += PT(`fill:url(#${id}${K.oil ? "wb2" : "wb1"});opacity:${F1(clamp(.35 + wv*.4, 0, .8))}`); } }
-      else if(wv > .1 && !dried) top += `<ellipse cx="${F1(x - ax*.25)}" cy="${F1(y - ay*.3)}" rx="${F1(ax*.35)}" ry="${F1(ay*.18)}" style="fill:#fff;opacity:${F1(.22*Math.min(wv, 1))}" filter="url(#${id}f0)"/>`;
-      // the rim of a drying patch: what was dissolved collects there as a pale line; dried flakes lift at the edges
-      if(P.df > .6 && P.hs > .3 && !P.mu && (K.flk || 0) > .3 && !K.hum){ top += PT(`fill:none;stroke:${P.k === "semen" ? mixC(K.dcol, "#8a8070", .35) : mixC(K.dcol, "#ffffff", .3)};stroke-width:${F1(.6 + Math.min(.6, P.hs/30))};opacity:${F1(clamp(P.hs/14, .06, .3)*(K.clear ? .5 : 1))}`, ' vector-effect="non-scaling-stroke"');
-        if(dried) col += PT(`fill:${K.dcol};opacity:${F1(clamp(1 - Math.exp(-P.hs/8), 0, .8)*(P.k === "own" ? .3 : P.k === "spit" ? .08 : P.k === "lube" ? .25 : 1))}`); if(lit) mt += PT(`fill:none;stroke:rgb(110,0,70);stroke-width:.9`, ' vector-effect="non-scaling-stroke"'); }
-      if(P.fl > .05 && !P.mu) for(let j = 0; j < Math.min(14, Math.round(P.fl*P.A*3)); j++){ const fx = x + (q() - .5)*ax*1.5, fy = y + (q() - .5)*ay*1.5, r = .6 + q()*1.2; if(q() < (P.sh2 || 0)) continue; const pts2 = Array.from({length:5 + (q()*3 | 0)}, (_, i) => { const a = i/5*6.283 + q()*.5; return `${F1(fx + Math.cos(a)*r*(.6 + q()*.5))} ${F1(fy + Math.sin(a)*r*(.6 + q()*.5))}`; }).join(" L");
-        top += `<path d="M${pts2}Z" style="fill:${mixC(K.dcol, "#ffffff", .2)};stroke:${mixC(skin, "#3a1a10", .25)};stroke-width:.15;opacity:${F1(.55)}"/>`; if(lit) mat(`<path d="M${pts2}Z" style="fill:rgb(40,0,${60 + (q()*30 | 0)})"/>`); }
-      // fresh saliva: a raft of froth on the upper part of the drop (bubbles a fraction of a millimetre, popping within a minute or so)
-      if(P.k === "spit" && P.fr > .08 && !dried){ const n = Math.min(24, Math.round(P.fr*32*Math.sqrt(Math.max(.05, P.ml)*4))); col += `<ellipse cx="${F1(x)}" cy="${F1(y - ay*.25)}" rx="${F1(ax*.55)}" ry="${F1(ay*.35)}" style="fill:#f4f6f6;opacity:${F1(.04 + .1*P.fr)}"/>`;
-        for(let j = 0; j < n; j++){ const a = q()*6.283, rr = Math.sqrt(q()), bx = x + Math.cos(a)*rr*ax*.6, by = y - ay*.25 + Math.sin(a)*rr*ay*.4, r = clamp(.57*Math.exp(gauss2(q)*.5), .25, 1.6);
-          top += `<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(r)}" style="fill:#fff;fill-opacity:.06;stroke:#f2f6f6;stroke-width:.18;opacity:.3"/>`; if(lit) mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${F1(bx - r*.35)}" cy="${F1(by - r*.35)}" r="${F1(r*.25)}" style="fill:#fff;opacity:.8"/>`; } }
+        else if(glob && hairy && clr){ // in hair a drop does not sit as one dome: it hangs as beads among the hairs and wets them
+          mtF += PT(`fill:rgb(${Math.round(255*wv)},0,40);opacity:.6`); mt += PT(`fill:url(#${id}wb2);opacity:.8`);
+          for(let j = 0; j < 3 + Math.min(6, Math.round(P.ml*20)); j++){ const [bx, by] = loc((q() - .5)*1.4, (q() - .5)*1.4), r = 1 + q()*1.6; mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(r)}" style="fill:url(#${id}dm3)"/>`); } }
+        else if(glob || P.k === "cream" && tw > 150){ const Req = rc*U2, fr = Req > 5 ? clamp(5/Req, .15, 1) : 1, hpk = fr >= 1 ? 2*tw : tw, pk = Math.round(clamp(70 + 185*hpk/1800, 70, 255)), R0 = Math.round(255*wv*(P.k === "cream" || liq ? .7 : 1));
+          mt2 += `<path d="${d}" style="fill:${lgr(x, y, ax, ay, ang, R0, pk, fr)}"/>`; }
+        else { mtF += PT(`fill:rgb(${Math.round(255*wv*(K.oil ? .45 + .55*left : 1))},0,${Math.round(18 + 110*clamp(tw/400, 0, 1))});opacity:.95`);
+          if(P.sh === "film" && !P.mu) mt += PT(`fill:url(#${id}sm${Math.round(ang/15)*15});opacity:${f3(clamp(.1 + wv*.2, 0, .3))}`);
+          if(!P.mu && (P.df > .6 && tw < 15 || hairy && gl2 || K.oil)) mt += PT(`fill:url(#${id}${K.oil ? "wb2" : "wb1"});opacity:${f3(clamp(.35 + wv*.4, 0, .8))}`);
+          // an oil wears off unevenly onto clothes and sheets: dull holes open in the coat as it goes
+          if(K.oil && left < .85){ const nh = 2 + (q()*4 | 0); for(let j = 0; j < nh; j++){ const hp = blobPts(q, 10, .18), [hx2, hy2] = loc((q() - .5)*1.2, (q() - .5)*1.2); mt += `<path d="${blobAt(hp, hx2, hy2, ax*(.18 + q()*.25), ay*(.18 + q()*.25), q()*180)}" style="fill:rgb(80,0,18);opacity:${f3((1 - left)*.9)}"/>`; } } } }
+      else if(wv > .1 && !dried) top += `<ellipse cx="${F1(x - ax*.25)}" cy="${F1(y - ay*.3)}" rx="${F1(ax*.35)}" ry="${F1(ay*.18)}" style="fill:#fff;opacity:${f3(.2*Math.min(wv, 1))}" filter="url(#${id}f0)"/>`;
+      // the rim of a drying patch: what was dissolved collects there as a pale line (the coffee-ring effect)
+      if(P.df > .6 && P.hs > .3 && !P.mu && (K.flk || 0) > .3 && !K.hum){ top += PT(`fill:none;stroke:${P.k === "semen" ? mixC(K.dcol, "#8a8070", .35) : mixC(K.dcol, "#ffffff", .3)};stroke-width:${F1(.6 + Math.min(.6, P.hs/30))};opacity:${f3(clamp(P.hs/14, .06, .3)*(K.clear ? .5 : 1))}`);
+        if(dried) col += PT(`fill:${K.dcol};opacity:${f3(clamp(1 - Math.exp(-P.hs/8), 0, .8)*(P.k === "own" ? .3 : P.k === "spit" ? .08 : P.k === "lube" ? .25 : 1))}`); if(lit) mt += PT(`fill:none;stroke:rgb(110,0,70);stroke-width:.9`); }
+      // dried flakes: thin, irregular, translucent at their edges, lifting along the rim of the dried patch (0.3-1.5 mm)
+      if(P.fl > .05 && !P.mu){ const fc = mixC(mixC(K.dcol, skin, .3), "#ffffff", .1), nF = Math.min(16, Math.round(P.fl*P.A*3) + 1);
+        for(let j = 0; j < nF; j++){ if(q() < (P.sh2 || 0)) continue; const th = q()*6.283, rr = .85 + .2*q(), [fx, fy] = loc(Math.cos(th)*rr, Math.sin(th)*rr), r = .6 + q()*2.3, nv = 8 + (q()*5 | 0), a0 = q()*6.283, ptsF = [];
+          for(let i = 0; i < nv; i++){ const a = a0 + i/nv*6.283 + (q() - .5)*.4, rj = r*(.6 + q()*.5)*(i % 2 ? 1 : .82); ptsF.push([fx + Math.cos(a)*rj, fy + Math.sin(a)*rj*.7]); }
+          const dF = (dx, dy) => "M" + ptsF.map(p => `${f3(p[0] + dx)} ${f3(p[1] + dy)}`).join(" L") + "Z";
+          top += `<path d="${dF(.35, .5)}" style="fill:#2a140c;opacity:.08"/><path d="${dF(0, 0)}" style="fill:${fc};opacity:${f3(.3 + q()*.2)}"/>`; if(lit) mat(`<path d="${dF(0, 0)}" style="fill:rgb(40,0,${60 + (q()*30 | 0)})"/>`); } }
+      // fresh saliva: a raft of froth on the upper part of the drop, dense and white at its middle (bubbles 0.1-0.5 mm, popping within a minute or so)
+      if(P.k === "spit" && P.fr > .08 && !dried){ const n = Math.min(40, Math.round(P.fr*48*Math.sqrt(Math.max(.05, P.ml)*4))), c0 = loc(0, -.3); col += `<ellipse cx="${F1(c0[0])}" cy="${F1(c0[1])}" rx="${F1(ax*.5)}" ry="${F1(ay*.3)}" style="fill:#f4f6f6;opacity:${f3(.06 + .14*P.fr)}"/>`;
+        for(let j = 0; j < n; j++){ const a = q()*6.283, rr = Math.pow(q(), .8), [bx, by] = loc(Math.cos(a)*rr*.55, -.3 + Math.sin(a)*rr*.35), r = clamp(.4*Math.exp(gauss2(q)*.5)*(1 + rr*.4), .2, 1.1), core = rr < .45;
+          top += `<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:#fff;fill-opacity:${core ? .5 : .12};stroke:#f2f6f6;stroke-width:.15;opacity:${core ? .7 : .4}"/>`; if(lit) mat(`<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${f3(bx - r*.35)}" cy="${f3(by - r*.35)}" r="${f3(r*.25)}" style="fill:#fff;opacity:.8"/>`; } }
       // a fresh clear drop shows its edge: a thin, slightly darker line where it meets the skin
-      if(glob && clr && !dried && P.df < .5 && !P.mu) top += PT(`fill:none;stroke:#2a0a06;stroke-width:.35;opacity:.07`, ' vector-effect="non-scaling-stroke"');
+      if(glob && clr && !dried && P.df < .5 && !P.mu) top += PT(`fill:none;stroke:#2a0a06;stroke-width:.35;opacity:.07`);
       // cream: an opaque paste, whiter in its middle, with lumps, smeared along the way the fingers went, whipped fine where it was churned
-      if(P.k === "cream" && !dried){ const a1 = clamp(tw/300, 0, 1.4); if(P.curd){ for(let j = 0; j < Math.min(10, 2 + P.ml*8); j++){ const bx = x + (q() - .5)*ax*1.2, by = y + (q() - .5)*ay, r0 = .6 + q()*1.1; top += `<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r0)}" ry="${F1(r0*.75)}" style="fill:#fbf8f0;opacity:.95"/>`; if(lit) mat(`<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r0)}" ry="${F1(r0*.75)}" style="fill:url(#${id}dm3)"/>`); } }
-        else { const inV = C.wf && P.mu, pc = x2 => inV ? `<g clip-path="url(#${C.wf})">${x2}</g>` : x2;
-          top += pc(PT(`fill:${cl};opacity:${F1(glob ? .16 + .26*Math.min(1, a1) : .08 + .16*Math.min(1, tw/500))}`) + (tw > 150 && glob ? `<path d="${d}" transform="${tr} scale(.62)" style="fill:${mixC(cl, "#efe2b8", .15)};opacity:${F1(.35 + .3*Math.min(1, a1 - .5))}"/>` : "") + PT(`fill:none;stroke:${mixC(cl, "#7a6a50", .45)};stroke-width:.5;opacity:${F1(.18*Math.min(1, a1))}`, ' vector-effect="non-scaling-stroke"'));
-          const nl = tw > 150 && P.ml > .04 && (glob || P.mu) ? Math.min(6, 1 + Math.round(P.ml*5)) : 0; for(let j = 0; j < nl; j++){ const lx = x + (q() - .5)*ax*1.1, ly = y + (q() - .3)*ay*1.1, lr = 1.1 + q()*1.4*Math.min(1.4, .5 + a1*.6), lt = `translate(${F1(lx)} ${F1(ly)}) rotate(${F1(q()*180)}) scale(${F1(lr*1.3)} ${F1(lr)})`, ld = blobD(q, 10, .12);
-            top += `<path d="${ld}" transform="${lt}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:${F1(.5 + q()*.25)}"/>`; if(lit) mat(`<path d="${ld}" transform="${lt}" style="fill:url(#${id}dm3)"/>`);
+      if(P.k === "cream" && !dried){ const a1 = clamp(tw/300, 0, 1.4); if(P.curd){ for(let j = 0; j < Math.min(10, 2 + P.ml*8); j++){ const [bx, by] = loc((q() - .5)*1.2, (q() - .5)), r0 = .6 + q()*1.1; top += `<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r0)}" ry="${F1(r0*.75)}" style="fill:#fbf8f0;opacity:.95"/>`; if(lit) mat(`<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r0)}" ry="${F1(r0*.75)}" style="fill:url(#${id}dm3)"/>`); } }
+        else { const inV = P.mu, pw = x2 => inV ? pc(x2) : x2;
+          top += pw(PT(`fill:${cl};opacity:${f3(glob ? .16 + .26*Math.min(1, a1) : .08 + .16*Math.min(1, tw/500))}`) + (tw > 150 && glob ? `<path d="${DP(.62)}" style="fill:${mixC(cl, "#efe2b8", .15)};opacity:${f3(.35 + .3*Math.min(1, a1 - .5))}"/>` : "") + PT(`fill:none;stroke:${mixC(cl, "#7a6a50", .45)};stroke-width:.5;opacity:${f3(.18*Math.min(1, a1))}`));
+          const nl = tw > 150 && P.ml > .04 && (glob || P.mu) ? Math.min(6, 1 + Math.round(P.ml*5)) : 0; for(let j = 0; j < nl; j++){ const [lx, ly] = loc((q() - .5)*1.1, (q() - .3)*1.1), lr = 1.1 + q()*1.4*Math.min(1.4, .5 + a1*.6), ld = blobAt(blobPts(q, 10, .12), lx, ly, lr*1.3, lr, q()*180);
+            top += `<path d="${ld}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:${f3(.5 + q()*.25)}"/>`; if(lit) mat(`<path d="${ld}" style="fill:url(#${id}dm3)"/>`);
             // a smear drawn out of the lump along the fingers' way, thinning to nothing at both ends
             if(j < 2){ const L2 = 4 + q()*7, w2 = .7 + q()*1, ma = ((Wt.mot ?? 0) + (q() - .5)*30)*Math.PI/180, sx = Math.sin(ma), sy = Math.cos(ma), n2 = 7, pl = [], pr = [];
               for(let i = 0; i <= n2; i++){ const t = i/n2, w = w2*Math.sin(Math.PI*t)*(1 - .4*t), cxs = lx + sx*L2*t + Math.sin(t*5 + j)*.4, cys = ly + sy*L2*t; pl.push(`${F1(cxs - sy*w)} ${F1(cys + sx*w)}`); pr.unshift(`${F1(cxs + sy*w)} ${F1(cys - sx*w)}`); }
               const rd = `M${pl.join(" L")} L${pr.join(" L")}Z`; top += `<path d="${rd}" style="fill:${cl};opacity:.4"/>`; if(lit) mat(`<path d="${rd}" style="fill:rgb(240,0,150)"/>`); } }
-          if(lit) for(let j = 0; j < Math.min(28, Math.round(10 + P.ml*30)); j++){ const bx = x + (q() - .5)*ax*1.3, by = y + (q() - .5)*ay*1.2; mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(.3 + q()*.35)}" style="fill:url(#${id}dm3)"/>`); } } }
-      // a heavy film gathers at its low edge into a pool: a flattened drop, its height capped by surface tension (about 2 mm)
-      if(P.t > 250 && K.run && !P.mu && !dried && P.k !== "cream"){ const V = (P.ml - .025*P.A)*1000; if(V > 2){ const r = Math.cbrt(3*V/(2*Math.PI)), hgt = Math.min(r, 2), a = Math.sqrt(2*V/(Math.PI*hgt))*1.9;
-        top += fluBead(x + (q() - .5)*ax*.3, y + ay*.6, Math.min(a, ax*1.1), Math.min(a*.8, ay*.9), clr ? mixC(skin, cl, .3) : cl, {...fo, op:clr ? .2 : .75, gloss:.95, edge:clr ? .25 : .35, ttl:`<title>${esc(K.n[0].toUpperCase() + K.n.slice(1))}, pooling</title>`}); } } }
-    // runs: a tapered ribbon from where the fluid left to its head, a drop at the head, the trail behind still wet for a while
-    for(const Rn of Wt.R){ if(Rn.pts.length < 2) continue; const K = MSK[Rn.k] || MSK.own, cl = Rn.col || K.col, pt = Rn.pts.map(q2 => [C.X(q2[0]), C.Y(q2[1])]), wet = Rn.pts.reduce((a, q2) => Math.max(a, q2[2] ?? 1), 0), W0 = 1.9*(1.6 + 2.2*Math.sqrt(Math.max(.002, Rn.ml)))*(Rn.ml > .003 ? 1 : .6), cr = !K.clear;
-      const rb = ribbon(pt, W0), e = pt[pt.length - 1], dd = "M" + pt.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L"), T2 = cr ? 235 : 200, ttl = `<title>${esc(K.n[0].toUpperCase() + K.n.slice(1))} running ${Rn.pts[Rn.pts.length - 1][1] > 1.9 ? "down past the anus" : "down toward the perineum"}</title>`;
-      col += `<path d="${rb}" style="fill:${cr ? cl : skW};opacity:${F1(cr ? .7*Math.min(1, wet + .2) : .3*wet)}">${ttl}</path>`;
-      if(lit){ mt += `<path d="${dd}" style="fill:none;stroke:rgb(200,0,20);stroke-width:${F1(W0*2.2)};opacity:${F1(.5*wet)};stroke-linecap:round;stroke-linejoin:round"/>`;
-        if(Rn.ml > .003) mt2 += `<path d="${rb}" style="fill:rgb(255,0,${Math.round(T2*.35)})"/>` + `<path d="${dd}" style="fill:none;stroke:rgb(255,0,${Math.round(T2*.7)});stroke-width:${F1(W0*.5)};stroke-linecap:round"/><path d="${dd}" style="fill:none;stroke:rgb(255,0,${T2});stroke-width:${F1(W0*.2)};stroke-linecap:round"/><circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(W0*.68)}" style="fill:url(#${id}dm3)"/>`; }
-      else top += `<path d="${dd}" transform="translate(-.5 -.3)" style="fill:none;stroke:#fff;stroke-width:${F1(W0*.15)};opacity:${F1(.5*wet)};stroke-linecap:round"/>`;
-      if(Rn.ml > .003 && cr) top += `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(W0*.62)}" style="fill:${cl};opacity:.85"/>`; }
-    // cream round the opening where the fingers went in and out: heaviest along the lower rim, merging into the pool at the fourchette
+          if(lit) for(let j = 0; j < Math.min(28, Math.round(10 + P.ml*30)); j++){ const [bx, by] = loc((q() - .5)*1.3, (q() - .5)*1.2); mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(.3 + q()*.35)}" style="fill:url(#${id}dm3)"/>`); } } }
+      // more than the skin holds: in a hollow it pools (a flattened drop, its height held by surface tension to about 2 mm), placed toward the
+      // downhill side; elsewhere it gathers as a thicker, brighter edge along the downhill rim until it runs (see the runs)
+      const thR = P.k === "lube" ? 400 : P.k === "cream" ? 800 : 250;
+      if(P.t > thR && K.run && !P.mu && !dried && !glob && P.k !== "cream" && !liq){ const V = (P.ml - .025*P.A)*1000;
+        if(V > 2 && basin(P.u, P.v)){ const r = Math.cbrt(3*V/(2*Math.PI)), hgt = Math.min(r, 2.2), a = Math.sqrt(2*V/(Math.PI*hgt))*1.9, rx = Math.min(a, ax*1.1), ry = Math.min(a*.8, ay*.9), px2 = x + (gv ? gv[0]*ax*.5 : (q() - .5)*ax*.3), py2 = y + (gv ? gv[1]*ay*.5 : 0), pd = blobAt(blobPts(q, 14, .06), px2, py2, rx, ry, 0), tl = `<title>${esc(K.n[0].toUpperCase() + K.n.slice(1))}, pooling</title>`;
+          if(!clr) top += `<path d="${pd}" style="fill:${cl};opacity:.7">${tl}</path>`; else { colS += `<path d="${pd}" style="fill:#1a0804;opacity:${f3(.06 + .05*dkS)}"/>`; top += `<path d="${pd}" style="fill:#fff;fill-opacity:0">${tl}</path>`; }
+          if(lit){ const Rq = Math.sqrt(rx*ry); mt2 += `<path d="${pd}" style="fill:${lgr(px2, py2, rx, ry, 0, 255, Math.round(clamp(70 + 185*hgt*1000/1800, 70, 255)), Rq > 5 ? clamp(5/Rq, .15, 1) : 1)}"/>`; }
+          else top += `<ellipse cx="${F1(px2 - rx*.25)}" cy="${F1(py2 - ry*.3)}" rx="${F1(rx*.35)}" ry="${F1(ry*.2)}" style="fill:#fff;opacity:.35" filter="url(#${id}f0)"/>`; }
+        else if(V > 1 && gv){ const ed = edgeD(pts, x, y, ax, ay, ang, gv, .35); if(ed){ if(lit) mt += `<path d="${ed}" style="fill:none;stroke:rgb(255,0,200);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"/>`; else top += `<path d="${ed}" style="fill:none;stroke:#fff;stroke-width:.5;opacity:.25;stroke-linecap:round" filter="url(#${id}f0)"/>`; } } } }
+    // runs: down the skin's low line from where the fluid left, narrow at the source and widest at its head, where a drop leads; the trail
+    // behind it fading as it dries; a bright edge on the side the lamp is, a darker one on the other
+    for(const Rn of Wt.R){ if(Rn.pts.length < 2) continue; const K = MSK[Rn.k] || MSK.own, cl = Rn.col || K.col, qn = seeded(Rn.sd || 5), raw = Rn.pts.map(q2 => [C.X(q2[0]), C.Y(q2[1]), q2[2] ?? 1]), W0 = U2*(.15 + .6*Math.sqrt(Math.max(.002, Rn.ml)))*(Rn.ml > .003 ? 1 : .6), cr = !K.clear;
+      const pt = crS(raw, Math.max(20, raw.length*4), qn, W0*(.3 + qn()*.3)), e = pt[pt.length - 1], wet = Rn.pts.reduce((a, q2) => Math.max(a, q2[2] ?? 1), 0), rb = ribbon(pt, W0), T2 = cr ? 235 : 200, ttl = `<title>${esc(K.n[0].toUpperCase() + K.n.slice(1))} running ${Rn.pts[Rn.pts.length - 1][1] > 1.9 ? "down past the anus" : "down toward the perineum"}</title>`;
+      // the trail's wetness along it, as a gradient from its start to its head
+      const gk = `${id}rg${gN++}`, ns = Math.min(8, raw.length), stp = Array.from({length:ns}, (_, i) => { const r = raw[Math.round(i*(raw.length - 1)/Math.max(1, ns - 1))]; return [i/Math.max(1, ns - 1), clamp(r[2] + .15, 0, 1)]; });
+      defs += `<linearGradient id="${gk}" gradientUnits="userSpaceOnUse" x1="${f3(pt[0][0])}" y1="${f3(pt[0][1])}" x2="${f3(e[0])}" y2="${f3(e[1])}">${stp.map(([o2, w2]) => `<stop offset="${f3(o2)}" stop-color="#fff" stop-opacity="${f3(w2)}"/>`).join("")}</linearGradient>`;
+      const mk = `${id}rm${gN++}`; defs += `<mask id="${mk}" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1800" height="1800"><rect x="-600" y="-600" width="1800" height="1800" style="fill:url(#${gk})"/></mask>`;
+      // which side faces the lamp (upper left)
+      let sgs = 0; for(let i = 1; i < pt.length; i++){ const dx = pt[i][0] - pt[i - 1][0], dy = pt[i][1] - pt[i - 1][1]; sgs += (-dy)*(-.3) + dx*(-.52); } const sg = sgs >= 0 ? 1 : -1;
+      col += `<g mask="url(#${mk})"><path d="${rb}" style="fill:${cr ? cl : skW};opacity:${f3(cr ? .7*Math.min(1, wet + .2) : .3*wet)}">${ttl}</path></g>`;
+      top += `<g mask="url(#${mk})"><path d="${sideL(pt, W0, -sg, .9)}" style="fill:none;stroke:#2a0a06;stroke-width:.3;opacity:${f3(.12*wet)};stroke-linecap:round"/>` + (lit ? "" : `<path d="${sideL(pt, W0, sg, .75)}" style="fill:none;stroke:#fff;stroke-width:${F1(Math.max(.3, W0*.06))};opacity:${f3(.35*wet)};stroke-linecap:round"/>`) + `</g>`;
+      if(lit){ mt += `<g mask="url(#${mk})"><path d="${rb}" style="fill:rgb(200,0,20);opacity:${f3(.5*wet)}"/></g>`;
+        if(Rn.ml > .003) mt2 += `<path d="${rb}" style="fill:rgb(255,0,${Math.round(T2*.35)})"/><path d="${sideL(pt, W0, sg, .6)}" style="fill:none;stroke:rgb(255,0,${T2});stroke-width:${F1(Math.max(.5, W0*.12))};stroke-linecap:round"/>`; }
+      // the drop at its head, sized from what is still running (about a third of it rides in the head)
+      if(Rn.ml > .003){ const rh = clamp(1.9*Math.cbrt(3*Rn.ml*1000*.3/(2*Math.PI)), W0*.4, W0*.9);
+        if(cr) top += `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh)}" style="fill:${cl};opacity:.85"/>`; else colS += `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh)}" style="fill:#1a0804;opacity:${f3(.08 + .05*dkS)}"/>`;
+        if(lit) mt2 += `<path d="${blobAt(blobPts(qn, 12, .05), e[0], e[1], rh, rh*.92, 0)}" style="fill:${lgr(e[0], e[1], rh, rh*.92, 0, 255, Math.round(clamp(70 + 185*Math.min(2, rh/1.9)*1000/1800, 70, 255)), 1)}"/>`;
+        else top += `<circle cx="${F1(e[0] - rh*.3)}" cy="${F1(e[1] - rh*.35)}" r="${F1(rh*.28)}" style="fill:#fff;opacity:.5"/>`; } }
+    // cream round the opening where the fingers went in and out: one uneven collar of whipped, matte paste, thickest along the lower rim and the
+    // fourchette, a few ragged lumps and drawn-out ribbons there
     const cream = Wt.P.find(P => P.k === "cream" && Math.hypot(P.u, P.v - 1) < .3);
-    if(C.ring && Wt.churn > 0 && cream){ const qr = seeded(cidN*389 + 11), cl = cream.col || MSK.cream.col, s0 = Math.min(1, Wt.churn*2); for(let j = 0; j < 14; j++){ const th = j/14*6.283 + qr()*.3, wgt = 1 + .9*Math.max(0, Math.sin(th)), bx = C.ring.x + Math.cos(th)*C.ring.rx*1.08, by = C.ring.y + Math.sin(th)*C.ring.ry*1.05, r = (.7 + qr()*.7)*wgt*(.6 + s0*.6);
-        top += `<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r*1.3)}" ry="${F1(r)}" transform="rotate(${F1(th*180/Math.PI + 90)} ${F1(bx)} ${F1(by)})" style="fill:${mixC(cl, "#ffffff", .15)};opacity:${F1(.55*s0)}"/>`; if(lit) mat(`<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r*1.3)}" ry="${F1(r)}" transform="rotate(${F1(th*180/Math.PI + 90)} ${F1(bx)} ${F1(by)})" style="fill:url(#${id}dm3)"/>`); } }
+    if(C.ring && Wt.churn > 0 && cream){ const qr = seeded(cidN*389 + 11), cl = cream.col || MSK.cream.col, s0 = Math.min(1, Wt.churn*2), base = .9 + s0*1.6, Rg = C.ring, O1 = [], O2 = [], I1 = [];
+      for(let j = 0; j < 48; j++){ const th = j/48*6.283, t = base*(1 + .9*Math.max(0, Math.sin(th)))*(.6 + .4*qr()); O1.push([Rg.x + Math.cos(th)*(Rg.rx*1.05 + t), Rg.y + Math.sin(th)*(Rg.ry*1.02 + t*.8)]); O2.push([Rg.x + Math.cos(th)*(Rg.rx*1.05 + t*1.4 + .8), Rg.y + Math.sin(th)*(Rg.ry*1.02 + t*1.1 + .6)]); I1.push([Rg.x + Math.cos(th)*Rg.rx*.86, Rg.y + Math.sin(th)*Rg.ry*.9]); }
+      const inn = smoothC(I1.slice().reverse()), ad = smoothC(O1) + inn, ad2 = smoothC(O2) + inn;
+      top += `<path d="${ad2}" style="fill:${cl};fill-rule:evenodd;opacity:${f3(.25*s0)}" filter="url(#${id}h1)"/><path d="${ad}" style="fill:${mixC(cl, "#ffffff", .12)};fill-rule:evenodd;opacity:${f3(.6*s0)}"><title>Whipped white mucus round the opening</title></path>`;
+      if(lit) mat(`<path d="${ad}" style="fill:rgb(110,0,140);fill-rule:evenodd"/>`);
+      for(let j = 0; j < 2 + (qr()*3 | 0); j++){ const th = Math.PI*(.25 + qr()*.5), rr = 1 + qr()*.25, lx = Rg.x + Math.cos(th)*(Rg.rx*1.05 + base*rr), ly = Rg.y + Math.sin(th)*(Rg.ry*1.02 + base*rr*.8), lr = (.8 + qr()*1.1)*(.6 + s0*.6), ld = blobAt(blobPts(qr, 10, .14), lx, ly, lr*1.3, lr, qr()*180);
+        top += `<path d="${ld}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:${f3(.55 + qr()*.25)}"/>`; if(lit) mat(`<path d="${ld}" style="fill:url(#${id}dm2)"/>`); }
+      for(let j = 0; j < 1 + (qr()*2 | 0); j++){ const th = Math.PI*(.35 + qr()*.3), sx0 = Rg.x + Math.cos(th)*(Rg.rx*1.05 + base), sy0 = Rg.y + Math.sin(th)*(Rg.ry*1.02 + base*.8), L2 = 4 + qr()*6*s0, w2 = .6 + qr()*.8, ma = (qr() - .5)*.6, sx = Math.sin(ma), sy = Math.cos(ma), pl = [], pr = [];
+        for(let i = 0; i <= 7; i++){ const t = i/7, w = w2*Math.sin(Math.PI*Math.max(.15, t))*(1 - .5*t), cxs = sx0 + sx*L2*t + Math.sin(t*4 + j)*.35, cys = sy0 + sy*L2*t; pl.push(`${F1(cxs - sy*w)} ${F1(cys + sx*w)}`); pr.unshift(`${F1(cxs + sy*w)} ${F1(cys - sx*w)}`); }
+        const rd = `M${pl.join(" L")} L${pr.join(" L")}Z`; top += `<path d="${rd}" style="fill:${cl};opacity:${f3(.45*s0)}"/>`; if(lit) mat(`<path d="${rd}" style="fill:rgb(200,0,130)"/>`); }
+      if(lit) for(let j = 0; j < 14; j++){ const th = qr()*6.283, rr = 1 + qr()*.9*base/Math.max(1, Rg.rx); mat(`<circle cx="${F1(Rg.x + Math.cos(th)*Rg.rx*1.05*rr)}" cy="${F1(Rg.y + Math.sin(th)*Rg.ry*1.02*rr)}" r="${F1(.3 + qr()*.3)}" style="fill:url(#${id}dm3)"/>`); } }
     // strings across the vestibule when the lips are apart: clear and long about ovulation, white with cream
     if(C.ring && C.vh && (Wt.str || (Wt.churn > .15 && cream))){ const qs = seeded(cidN*397 + 5), white = !Wt.str, n = 1 + (qs()*3 | 0);
       for(let j = 0; j < n; j++){ const y0 = C.ring.y - C.ring.ry*(.4 + qs()*1.6), w = C.vh*(.35 + qs()*.15), sag = 2 + qs()*4, d2 = `M${F1(C.ring.x - w)} ${F1(y0)} Q${F1(C.ring.x + (qs() - .5)*2)} ${F1(y0 + sag*2)} ${F1(C.ring.x + w)} ${F1(y0 + (qs() - .5))}`, sw = .3 + qs()*.4;
         top += `<path d="${d2}" style="fill:none;stroke:${white ? (cream.col || MSK.cream.col) : "#f4f8fa"};stroke-width:${F1(sw)};opacity:${white ? .75 : .45};stroke-linecap:round"/>`; if(lit) mat(`<path d="${d2}" style="fill:none;stroke:rgb(255,0,${white ? 200 : 90});stroke-width:${F1(sw + .2)};stroke-linecap:round"/>`);
         for(let b = 1; b <= 2; b++){ const t = b/3, bx = (1 - t)*(1 - t)*(C.ring.x - w) + 2*t*(1 - t)*C.ring.x + t*t*(C.ring.x + w), by = (1 - t)*(1 - t)*y0 + 2*t*(1 - t)*(y0 + sag*2) + t*t*y0; if(lit) mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(sw*1.4)}" style="fill:url(#${id}dm3)"/>`); } } }
-    if(lit && (mt || mt2)) mat(`<g filter="url(#${id}h0)">${mt}</g>` + mt2);
+    if(lit && (mt || mt2 || mtF)) mat((mtF ? `<g filter="url(#${id}h2)">${mtF}</g>` : "") + (mt ? `<g filter="url(#${id}h0)">${mt}</g>` : "") + mt2);
     return defs + (colS ? `<g filter="url(#${id}h4)">${colS}</g>` : "") + (col ? `<g filter="url(#${id}h1)">${col}</g>` : "") + top; };
   const W0f = !MALE, gauss2 = q => { let u = 0, v = 0; while(!u) u = q(); while(!v) v = q(); return Math.sqrt(-2*Math.log(u))*Math.cos(6.283*v); };
   // a sore, lump or spot on the skin, as colour and as relief; what lies wet or crusted on top of the lit surface is kept in cTop
@@ -11733,7 +11821,7 @@ function gynVulva(c, o = {}){
     if(CL && !at && INNER){ const q = seeded(cidN*307 + 13); let cap = ""; for(let j = 0; j < 9; j++){ const sd = q() < .5 ? -1 : 1, x0 = cx + sd*(vh*.5 + q()*3), y0 = vTop + 26 + q()*(vBot - vTop - 50), dx = sd*(4 + q()*(lmW*.5 + 3)), dy = (q() - .5)*14;
         cap += `<path d="M${F1(x0)} ${F1(y0)} q${F1(dx*.5)} ${F1(dy*.2 + (q() - .5)*4)} ${F1(dx)} ${F1(dy)} M${F1(x0 + dx*.55)} ${F1(y0 + dy*.4)} q${F1(dx*.2)} ${F1((q() - .5)*8)} ${F1(dx*.4)} ${F1((q() - .5)*12)}" style="fill:none;stroke:#b02c38;stroke-width:${F1(.18 + q()*.16)};opacity:${F1(.2 + q()*.2)};stroke-linecap:round"/>`; }
       s += `<g clip-path="url(#${id}wf)">${cap}<title>Fine vessels showing through the thin skin of the lining</title></g>`; }
-    cut0 = s.length;   // from here to cut1 the fluids, which lie on the lit surface and so are drawn over the relief
+    cut0 = s.length; wpF = null;   // from here to cut1 the fluids, which lie on the lit surface and so are drawn over the relief
     // a wet surface catches the light; the fourchette, where the inner labia meet below the opening
     if(INNER) s += `<path d="M${F1(cx - vh*.22)} ${F1(vTop + 16)} q-1.2 ${F1((oy - vTop)*.3)} .4 ${F1((oy - vTop)*.55)}" style="fill:none;stroke:#fff;stroke-width:1.1;opacity:${at ? .04 : .14};stroke-linecap:round" filter="url(#${id}f0)"/><path d="M${F1(cx - intro0*.5)} ${F1(oy + intro0*1.02)} Q${cx} ${F1(oy + intro0*1.55)} ${F1(cx + intro0*.5)} ${F1(oy + intro0*1.02)}" style="fill:none;stroke:${mixC(vest, "#9a4a4a", .55)};stroke-width:.8;opacity:.75"><title>Fourchette</title></path>`;
     // Aroused: blood fills the inner labia (drawn fuller and darker above) and the lining sweats clear fluid. The surface glistens (the
@@ -11743,7 +11831,7 @@ function gynVulva(c, o = {}){
       for(let j = 1; j <= n; j++){ const y = yA + (yB - yA)*j/n; pts.push([Math.abs(y - ay) < anR + 4 ? cx + sA*anR*.9 : y > ay ? cx + (q() - .5)*.8 : cx + (q() - .5)*amp, y]); }
       let d = `M${F1(pts[0][0])} ${F1(pts[0][1])}`; for(let j = 1; j < pts.length - 1; j++) d += ` Q${F1(pts[j][0])} ${F1(pts[j][1])} ${F1((pts[j][0] + pts[j + 1][0])/2)} ${F1((pts[j][1] + pts[j + 1][1])/2)}`; const e = pts[pts.length - 1]; return d + ` L${F1(e[0])} ${F1(e[1])}`; };
     const endOf = d => { const q = d.match(/-?[\d.]+/g).map(Number); return [q[q.length - 2], q[q.length - 1]]; }, yA = oy + intro0*.6, yF = oy + intro0*1.25;
-    if(wet > .1 && !MSo.wet){ const wT = `<title>Wet with arousal: ${wet > .65 ? "the lining glistens and clear fluid runs from the opening" : wet > .35 ? "the lining glistens, clear fluid at the opening" : "a moist sheen on the lining"} (${esc(FS.why)})</title>`, q = seeded(cidN*59 + 3);
+    if(wet > .1 && !MSlive){ const wT = `<title>Wet with arousal: ${wet > .65 ? "the lining glistens and clear fluid runs from the opening" : wet > .35 ? "the lining glistens, clear fluid at the opening" : "a moist sheen on the lining"} (${esc(FS.why)})</title>`, q = seeded(cidN*59 + 3);
       s += fluFilm("#ffffff", wet*.13, oy - intro0*.4, (vBot - vTop)*.42, wT);
       for(let j = 0; j < 2 + Math.round(wet*5); j++){ const sd = q() < .5 ? -1 : 1, y = vTop + 22 + q()*(vBot - vTop - 40), x = cx + sd*(1 + q()*(vh*.5 + lmW*.3)), len = 3 + q()*7; s += `<path d="M${F1(x)} ${F1(y)} q${F1(sd*(.6 + q()))} ${F1(len*.5)} ${F1(sd*.2)} ${F1(len)}" style="fill:none;stroke:#fff;stroke-width:${F1(.5 + q()*.6)};opacity:${F1(.25 + wet*.45)};stroke-linecap:round" filter="url(#${id}f0)"/>`; }
       if(wet > .3) s += fluBead(cx + .3, yF, 1.6 + wet*2.6, 1.2 + wet*1.9, "#e6f2f8", {op:.5, gloss:.95, edge:.3, ttl:wT});
@@ -11798,7 +11886,7 @@ function gynVulva(c, o = {}){
         if(sv.lv > .6) for(let j = 0; j < 2; j++) s += fluBead(cx + (q() - .5)*5, y0 + 3 + q()*(y1 - y0)*.6, 1 + q()*1.2, .8 + q(), "#f4f0e4", {op:.9, gloss:.7, edge:.18, rot:q()*90}); }
       else for(let j = 0; j < 3 + Math.round(sv.tr*4); j++){ const x = cx + (q() - .5)*(vh + 8), y = oy + intro0*.8 + q()*(majBot + 6 - oy - intro0*.8); s += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(.8 + q()*1.5)}" ry="${F1(.5 + q()*.9)}" transform="rotate(${F1(q()*90)} ${F1(x)} ${F1(y)})" style="fill:#e9e3d2;stroke:#b4ac96;stroke-width:.25;opacity:${F1(sv.tr*.6)}">${j ? "" : `<title>Drying traces of seminal fluid (${agoT(sv.m)})</title>`}</ellipse>`; } }
     if(o.info) o.info.geo = {majW, hy, oy, ay};
-    if(MSo.wet) s += wetPaint(MSo.wet, {U:majW, vh, wf:wetD.length ? `${id}wf` : "", ring:{x:cx, y:oy, rx:intro0*.5*(1 + (MSo.dil || 0)*.5), ry:intro0*1.15}, X:u => cx + u*majW, Y:v => v < 1 ? hy + v*(oy - hy) : v < 2 ? oy + (v - 1)*(ay - oy) : ay + (v - 2)*(ay - oy)*.8, sv:v => v < 1 ? oy - hy : ay - oy}, SURF, x => { matF += x; });
+    if(MSo.wet) wpF = () => wetPaint(MSo.wet, {U:majW, vh, wfD:wetD, ring:{x:cx, y:oy, rx:intro0*.5*(1 + (MSo.dil || 0)*.5), ry:intro0*1.15}, X:u => cx + u*majW, Y:v => v < 1 ? hy + v*(oy - hy) : v < 2 ? oy + (v - 1)*(ay - oy) : ay + (v - 2)*(ay - oy)*.8, sv:v => v < 1 ? oy - hy : ay - oy}, SURF, x => { matF += x; });
     cut1 = s.length;
     // a prolapse: the wall of the vagina comes down into the opening and, when it is worse, out past it: a smooth, moist bulge that fills the
     // opening from within, tucked under its rim at the sides, with the last of its folds across it
@@ -12004,6 +12092,8 @@ function gynVulva(c, o = {}){
       for(let j = 0; j < n; j++){ const sd = q() < .5 ? -1 : 1, [x, y] = inPt(sd, .2 + q()*.7, q()*.7), r0 = .3 + q()*.3; s += E(x, y, r0, r0, "fill:#a82420;opacity:.7", j ? "" : "<title>Pinpoint bleeds in the thin, dry lining (atrophy)</title>"); }
       if((V.epi ?? .3) < .26){ const d = `M${cx} ${F1(oy + intro0*1.1)} q.8 2.5 -.2 5`; s += PS(d, "stroke:#b01c1c;stroke-width:.5;opacity:.85;stroke-linecap:round", "<title>A split at the fourchette: the thinned skin tears easily</title>"); hmE += PS(d, `stroke:${rl(40, 170)};stroke-width:.75;stroke-linecap:round`); } }
   }
+  // what a session left lying on her: over the anatomy drawn above it (the hood, the opening, the anus), under the relief's light
+  if(wpF){ const w2 = wpF(); wpF = null; if(SURF) s += w2; else wpU = w2; }
   // what is left on the skin and what it does to it. Dried menstrual blood flakes on the lips and thighs; sweat lies in the folds and, left
   // there, turns the skin white and soggy; urine, damp and soiling make the skin sore, first red, then raw
   { const q = seeded(cidN*89 + 3), midY = (majTop + majBot)/2;
@@ -12038,7 +12128,7 @@ function gynVulva(c, o = {}){
   if(MALE && !shut && (MSo.wet || o.info)){ const U = MSC.half*1.15, T0 = MSC.top, B0 = MSC.bot, A0 = MSC.ay; if(o.info) o.info.geo = {cx, U, T0, B0, A0, axs:PN ? PN.axs : null, poly:PN ? PN.poly.map(p => [Math.round(p[0]*10)/10, Math.round(p[1]*10)/10]) : null};
     if(MSo.wet){ // what lies behind the erect penis is hidden by it: the wet skin is clipped to the frame minus its outline
       const npn = PN && PN.poly ? `<clipPath id="${id}npn"><path clip-rule="evenodd" d="M${F1(RX[0])} ${F1(RX[1])} h${F1(RX[2])} v${F1(RX[3])} h${F1(-RX[2])}Z M${PN.poly.map(p => `${F1(p[0])} ${F1(p[1])}`).join(" L")}Z"/></clipPath>` : "", cg = x => npn ? `<g clip-path="url(#${id}npn)">${x}</g>` : x;
-      s += npn + cg(wetPaint(MSo.wet, {U, X:u => cx + u*U, Y:v => v < 1 ? T0 + v*(B0 - T0) : v < 2 ? B0 + (v - 1)*(A0 - B0) : A0 + (v - 2)*(A0 - B0)*.8, sv:v => v < 1 ? B0 - T0 : A0 - B0}, LITB, x => MM.push(cg(x)))); } }
+      let mB = ""; s += npn + cg(wetPaint(MSo.wet, {U, X:u => cx + u*U, Y:v => v < 1 ? T0 + v*(B0 - T0) : v < 2 ? B0 + (v - 1)*(A0 - B0) : A0 + (v - 2)*(A0 - B0)*.8, sv:v => v < 1 ? B0 - T0 : A0 - B0}, LITB, x => { mB += x; })); if(mB) MM.push(cg(mB)); } }
   if(LITM) s += hfDim(PN.svg, id); else if(LITB && shut){ const t = andCastrSvg(c, {cx, id, skin, skinDD, MSC, my, S, H:CH, M:MM, lit:true}).split("<!--T-->"); s += t[0]; CAST = t[1] || ""; }
   const asmH = H0 => H0.map(([k, t]) => { const g = G4(k.slice(0, 2), t), cl = k[2] === "c" ? `${id}pu` : k[2] === "g" ? `${id}gc` : ""; return k[2] === "s" ? `<g mask="url(#${id}scm)">${g}</g>` : cl ? `<g clip-path="url(#${cl})">${g}</g>` : g; }).join("");
   // the relief, lit, over everything painted on the skin so far; what lies wet on that surface goes back on top of it
@@ -12053,7 +12143,7 @@ function gynVulva(c, o = {}){
       s += `<g data-hfm="1" display="none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:#000"/><g clip-path="url(#${id}wf)"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" style="fill:rgb(${Math.round(gk*255)},0,0)"/></g>${thinD.join("")}${G4("h0", matF)}</g>`;
       s += `<g data-hfg="1" clip-path="url(#${id}wf)" style="mix-blend-mode:hard-light;opacity:${f3(gk)};pointer-events:none${hfOn() ? ";display:none" : ""}"><g filter="url(#${id}WE)"><rect x="${wx}" y="${F1(wy)}" width="${ww}" height="${F1(wh)}" style="fill:${rl(128, 255, 40)}"/>${vulRel}</g></g>`; }
     s += `<g${bodyD ? ` clip-path="url(#${id}rc)"` : ""} style="mix-blend-mode:soft-light;opacity:${CL ? .34 : .22};pointer-events:none"><rect x="${F1(RX[0])}" y="${F1(RX[1])}" width="${F1(RX[2])}" height="${F1(RX[3])}" filter="url(#${id}gr)"/></g>`;
-    if(!SURF) s += fl + cTop; }
+    if(!SURF) s += fl + wpU + cTop; }
   // dried blood where a period has soaked through what she has to use
   if(flowK >= 2 && M && ((M.leak || 0) > 0 || /rags|cloth/.test(M.prod || "") && flowK >= 3 || grime > .45)){ const q = seeded(cidN*71 + mDay), n = Math.min(5, 1 + (M.leak || 0) + (flowK > 3 ? 1 : 0));
     for(let j = 0; j < n; j++){ const sd = q() < .5 ? -1 : 1, x = cx + sd*(majW*1.3 + cleft + 12 + q()*44), y = majTop + 70 + q()*(majBot - majTop - 30); s += `<ellipse cx="${F1(x)}" cy="${F1(y)}" rx="${F1(5 + q()*9)}" ry="${F1(3 + q()*5)}" transform="rotate(${F1(sd*(20 + q()*40))} ${F1(x)} ${F1(y)})" style="fill:#5a1e16;opacity:${F1(.24 + q()*.2)}" filter="url(#${id}f)"><title>Dried menstrual blood on the inner thigh${(M.leak || 0) > 0 ? ` (soaked through her ${esc(M.prod)})` : ""}</title></ellipse>`; } }
@@ -12119,9 +12209,9 @@ function gynVulva(c, o = {}){
         if(HP.whorl){ const wx = cx + HP.whorl*tW*.45, wy = topB + 26, dd = Math.hypot(x - wx, y - wy); if(dd < 26) a2 += (1 - dd/26)*2.2*HP.whorl; } return a2 + (hN(x*.11 + 5, y*.11) - .5)*.9; };
       // what is wetting or has dried in the hair, and where
       const wz = [], midY = (majTop + majBot)/2; if(GH.sw > .5) wz.push([cx, midY + 10, 80, 130, (GH.sw - .4)*.8, "sweat"]);
-      if(!MALE && !shut){ if(wet > .5 && !MSo.wet) wz.push([cx, majBot - 30, 16, 40, wet*.8, "wet"]); if(flowK >= 2) wz.push([cx, majBot - 16, 9 + flowK*3, 34 + flowK*9, .5 + flowK*.12, "blood"]); if(pp && S.ppd < 10) wz.push([cx, majBot - 16, 14, 50, .8, "blood"]);
+      if(!MALE && !shut){ if(wet > .5 && !MSlive) wz.push([cx, majBot - 30, 16, 40, wet*.8, "wet"]); if(flowK >= 2) wz.push([cx, majBot - 16, 9 + flowK*3, 34 + flowK*9, .5 + flowK*.12, "blood"]); if(pp && S.ppd < 10) wz.push([cx, majBot - 16, 14, 50, .8, "blood"]);
         if(GH.bl > .3) wz.push([cx, midY + 24, 24, 76, GH.bl, "dblood"]); if(GH.dc > .4) wz.push([cx, majBot - 34, 17, 44, GH.dc*.8, "ddisc"]); if(STR && D.sui) wz.push([cx, midY + 10, 9, 50, .6, "wet"]); }
-      if(MALE && SHW){ const Nn = SHW.N || {}; if(Nn.wet > .15 && !Nn.pf) wz.push([cx, rootY - 6, 56, 44, Nn.wet*.8, "wet"]); if(Nn.semen > .1) wz.push([cx, rootY - 20, 44, 40, Nn.semen*.7, "semen"]);
+      if(MALE && SHW){ const Nn = SHW.N || {}; if(Nn.wet > .15 && !(Nn.pf && !Nn.pf.res)) wz.push([cx, rootY - 6, 56, 44, Nn.wet*.8, "wet"]); if(Nn.semen > .1) wz.push([cx, rootY - 20, 44, 40, Nn.semen*.7, "semen"]);
         if(SHW.res && SHW.res.lvl > .15 && /blood|lochia/.test(SHW.res.k || "")) wz.push([cx, rootY - 4, 52, 40, SHW.res.lvl*.8, SHW.res.dry > .5 ? "dblood" : "blood"]); }
       if(o.wz) for(const z of o.wz) wz.push(z); for(const z of msHZ) wz.push(z);
       if(FS.ext && FS.ext.tr > .05) wz.push([cx, my + 16, mw*.8, 34, FS.ext.lv > .05 ? .5 + FS.ext.lv*.5 : FS.ext.tr*.8, FS.ext.lv > .05 ? "semen" : "dsemen"]);
@@ -12153,7 +12243,7 @@ function gynVulva(c, o = {}){
       if(o.ej && MALE){ const cs = 6, x0 = cx - 170, y0 = -330, nx = Math.ceil(340/cs), ny = Math.ceil((ay + 60 - y0)/cs), d = new Float32Array(nx*ny); for(const st of ST){ const i = Math.floor((st.p[0] - x0)/cs), j = Math.floor((st.p[1] - y0)/cs); if(i >= 0 && j >= 0 && i < nx && j < ny) d[j*nx + i] += st.w*(st.p.length/2 - 1)*.35; }
         const e = new Float32Array(nx*ny); for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++){ let t = 0, n = 0; for(let b = -2; b <= 2; b++) for(let a = -2; a <= 2; a++){ const ii = i + a, jj = j + b; if(ii >= 0 && jj >= 0 && ii < nx && jj < ny){ t += d[jj*nx + ii]; n++; } } e[j*nx + i] = Math.min(1, t/n/2.2); } HAIRG = {x0, y0, cs, nx, ny, d:e}; }
       HK = `${c.cid}.${ST.length}.${Math.round(short*60)}.${hfHash(HH.sig)}.${CL ? 1 : 0}.${hfHash(JSON.stringify(wz))}${LITM ? "." + Math.round(SHW.tum*20) : ""}`; HFH.delete(HK); HFH.set(HK, {S:ST, shine:HP.shine}); while(HFH.size > 30) HFH.delete(HFH.keys().next().value);
-      if(o.info) o.info.hair = hairText(c, o.info.hair || "") + (wz.some(z => z[5] === "dblood" || z[5] === "ddisc" || z[5] === "dsemen") ? "; matted where fluid has dried in it" : wz.some(z => z[5] !== "sweat") ? (MALE ? "; wet and clumped where semen lies in it" : "; wet and clumped near the lips") : "");
+      if(o.info) o.info.hair = hairText(c, o.info.hair || "") + (wz.some(z => ["dblood", "ddisc", "dsemen", "dcream"].includes(z[5])) ? "; matted where fluid has dried in it" : wz.some(z => z[5] === "grease") ? "; greasy and clumped where jelly lies in it" : wz.some(z => z[5] === "semen") ? "; wet and clumped where semen lies in it" : wz.some(z => z[5] === "cream") ? "; clumped with white mucus" : wz.some(z => z[5] !== "sweat") ? (MALE ? "; wet and clumped by the root" : "; wet and clumped near the lips") : "");
       // until the lit picture is there (and where it cannot be made) the same strands as plain lines
       if((MALE && !LITB) || !hfOn()){ const by = new Map(); for(const st of ST){ const k = st.c.join(","); let d = `M${st.p[0]} ${st.p[1]}`; for(let j = 1; j < st.p.length/2; j++) d += `L${st.p[j*2]} ${st.p[j*2 + 1]}`; by.set(k, (by.get(k) || "") + d); }
         s += `<g data-hfx="1">${[...by].map(([k, d]) => `<path d="${d}" style="fill:none;stroke:rgb(${k});stroke-width:${F1(.5*HG.coarse)};stroke-linecap:round;stroke-linejoin:round;opacity:.9"/>`).join("")}</g>`; } }
@@ -12308,8 +12398,8 @@ async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && op
       m = t*(.04*nz(x, y, px*1.3) + .03*nz(x + 31, y + 17, px*.5) - .03*l1*l1*l1 - .022*l2*l2*l2 - (d < .2 ? .05*(1 - d/.2) : 0)); }
     if(EX && b && b[o + 1] > 8) m += Math.min(1, b[o + 1]/60)*(b[o]/255)*(.011*nz(x + 11, y + 5, px*.8) + .007*nz(x + 57, y + 13, px*.34));
     // a fluid film fills the pores and fine lines of the skin under it, and has a faint unevenness of its own
-    if(b && b[o + 2]){ const fb = b[o + 2]; m *= 1 - .8*Math.min(1, fb/90); m += fb/255*.012*nz(x + 211, y + 97, px*1.8); }
-    h[k] = a[o]/255 + m + (b ? b[o + 2]/255*.07 : 0); } }
+    if(b && b[o + 2] && !EX){ const fb = b[o + 2]; m *= 1 - .8*Math.min(1, fb/90); m += fb/255*.012*nz(x + 211, y + 97, px*1.8); }
+    h[k] = a[o]/255 + m + (b && !EX ? Math.max(0, b[o + 2] - 60)/195*.07 : 0); } }
   const r0 = Math.max(1, Math.round(px*.2)); await brk(); const h1 = hfBlur2(h, W, H, r0); await brk(); const hb = hfBlur2(h, W, H, Math.round(px*1.6)); hfFree(h); await brk(); const hc = hfBlur2(hb, W, H, Math.round(px*5)); await brk(); const hd = hfBlur2(hc, W, H, Math.round(px*13)); await brk();
   // two lamps and the room: a key light from the upper left in front, a weak cool fill from the lower right, and light from everywhere that hollows see less of
   const Lx = EX ? -.12 : -.30, Ly = EX ? -.20 : -.52, Lz = EX ? .972 : .80, Ll = Math.hypot(Lx, Ly), ux = Lx/Ll, uy = Ly/Ll, rise = Lz/Ll, HS = px*13, F = (() => { const l = Math.hypot(.5, .3, .81); return [.5/l, .3/l, .81/l]; })(), Hh = (() => { const x = Lx, y = Ly, z = Lz + 1, l = Math.hypot(x, y, z); return [x/l, y/l, z/l]; })();
@@ -12325,9 +12415,8 @@ async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && op
       const occ = 1 - .8*(1 - a[o + 1]/255), dK = Math.max(0, nx*Lx + ny*Ly + nzc*Lz)/Lz*(1 - .62*sh), dF = Math.max(0, nx*F[0] + ny*F[1] + nzc*F[2])/F[2];
       LT[k] = (KD*dK + KF*dF + KA*ao)*occ; DR[k] = dK*occ; BN[k] = Math.min(1, cav*2.2)*occ;
       const w = b ? Math.max(b[o], b[o + 2])/255 : 0, nh = Math.max(0, nx*Hh[0] + ny*Hh[1] + nzc*Hh[2]), fr = .55 + 2.2*(1 - nzc)*(1 - nzc);
-      const fl = b ? Math.min(1, b[o + 2]/60) : 0;
-      SP[k] = fl > 0 ? (Math.pow(nh, (EX ? 20 : 12) + w*(SPE + 40))*(.035 + w*.75)*fr*(1 - sh) + fl*w*Math.pow(nh, 7 + w*9)*.1*(1 - .6*sh) + fl*w*.14*(1 - nzc)*(1 - nzc))*SPK*ao*occ
-        : Math.pow(nh, (EX ? 20 : 12) + w*SPE)*(.035 + w*.75)*SPK*fr*ao*(1 - sh)*occ; } }
+      const fl = b && !EX ? Math.min(1, b[o + 2]/60) : 0;
+      SP[k] = (Math.pow(nh, (EX ? 20 : 12) + w*(SPE + 40*fl))*(.035 + w*.75)*fr*(1 - sh) + (fl > 0 ? fl*w*Math.pow(nh, 40 + 40*w)*.05*(1 - .6*sh) : 0))*SPK*ao*occ; } }
   // light spreads under the skin before it comes back out, red furthest: shadows get soft, warm edges
   hfFree(h1, hb, hc, hd); await brk(); const Tr = hfBlur2(LT, W, H, Math.max(1, Math.round(px*1.3))); await brk(); const Tg = hfBlur2(LT, W, H, Math.max(1, Math.round(px*.5))); await brk();
   // the finished picture is written over the colour it was made from
@@ -12385,7 +12474,7 @@ async function hfOne(slot){ let g = HFS.get(slot); if(!g || !g.isConnected){ HFS
     const hs = HFH.get(hk); if(hs && typeof hfHair === "function") hfHair(cx2, hs, R, px, dH, W, H);
     const tS = performance.now(), u = await hfUrl(cv), e = {u, o:hfOwn(g)}; HFSTAT.t = [Math.round(tR - t0), Math.round(tS - tR), Math.round(performance.now() - tS), W, H, px];
     HFC.set(key, e); while(HFC.size > 16){ const k0 = HFC.keys().next().value, o = HFC.get(k0); HFC.delete(k0); hfGc(o); }
-    HFSTAT.n++; HFSTAT.ms = Math.round(performance.now() - t0); hfKeep(slot, e, performance.now()); const tg = HFS.get(slot); if(tg && tg.isConnected) hfPut(tg, e); }
+    HFSTAT.n++; if(HFSTAT.n === 1) setTimeout(() => { if(typeof MS !== "undefined" && MS && MS.view && MS.stage !== "done") msRender(); }, 0); HFSTAT.ms = Math.round(performance.now() - t0); hfKeep(slot, e, performance.now()); const tg = HFS.get(slot); if(tg && tg.isConnected) hfPut(tg, e); }
   catch(err){ if(err === HFSKIP){ HFSTAT.skip++; const x = HFS.get(slot); if(x && x.isConnected && !x.hasAttribute("data-hfs")) x.removeAttribute("data-hfd"); return; }
     HFSTAT.fail++; HFSTAT.err = String(err && err.message || err); if(HFSTAT.fail > 2) HFOFF = true; back(); } }
 // Where pubic hair grows is each person's own: the shape of the patch on the mons (an inverted triangle, broad to the groins, a narrow strip,
@@ -18306,7 +18395,7 @@ const MSK = {spit:{n:"spit", wat:.995, run:.5, sl:.9, hum:0, flk:.05, hold:15, g
   grease:{n:"grease", wat:0, run:.05, sl:1.1, hum:0, flk:0, oil:1, hold:60, gl:3, col:"#f0dfb0", dcol:"#ece0bf", th:120},
   semen:{n:"semen", wat:.9, run:.3, sl:.9, hum:0, flk:1, hold:60, gl:3, col:"#efe9da", dcol:"#e2dccb", th:150}};
 const MSAPP = ["spit", "lube", "jelly", "grease"], MSDOSE = {spit:.6, lube:2, jelly:1.5, grease:1};   // a dose, in mL: a spit, a dollop from the tin
-const msMl = P => P.w + P.nv, msSmooth = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
+const msLiveFor = c => { try { return !!(MS && MS.p === c && MS.stage !== "done"); } catch(e){ return false; } }, msMl = P => P.w + P.nv, msSmooth = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
 // her mucus today: how white and creamy what comes from her is (0 clear .. 1 white), and its colour
 function msMuc(p){ const R = p.rp, D = R.dx || {}, x = (R.cd || 0) - (R.fol || 14), men = R.cycling && !R.preg && (R.cd || 0) >= 1 && (R.cd || 0) <= (R.bleed || 0);
   if(D.thrush) return {w:1, col:"#fbf8f0", k:"thick white curds (thrush)", curd:1}; if(D.trich) return {w:.4, col:"#d8dc9a", k:"frothy and yellow-green (trichomoniasis)"}; if(D.bv && D.bv.sym) return {w:.45, col:"#cfcec4", k:"thin and grey (bacterial vaginosis)"};
@@ -18331,13 +18420,13 @@ const msMuco = (W, u, v) => W.f && Math.abs(u) < .35 && v > .15 && v < 1.1;
 const msMot = M => M.pos === "prone" ? 90 : M.f ? ({circle:45, side:90, tap:0}[M.tec.motion] ?? 0) : 0;
 // a new or merged patch: wml water and nvml the rest, a glob (as it landed) or a film (as a hand laid it)
 function msAdd(W, u, v, k, wml, nvml, o = {}){ if(wml + nvml <= 0) return null; u = clamp(u, -2.2, 2.2); v = clamp(v, W.f ? -1.6 : -4.5, 2.8); const sh = o.sh || "glob", K = MSK[k];
-  let best = null, bd = 1e9; for(const P of W.P){ if(P.k !== k || (P.sh === "film") !== (sh === "film") || P.sh === "strand") continue; const e = msExt(W, P), d = Math.hypot((P.u - u)/Math.max(.05, e.ru), (P.v - v)/Math.max(.05, e.rv)); if(d < .35 && d < bd){ bd = d; best = P; } }
+  let best = null, bd = 1e9; for(const P of W.P){ if(sh === "strand" || P.k !== k || (P.sh === "film") !== (sh === "film") || P.sh === "strand") continue; const e = msExt(W, P), d = Math.hypot((P.u - u)/Math.max(.05, e.ru), (P.v - v)/Math.max(.05, e.rv)); if(d < .35 && d < bd){ bd = d; best = P; } }
   const ml = wml + nvml, A0 = o.A || (sh === "film" ? Math.min(ml*1e4/K.hold, o.foot || 20) : ml/(K.gl*.1));
   if(best){ const t = msMl(best) + ml, du = (u - best.u)*ml/t, dv = (v - best.v)*ml/t, sm = Math.hypot(du, dv); best.u += sm > .05 ? du*.05/sm : du; best.v += sm > .05 ? dv*.05/sm : dv;
-    best.w += wml; best.nv += nvml; best.w0 += wml; best.A = best.sh === "glob" ? Math.max(best.A, msMl(best)/(K.gl*.1)) : Math.min(Math.max(best.A, A0) + .3*Math.min(best.A, A0), Math.max(o.foot || 20, 2)*(1 + Math.min(1.3, (W.rub || 0)/18))); if(o.fr) best.fr = Math.max(best.fr || 0, o.fr); if(wml > 0) best.tk = 0; return best; }
+    best.w += wml; best.nv += nvml; best.w0 += wml; best.A = best.sh === "glob" ? Math.max(best.A, msMl(best)/(K.gl*.1)) : Math.max(best.A, Math.min(Math.max(best.A, A0) + .3*Math.min(best.A, A0), Math.max(o.foot || 20, 2)*(1 + Math.min(1.3, (W.rub || 0)/18)))); if(o.fr) best.fr = Math.max(best.fr || 0, o.fr); if(wml > 0) best.tk = 0; return best; }
   const n = {id:++W.seq, sd:(W.cid*7919 + W.seq*104729) % 2147483647, u, v, k, w:wml, nv:nvml, w0:wml, A:Math.max(.05, A0), el:o.el || 1, ang:o.ang || 0, sh, fr:o.fr || 0, tk:0, t:W.min || 0, len:o.len || 0}; W.P.push(n); return n; }
 // take a share of a patch (its water and its solids in proportion)
-const msTake = (P, f) => { const w = P.w*f, nv = P.nv*f; P.w -= w; P.nv -= nv; return [w, nv]; };
+const msTake = (P, f) => { const w = P.w*f, nv = P.nv*f; P.w -= w; P.nv -= nv; P.w0 = (P.w0 || 0)*(1 - f); return [w, nv]; };
 // where a drop lands, in words
 function msWhere(M, u, v){ const au = Math.abs(u); if(au > 1.15) return "your inner thigh"; if(M.f){ if(v < -.25) return "the hair on your mons"; if(v > 1.85) return "the skin by your anus"; if(v > 1.2) return "your perineum"; return au > .6 ? "the outer lips" : "the lips"; }
   if(v < -.6) return "your lower belly"; if(v < .05) return "your pubic hair beside the root"; if(v < 1.1) return "your scrotum"; return v > 1.85 ? "the skin by your anus" : "your perineum"; }
@@ -18356,15 +18445,15 @@ const msReach = M => { const T = M.tec; if(M.pos === "prone") return [.1, .9]; r
 function msPen(M, dt){ const W = M.wf, p = M.p, T = M.tec, pf = msPenGeo(M), A = andOf(p) || {}, [r0, r1] = msReach(M), ring = s => clamp(Math.floor(s*12), 0, 11), i0 = ring(r0), i1 = ring(r1 - .001);
   // production: on the plateau, more as arousal rises and in pulses as it climbs; refilled with time since he last came (modelling
   // assumptions), less with age; into the space under a long foreskin first, else straight out as a drop at the tip
-  const V = W.preV ?? (W.preV = msPreV(p)), hrs = A.lastEj ? (G.t - A.lastEj)/60 : 72, rise = M.ar - (W.arL ?? M.ar); W.arL = M.ar;
-  const rate = V/10*Math.pow(clamp((M.ar - .5)/.35, 0, 1), 1.5)*(rise > .02 || M.edgeOn ? 1.8 : 1)*(1 - Math.exp(-hrs/3))*(1 + .1*Math.min(5, hrs/24))*clamp(1.2 - (p.age - 20)*.008, .6, 1.2)*Math.exp(-(W.preTot || 0)/(V*1.5 + .15))*dt;   // the glands empty as they go: a session's total is limited
+  const V = W.preV ?? (W.preV = msPreV(p)), hrs = A.lastEj ? (G.t - A.lastEj)/60 : 72, rise = M.ar - (W.arL ?? M.ar); W.arL = M.ar; W.dAr = (W.dAr ?? 0) + (rise/Math.max(dt, 1e-6) - (W.dAr ?? 0))*Math.min(1, dt);
+  const rate = V/10*Math.pow(clamp((M.ar - .5)/.35, 0, 1), 1.5)*(W.dAr > .02 || M.edgeOn ? 1.8 : 1)*(1 - Math.exp(-hrs/3))*(1 + .1*Math.min(5, hrs/24))*clamp(1.2 - (p.age - 20)*.008, .6, 1.2)*Math.exp(-(W.preTot || 0)/(V*1.5 + .15))*dt;   // the glands empty as they go: a session's total is limited
   if(rate > 0){ const covd = pf.unc && pf.cov0 > .8 && T.focus === "shaft" && T.stroke === "short", cap = .15 + .25*clamp(pf.cov0 - 1, 0, .45)/.45;
     if(covd){ pf.sac.pre = (pf.sac.pre || 0) + rate; if(pf.sac.pre > cap){ pf.bead.pre = (pf.bead.pre || 0) + pf.sac.pre - cap; pf.sac.pre = cap; } } else pf.bead.pre = (pf.bead.pre || 0) + rate;
     W.preTot = (W.preTot || 0) + rate; if(!W.preSaid && (pf.bead.pre || 0) > .004){ W.preSaid = 1; msLog("A clear drop at the tip."); } if(V > 1.2 && !W.preSaid2 && W.preTot > .6){ W.preSaid2 = 1; msLog("It keeps coming; the glans is dripping."); } }
   // the strokes: each pass evens out what lies in the rings it covers; with a foreskin the skin slides with the hand and carries less,
   // but the foreskin itself glides over the glans; at either end of the stroke a ridge gathers
   const passes = [45, 80, 130][T.speed]*dt*(M.edgeOn ? .3 : 1), slick = M.lubeAmt || 0, slide = pf.unc && T.focus === "shaft" ? clamp(.15 + slick*.6 + (2 - T.grip)*.1, .15, .8) : 1, mix = 1 - Math.exp(-passes*.03*slide);
-  const tipIn = r1 >= .95; if(tipIn) for(const k in pf.bead){ const b = pf.bead[k]; if(b > 0){ const g = msRing(pf, k); g[11] += b*.7; g[10] += b*.3; pf.bead[k] = 0; } }
+  const tipIn = r1 >= .95; if(tipIn) for(const k in pf.bead){ const b = pf.bead[k]; if(b > 0){ const keep = k === "pre" ? Math.min(b, rate/Math.max(1, passes)) : 0, mv = b - keep, g = msRing(pf, k); g[11] += mv*.7; g[10] += mv*.3; pf.bead[k] = keep; } }
   if(tipIn && pf.unc) for(const k in pf.sac){ const b = pf.sac[k]*mix*.5; if(b > 0){ msRing(pf, k)[11] += b; pf.sac[k] -= b; } }
   if(tipIn) pf.tipW = 1; else pf.tipW = 0;
   let AA = 0; for(let i = i0; i <= i1; i++) AA += pf.A[i];
@@ -18373,12 +18462,12 @@ function msPen(M, dt){ const W = M.wf, p = M.p, T = M.tec, pf = msPenGeo(M), A =
   const Dd = passes*.012*slide, nst = Math.max(1, Math.ceil(Dd/.2)), dd = Dd/nst;
   for(const k in pf.f){ const g = pf.f[k], K = MSK[k]; let moved = 0;
     for(let n = 0; n < nst; n++){ const th = g.map((v, i) => v/pf.A[i]); for(let i = i0; i < i1; i++){ const fl = dd*(th[i + 1] - th[i])*Math.min(pf.A[i], pf.A[i + 1]); g[i] += fl; g[i + 1] -= fl; moved += Math.abs(fl); } }
-    const rid = moved*.04; if(rid > 0 && i1 > i0){ const mid = (i0 + i1) >> 1; g[i0] += rid*.5; g[i1] += rid*.5; g[mid] = Math.max(0, g[mid] - rid); }
+    const rid = moved*.04; if(rid > 0 && i1 > i0){ const mid = (i0 + i1) >> 1, tk = Math.min(g[mid], rid); g[mid] -= tk; g[i0] += tk*.5; g[i1] += tk*.5; }
     if(K.clear || k === "lube") for(let i = i0; i <= i1; i++) pf.fr[i] += (1 - pf.fr[i])*(1 - Math.exp(-passes*.002*(1 + T.speed)))*(i === i0 || i === i1 ? 2 : 1)*.5; }
   for(let i = 0; i < 12; i++) if(i < i0 || i > i1) pf.fr[i] *= Math.pow(.6, dt);
   // the hand shares what is on it with the rings it covers
-  for(const k of new Set([...Object.keys(W.H), ...Object.keys(pf.f)])){ const g = msRing(pf, k); let on = 0; for(let i = i0; i <= i1; i++) on += g[i]; const h = W.H[k] || 0, e = (h - on)*Math.min(.5, .4*dt);
-    if(e > 0){ for(let i = i0; i <= i1; i++) g[i] += e*pf.A[i]/AA; } else if(on > 0){ for(let i = i0; i <= i1; i++) g[i] += e*g[i]/on; } W.H[k] = Math.max(0, h - e); }
+  { const Ah = 80, kx = 1 - Math.exp(-passes*.02); for(const k of new Set([...Object.keys(W.H), ...Object.keys(pf.f)])){ const g = msRing(pf, k); let on = 0; for(let i = i0; i <= i1; i++) on += g[i]; const h = W.H[k] || 0, Tq = (h + on)/(Ah + AA); let ch = 0;
+    for(let i = i0; i <= i1; i++){ const d = (Tq*pf.A[i] - g[i])*kx; g[i] = Math.max(0, g[i] + d); ch += d; } W.H[k] = Math.max(0, h - ch); } }
   // gravity: an erect penis, lying or sitting, drains toward the root; a soft one toward the tip and drips off; standing, off the underside
   const tum = pf.tum, dir = M.pos === "standing" ? (tum > .6 ? 0 : 1) : tum > .4 ? -1 : 1;
   for(const k in pf.f){ const g = pf.f[k], K = MSK[k]; if(!K.run) continue; const order = dir < 0 ? [...Array(12).keys()].reverse() : [...Array(12).keys()];
@@ -18387,7 +18476,7 @@ function msPen(M, dt){ const W = M.wf, p = M.p, T = M.tec, pf = msPenGeo(M), A =
   // a drop at the tip that the hand does not wipe runs down the visible side when it is big enough
   for(const k in pf.bead){ const b = pf.bead[k], Vr = k === "pre" ? .04 : .02; if(b > Vr && !tipIn && tum > .4){ pf.riv.push({k, s:.97, ml:b*.8, sd:(W.cid*31 + pf.riv.length*7 + Math.round(W.min*10)) % 99991, t:W.min}); pf.bead[k] = b*.2; } }
   for(const r of pf.riv){ r.s -= dt*.08*(.5 + Math.min(1, r.ml*10)); const i = ring(clamp(r.s, 0, .999)); const lay = r.ml*.15*dt; r.ml -= lay; msRing(pf, r.k)[i] += lay; if(r.s <= 0){ msAdd(W, .1, -.02, r.k, r.ml*MSK[r.k].wat, r.ml*(1 - MSK[r.k].wat), {sh:"glob"}); r.ml = 0; } }
-  pf.riv = pf.riv.filter(r => r.ml > .002).slice(-4);
+  pf.riv = pf.riv.filter(r => r.ml > .002); while(pf.riv.length > 4){ const r = pf.riv.shift(); msRing(pf, r.k)[ring(clamp(r.s, 0, .999))] += r.ml; }
   // drying, ring by ring (under a covering foreskin hardly at all); what is left is a glaze
   for(const k in pf.f){ const g = pf.f[k], K = MSK[k]; if(K.oil) continue; for(let i = 0; i < 12; i++){ if(g[i] <= 0) continue; const cov = pf.unc && pf.cov0 > .8 && i >= 9 && !tipIn ? .05 : i >= i0 && i <= i1 ? .25 : 1, E = 5*cov, l = Math.min(g[i]*K.wat, E*pf.A[i]*1e-4*dt); g[i] -= l; pf.hs[i] = Math.min(40, pf.hs[i] + l*(1 - K.wat)/K.wat*1e4/pf.A[i]); } } }
 // what the penis film looks like, for the picture: per ring how wet, how thick, which kind, froth and glaze; the drop, the sac, rivulets
@@ -18402,16 +18491,16 @@ function msPenOut(M){ const pf = M.wf.pf; if(!pf) return null; const rings = [];
 function msSal(M){ const m = M.m; if(!m.sal){ const r = seeded(parseInt(M.p.cid, 10)*7177 + 3); m.sal = {flow0:.18 + r()*.37, spin:6 + r()*16, foam:.1 + r()*.25, turb:.05 + r()*.2, aim:(r() - .5)*.3}; } return m.sal; }
 const msMouthCap = M => M.f ? .19 : .42;
 function msMouth(M, dt){ const p = M.p, S = msSal(M), fx = p.drugFx && p.drugFx.until > G.t ? p.drugFx.k || [] : [], flow = S.flow0*(1 - .45*Math.min(1, (p.emo.thirst ?? 0)/100))*((p.fear || 0) > 55 || stressOf(p) > .55 ? .6 : 1)*(fx.includes("morphium") ? .5 : 1)*((p.bac || 0) > .08 ? .8 : 1);
-  M.mouth = Math.min(msMouthCap(M), (M.mouth ?? msMouthCap(M)*.7) + flow*dt); return flow; }
+  M.mouth = Math.min(msMouthCap(M), (M.mouth ?? msMouthCap(M)*.7) + flow*dt); M.salB = Math.min(1.2, (M.salB ?? 1.2) + flow*4*dt); return flow; }
 // a spit: worked up for a few seconds, then out; dry-mouthed it is less, thicker and frothier
-function msSpitDose(M){ const S = msSal(M), flow = msMouth(M, 0), cap = msMouthCap(M), pre = M.mouth ?? cap*.7, work = Math.max(.6, flow*5)*(.25 + Math.random()*.15), dose = clamp((pre + work)*(.7 + Math.random()*.25), .08, 1.2), dry = clamp(1 - (pre + work*.5)/(cap + .3), 0, 1);
-  M.mouth = Math.max(0, pre - dose*.8); if(dry > .7 && !M.dryMouth){ M.dryMouth = 1; msLog("Your mouth is dry: it comes thick and frothy."); } return {ml:dose, spin:S.spin*(1 + .8*dry), foam:clamp(S.foam*(1 + dry), 0, .8)}; }
+function msSpitDose(M){ const S = msSal(M), flow = msMouth(M, 0), cap = msMouthCap(M), pre = M.mouth ?? cap*.7, work = Math.min(M.salB ?? 1.2, Math.max(.6, flow*5)*(.25 + Math.random()*.15)), dose = clamp((pre + work)*(.7 + Math.random()*.25), .08, 1.2), dry = clamp(1 - (pre + work*.5)/(cap + .3), 0, 1);
+  M.salB = Math.max(0, (M.salB ?? 1.2) - work); M.mouth = Math.max(0, pre - dose*.8); if(dry > .7 && !M.dryMouth){ M.dryMouth = 1; msLog("Your mouth is dry: it comes thick and frothy."); } return {ml:dose, spin:S.spin*(1 + .8*dry), foam:clamp(S.foam*(1 + dry), 0, .8)}; }
 // putting something on. Spit: into the hand (fingertips hold about 0.35 mL, a cupped palm about 1.2; the excess drips on the way),
 // or for a man sitting or standing let fall from the mouth onto the penis, aimed, usually landing close, sometimes beside it, the
 // part that misses staying where it fell. Lubricant, jelly, grease: from the tin onto the fingers
 function msApply(M, k, ml, how){ if(!M || M.stage !== "on") return; const W = M.wf, z = msZone(M), alc = clamp((M.p.bac || 0)/.15, 0, 1), S = msSal(M);
   let fr = 0, spin = S.spin; if(k === "spit"){ const d = msSpitDose(M); ml = d.ml; fr = d.foam; spin = d.spin; }
-  const K = MSK[k], drool = k === "spit" && how === "drool" && !M.f && (M.pos === "sitting" || M.pos === "standing");
+  const K = MSK[k], drool = k === "spit" && how === "drool" && !M.f && !excised(M.p) && (M.pos === "sitting" || M.pos === "standing");
   if(drool) return msDrool(M, ml, fr, spin, alc);
   // into the hand: what the fingers cannot hold drips off on the way
   const holdH = M.f || M.pos === "prone" ? .35 : 1.2, ex = Math.max(0, ml - holdH);
@@ -18420,7 +18509,7 @@ function msApply(M, k, ml, how){ if(!M || M.stage !== "on") return; const W = M.
     ml -= drip; msLog(`Some drips from your hand onto ${msWhere(M, u, v)}.`); }
   // on first touch the fingers leave a dab where they meet the skin; the rest stays on them and is worked in
   const dab = ml*.35; msAdd(W, z.u + gauss(0, z.ru*.3), z.v + gauss(0, z.rv*.3), k, dab*K.wat, dab*(1 - K.wat), {sh:"glob", fr, el:1.4, ang:msMot(M)});
-  if(!M.f && M.pos !== "prone"){ const pf = msPenGeo(M), g = msRing(pf, k), [r0, r1] = msReach(M); for(let i = Math.floor(r0*12); i <= Math.min(11, Math.floor(r1*12)); i++) g[i] += (ml - dab)*.5/((Math.min(11, Math.floor(r1*12)) - Math.floor(r0*12)) + 1); W.H[k] = (W.H[k] || 0) + (ml - dab)*.5; }
+  if(!M.f && M.pos !== "prone" && !excised(M.p)){ const pf = msPenGeo(M), g = msRing(pf, k), [r0, r1] = msReach(M); for(let i = Math.floor(r0*12); i <= Math.min(11, Math.floor(r1*12)); i++) g[i] += (ml - dab)*.5/((Math.min(11, Math.floor(r1*12)) - Math.floor(r0*12)) + 1); W.H[k] = (W.H[k] || 0) + (ml - dab)*.5; }
   else W.H[k] = (W.H[k] || 0) + ml - dab; }
 // let fall from the mouth onto the penis: aim error grows with height, speed, drink and standing; the glob is a puddle about 2.2 mm deep;
 // what overlaps the penis lands on it (sliding off a share if it lands on the side), the rest lands on the true spot below; a tail
@@ -18432,16 +18521,16 @@ function msDrool(M, ml, fr, spin, alc){ const W = M.wf, S = msSal(M), g = M.geo,
   const da = gauss(0, sig*1.3), dc = gauss(0, sig), x = ap[0] + Math.cos(ang)*da - Math.sin(ang)*dc, y = ap[1] + Math.sin(ang)*da + Math.cos(ang)*dc, Rg = Math.sqrt(ml*1000/(Math.PI*2.2))*mm;
   // the share of the glob over the penis: sample the disc against the outline
   const inP = (px, py) => { let c = false; const P = g.poly; for(let i = 0, j = P.length - 1; i < P.length; j = i++) if(((P[i][1] > py) !== (P[j][1] > py)) && px < (P[j][0] - P[i][0])*(py - P[i][1])/(P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-  let hit = 0, n = 0; for(let a = 0; a < 6; a++) for(const r of [0, .5, .9]){ const px = x + Math.cos(a*1.047)*Rg*r, py = y + Math.sin(a*1.047)*Rg*r; n++; if(inP(px, py)) hit++; }
+  let hit = inP(x, y) ? 1 : 0, n = 1; for(const [r, na] of [[.35, 6], [.65, 9], [.9, 12]]) for(let a = 0; a < na; a++){ const t = (a + r)*6.283/na, px = x + Math.cos(t)*Rg*r, py = y + Math.sin(t)*Rg*r; n++; if(inP(px, py)) hit++; }
   const fH = hit/n, onP = ml*fH, off = ml - onP; let where = "";
-  if(onP > 0){ let bi = 0, bd = 1e9; g.axs.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - y); if(d < bd){ bd = d; bi = i; } }); const sP = bi/24, t = clamp(bd/Math.max(2, g.axs[bi][2]), 0, 1.5), slid = t > .65 ? onP*(t - .65)/.35*.6 : 0;
+  if(onP > 0){ let bi = 0, bd = 1e9; g.axs.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - y); if(d < bd){ bd = d; bi = i; } }); const sP = bi/24, t = clamp(bd/Math.max(2, g.axs[bi][2]), 0, 1.5), slid = t > .65 ? onP*Math.min(1, (t - .65)/.35*.6) : 0;
     const pf = msPenGeo(M), i = clamp(Math.floor(sP*12), 0, 11); if(sP >= .9) pf.bead.spit = (pf.bead.spit || 0) + (onP - slid)*.6, msRing(pf, "spit")[i] += (onP - slid)*.4; else msRing(pf, "spit")[i] += onP - slid; pf.fr[i] = Math.max(pf.fr[i], fr);
     if(slid > 0) msAdd(W, (x > g.cx ? 1 : -1)*.25, -.05, "spit", slid*.995, slid*.005, {sh:"glob", fr}); where = sP >= .85 ? (fH > .8 ? "It lands on the glans and runs down the shaft." : "It catches the glans; some misses.") : fH > .8 ? "It lands on the shaft." : "It catches the side of the shaft; some runs into your pubic hair."; }
   if(off > .005){ const u = (x - g.cx)/g.U, v = (y - g.T0)/(g.B0 - g.T0), lost = Math.abs(u) > 2.2 || v < -4.5 || v > 2.8 || (standing && Math.abs(u) > 1.3);
-    if(lost){ W.floor = (W.floor || 0) + off; if(!where) where = "You miss: it falls to the floor."; } else { msAdd(W, u, v, "spit", off*.995, off*.005, {sh:"glob", fr}); if(!where) where = `You miss: it lands on ${msWhere(M, u, v)}.`; else if(fH < .5) where += ` The rest lands on ${msWhere(M, u, v)}.`; }
+    if(lost){ W.floor = (W.floor || 0) + off; if(!where) where = "You miss: it falls to the floor."; } else { msAdd(W, u, v, "spit", off*.88*.995, off*.88*.005, {sh:"glob", fr}); if(!where) where = `You miss: it lands on ${msWhere(M, u, v)}.`; else if(fH < .5) where += ` The rest lands on ${msWhere(M, u, v)}.`; }
     // a tail strand and a satellite drop or two
-    if(!lost && chance(.7)){ const L = spin*(2 + Math.random()*3)/10, sv = ml*(.04 + Math.random()*.04); msAdd(W, u + gauss(0, .05), v - L/msSv(W, v)*.5, "spit", sv*.995, sv*.005, {sh:"strand", len:L, ang:Math.random()*40 - 20, fr:0}); }
-    for(let j = 0; j < Math.floor(Math.random()*3); j++){ const a = Math.random()*6.283, d = (1 + Math.random()*2)*Rg/mm/10/msSc(W).u, sv = .003 + Math.random()*.01; msAdd(W, u + Math.cos(a)*d, v + Math.sin(a)*d, "spit", sv*.995, sv*.005, {sh:"glob", fr:0}); } }
+    let offL = off; if(!lost && chance(.7)){ const L = spin*(2 + Math.random()*3)/10, sv = Math.min(offL*.5, ml*(.04 + Math.random()*.04)); offL -= sv; msAdd(W, u + gauss(0, .05), v - Rg/mm/10/msSv(W, v), "spit", sv*.995, sv*.005, {sh:"strand", len:L, ang:Math.random()*40 - 20, fr:0}); }
+    for(let j = 0; j < Math.floor(Math.random()*3); j++){ const a = Math.random()*6.283, d = (1 + Math.random()*2)*Rg/mm/10/msSc(W).u, sv = Math.min(offL*.3, .003 + Math.random()*.01); if(sv <= 0) break; offL -= sv; msAdd(W, u + Math.cos(a)*d, v + Math.sin(a)*d, "spit", sv*.995, sv*.005, {sh:"glob", fr:0}); } }
   msLog(where || "It lands on the penis."); }
 // one slice of time for the fluid
 function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.pos === "prone", sp = 1 + T.speed*.5, z = msZone(M), z2 = msZone2(M), m = M.m, P0 = MSPL[M.pl] || {};
@@ -18449,8 +18538,10 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
   if(W.cap === undefined){ const FS = f ? fluidState(p) : null; W.cap = FS ? FS.cap : 0; }
   const mc = f ? msMuc(p) : null; if(mc) W.mc = mc; if(m.cream === undefined) m.cream = .5 + seeded(parseInt(p.cid, 10)*7129 + 9)()*.9;
   // her own fluid comes from the opening, more the more aroused and the more oestrogen her lining has; most of it pools inside
-  if(f){ const rate = Math.pow(clamp((M.ar - .22)/.6, 0, 1), 1.3)*W.cap*.32*dt; if(rate > 0){ const out = rate*.3, wh = mc.w*.18*m.cream; msAdd(W, (Math.random() - .5)*.06, 1 + Math.random()*.06, "own", out*(1 - wh)*.95, out*(1 - wh)*.05); if(wh > .02) msAdd(W, 0, 1.06, "cream", out*wh*.9, out*wh*.1); W.pool += rate*.7; } }
-  else if(!prone) msPen(M, dt);
+  if(f && !excised(p)){ const rate = Math.pow(clamp((M.ar - .22)/.6, 0, 1), 1.3)*W.cap*.32*dt; if(rate > 0){ const out = rate*.3, wh = mc.w*.18*m.cream; msAdd(W, (Math.random() - .5)*.06, 1 + Math.random()*.06, "own", out*(1 - wh)*.95, out*(1 - wh)*.05); if(wh > .02) msAdd(W, 0, 1.06, "cream", out*wh*.9, out*wh*.1); W.pool += rate*.7; }
+    if(W.pool > 0){ const pc = 1 + 3*W.cap, gd = M.pos === "standing" ? .15 : M.pos === "sitting" ? .08 : prone ? .2 : .02, ov = Math.max(0, W.pool - pc) + Math.min(W.pool, pc)*(1 - Math.exp(-gd*dt));
+      if(ov > 1e-4){ W.pool -= ov; if(prone) W.bed = (W.bed || 0) + ov; else msAdd(W, (Math.random() - .5)*.06, 1.03, "own", ov*.95, ov*.05); } } }
+  else if(!prone && !excised(p)) msPen(M, dt);
   // fingers or an object moving in and out of the vagina bring the pooled fluid out and whip it, with mucus and air, white at the opening
   const inV = f && !prone && (T.spot === "inside" || T.spot === "wall" || T.second === "inside" || (T.obj && T.site === "vaginal"));
   if(inV){ const out = W.pool*Math.min(.5, .1*dt*sp); W.pool -= out; msAdd(W, 0, 1.02, "own", out*.95, out*.05);
@@ -18468,11 +18559,11 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
   work(z, W.H); if(z2){ W.H2 = W.H2 || {}; work(z2, W.H2); }
   // the palm and the wrist brush the skin round about: lying back above the hand (the mons, the belly) and to the sides; standing or
   // sitting below it; for a man below the root and on the scrotum
-  if(chance(.35*dt*sp) && !prone){ const ks = Object.keys(W.H).filter(k => W.H[k] > .05 && k !== "cream"); if(ks.length){ const k = pick(ks), d = W.H[k]*.25, K = MSK[k]; W.H[k] -= d;
+  if(chance(.35*dt*sp) && !prone){ const ks = Object.keys(W.H).filter(k => W.H[k] > .05 && k !== "cream"); if(ks.length){ const k = pick(ks), K = MSK[k], d = f ? W.H[k]*.25 : W.H[k]*1e4/80 > K.hold ? W.H[k]*.05 : 0; if(d > .001){ W.H[k] -= d;
     const up = M.pos === "lying" || M.pos === "side", u = clamp(z.u + (Math.random() - .5)*(1.4 + spread), -1.6, 1.6), v = f ? (up ? z.v - .2 - Math.random()*.4 : z.v + .3 + Math.random()*.5) : .3 + Math.random()*.6;
-    msAdd(W, u, v, k, d*K.wat, d*(1 - K.wat), {sh:"film", foot:6, el:1.6, ang}); } }
+    msAdd(W, u, v, k, d*K.wat, d*(1 - K.wat), {sh:"film", foot:6, el:1.6, ang}); } } }
   // on the mucosa nothing dries: spit mixes into her own fluid, a lubricant is slowly carried away
-  for(const P of W.P) if(msMuco(W, P.u, P.v)){ if(P.k === "spit"){ const [w, nv] = msTake(P, Math.min(1, .3*dt)); msAdd(W, P.u, P.v, "own", w, nv, {sh:P.sh}); } else if(P.k === "lube"){ msTake(P, 1 - Math.pow(.5, dt/45)); } }
+  for(const P of W.P) if(msMuco(W, P.u, P.v)){ P.w0 = Math.max(P.w0, P.w); if(P.k === "spit"){ const [w, nv] = msTake(P, Math.min(1, .3*dt)); msAdd(W, P.u, P.v, "own", w, nv, {sh:P.sh}); } else if(P.k === "lube"){ msTake(P, 1 - Math.pow(.5, dt/45)); } }
   // drying: water leaves what is open to the air, faster at the rim of a small drop, in hair, outdoors in the cold, and where a hand keeps
   // spreading it thin; under a blanket much slower; what stays is the non-volatile part, tacky as the water goes
   const shel = (P0.hide ? .2 : 1)*(P0.cold ? 1.4 : 1);
@@ -18481,7 +18572,7 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
     const df = 1 - P.w/Math.max(1e-9, P.w0); P.tk = msSmooth(.55, .9, df)*(1 - .5*msSmooth(.97, 1, df)); if(K.hum) P.tk = Math.max(P.tk, K.hum*.8*msSmooth(.9, 1, df)); P.fr *= Math.pow(.5, dt); }
   // the hand's load dries too, over its skin (about 80 cm², at most 10 µm a minute in the open; a fist closed round the penis, or fingers
   // working against the skin, keep most of it covered)
-  const hOpen = prone ? .3 : f ? .5 : .2; for(const H of [W.H, W.H2 || {}]) for(const k in H){ const K = MSK[k]; if(K.oil) continue; H[k] = Math.max(0, H[k] - Math.min(H[k]*K.wat, .008*hOpen*dt*(H[k]/(Object.values(H).reduce((a, b) => a + b, 0) || 1)))); }
+  const hOpen = prone ? .3 : f ? .5 : .2; for(const H of [W.H, W.H2 || {}]) for(const k in H){ const K = MSK[k]; if(K.oil) continue; H[k] = Math.max(0, H[k] - Math.min(H[k]*K.wat, .08*hOpen*dt*(H[k]/(Object.values(H).reduce((a, b) => a + b, 0) || 1)))); }
   // what is more than the skin holds runs off under gravity (into the bed when face down): it collects at the patch's low edge until there is
   // enough to move, then runs, a trail behind it that stays wet for a while
   const g = prone ? null : M.pos === "standing" ? {u:0, v:1, s:1.2} : M.pos === "sitting" ? {u:0, v:1, s:.6, stop:2.25} : M.pos === "side" ? {u:W.side || (W.side = chance(.5) ? 1 : -1), v:.35, s:.6} : {u:0, v:1, s:.5};
@@ -18491,8 +18582,10 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
     R.ml += P.ex; P.ex = 0; }
   for(const R of W.R){ const K = MSK[R.k], h = R.pts[R.pts.length - 1];
     if(R.live && g && R.ml > .01 && !(g.stop && h[1] >= g.stop)){ const st = g.s*(K.run + .1)*(.2 + Math.min(R.ml, 1.5)*.5)*dt; let nu = h[0] + g.u*st + (Math.random() - .5)*.05*Math.sqrt(dt), nv = h[1] + g.v*st;
-      if(Math.abs(nv - 2) < .15 && Math.abs(nu) < .2) nu += (nu < 0 ? -1 : 1)*.08*dt; if(Math.hypot(nu - h[0], nv - h[1]) > .07){ R.pts.push([nu, nv, 1]); if(R.pts.length >= 15) R.live = false; } else { h[0] = nu; h[1] = nv; }
-      const lay = R.ml*.06*dt; R.ml = Math.max(0, R.ml - lay); }
+      if(nv > 1.1 && nv < 1.9) nu -= nu*Math.min(1, .25*dt);
+      { const ra = .3, dv = nv - 2; if(Math.hypot(nu, dv) < ra){ const sg = nu < -1e-3 ? -1 : nu > 1e-3 ? 1 : R.sd % 2 ? 1 : -1; nu = sg*Math.sqrt(Math.max(0, ra*ra - dv*dv)); } }
+      const a = R.pts.length > 1 ? R.pts[R.pts.length - 2] : null; if(!a || Math.hypot(nu - a[0], nv - a[1]) > .04){ R.pts.push([nu, nv, 1]); if(R.pts.length >= 28) R.live = false; } else { h[0] = nu; h[1] = nv; }
+      const lay = Math.min(R.ml, R.ml*.06*dt); R.ml -= lay; if(lay > 1e-5){ const tp = R.pts[Math.max(0, R.pts.length - 3)]; msAdd(W, tp[0], tp[1], R.k, lay*K.wat, lay*(1 - K.wat), {sh:"film", foot:1.2, el:2.2, ang:0}); } }
     for(const q of R.pts) q[2] *= Math.pow(K.oil ? 1 : .85, dt); if(R.ml > 0 && !K.oil) R.ml = Math.max(0, R.ml - Math.min(R.ml*K.wat, 5*.3*R.pts.length*1e-4*dt)); }
   W.R = W.R.filter(R => R.ml > .003 || R.pts.some(q => q[2] > .05)).slice(-10);
   // gone: no liquid and no residue worth seeing
@@ -18515,8 +18608,10 @@ function msSlick(M){ const W = M.wf, z = msZone(M), thick = (Z, ks) => W.P.reduc
   if(W.pf){ for(const k in W.pf.f) tot[k] = (tot[k] || 0) + W.pf.f[k].reduce((a, b) => a + b, 0); for(const k in W.pf.bead) tot[k] = (tot[k] || 0) + W.pf.bead[k]; for(const k in W.pf.sac) tot[k] = (tot[k] || 0) + W.pf.sac[k]; for(const r of W.pf.riv) tot[r.k] = (tot[r.k] || 0) + r.ml; }
   W.tot = tot;
   // what the picture needs redrawing for: per kind, the visible area (log steps) and thickness; run tips; the penis film, coarsely
-  const vis = {}; for(const P of W.P){ const t = msMl(P)*1e4/P.A; const key = P.k + (t > 150 ? "T" : t > 25 ? "m" : "t") + (P.tk > .5 ? "k" : ""); vis[key] = (vis[key] || 0) + P.A; }
-  W.sig = Object.keys(vis).sort().map(k => k + Math.round(Math.log2(1 + vis[k])*2)).join("") + "/" + W.R.map(R => { const h = R.pts[R.pts.length - 1]; return Math.round(h[1]*5); }).join(",") + "/" + (W.pf ? msPenOut(M).rings.map(r => r[0]*8 + r[1]).join("") + (W.pf.riv.length) : ""); }
+  const vis = {}; for(const P of W.P){ const t = msMl(P)*1e4/P.A, df = MSK[P.k].wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0; const key = P.k + (t > 150 ? "T" : t > 25 ? "m" : "t") + (P.tk > .3 ? "k" : "") + (df > .85 ? "d" : df > .6 ? "e" : "") + (P.fr > .08 ? "f" : "") + (P.sh || "g")[0]; vis[key] = (vis[key] || 0) + P.A; }
+  const PO = W.pf ? msPenOut(M) : null;
+  W.sig = Object.keys(vis).sort().map(k => k + Math.round(Math.log2(1 + vis[k])*2)).join(".") + "#" + W.P.length + "/" + W.R.map(R => { const h = R.pts[R.pts.length - 1]; return Math.round(h[1]*5) + ":" + R.pts.length; }).join(",") + "/" +
+    (PO ? PO.rings.map(r => `${r[0]*8}.${r[1]}.${r[2]}.${r[3]*2}.${r[4]}`).join(",") + "b" + Math.round(Math.log2(1 + PO.bead)*2) + "s" + Math.round(PO.sac*20) + "r" + PO.riv.map(r => `${Math.round(r[0]*20)}:${Math.round(Math.log2(1 + r[1]))}`).join(",") + "h" + PO.reach.join(",") : ""); }
 // at her orgasm: the contractions push out what has pooled inside, whiter the creamier her mucus and the more it was churned; and for
 // some women a little thick, milky fluid from the glands beside the urethra
 function msWetCome(M, inten){ const W = M.wf, p = M.p, m = M.m, mc = W.mc || msMuc(p); if(m.skene === undefined) m.skene = seeded(parseInt(p.cid, 10)*7151 + 13)() < .35;
@@ -18524,9 +18619,9 @@ function msWetCome(M, inten){ const W = M.wf, p = M.p, m = M.m, mc = W.mc || msM
     if(b > .3) msLog(wf > .5 ? "The contractions push out thick white fluid from the opening." : "The contractions push out a gush of clear fluid."); }
   if(m.skene && chance(.6)){ const v = .2 + Math.random()*.6*inten; msAdd(W, 0, .62, "skene", v*.92, v*.08); msLog("A little thick, milky fluid comes from beside the urethra."); W.skene = (W.skene || 0) + 1; } }
 // what the renderer is handed: patches with their extent in body units, thickness (µm), how dry, how tacky, the residue left
-function msWetOut(M){ const W = M.wf; return msWetPack(W, W.P, W.R, {churn:W.churn || 0, mot:msMot(M), mc:W.mc, str:W.mc && W.mc.str && M.ar > .5 && (msLook(M).open || 0) >= .85}); }
-function msWetPack(W, PL, RL, x = {}){ return {sc:msSc(W), P:PL.map(P => { const e = msExt(W, P), ml = msMl(P), K = MSK[P.k]; const df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0; return {id:P.id, sd:P.sd, u:P.u, v:P.v, ru:e.ru, rv:e.rv, ang:P.ang || 0, el:P.el || 1, k:P.k, ml, A:P.A, t:ml*1e4/P.A, tw:(P.w + P.nv*(K.oil ? 1 : K.hum ? Math.max(.5, 1 - df) : 1 - df))*1e4/P.A, df, tk:P.tk || 0, hs:P.nv*1e4/P.A, fr:P.fr || 0, sh:P.sh, len:P.len || 0, mu:msMuco(W, P.u, P.v), fl:P.fl || 0, sh2:P.sh2 || 0, col:P.k === "cream" && x.mc ? x.mc.col : null, curd:P.k === "cream" && x.mc && x.mc.curd}; }),
-  R:RL.map(R => ({id:R.id, sd:R.sd, k:R.k, ml:R.ml, pts:R.pts.map(q => q.slice()), col:R.k === "cream" && x.mc ? x.mc.col : null})), churn:x.churn || 0, mot:x.mot || 0, str:!!x.str}; }
+function msWetOut(M){ const W = M.wf; return msWetPack(W, W.P, W.R, {churn:W.churn || 0, mot:msMot(M), mc:W.mc, g:M.pos === "prone" ? null : M.pos === "side" ? {u:W.side || 0, v:.35} : {u:0, v:1}, str:W.mc && W.mc.str && M.ar > .5 && (msLook(M).open || 0) >= .85}); }
+function msWetPack(W, PL, RL, x = {}){ return {sc:msSc(W), P:PL.map(P => { const e = msExt(W, P), ml = msMl(P), K = MSK[P.k]; const df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0; return {id:P.id, sd:P.sd, u:P.u, v:P.v, ru:e.ru, rv:e.rv, ang:P.ang || 0, el:P.el || 1, k:P.k, ml, A:P.A, t:ml*1e4/P.A, tw:(P.w + P.nv*(K.oil ? 1 : K.hum ? Math.max(.5, 1 - df) : 1 - df))*1e4/P.A, df, tk:P.tk || 0, hs:P.nv*1e4/P.A, fr:P.fr || 0, sh:P.sh, len:P.len || 0, mu:msMuco(W, P.u, P.v), fl:P.fl || 0, sh2:P.sh2 || 0, liq:P.liq || 0, left:P.left ?? 1, col:P.k === "cream" && x.mc ? x.mc.col : null, curd:P.k === "cream" && x.mc && x.mc.curd}; }),
+  R:RL.map(R => ({id:R.id, sd:R.sd, k:R.k, ml:R.ml, pts:R.pts.map(q => q.slice()), col:R.k === "cream" && x.mc ? x.mc.col : null})), churn:x.churn || 0, mot:x.mot || 0, g:x.g || null, str:!!x.str}; }
 // ---- what is left after a session, and how it dries ----
 // Not cleaned off, each fluid dries where it lies, at its own pace (in still indoor air wet skin loses about 5 µm of water a minute;
 // under clothes or a blanket much less; in hair faster): saliva leaves almost nothing (about 0.5% solids) and is gone within the hour;
@@ -18542,7 +18637,9 @@ function msClean(M, how){ const W = M.wf, p = M.p, g = ghOf(p), hairy = P => W.f
   const rm = (P, k, dry, hair) => { const K = MSK[k]; if(how === "hand") return K.oil ? .3 : dry ? 0 : hair ? .15 : .5; if(how === "cloth") return K.oil ? .45 : dry ? .25 : hair ? .55 : .85; if(how === "wash") return K.oil ? .35*q : hair ? .8*q : q; return 0; };
   for(const P of W.P){ const K = MSK[P.k], dry = K.wat && P.w/Math.max(1e-9, P.w0) < .15, f = rm(P, P.k, dry, hairy(P)); if(f > 0){ msTake(P, f); if(how === "hand"){ P.A *= 1.3; } } }
   for(const R of W.R){ const f = rm(R, R.k, false, false); R.ml *= 1 - f; for(const p2 of R.pts) p2[2] *= 1 - f; }
-  if(W.pf) for(const k in W.pf.f){ const f = rm(null, k, false, false); W.pf.f[k] = W.pf.f[k].map(v => v*(1 - f)); for(const kk in W.pf.bead) W.pf.bead[kk] *= 1 - f; }
+  if(W.pf){ const pf = W.pf; for(const k in pf.f){ const f = rm(null, k, false, false); pf.f[k] = pf.f[k].map(v => v*(1 - f)); }
+    for(const k in pf.bead) pf.bead[k] *= 1 - rm(null, k, false, false); for(const k in pf.sac) pf.sac[k] *= 1 - rm(null, k, false, false)*(how === "hand" ? .3 : 1); for(const r of pf.riv) r.ml *= 1 - rm(null, r.k, false, false);
+    if(how === "wash" || how === "cloth"){ const fh = how === "wash" ? q : .25; pf.hs = pf.hs.map(v => v*(1 - fh)); } }
   W.P = W.P.filter(P => msMl(P) > .002 || P.nv*1e4/P.A > .5);
   if(how === "wash"){ g.w = G.t; g.wq = q; for(const x of ["sm", "dc", "ur", "sw", "fa"]) g[x] = (g[x] || 0)*(1 - q); const oil = W.P.some(P => MSK[P.k].oil); out.push(oil && q < .9 ? "Washed; the jelly would not all come off without soap" : q < .5 ? "Washed with what water there was" : "Washed it off"); }
   else if(how === "cloth") out.push("Wiped off with a rag; a thin film left in the hair"); else if(how === "hand"){ out.push("Wiped on your hand"); p.hyg = clamp((p.hyg ?? 60) - 2, 0, 100); } else out.push("Left it to dry");
@@ -18554,21 +18651,23 @@ function msSemen(M){ const W = M.wf, ml = M.ej && !M.ej.dry ? M.ej.vol : 0; if(!
   else if(M.pos === "standing"){ W.floor = (W.floor || 0) + ml*.8; add(gauss(.2, .3), .4, .1); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.1; }
   else { W.H.semen = (W.H.semen || 0) + ml*.65; add(gauss(0, .5), -.4, .15); add((Math.random() < .5 ? -1 : 1)*1.4, .2, .1); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.1; } }
 // keep what is left on the person: at most 16 patches, 6 runs and the penis rings, with when it was left
-function msKeep(M){ const W = M.wf, p = M.p, g = ghOf(p), t = G.t, vis = P => msMl(P) + P.nv*1e4/P.A*.02;
-  const P = W.P.slice().sort((a, b) => vis(b) - vis(a)).slice(0, 16).map(P => ({u:+P.u.toFixed(3), v:+P.v.toFixed(3), k:P.k, w:+P.w.toFixed(4), nv:+P.nv.toFixed(4), w0:+P.w0.toFixed(4), A:+P.A.toFixed(2), el:+(P.el || 1).toFixed(2), ang:Math.round(P.ang || 0), sh:P.sh, id:P.id, sd:P.sd, at:t}));
-  const R = W.R.filter(R => R.pts.length > 1).slice(-6).map(R => ({k:R.k, ml:+R.ml.toFixed(4), pts:R.pts.filter((_, i, a) => a.length <= 10 || i % Math.ceil(a.length/10) === 0 || i === a.length - 1).map(q => [+q[0].toFixed(3), +q[1].toFixed(3)]), id:R.id, sd:R.sd, at:t}));
-  const pf = W.pf ? {sG:W.pf.sG, A:W.pf.A.map(a => +a.toFixed(2)), unc:W.pf.unc, f:Object.fromEntries(Object.entries(W.pf.f).map(([k, a]) => [k, a.map(v => +v.toFixed(4))])), hs:W.pf.hs.map(v => +v.toFixed(1)), cov:W.pf.unc && W.pf.cov0 > .8 ? 1 : 0, at:t} : null;
+function msKeep(M, how){ const W = M.wf, p = M.p, g = ghOf(p), t = G.t, vis = P => msMl(P) + P.nv*1e4/P.A*.02, wq = how === "wash" ? g.wq || .5 : 0, good = wq >= .6;
+  const P = W.P.filter(P => !good || MSK[P.k].oil).slice().sort((a, b) => vis(b) - vis(a)).slice(0, 16).map(P => ({u:+P.u.toFixed(3), v:+P.v.toFixed(3), k:P.k, w:+P.w.toFixed(4), nv:+P.nv.toFixed(4), w0:+P.w0.toFixed(4), A:+P.A.toFixed(2), el:+(P.el || 1).toFixed(2), ang:Math.round(P.ang || 0), sh:P.sh, id:P.id, sd:P.sd, at:t}));
+  const R = W.R.filter(R => R.pts.length > 1 && !wq).slice(-6).map(R => ({k:R.k, ml:+R.ml.toFixed(4), pts:R.pts.filter((_, i, a) => a.length <= 10 || i % Math.ceil(a.length/10) === 0 || i === a.length - 1).map(q => [+q[0].toFixed(3), +q[1].toFixed(3)]), id:R.id, sd:R.sd, at:t}));
+  const pfS = W.pf && !excised(p) && W.pf.A.some((a, i) => Object.values(W.pf.f).reduce((s2, g2) => s2 + g2[i], 0)*1e4/a > 1.5 || W.pf.hs[i] >= 2.5), pf = pfS ? {sG:W.pf.sG, A:W.pf.A.map(a => +a.toFixed(2)), unc:W.pf.unc, f:Object.fromEntries(Object.entries(W.pf.f).map(([k, a]) => [k, a.map(v => +v.toFixed(4))])), hs:W.pf.hs.map(v => +v.toFixed(1)), cov:W.pf.unc && W.pf.cov0 > .8 ? 1 : 0, at:t} : null;
   const old = g.msr && !(g.w > g.msr.t) ? g.msr : null, keepOld = old ? old.P.filter(q => (t - q.at) < 72*60).slice(0, Math.max(0, 16 - P.length)) : [];
-  if(!P.length && !R.length && !pf) return; g.msr = {t, f:W.f, sc:{...msSc(W)}, cov:MSPL[M.pl] && MSPL[M.pl].hide ? 1 : 0, P:[...P, ...keepOld], R, pf};
+  if(!P.length && !R.length && !pf){ if(wq) g.msr = null; return; } g.msr = {t, f:W.f, sc:{...msSc(W)}, cov:MSPL[M.pl] && MSPL[M.pl].hide ? 1 : 0, P:[...P, ...(wq ? [] : keepOld)], R, pf, wq};
   // what dries into the skin's own grime: her mucus and fluid with the discharge, his pre-ejaculate and semen under the foreskin
-  const sol = P.reduce((s2, q) => s2 + q.nv, 0); if(W.f) g.dc = clamp((g.dc || 0) + sol*2, 0, 1); else if(pf && pf.unc) g.sm = clamp((g.sm || 0) + sol*1.5, 0, 1); }
+  if(W.f){ const sol = P.reduce((s2, q) => s2 + (["own", "cream", "skene"].includes(q.k) ? q.nv : 0), 0); g.dc = clamp((g.dc || 0) + sol*2, 0, 1); }
+  else if(pf && pf.unc){ let sol = 0; for(const k of ["pre", "semen"]) if(pf.f[k]) for(let i = 9; i < 12; i++) sol += pf.f[k][i]*(1 - MSK[k].wat); g.sm = clamp((g.sm || 0) + sol*1.5, 0, 1); } }
 // what is left, at a given time: the closed form of the drying above (by kind, open or covered, in hair or not); washing since clears it
-function msResAt(c, now = G.t){ const g = c.gh && c.gh.msr; if(!g || c.age < 18) return null; if(c.gh.w > g.t){ c.gh.msr = null; return null; } const W = {f:g.f, sc:g.sc}, out = [], cov = g.cov ? .2 : .6;
+function msResAt(c, now = G.t){ const g = c.gh && c.gh.msr; if(!g || c.age < 18) return null; if(!g.ok){ g.P = (g.P || []).filter(P => MSK[P.k]); g.R = (g.R || []).filter(R => MSK[R.k]); if(g.pf){ for(const k in g.pf.f) if(!MSK[k]) delete g.pf.f[k]; } g.ok = 1; } if(c.gh.w > g.t){ c.gh.msr = null; return null; } const W = {f:g.f, sc:g.sc}, out = [], cov = g.cov ? .2 : .6;
   if(now - g.t > (g.P.some(P => MSK[P.k].oil) ? 96 : 72)*60){ c.gh.msr = null; return null; }
   for(const P0 of g.P){ const K = MSK[P0.k], m = Math.max(0, now - P0.at), P = {...P0, fr:0, tk:0, fl:0, sh2:0}, hair = g.f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, muco = msMuco(W, P.u, P.v);
-    if(K.oil){ P.nv = P0.nv*Math.pow(.5, m/(P.k === "jelly" ? (g.cov ? 300 : 480) : 600)); out.push(P); continue; }
+    if(K.oil){ P.left = Math.pow(.5, m/(P.k === "jelly" ? (g.cov ? 240 : 210) : 300)); P.nv = P0.nv*P.left; out.push(P); continue; }
     if(muco){ const f = Math.pow(.5, m/45); P.w *= f; P.nv *= f; if(msMl(P) > .002) out.push(P); continue; }
-    const E = 5*cov*(hair ? 1.5 : 1)*(P.k === "semen" && m < 20 ? .4 : 1), lossRate = E*P.A*1e-4, mD = P0.w/Math.max(1e-9, lossRate); P.w = Math.max(0, P0.w - lossRate*m);
+    const sem = P.k === "semen", liq = sem ? msSmooth(15, 35, m) : 0; if(sem){ P.A = P0.A*(1 + 2.5*liq); P.el = (P0.el || 1)*(1 + .4*liq); P.liq = liq; }
+    const lossRate = 5*cov*(hair ? 1.5 : 1)*P0.A*1e-4, tE = sem ? .4*Math.min(m, 20) + Math.max(0, m - 20)*(1 + 2.5*liq) : m, r0 = P0.w/Math.max(1e-9, lossRate), mD = !sem ? r0 : r0 <= 8 ? r0/.4 : 20 + (r0 - 8)/3.5; P.w = Math.max(0, P0.w - lossRate*tE);
     const df = 1 - P.w/Math.max(1e-9, P.w0); P.tk = msSmooth(.55, .9, df)*(1 - .5*msSmooth(.97, 1, df)); if(K.hum) P.tk = Math.max(P.tk, K.hum*.8*msSmooth(.9, 1, df));
     const hs = P.nv*1e4/P.A; if(m > mD && hs > 3){ P.fl = (K.flk || 0)*(1 - Math.exp(-(m - mD)/200)); P.sh2 = P.fl*(1 - Math.exp(-(m - mD)/(hair ? 2880 : 1080))); }
     if(msMl(P) > .002 || hs > .5) out.push(P); }
@@ -18576,18 +18675,18 @@ function msResAt(c, now = G.t){ const g = c.gh && c.gh.msr; if(!g || c.age < 18)
   return {W, P:out, R}; }
 // for the picture: the time rounded into steps, so a picture once lit is reused while nothing visible has changed
 const MSRB = [0, 5, 10, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 960, 1440, 2160, 2880, 4320, 5760];
-function msResMS(c){ const g = c.gh && c.gh.msr; if(!g) return null; const m = G.t - g.t, b = MSRB.filter(x => x <= m).pop() || 0, r = msResAt(c, g.t + b); if(!r || (!r.P.length && !r.R.length)) return null;
+function msResMS(c){ const g = c.gh && c.gh.msr; if(!g || !msResAt(c)) return null; const m = G.t - g.t, b = MSRB.filter(x => x <= m).pop() || 0, r = msResAt(c, g.t + b); if(!r || (!r.P.length && !r.R.length)) return null;
   const pk = msWetPack(r.W, r.P, r.R, {}); pk.R.forEach((R, i) => { R.dry = r.R[i].dry; }); return {wet:pk}; }
 // his penis rings, aged the same way (under a foreskin hardly drying, but mixing with smegma)
-function msResPen(c){ const g = c.gh && c.gh.msr; if(!g || !g.pf || c.age < 18) return null; const m = MSRB.filter(x => x <= G.t - g.t).pop() || 0, pf = g.pf, rings = [];
+function msResPen(c){ const g = c.gh && c.gh.msr; if(!g || !g.pf || c.age < 18 || excised(c) || msLiveFor(c) || !msResAt(c)) return null; const m = MSRB.filter(x => x <= G.t - g.t).pop() || 0, pf = g.pf, rings = [];
   for(let i = 0; i < 12; i++){ let ml = 0, best = "pre", bm = 0, hs = pf.hs[i] || 0; for(const k in pf.f){ const K = MSK[k]; let v = pf.f[k][i]; if(!K.oil){ const cv = pf.cov && i >= 9 ? .05 : .6, l = Math.min(v*K.wat, 5*cv*pf.A[i]*1e-4*m); v -= l; hs += l*(1 - K.wat)/Math.max(.01, K.wat)*1e4/pf.A[i]; } else v *= Math.pow(.5, m/480); ml += v; if(v > bm){ bm = v; best = k; } }
     const t = ml*1e4/pf.A[i]; rings.push([Math.round(clamp(1 - Math.exp(-t/12), 0, 1)*8)/8, Math.min(9, Math.round(Math.log2(1 + t))), best, 0, Math.min(4, Math.round(hs/5))]); }
-  return rings.some(r => r[0] > 0 || r[4] > 0) ? {sG:pf.sG, rings, bead:0, sac:0, unc:pf.unc ? 1 : 0, reach:[0, 0], riv:[]} : null; }
+  return rings.some(r => r[0] > 0 || r[4] > 0) ? {sG:pf.sG, rings, bead:0, sac:0, unc:pf.unc ? 1 : 0, reach:[0, 0], riv:[], res:1} : null; }
 // in words, for the file
 function msResText(c){ const r = msResAt(c); if(!r) return ""; const g = c.gh.msr, h = Math.round((G.t - g.t)/60), when = h < 1 ? "within the hour" : h === 1 ? "about an hour ago" : `about ${h} hours ago`, by = {};
-  for(const P of r.P){ const K = MSK[P.k], df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0, st = K.oil ? "greasy" : df < .5 ? "still wet" : df < .9 ? "tacky" : P.fl > .2 ? "dried and flaking" : "dried"; (by[P.k] = by[P.k] || new Set()).add(st); }
+  for(const P of r.P){ const K = MSK[P.k], df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0, st = K.oil ? ((P.left ?? 1) > .5 ? "greasy" : "a thin greasy film") : df < .5 ? (P.k === "semen" ? (P.liq > .5 ? "liquefied, watery" : "still a gel") : "still wet") : df < .9 ? "tacky" : P.fl > .2 ? "dried and flaking" : "dried"; (by[P.k] = by[P.k] || new Set()).add(st); }
   const L = Object.entries(by).filter(([k]) => k !== "own" || by[k].has("still wet")).map(([k, s2]) => `${{spit:"saliva", lube:"lubricant", jelly:"petroleum jelly", grease:"fat", own:"her own fluid", cream:"white mucus", skene:"milky fluid", pre:"pre-ejaculate", semen:"semen"}[k]} ${[...s2].join(", ")}`);
-  return L.length ? `left from masturbation ${when}, not washed: ${L.join("; ")}` : ""; }
+  return L.length ? `left from masturbation ${when}, ${g.wq ? `washed${g.wq < .5 ? " with little water" : ""} but not all off` : "not washed"}: ${L.join("; ")}` : ""; }
 // ---- life mode: masturbation, simulated ----
 // Done by hand, step by step: where (at home, somewhere hidden, or in the open), how, how hard and how fast, with what, thinking of whom.
 // Each body answers differently: a seeded map of what works for this person (the spot, the pressure, the speed, the motion) that the
@@ -18801,7 +18900,7 @@ function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stag
   if(inV && (M.lube === "grease" || M.lube === "jelly") && !R.dx.bv && chance(.03)){ rset(p, "bv", .3, true); out.push("Bacterial vaginosis after the oil"); }
   // the fluid: creaming, female ejaculation, a wet bed, wet thighs
   { const W = M.wf, t = W.tot || {}; if((t.cream || 0) + (W.churn || 0)*.5 > .35) out.push(`Creamed: thick white fluid at the opening; her mucus ${(W.mc || msMuc(p)).k}`); if(W.skene) out.push("Female ejaculation: a little milky fluid at orgasm");
-    if((W.bed || 0) > .4) out.push("The sheets are wet"); if(W.P.some(P => Math.abs(P.u) > 1.15 && P.ml > .15) || W.R.some(r => r.pts.some(q => Math.abs(q[0]) > 1.15))) out.push("Wet down the inner thighs"); }
+    if((W.bed || 0) > .4) out.push("The sheets are wet"); if(W.P.some(P => Math.abs(P.u) > 1.15 && msMl(P) > .15) || W.R.some(r => r.pts.some(q => Math.abs(q[0]) > 1.15))) out.push("Wet down the inner thighs"); }
   // a man who mostly comes face down learns to need that pressure
   if(!f && M.pos === "prone"){ R.msPr = (R.msPr || 0) + 1; const sd = sdOf(p); if(sd && R.msPr > 8){ const de0 = sd.de || 0; sd.de = rd2(Math.max(de0, Math.min(.45, (R.msPr - 8)*.02))); if(sd.de > .15 && de0 <= .15) out.push("Coming any other way is getting harder"); } }
   // being seen
@@ -18816,9 +18915,10 @@ function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stag
   const T2 = p.traits || {}, other = M.fant[0] === "c" && partnerOf(p) && M.fant.slice(1) !== partnerOf(p).cid, guilt = chance(clamp((T2.conformity ?? .5)*.35 + (p.loyalty > 40 ? .1 : 0) + (M.caught ? .3 : 0) + (other ? .1 : 0) + (P.k === "public" ? .15 : 0) - .1, 0, .75)), lonely = !partnerOf(p) && (E.despair ?? 0) > 55 && chance(.4);
   if(guilt){ out.push(other ? "Felt guilty for thinking of someone else" : "Felt ashamed afterwards"); E.despair = clamp(E.despair + 3, 0, 100); } if(lonely){ out.push("Felt lonelier afterwards"); if(p.ag) p.ag.soc = Math.min(100, (p.ag.soc || 0) + 8); }
   if(M.slept) out.push("Fell asleep afterwards");
-  // what is on the skin: cleaned off as chosen (asleep, arrested or walked in on, it stays), and what stays is kept to dry (see msKeep)
+  // what is on the skin: cleaned off as chosen (asleep or arrested, it stays), and what stays is kept to dry (see msKeep)
   { const how = M.slept || M.arrest || !clean || clean === "sheets" ? "leave" : clean; if(how === "wash") for(let i = 0; i < 5; i++) step(); msSemen(M); const W = M.wf;
-    if(Object.values(W.tot || {}).reduce((a, b) => a + b, 0) > .03 || W.P.length || (M.ej && !M.ej.dry)) out.push(...msClean(M, how)); if((W.bed || 0) > .2 && P.home) out.push("Some of it on the sheets"); msKeep(M); }
+    if(Object.values(W.tot || {}).reduce((a, b) => a + b, 0) > .03 || W.P.length || (M.ej && !M.ej.dry)) out.push(...msClean(M, how)); if((W.bed || 0) > .2 && P.home) out.push("Some of it on the sheets"); msKeep(M, how);
+    if(how === "leave" && M.ej && !M.ej.dry && !f){ const g2 = ghOf(p); g2.sw = clamp((g2.sw || 0) + .15, 0, 1); p.hyg = clamp((p.hyg ?? 60) - 4, 0, 100); } }
   if(M.washed) p.hyg = clamp((p.hyg ?? 60) + 3, 0, 100); R.arous = 0;
   const fl = msFants(p).find(x => x[0] === M.fant);
   R.sx = R.sx || []; R.sx.unshift({id:M.eid, t:M.t0, w:null, n:"Alone", kind:"solo", dur:M.min, why:M.fant === "none" || !fl ? "Your choice" : `Thinking of ${fl[1].replace(/,.*$/, "").replace(/^A memory/, "a memory").replace(/^Someone/, "someone")}`, prot:"—", where:P.n.replace(/, door shut$/, "").toLowerCase(), out, acts:M.tec.obj ? [`object (${M.tec.site})`] : [], sim});
@@ -18846,7 +18946,7 @@ function msLook(M){ const T = M.tec, stg = msStg(M), prone = M.pos === "prone", 
 // the picture's scale (cm per body unit) and, for him, the penis's outline and axis, so the fluid is simulated true to the drawing
 function msGeo(M, g){ if(!g) return; const W = M.wf; if(M.f && g.majW) W.sc = {u:g.majW/19, v1:Math.max(1, (g.oy - g.hy)/19), v2:Math.max(1, (g.ay - g.oy)/19)};
   else if(!M.f && g.U){ W.sc = {u:g.U/19, v1:Math.max(1, (g.B0 - g.T0)/19), v2:Math.max(1, (g.A0 - g.B0)/19)}; if(g.axs) M.geo = g; } }
-function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, stg = msStg(M), ref = M.ref > 0 ? 1 : 0, L = msLook(M), k0 = [stg, ref, ...Object.values(L)].join("/"), key = k0 + "|" + (M.wf.sig || ""), now = performance.now();
+function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, stg = msStg(M), ref = M.ref > 0 ? 1 : 0, L = msLook(M), k0 = [stg, ref, hfOn() ? 1 : 0, ...Object.values(L)].join("/"), key = k0 + "|" + (M.wf.sig || ""), now = performance.now();
   if(M.vKey === "ej" || (M.vEl && M.vKey === key)) return M.vEl;
   // the fluid alone changing: redrawn (and relit) at most every few seconds, so the lighting keeps up on a phone
   const gap = M.keep === 2 ? 8000 : 3000; if(M.vEl && M.vKey && M.vKey.split("|")[0] === k0 && now - (M.vT || 0) < gap){ clearTimeout(M.vLate); M.vLate = setTimeout(() => { if(MS === M && M.stage !== "done") msRender(); }, gap + 100 - (now - (M.vT || 0))); return M.vEl; } M.vT = now;
@@ -18893,7 +18993,7 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
     <div class="lbl">Speed</div><div class="row" style="gap:4px">${MSL.speed.map((n, i) => B("tec", "speed", i, n, known("speed", i))).join("")}</div>
     ${prone ? "" : `<div class="lbl">The other hand</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.second).filter(([k]) => f ? ["none", "nipples", "inside", "anal"].includes(k) : ["none", "testes", "nipples", "prostate"].includes(k)).map(([k, n]) => B("tec", "second", k, n)).join("")}</div>
     <div class="lbl">An object</div><div class="row" style="gap:4px;flex-wrap:wrap">${objs.map(o => `<button class="btn sm${(T.obj ? T.obj.n : null) === (o ? o.n : null) ? " on" : ""}" data-ms="obj" data-v="${o ? SXOBJ.indexOf(o) + 1 : 0}">${o ? esc(o.n) : "None"}</button>`).join("")}${T.obj ? sites.map(s2 => `<button class="btn sm${T.site === s2 ? " on" : ""}" data-ms="site" data-v="${s2}">${s2 === "anal" ? "Anally" : "Vaginally"}</button>`).join("") : ""}</div>`}
-    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go"${dis ? " disabled" : ""}>1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1"${dis ? " disabled" : ""}>${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2"${dis ? " disabled" : ""}>${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off at the edge</button>${!f && (M.pos === "sitting" || M.pos === "standing") ? `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit into your hand</button><button class="btn" data-ms="spit" data-v="spit" data-k="drool">Let spit fall onto it</button>` : `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit on your fingers</button>`}${M.lube !== "none" && M.lube !== "spit" ? `<button class="btn" data-ms="spit" data-v="${M.lube}">More ${esc(MSK[M.lube].n)}</button>` : ""}<button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go"${dis ? " disabled" : ""}>1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1"${dis ? " disabled" : ""}>${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2"${dis ? " disabled" : ""}>${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off at the edge</button>${!f && !excised(p) && (M.pos === "sitting" || M.pos === "standing") ? `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit into your hand</button><button class="btn" data-ms="spit" data-v="spit" data-k="drool">Let spit fall onto it</button>` : `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit on your fingers</button>`}${M.lube !== "none" && M.lube !== "spit" ? `<button class="btn" data-ms="spit" data-v="${M.lube}">More ${esc(MSK[M.lube].n)}</button>` : ""}<button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
     <div class="pxlog">${M.log.slice(0, 10).map(t => `<div>${esc(t)}</div>`).join("")}</div>`, "ms-on");
   attach(); }
 function msTick(){ const M = MS; if(!M || M.stage !== "on" || M.ev){ if(M && !M.ev) M.keep = 0; if(M) msRender(); return; } const now = performance.now();
@@ -18921,7 +19021,10 @@ document.addEventListener("click", e => { const t = e.target.closest && e.target
   else if(a === "end"){ msEnd(v); return; }
   msRender(); });
 // closing the window mid-way is stopping: the session is written up as it stood
-{ const cm2 = closeModal; closeModal = function(){ if(MS && MS.stage !== "done" && MS.stage !== "setup"){ clearTimeout(MS.keepT); MS.keep = 0; MS.ev = null; MS.joined = null; msEnd("leave"); MS = null; cm2(); dirty = true; return; } if(MS){ clearTimeout(MS.keepT); clearInterval(MS.pulseT); if(EJV && EJV.cid === MS.p.cid) ejPurge(); MS = null; } cm2(); }; $("#mclose").onclick = closeModal; }
+{ const cm2 = closeModal; closeModal = function(){ if(MS && MS.stage !== "done" && MS.stage !== "setup"){ clearTimeout(MS.keepT); MS.keep = 0;
+    if(MS.ev && MS.ev.k === "steps" && chance((MSPL[MS.pl].see || .5)*.15)){ const x = MS.ev.x; MS.ev = null; try { msSeen(x); } catch(e){} }
+    if(MS.ev && MS.ev.k === "cp"){ MS.arrest = true; msLog("The unit takes you in."); } MS.ev = null;
+    if(MS.joined){ const x = MS.joined; try { sxQAdd(MS.p, x, -.3); } catch(e){} MS.wiOut = (MS.wiOut || "").replace(/, and they did$/, ", then sent them away"); } MS.joined = null; msEnd("leave"); MS = null; cm2(); dirty = true; return; } if(MS){ clearTimeout(MS.keepT); clearInterval(MS.pulseT); if(EJV && EJV.cid === MS.p.cid) ejPurge(); MS = null; } cm2(); }; $("#mclose").onclick = closeModal; }
 /* ---------------- end states ---------------- */
 function summary(){
   const dead = G.citizens.filter(c => !c.alive).length, gone = G.citizens.filter(c => c.gone && c.alive).length;
