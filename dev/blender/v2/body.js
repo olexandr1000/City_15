@@ -47,7 +47,14 @@ function make(P){
   const sadS = s => ({c:[s*(126 + .55*dF), -44, -70], r:[34 + 1.2*Math.max(0, dF + 4), 66*g, 90]});
   // the buttock: the gluteus maximus under the main female fat depot. Fuller in its lower half (it projects furthest back a little
   // above the crotch), rounding up into the lower back, its underside tucking onto the back of the thigh at the gluteal furrow
-  const bu = {cx:64 + .25*dF, cy:-100 - .35*dF, cz:40, med:60 + .3*dF, medLow:80 + .3*dF, lat:90 + .7*dF, up:132, down:76 + .3*dF, backUp:70 + .3*tB*.5, backDown:76 + .45*tB*.5 + .4*dF};
+  // with her weight the buttocks change in size and in shape: the gluteal fat depot is the main female store, so they grow more than
+  // the fat layer elsewhere; leaner, they are smaller, higher and rounder; heavier, wider, fuller and set lower, overhanging the thigh
+  // more (a deeper furrow); with age (and more so with more fat) they sit lower and flatter on top. Her gluteal muscle (glute) scales
+  // the mass under the fat.
+  // kb: her buttock fat thickness against the reference woman's (mm); sagA: age sag 0..1
+  const kb = tB - 18.8, sagA = clamp((P.age - 35)/30, 0, 1)*(1 + .3*Math.max(0, kb)/12), glu = P.glute || 1;
+  const bu = {cx:64 + .45*kb, cy:-100 - 1.1*kb, cz:40 - .5*Math.max(0, kb) - 10*sagA, med:60 + .4*kb, medLow:80 + .6*kb, lat:(90 + 1.3*kb)*glu,
+    up:132 + .8*kb - 8*sagA, down:76 + .9*Math.max(0, kb) + .4*Math.min(0, kb) + 8*sagA, backUp:(70 + .9*kb)*glu*(1 - .1*sagA), backDown:(76 + 1.5*kb)*glu};
   function buttD(p, s){ const x = s*p[0] - bu.cx, y = p[1] - bu.cy, z = p[2] - bu.cz;
     // (fullest back a little above its centre's height, tapering above into the lower back)
     // (the inner side fuller toward the bottom: the two buttocks stay together down to the furrow, the cleft closed almost to the anus)
@@ -68,12 +75,16 @@ function make(P){
   // the lower back over the sacrum: below the hollow of the waist the back sweeps out over the sacrum (flat, about 10 cm across, the
   // dimples over the posterior iliac spines at its upper corners) into the top of the buttocks, one S-curve in profile
   const sac = {c:[0, -98 - .2*dF, 142], r:[98*g, 30 + .25*dF, 60]};
+  // the upper buttock (the upper fibres of gluteus maximus and the fat over them): it carries the buttock's convexity up to the level
+  // of the iliac crests, where the hollow of the lower back turns, so the profile is one rounded mass from there to the furrow
+  const ubS = s => ({c:[s*(58 + .3*kb), -110 - 1.1*kb, 124 - 6*sagA], r:[66 + .6*kb, (34 + .8*kb)*glu*(1 - .12*sagA), 62]});
   function sdfSide(p, s){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
     d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), 45);
     d = smin(d, ell(p, mons.c, mons.r), 30);
     d = smin(d, ell(p, sac.c, sac.r), 44);
+    { const ub = ubS(s); d = smin(d, Math.max(ell(p, ub.c, ub.r), .4 - s*p[0]), 40); }
     d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);
     const mid = .4 - s*p[0], hp = hipS(s), sd = sadS(s), th = thighS(s);
     d = smin(d, ell(p, hp.c, hp.r), 48);

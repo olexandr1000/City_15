@@ -37,9 +37,9 @@ function randomWoman(seed){ const R = rng(seed), g = (m, sd) => m + sd*Math.sqrt
     hoodL:clamp(g(21, 6), 9, 40), hoodCover:clamp(g(.65, .25), 0, 1), dbl:R() < .3, glansW:clamp(g(5, 1.4), 3, 10), glansL:clamp(g(5.8, 1.5), 3, 11),
     clitUr:clamp(g(25, 6), 15, 45), urIntro:clamp(g(7, 2), 3, 14), introL:clamp(g(17, 3), 11, 26) + parity*1.5, perL:clamp(g(26, 7), 14, 50) + parity*1.5,
     majW:clamp(g(25, 4.5), 17, 34), majF:clamp(g(1, .15), .7, 1.35), monsF:clamp(g(1, .15), .7, 1.4), majGap:clamp(g(.25, .25), 0, 1),
-    vagL:clamp(g(66, 11), 45, 95), cleftD:clamp(g(1, .15), .7, 1.4), mseed:Math.floor(R()*1e6)}; }
+    vagL:clamp(g(66, 11), 45, 95), cleftD:clamp(g(1, .15), .7, 1.4), glute:clamp(g(1, .08), .82, 1.18), mseed:Math.floor(R()*1e6)}; }
 const REF = {seed:1, age:30, parity:0, fat:27, lmL:50, lmW:15, lmShape:"mid", lmAsym:0, lmRuf:.35, lmThick:3.2, hoodL:21, hoodCover:.7, dbl:false, glansW:5, glansL:6,
-  clitUr:25, urIntro:7, introL:17, perL:26, majW:25, majF:1, monsF:1, majGap:.2, vagL:66, cleftD:1, mseed:1};
+  clitUr:25, urIntro:7, introL:17, perL:26, majW:25, majF:1, monsF:1, majGap:.2, vagL:66, cleftD:1, glute:1, mseed:1};
 
 // ---- stations for a woman in a pose ----
 // pose: {legs:0 together .. 1 exam (hips flexed and abducted), push:0..1 bearing down, part:0..1 hands parting, ar:0..1 arousal}

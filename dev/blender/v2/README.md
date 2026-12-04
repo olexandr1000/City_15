@@ -18,6 +18,9 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   height against it, and the natal cleft's gap): the hollow of the waist, the sweep out over the sacrum, the buttock standing about 7 cm
   proud of the hollow and overhanging the back of the thigh by about 4.5 cm at the furrow, the cleft closed down to about the crotch.
   The buttock is fuller in its lower half and on its inner side lower down; the furrow is tight medially and fades toward the outer thigh.
+  The upper buttock carries the convexity up to the iliac crests (where the lower back's hollow turns). Size and shape follow her
+  weight and age: from her buttock fat thickness (lean about 2.5 cm less projection than the reference, heavier about 3 cm more,
+  wider, set lower, deeper furrow), age sag (lower, flatter on top), and a per-woman gluteal muscle factor (`glute`).
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from
