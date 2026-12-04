@@ -36,30 +36,55 @@ function make(P){
   const belly = {c:[0, 6, 170], r:[118*g, 66*(1 + dF*.03), 86]};                   // the lower belly (in front of the pelvis)
   // the pelvic mass: from the iliac crests (where the waist widens into the hips) down to the trochanters, closed below by the floor
   // between the legs (the strip's midline from the reference rig: mons, vulva, perineum, anus, natal cleft)
-  const pelvis = {c:[0, -40, 62], r:[172*g, 100*g, 205]};
+  const pelvis = {c:[0, -26, 62], r:[170*g, 88*g, 205]};
   const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 33, 12, 0, -1, 3, 6, 18, 40, 90, 300];
   const floorZ = (x, y) => { let i = 0; while(i < FY.length - 2 && y < FY[i + 1]) i++; const t = clamp((FY[i] - y)/(FY[i] - FY[i + 1]), 0, 1), z = FZ[i] + (FZ[i + 1] - FZ[i])*(t*t*(3 - 2*t)); return z - .004*x*x; };
   const mons = {c:[0, 36 + tM*.45, 88], r:[66 + .7*tM, 22 + .45*tM, 48 + .3*tM]};  // the fat pad over the symphysis
-  const hipS = s => ({c:[s*(118 + .5*dF), -46, 46], r:[60 + .9*dF, 80*g, 78]});     // the outer hip (over the trochanter; fat collects here)
-  const buttS = s => ({c:[s*(60 + .2*dF), -100 - .35*dF, 34], r:[70 + .7*dF, 58 + .55*tB*.5 + .3*dF, 78 + .3*dF]});
+  // the side of the hip: a long, gentle fullness from the iliac crest over the trochanter into the outer thigh (gluteus medius above,
+  // the trochanteric fat and the outer thigh below), blended wide so the contour runs on without a step; with more fat the outer
+  // thigh fills out lower down (the gynoid depot)
+  const hipS = s => ({c:[s*(124 + .45*dF), -40, 24], r:[46 + .8*dF, 66*g, 120]});
+  const sadS = s => ({c:[s*(126 + .55*dF), -44, -70], r:[34 + 1.2*Math.max(0, dF + 4), 66*g, 90]});
+  // the buttock: the gluteus maximus under the main female fat depot. Fuller in its lower half (it projects furthest back a little
+  // above the crotch), rounding up into the lower back, its underside tucking onto the back of the thigh at the gluteal furrow
+  const bu = {cx:64 + .25*dF, cy:-100 - .35*dF, cz:40, med:60 + .3*dF, medLow:80 + .3*dF, lat:90 + .7*dF, up:132, down:76 + .3*dF, backUp:70 + .3*tB*.5, backDown:76 + .45*tB*.5 + .4*dF};
+  function buttD(p, s){ const x = s*p[0] - bu.cx, y = p[1] - bu.cy, z = p[2] - bu.cz;
+    // (fullest back a little above its centre's height, tapering above into the lower back)
+    // (the inner side fuller toward the bottom: the two buttocks stay together down to the furrow, the cleft closed almost to the anus)
+    const rx = mix(mix(bu.medLow, bu.med, ss(-50, 40, z)), bu.lat, ss(-30, 30, x)), rz = mix(bu.down, bu.up, ss(-30, 30, z)), ryB = mix(bu.backDown, bu.backUp, ss(-20, 90, z)), ry = mix(ryB, 60, ss(-20, 20, y));
+    const q0 = x/rx, q1 = y/ry, q2 = z/rz, k0 = Math.hypot(q0, q1, q2), k1 = Math.hypot(q0/rx, q1/ry, q2/rz); return k0 < 1e-9 ? -50 : k0*(k0 - 1)/k1; }
   // the thigh: from inside the hip down toward the knee, converging inward; its section egg-shaped and fullest at the inner thigh
   // a little below the crotch
   const thighS = s => ({A:[s*100, -44, 46], B:[s*80, -22, -430], sec:t => {
     const top = ss(0, .3, t), knee = ss(.15, 1, t), up = ss(-.05, .2, t);
-    return {med:mix(38, 82 + .7*tT, top)*(1 - .32*knee), lat:mix(62, 74 + .35*tT, up)*(1 - .28*knee), front:mix(78, 88 + .45*tT, up)*(1 - .34*knee), back:mix(92, 96 + .45*tT, top)*(1 - .38*knee), cap:70}; }});
+    return {med:mix(38, 82 + .7*tT, top)*(1 - .32*knee), lat:mix(62, 74 + .35*tT, up)*(1 - .28*knee), front:mix(78, 88 + .45*tT, up)*(1 - .34*knee), back:mix(88, 90 + .45*tT, top)*(1 - .38*knee), cap:70}; }});
+  // the outer labia: two fat bolsters (about 30 mL each at a normal weight, more with fat) running from the mons down along the cleft
+  // to behind the opening; their inner faces meet in the midline (the closed cleft), their outer slopes run into the groin creases
+  const lmA = [0, .67, .74], lmN = [0, .74, -.67], lmC = [0, 18, 26], lmLen = 52 + .5*dF, lmW = 15 + .25*dF, lmH = 13 + .3*dF;
+  function majD(p, s){ const q = [s*p[0] - (13 + .2*dF), p[1] - lmC[1], p[2] - lmC[2]], u = q[1]*lmA[1] + q[2]*lmA[2], w = q[1]*lmN[1] + q[2]*lmN[2] - 5, v = q[0];
+    // fuller and lower in front (into the mons), rounder behind
+    const t = u/lmLen, rw = lmW*(1 + .15*t), rh = lmH*(1 - .12*t), x0 = v/rw, x1 = u/lmLen, x2 = w/rh, k0 = Math.hypot(x0, x1, x2), k1 = Math.hypot(x0/rw, x1/lmLen, x2/rh);
+    return k0 < 1e-9 ? -10 : k0*(k0 - 1)/k1; }
+  // the lower back over the sacrum: below the hollow of the waist the back sweeps out over the sacrum (flat, about 10 cm across, the
+  // dimples over the posterior iliac spines at its upper corners) into the top of the buttocks, one S-curve in profile
+  const sac = {c:[0, -98 - .2*dF, 142], r:[98*g, 30 + .25*dF, 60]};
   function sdfSide(p, s){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
-    d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 14), 45);
+    d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), 45);
     d = smin(d, ell(p, mons.c, mons.r), 30);
-    const mid = .4 - s*p[0], hp = hipS(s), bu = buttS(s), th = thighS(s);
-    d = smin(d, ell(p, hp.c, hp.r), 30);
+    d = smin(d, ell(p, sac.c, sac.r), 44);
+    d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);
+    const mid = .4 - s*p[0], hp = hipS(s), sd = sadS(s), th = thighS(s);
+    d = smin(d, ell(p, hp.c, hp.r), 48);
     // the buttock and the thigh stay on her side (where the two sides would cross, they touch: the natal cleft, the inner thighs)
-    const dB = Math.max(ell(p, bu.c, bu.r), mid), dT = Math.max(egg(p, th.A, th.B, th.sec, s), mid);
-    d = smin(d, dB, 22);
-    // the thigh meets the buttock at the gluteal furrow (tight) and the front of the pelvis at the groin (looser)
-    const kT = mix(16, 6, ss(-45, -75, p[1])*ss(25, -5, p[2]));
-    d = smin(d, dT, kT);
+    const dB = Math.max(buttD(p, s), mid), dT = Math.max(egg(p, th.A, th.B, th.sec, s), mid);
+    d = smin(d, dB, mix(18, 46, Math.max(ss(20, 110, p[2]), ss(95, 150, s*p[0]))));      // tight at the furrow, melting into the lower back above and the hip at the side
+    // the thigh joins: at the gluteal furrow a crease, deepest on the inner side and under the buttock, fading out toward the outer
+    // thigh; at the front of the hip and the groin a looser join
+    const fold = ss(-55, -95, p[1])*ss(135, 55, s*p[0])*ss(30, -12, p[2]);
+    d = smin(d, dT, mix(24, 3.5, fold));
+    d = smin(d, ell(p, sd.c, sd.r), 40);
     // above the waist cut nothing more is needed; below the thighs' cut nothing either
     return d; }
   function grad(p, s){ const e = .3, q = [...p], gr = [0, 0, 0]; for(let a = 0; a < 3; a++){ q[a] = p[a] + e; const d1 = sdfSide(q, s); q[a] = p[a] - e; const d0 = sdfSide(q, s); q[a] = p[a]; gr[a] = (d1 - d0)/(2*e); }

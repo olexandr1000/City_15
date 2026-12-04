@@ -14,6 +14,10 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   thighs growing out of the hips) sized from measured women; `measure()` reports widths, depths, the inner-thigh gap and thigh girths
   against the targets; `bodyshot.sh <prefix> <body fat>` renders front, side, back and three-quarter. The exam position will be made by
   skinning the finished mesh about the hip joints, not by moving these masses.
+  The buttocks and lower back are fitted to a reference side profile (`node profile.js <body fat>` prints the most posterior point at each
+  height against it, and the natal cleft's gap): the hollow of the waist, the sweep out over the sacrum, the buttock standing about 7 cm
+  proud of the hollow and overhanging the back of the thigh by about 4.5 cm at the furrow, the cleft closed down to about the crotch.
+  The buttock is fuller in its lower half and on its inner side lower down; the furrow is tight medially and fades toward the outer thigh.
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from
