@@ -529,6 +529,20 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .sheet.lifeui .msb2 .btn.sm{min-height:40px;padding:7px 10px}.sheet.lifeui .msb2.two{grid-template-columns:1fr 1fr}.sheet.lifeui .msbar>.lbl{margin:0}
 /* setup: the pieces of each step kept apart */
 .lulast{margin-bottom:12px}.luhero:not(.nopic) .luyou .msmood{grid-template-columns:minmax(0,1fr);gap:2px}:is(.luplaces,.lusum)+.msnote{margin-top:10px!important}
+/* home: the rooms of the flat, the needs, what needs doing now */
+.lnowc{gap:8px}.lnows{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.lnowb{flex:1 0 140px;display:grid;gap:2px;text-align:left;padding:9px 11px;border-radius:12px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--fg);font:600 13.5px/1.2 var(--sans);cursor:pointer}.lnowb small{font:500 11.5px/1.3 var(--sans);color:var(--dim)}.lnowb:first-child b{color:var(--lamb2)}
+.llens{display:inline-flex;justify-self:start;border:1px solid var(--line2);border-radius:999px;overflow:hidden}.llens button{background:none;border:0;padding:6px 14px;font:600 12px/1 var(--sans);color:var(--dim);cursor:pointer}.llens button.on{background:var(--accent-soft);color:var(--accent)}
+.lrms{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}.lrms::-webkit-scrollbar{display:none}
+.lrm{position:relative;flex:none;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);font:600 13px/1.1 var(--sans);cursor:pointer;white-space:nowrap}.lrm.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.lrm em{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--warn)}.lrm em.busy{background:var(--crit)}
+.lhome{gap:10px}.lhome .lwhos{gap:6px}button.lwho{cursor:pointer;text-align:left}.ldoor{border-style:dashed}
+.lacts .btn.lact.big{min-height:64px}
+.lmore{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:12px;border:1px dashed var(--line2);background:none;color:var(--dim);font:500 13px/1.2 var(--sans);cursor:pointer}.lmore b{color:var(--lamb2)}
+.lmg{display:grid;gap:6px}.lmg>.lbl{margin:2px 0 0}
+.lsay{display:inline-block;padding:6px 11px;border-radius:14px 14px 4px 14px;border:1px solid rgba(240,166,100,.42);background:rgba(240,166,100,.1);color:var(--lsay)}.lsay.o{border-radius:14px 14px 14px 4px;border-color:rgba(120,200,170,.42);background:rgba(120,200,170,.08);color:var(--lsayo)}.lsay b{display:block;font:600 10.5px/1.3 var(--sans);letter-spacing:.05em;text-transform:uppercase;opacity:.75}.lsay.v3,.lsay.v4{font-weight:600}
+.lfe.th span{font-family:var(--lserif);font-style:italic;color:var(--lvoice)}
+.sheet.levs{width:min(460px,100%)}.sheet.levs .sheet-h{display:none}.sheet.levs .sheet-b{padding:0}.lev{display:grid;gap:12px;padding:18px;border:1px solid var(--lamb);border-radius:16px;background:#1d1814}.lev h4{margin:0;font:650 18px/1.35 var(--sans);color:var(--lfg)}.lev .lev-x{margin:0;color:var(--ldim);font-size:14px;line-height:1.5}.lev .lufe{max-width:none}.lev .lutc{display:grid;gap:8px}.lev .lutc .btn{min-height:48px;font-size:14.5px}
+.lpbig{grid-template-columns:72px minmax(0,1fr)}.lpbig .lpface{width:72px;height:72px}.lpacts{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.lpacts .btn.lact{min-height:44px}
 /* a window holds its own scrolling: nothing behind it moves */
 .modal,.sheet,.start{overscroll-behavior:contain}.lutake{overflow:auto;overscroll-behavior:contain}
 @media (prefers-reduced-motion: reduce){.sheet.lifeui *{animation:none!important;transition:none!important}}
@@ -4849,6 +4863,7 @@ function step(){
   if(G.t % 60 === 0) hourly();
   if(G.t % 1440 === 0) daily();
   if(G.sandbox && G.conf < 0) G.conf = 0;
+  if(G.mode === "life" && G.flats) lhMinute();
 }
 function tasks(){
   for(const u of G.units){
@@ -5738,7 +5753,7 @@ function loadSave(){ try{ const r = localStorage.getItem(KEY); if(r){ const d = 
    ===================================================================== */
 function toast(msg, err=false){ const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg; $("#toast").appendChild(el); setTimeout(() => el.remove(), 3800); }
 function openModal(title, html, onReady){ $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").hidden = false; if(onReady) onReady($("#mbody")); }
-function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide", "lifeui", "lustuck"); $(".sheet").style.removeProperty("--ar"); $(".sheet").style.removeProperty("--lud"); luAmbStop(); }
+function closeModal(){ if(IS && !IS.ended){ endRoom("cell"); return; } $("#modal").hidden = true; $("#mbody").innerHTML = ""; $(".sheet").classList.remove("wide", "lifeui", "lustuck", "levs"); $(".sheet").style.removeProperty("--ar"); $(".sheet").style.removeProperty("--lud"); luAmbStop(); }
 $("#mclose").onclick = closeModal;
 // While a window is open the page under it must stay where it is. A fixed overlay alone does not stop iOS Safari from scrolling the page through it,
 // so the body is pinned at its scroll position while the window shows and put back exactly there when it closes. Watching the attribute covers every way a window opens.
@@ -16501,7 +16516,7 @@ function sxEncounter(a, b, kind, ctx = {}){
   if(!home && hr >= 22){ for(const c of [a, b]){ if(c === host) continue;
     if(chance(.06*({STABLE:1, MARGINAL:1.3, UNREST:1.6, JW:2.2, AJ:3}[G.alert] || 1))){ c.fear = clamp((c.fear || 0) + 12, 0, 100); violation(c, "C15-01", "Out after curfew"); (c === a ? oa : ob).push("Stopped by a patrol after curfew on the way home");
       if(chance(.15) && !c.inc) addInc("curfew", {sec:(c.ag && c.ag.sec) || "S3", cid:c.cid}); } } }
-  const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sxLast = G.t; R.sx.unshift({id:eid, t:G.t - (G.t % 1440) + hr*60, w:o.cid, n:o.name, kind, dur:Math.round(dur), why:ctx.reluct === c.cid ? "Went along to keep the peace" : sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
+  const rec = (c, o, out) => { const R = c.rp; R.sx = R.sx || []; R.sxLast = G.t; R.sx.unshift({id:eid, t:ctx.t ?? (G.t - (G.t % 1440) + hr*60), w:o.cid, n:o.name, kind, dur:Math.round(dur), why:ctx.reluct === c.cid ? "Went along to keep the peace" : sxReason(c, o, kind), prot:pk === "none" ? (prot.startsWith("none (") ? prot : "none") : prot, where, out});
     if(R.sx.length > 60) R.sx.pop(); R.sxN = (R.sxN || 0) + 1; R.sxP = R.sxP || []; if(!R.sxP.includes(o.cid)) R.sxP.push(o.cid);
     if(kind !== "partner"){ R.sxC = R.sxC || {}; R.sxC[o.cid] = (R.sxC[o.cid] || 0) + 1; } };
   rec(a, b, oa); rec(b, a, ob); a.rp.sx[0].acts = actLabel(a, acts); b.rp.sx[0].acts = actLabel(b, acts); a.rp.sx[0].sim = sim.rec; b.rp.sx[0].sim = sim.rec; a.rp.sx[0].sat = b.rp.sx[0].sat = Math.round(clamp(sat, 0, 1)*100); sxTrim(a.rp); sxTrim(b.rp);
@@ -16778,7 +16793,7 @@ function sexDaily(){
   for(const c of L){
     if(done.has(c.cid)) continue;
     const pr = partnerOf(c);
-    if(pr && sxOk(pr) && !done.has(pr.cid)){
+    if(pr && sxOk(pr) && !done.has(pr.cid) && !(lhMine(c) && pr.flat === c.flat && pr.froom === c.froom)){
       const tog = together(c, pr), q = sxQ(c, pr);
       const hi = desire(c) >= desire(pr) ? c : pr, lo = hi === c ? pr : c;
       const lam = intimacy(c, pr)*tog/7*clamp((desire(hi)*.6 + desire(lo)*.4)/Math.max(.05, Math.min(c.rp.lib, pr.rp.lib)/100), .2, 1.6)*cur*clamp(q/60, .3, 1.4);
@@ -16804,14 +16819,14 @@ function sexDaily(){
   // without a partner for a while: the longer it has been and the higher the desire, the likelier
   for(const c of L){
     if(done.has(c.cid)) continue;
-    const R = c.rp, d = desire(c); if(d < .3) continue;
+    const R = c.rp, d = desire(c); if(d < .3 || lhMine(c)) continue;
     if(R.sxSoloT && G.t - R.sxSoloT < 1440) continue;
     const pr = partnerOf(c), away = !pr || together(c, pr) < 1 || !sxOk(pr), days = (G.t - (R.sxLast ?? (G.t - 20*1440)))/1440;
     if(days < (away ? 3 : 7)) continue;
     if(chance(clamp((d - .25)*.35*clamp(days/7, .4, 2)*(isF(c) ? 1 : 1.4)*(c.cp ? .8 : 1), 0, .5))) sxSolo(c, pr, away);
   }
 }
-function sxSolo(c, pr, away){
+function sxSolo(c, pr, away, tt){
   const R = c.rp, E = c.emo, out = [], w = {tension:4};
   if(E.fatigue > 50 || (c.dx && c.dx.insomnia)) w.sleep = 3; if(stressOf(c) > .45) w.stress = 3; if(!pr && E.despair > 40) w.lonely = 3; if(pr && away) w.missing = 4; if(E.hope > 60) w.content = 1;
   const k = wpick(w), why = {tension:"Relieving sexual tension", sleep:"To help with sleep", stress:"Stress relief", lonely:"Loneliness", missing:`Missing ${pr ? pr.name : "their partner"}`, content:"A quiet moment to themselves"}[k];
@@ -16834,7 +16849,7 @@ function sxSolo(c, pr, away){
   if(E.despair > 65 && chance(.3)){ out.push("Felt lonelier afterwards"); E.despair = clamp(E.despair + 2, 0, 100); }
   else E.despair = clamp(E.despair - 3, 0, 100);
   c.fear = clamp((c.fear || 0) - 2, 0, 100); E.hope = clamp(E.hope + 1, 0, 100);
-  R.sx = R.sx || []; R.sx.unshift({id:G.seq++, t:G.t - (G.t % 1440) + rnd(21, 24)*60 % 1440, w:null, n:"Alone", kind:"solo", dur, why, prot:"—", where:c.cp ? "in their quarters" : "at home", out, acts:obj ? [`object (${site})`] : [], sim});
+  R.sx = R.sx || []; R.sx.unshift({id:G.seq++, t:tt ?? (G.t - (G.t % 1440) + rnd(21, 24)*60 % 1440), w:null, n:"Alone", kind:"solo", dur, why, prot:"—", where:c.cp ? "in their quarters" : "at home", out, acts:obj ? [`object (${site})`] : [], sim});
   if(R.sx.length > 60) R.sx.pop(); sxTrim(R); R.sxS = (R.sxS || 0) + 1; R.sxSoloT = G.t;
 }
 function sxSection(c){
@@ -18470,7 +18485,7 @@ const LAREA = {S3:"Residential blocks", S2:"Trainstation Plaza", S1:"The Nexus",
 // are there doing nothing in particular; do: what can be done there (LDO); job: the work done there; who: what the people you would see there are doing;
 // ms: which set of places the masturbation setup offers from here (MSLOC, or the home list)
 const LPL = {
-  flat:{a:"S3", n:"Your flat", sc:"bed", in:1, idle:"home", do:["sleep", "wash"], ms:"home", x:"Two rooms on a thin wall. The radiator ticks when it works at all."},
+  flat:{a:"S3", n:"Your flat", sc:"bed", in:1, idle:"home", do:["sleep", "wash"], ms:"home", x:"A communal flat: a corridor of rooms, one household to each, one kitchen, one washroom and one toilet for everyone."},
   block:{a:"S3", n:"Your block", sc:"stair", in:1, idle:"home", do:["visit"], ms:"home", x:"The stairwell, the landings and the doors of the people you live among."},
   streets:{a:"S3", n:"The streets", sc:"street", X:260, Y:200, idle:"wander", do:["walk", "street", "work"], job:"sanit", who:["wander", "street", "steal", "protest", "work"], ms:"street", x:"Between the blocks: puddles, shuttered shops, a scanner on a pole."},
   market:{a:"S3", n:"The back-alley market", sc:"shop", X:225, Y:258, idle:"wander", do:["trade"], who:["trade"], ms:"street", x:"Behind the burnt-out shops, after the evening ration. Tokens change hands quickly here."},
@@ -18503,7 +18518,7 @@ const LDO = {
 };
 const lpLog = (x, k = "") => { const F = G.pFeed = G.pFeed || []; F.push({t:G.t, x, k}); if(F.length > 120) F.splice(0, F.length - 120); };
 // where the player is: the cell while detained; home again when let go
-function lpSync(c){ if(!c.ag) initAgent(c); if(c.det){ if(G.pLoc !== "cell"){ G.pLoc = "cell"; G.pAct = null; } return; }
+function lpSync(c){ if(!c.ag) initAgent(c); if(G.mode === "life"){ lhHouse(); lhPlace(c); } if(c.det){ if(G.pLoc !== "cell"){ G.pLoc = "cell"; G.pAct = null; } return; }
   if(G.pLoc === "cell"){ G.pLoc = "flat"; G.pAct = null; lpLog("You are let out, and walk home.", "cold"); }
   if(!LPL[G.pLoc]) G.pLoc = lpOf(c, (c.ag || {}).act || "home", (c.ag || {}).sec); }
 const lpHere = c => { lpSync(c); return G.pLoc; };
@@ -18544,7 +18559,7 @@ function lpGo(to){ const c = playerOf(); if(!c || !LPL[to]) return; const from =
   if(out){ c._burn = (c._burn || 0) + bmr(c)/1440*2.1*m; c.emo.fatigue = clamp((c.emo.fatigue ?? 0) + m*.04, 0, 100); }
   if(out && !c.det) for(const [s, f, hh] of a0 === a1 ? [[a0, m/60, h0]] : [[a0, m/120, h0], [a1, m/120, msHour()]]){ if(curfewH(hh)) exposed(c, "wander", s, hh, f*1.6); if(c.det) break; }
   if(c.det){ G.pLoc = "cell"; lpLog(`Stopped by Civil Protection on the way to ${LPL[to].n.toLowerCase()}.`, "cold"); }
-  else { G.pLoc = to; setAct(c, LPL[to].idle, {terms:[["arrived", 10]], sec:a1}); lpLog(out ? `You walk to ${to === "flat" ? "your flat" : LPL[to].n.replace(/^The /, "the ")} (${m} min).` : `You go ${to === "flat" ? "back up to your flat" : "out onto the landing"}.`); }
+  else { G.pLoc = to; if(to === "flat") G.pRoom = "r" + c.froom; setAct(c, LPL[to].idle, {terms:[["arrived", 10]], sec:a1}); lpLog(out ? `You walk to ${to === "flat" ? "your flat" : LPL[to].n.replace(/^The /, "the ")} (${m} min).` : `You go ${to === "flat" ? "back up to your flat" : "out onto the landing"}.`); }
   dirty = true; if(VIEW !== "here") location.hash = "#here"; else refresh(true); }
 // washing: the body and the groin (sweat, smegma, discharge, urine), and whatever a session left; how well depends on the water the city lets through
 function lpWash(c, how){ const w = G.policy.water || "open", q = how === "shower" ? ({open:.95, restricted:.8, shut:.45})[w] : ({open:.85, restricted:.5, shut:0})[w];
@@ -18577,10 +18592,12 @@ const lpDoing = x => ({home:"at home", sleep:"asleep", bed:"in bed, ill", care:"
 // the stream of what has happened to you: what you did, where you went, what the city did to you, oldest first
 function lpFeedH(c){ const seen = new Set(), L = [...(G.pFeed || []).map(e => ({t:e.t, x:e.x, k:e.k})), ...G.log.filter(e => e.u === "YOU").slice(0, 40).map(e => ({t:e.t, x:e.x, k:e.cls === "x" ? "warn" : ""})), ...((c.ag || {}).log || []).map(e => ({t:e.t, x:e.x, k:/Civil Protection|Seen by|detain|arrest/i.test(e.x) ? "cold" : ""}))]
     .filter(e => { const id = e.t + e.x; if(seen.has(id)) return false; seen.add(id); return true; }).sort((a, b) => a.t - b.t).slice(-40);
-  let out = "", day = null; for(const e of L){ const d = Math.floor(e.t/1440); if(d !== day){ out += `<div class="lusep">Day ${d + 1}</div>`; day = d; } out += `<div class="lfe ${e.k || ""}"><small>${fmtT(e.t).replace(/^D\d+ /, "")}</small><span>${esc(e.x)}</span></div>`; }
+  let out = "", day = null; for(const e of L){ const d = Math.floor(e.t/1440); if(d !== day){ out += `<div class="lusep">Day ${d + 1}</div>`; day = d; } const sp = String(e.x).match(/^«(\d)(?:\|([^»]*))?»([\s\S]*)$/);
+    out += sp ? `<div class="lfe"><small>${fmtT(e.t).replace(/^D\d+ /, "")}</small><span class="lsay${sp[2] && sp[2] !== "You" ? " o" : ""} v${sp[1]}"><b>${esc(sp[2] || "You")}</b>${esc(sp[3])}</span></div>` : `<div class="lfe ${e.k || ""}"><small>${fmtT(e.t).replace(/^D\d+ /, "")}</small><span>${esc(e.x)}</span></div>`; }
   return `<div class="lfeed" data-feed="1">${out || `<p class="dim" style="margin:0">Nothing yet.</p>`}</div>`; }
 function vHere(full){ const c = playerOf(); if(!c){ $("#view").innerHTML = `<p class="dim">No life in progress.</p>`; return; }
   let box = $("#lhere"); if(full || !box){ $("#view").innerHTML = `<div id="lhere" class="lhere"></div>`; box = $("#lhere"); }
+  if(lpHere(c) === "flat" && vHome(c, box, full)) return;
   const k = lpHere(c), P = LPL[k], h = msHour(), A = c.ag || {}, tl = A.tl || [], night = h >= 20 || h < 6;
   const name = k === "flat" ? "Your flat" : k === "block" ? `Block ${c.block}` : P.n, sub = `${k === "flat" ? `Block ${c.block}, ${c.apt}` : LAREA[P.a]} · ${fmtT(G.t).replace(/^D\d+ /, "")}`;
   const chose = G.pAct && A.act !== G.pAct ? lifeCan(c, G.pAct, h) : "", doing = A.act === P.idle && !G.pGo ? ({flat:"At home", block:"On the landing", cell:"Held"}[k] || (curfewH(h) ? "Out after curfew" : "Standing about")) : (LACT[A.act] || {n:"Here"}).n;
@@ -18649,6 +18666,322 @@ document.addEventListener("click", e => { const t = e.target.closest && e.target
   if(t.dataset.ldo){ if(t.dataset.off){ const s = t.querySelector("small"); toast(s ? s.textContent : "Not now.", true); return; } lpDo(t.dataset.ldo); }
   else if(t.dataset.lgo) lpMap(); else if(t.dataset.lto){ if(!$("#modal").hidden) closeModal(); lpGo(t.dataset.lto); } });
 RENDER.here = vHere; RENDER.town = vTown; RENDER.people = vPeople;
+// ================= home: the communal flat =================
+// People are moved between cities on relocation coupons and put where there is room: a unit in a residential block is a corridor of rooms, one
+// household to a room (two strangers of the same sex may share one), with one kitchen, one washroom and one toilet for everyone, the way Soviet
+// communal flats were shared by up to twenty people. Doors have been kicked in by raids and not all were replaced. At the start of a life the
+// city is re-housed this way (life mode only; the dispatcher's city keeps its own addresses).
+const LHR = {own:{n:"Your room", sc:"bed"}, corr:{n:"Corridor", sc:"stair"}, kit:{n:"Kitchen", sc:"flat"}, wash:{n:"Washroom", sc:"wash"}, wc:{n:"Toilet", sc:"toilet"}};
+const LHKIN = ["partner", "father", "mother", "son", "daughter", "brother", "sister"];
+function lhHouse(){ if(G.flats) return; G.flats = {}; G.fl = {};
+  for(const b of BLOCKS){ const R = seeded(BLOCKS.indexOf(b)*977 + 15), P = G.citizens.filter(x => x.alive && !x.gone && !x.cp && x.block === b);
+    // households: people joined by family ties in the block share a room
+    const hh = [], seen = new Set(); for(const x of P){ if(seen.has(x.cid)) continue; const H = [x]; seen.add(x.cid);
+      for(let i = 0; i < H.length; i++) for(const r of H[i].rel || []){ const y = byCid(r.cid); if(y && !seen.has(y.cid) && y.block === b && P.includes(y) && LHKIN.includes(r.t)){ seen.add(y.cid); H.push(y); } } hh.push(H); }
+    // as few flats as the block's people fill (about eight to eleven to a flat), households spread between them, the biggest placed first
+    hh.sort((u, v) => v.length - u.length || R() - .5); const nU = Math.max(1, Math.ceil(P.length/(8 + Math.floor(R()*4)))), UL = [];
+    for(let i = 1; i <= nU; i++){ const u = {k:`${b}|${i}`, block:b, n:`Unit ${b[2] || 1}${pad((i*7 + BLOCKS.indexOf(b)*3) % 40 + 1)}`, cap:12, cnt:0, rooms:[], doors:{wash:R() < .3 ? "none" : R() < .4 ? "bolt" : "door", wc:R() < .3 ? "none" : R() < .35 ? "bolt" : "door"}}; G.flats[u.k] = u; UL.push(u); }
+    for(const H of hh){ const U = UL.reduce((a, u) => u.cnt < a.cnt ? u : a, UL[0]);
+      // a single adult may be put in with another single of the same sex
+      const lone = H.length === 1 ? U.rooms.find(r => r.hh.length === 1 && !r.kin && (byCid(r.hh[0]) || {}).sex === H[0].sex && R() < .45) : null;
+      if(lone){ lone.hh.push(H[0].cid); lone.shared = 1; } else U.rooms.push({hh:H.map(x => x.cid), kin:H.length > 1 ? 1 : 0, door:R() < .22 ? "none" : R() < .1 ? "curtain" : "door"});
+      U.cnt += H.length; }
+  }
+  for(const U of Object.values(G.flats)) U.rooms.forEach((r, i) => r.hh.forEach(cid => { const x = byCid(cid); if(x){ x.flat = U.k; x.froom = i; x.apt = U.n; } }));
+}
+// someone new to the block (a relocation train, release from custody): a room in a unit with space, or a new unit
+function lhPlace(x){ if(!G.flats || x.flat && G.flats[x.flat]) return; let U = Object.values(G.flats).find(u => u.block === x.block && lhPeople(u).length < u.cap);
+  if(!U){ const k = `${x.block}|${Object.keys(G.flats).length + 1}`; U = G.flats[k] = {k, block:x.block, n:`Unit ${x.block[2] || 1}${pad(Object.keys(G.flats).length % 40 + 1)}`, cap:6, cnt:0, rooms:[], doors:{wash:"door", wc:"door"}}; }
+  U.rooms.push({hh:[x.cid], kin:0, door:"door"}); x.flat = U.k; x.froom = U.rooms.length - 1; x.apt = U.n; }
+const lhUnit = c => G.flats && c && G.flats[c.flat];
+const lhPeople = U => U.rooms.flatMap(r => r.hh.map(byCid)).filter(x => x && x.alive && !x.gone && !x.cp);
+const lhHome = x => x.ag && !x.det && ["home", "sleep", "bed", "care", "drink", "hide", "social"].includes(x.ag.act);
+// where each flatmate is in the flat this minute and what they are doing; each lives their own small rhythm of rest, the kitchen, the washroom and
+// the toilet, chosen afresh whenever the last thing ends, from the hour, their needs and their nature (nothing is on a timetable)
+const lhAt = x => (G.fl || {})[x.cid] || {rm:null, d:"away"};
+function lhPick(x, h){ const E = x.emo || {}, S = G.fl[x.cid] || {}, sinceWc = G.t - (S.wc ?? G.t - 120), w = {rest:3, kit:(h >= 6 && h < 9 || h >= 18 && h < 22 ? 2.2 : .6) + (E.hunger ?? 0)/80 + ((x.ag || {}).soc ?? 30)/60,
+    // a wash most mornings and some evenings; the toilet every three hours or so while awake (until the bladder and bowel are simulated)
+    wash:(h >= 5 && h < 8 ? 3.2 : h >= 20 && h < 23 ? 1.4 : .15)*clamp((85 - (x.hyg ?? 60))/30, .35, 2.5)*(S.washT && G.t - S.washT < 600 ? .08 : 1), wc:clamp((sinceWc - 60)/40, 0, 9)};
+  const k = wpick(w), dur = {rest:rnd(15, 60), kit:rnd(8, 30), wash:rnd(6, 18) + (h < 8 ? 4 : 0), wc:chance(.25) ? rnd(5, 12) : rnd(2, 5)}[k];
+  const nx = {rest:{rm:"r" + x.froom, d:"resting"}, kit:{rm:"kit", d:pick(["eating", "sitting at the table", "warming their hands at the kettle"])}, wash:{rm:"wash", d:"washing"}, wc:{rm:"wc", d:"on the toilet"}}[k];
+  return {...nx, k, until:G.t + dur}; }
+// is the toilet or the washroom free (one at a time); the player counts
+const lhBusy = (rm, not) => rm === "wc" || rm === "wash" ? (G.pRoom === rm && G.pBusy ? "you" : (lhPeople(lhUnit(playerOf()) || {rooms:[]}).find(x => x !== not && lhAt(x).rm === rm) || null)) : null;
+// the flat, minute by minute (only the player's unit is lived at this grain; every other flat goes on as before)
+function lhMinute(){ const p = playerOf(); if(!p || !G.flats) return; const U = lhUnit(p); if(!U) return; const h = Math.floor(G.t % 1440/60), L = lhPeople(U).filter(x => !isPlayer(x));
+  for(const x of L){ const S = G.fl[x.cid] = G.fl[x.cid] || {};
+    if(!lhHome(x)){ Object.assign(S, {rm:null, d:"away", k:"away"}); continue; }
+    if(x.ag.act === "sleep" || x.ag.act === "bed"){ if(S.k !== "sex" && S.k !== "solo") Object.assign(S, {rm:"r" + x.froom, d:x.ag.act === "bed" ? "in bed, ill" : "asleep", k:"sleep", until:G.t + 30}); }
+    else if(!S.until || G.t >= S.until || S.k === "away" || S.k === "sleep"){ if(S.k === "wc") S.wc = G.t; if(S.k === "wash") S.washT = G.t; const nx = lhPick(x, h);
+      // one at a time in the toilet and the washroom: the rest wait in the corridor
+      // you are in there: they try the door (and may walk in); someone else is: they wait in the corridor
+      if((nx.rm === "wc" || nx.rm === "wash") && G.pBusy && G.pRoom === nx.rm) lhTheyCome(x, nx.rm);
+      else if((nx.rm === "wc" || nx.rm === "wash") && lhBusy(nx.rm, x)){ Object.assign(S, {rm:"corr", d:`waiting for the ${nx.rm === "wc" ? "toilet" : "washroom"}`, k:"wait", until:G.t + rnd(2, 6)}); }
+      else Object.assign(S, nx); }
+  }
+  lhIntimacy(U, L, h);
+}
+// intimacy among the adults of the flat, decided in the moment from everything that bears on it: the daily expectation the sex system already
+// works out for each couple (desire, closeness, satisfaction, libido, the alert level), the hour, tiredness, pain, illness, and above all
+// privacy in a crowded flat (who else is in their room, whether the room has a door, the player standing in it). When it happens it is the
+// ordinary encounter (or solo session) of the sex system, so everything it does to bodies and records happens; they are busy for its length.
+const LHHW = [.25, .15, .1, .1, .15, .9, 1.1, .8, .3, .25, .25, .25, .3, .35, .35, .35, .4, .45, .6, .8, 1.5, 2, 2, 1.2];
+// the minutes of opportunity in this person's day, weighted by hour: where their yesterday kept them home (asleep counts a quarter),
+// so the day's expectation is spread over the hours they are actually in the flat and a shift worker is not made chaste by their shift
+function lhOpp(x){ const D = G.flD = G.flD || {}, day = Math.floor(G.t/1440), key = "w" + x.cid; if(D[key] && D[key][0] === day) return D[key][1];
+  const tl = (x.ag && x.ag.tlY && x.ag.tlY.length ? x.ag.tlY : null), home = a => ["home", "sleep", "bed", "care", "drink", "hide", "social"].includes(a);
+  let w = 0; for(let h = 0; h < 24; h++){ const a = tl ? tl[h] : (h >= 18 || h < 7 ? (h >= 23 || h < 6 ? "sleep" : "home") : "work"); if(home(a)) w += LHHW[h]*(a === "sleep" || a === "bed" ? .5 : 1)*60; }
+  w = Math.max(w, 120); D[key] = [day, w]; return w; }
+function lhIntimacy(U, L, h){ const p = playerOf(), cur = {STABLE:1, MARGINAL:.95, UNREST:.85, JW:.7, AJ:.5}[G.alert] || 1, day = Math.floor(G.t/1440), D = G.flD = G.flD || {};
+  // privacy: someone awake in the room all but rules it out (the player standing there entirely); someone asleep in it (a child, a roommate) makes it quieter and rarer;
+  // a doorway with no door, or a blanket for one, and people up and about in the corridor make it rarer still
+  const priv = x => { const r = U.rooms[x.froom], rm = "r" + x.froom, pr = partnerOf(x), here = L.filter(y => y !== x && y !== pr && lhAt(y).rm === rm), awake = here.filter(y => lhAt(y).k !== "sleep").length, asleep = here.length - awake;
+    if(G.pRoom === rm) return 0; return (awake ? .04 : 1)*(asleep ? .4 : 1)*(r.door === "door" ? 1 : r.door === "curtain" ? .6 : .4)*(L.some(y => y !== x && y !== pr && lhAt(y).k !== "sleep" && lhAt(y).rm === "corr") ? .75 : 1); };
+  for(const x of L){ const S = lhAt(x); if(x.age < 18 || !sxOk(x) || S.k === "sex" || S.k === "solo" || S.k === "wc" || S.k === "wash" || !lhHome(x)) continue; const E = x.emo || {}, body = clamp(1 - Math.max(0, (E.fatigue ?? 0) - 70)/60, .2, 1)*(1 - (E.pain ?? 0)/140)*(x.sick ? 1 - (x.sev || 0)*.8 : 1);
+    const pr = partnerOf(x);
+    if(pr && sxOk(pr) && pr.flat === x.flat && pr.froom === x.froom && lhHome(pr) && D[x.cid] !== day && lhAt(pr).k !== "sex" && lhAt(pr).k !== "wc" && lhAt(pr).k !== "wash" && x.cid < pr.cid){
+      const q = sxQ(x, pr), hi = desire(x) >= desire(pr) ? x : pr, lo = hi === x ? pr : x, lam = intimacy(x, pr)*together(x, pr)/7*clamp((desire(hi)*.6 + desire(lo)*.4)/Math.max(.05, Math.min(x.rp.lib, pr.rp.lib)/100), .2, 1.6)*cur*clamp(q/60, .3, 1.4);
+      // the day's expectation spread over the hours couples are at home and awake, most of it in the late evening
+      if(chance(lam*LHHW[h]/Math.min(lhOpp(x), lhOpp(pr))*priv(x)*body*(S.k === "sleep" ? .5 : 1))){ D[x.cid] = D[pr.cid] = day; const ans = coupleAsk(hi, lo);
+        if(ans === "yes" || ans === "reluct"){ sxEncounter(hi, lo, "partner", {where:"at home", t:G.t, ...(ans === "reluct" ? {reluct:lo.cid} : {})}); const dur = Math.max(4, ((hi.rp.sx || [])[0] || {}).dur || 15);
+          for(const [a, b] of [[x, pr], [pr, x]]) Object.assign(G.fl[a.cid] = G.fl[a.cid] || {}, {rm:"r" + x.froom, d:"in bed together", k:"sex", with:b.cid, until:G.t + dur}); }
+        else if(ans === "forced"){ saEvent(hi, lo, "at home"); sxQAdd(lo, hi, -35); } }
+    }
+    // alone: the longer it has been and the stronger the desire, the likelier, wherever they can be alone (their room with no one else awake in it, or the washroom)
+    const R = x.rp, d = desire(x); if(d < .3 || (R.sxSoloT && G.t - R.sxSoloT < 1440) || D["s" + x.cid] === day) continue;
+    const away = !pr || together(x, pr) < 1 || !sxOk(pr), days = (G.t - (R.sxLast ?? (G.t - 20*1440)))/1440; if(days < (away ? 3 : 7)) continue;
+    const alone = S.k === "wash" ? (U.doors.wash === "none" ? .4 : 1) : priv(x), pDay = clamp((d - .25)*.35*clamp(days/7, .4, 2)*(isF(x) ? 1 : 1.4), 0, .5);
+    if(chance(pDay*LHHW[h]/lhOpp(x)*alone*body*(S.k === "sleep" ? .5 : 1))){ D["s" + x.cid] = day; sxSolo(x, pr, away, G.t); const dur = Math.max(2, ((R.sx || [])[0] || {}).dur || 8);
+      Object.assign(G.fl[x.cid], {rm:S.k === "wash" ? "wash" : "r" + x.froom, d:"alone, touching themself", k:"solo", until:G.t + dur}); }
+  }
+}
+// ---- walking in, and being walked in on ----
+// what you would see opening a door: nothing is described of anyone under 18 beyond the door being taken
+function lhScene(x, S){ const n = x.name.split(" ")[0], o = S.with ? byCid(S.with) : null;
+  if(x.age < 18) return S.k === "wc" || S.k === "wash" ? `Occupied: ${n} is in there. You step back.` : `${n} is ${S.d}.`;
+  return {wc:`${x.name} is on the toilet.`, wash:`${x.name} is at the basin, half undressed, washing.`, sex:`${x.name} and ${o ? o.name.split(" ")[0] : "their partner"} are in bed together, in the middle of it.`, solo:`${x.name} is on the bed, alone, hand between ${isF(x) ? "her" : "his"} legs.`, sleep:`${n} is asleep.`}[S.k] || `${n} is ${S.d}.`; }
+// how they take it: their temper, empathy and conformity, how they feel about you, and what you caught them at
+function lhReact(x, k, you){ const T = x.traits || {}, a = ((x.ag || {}).aff || {})[you.cid] ?? 10, hot = (T.temper ?? .5) > .6, kind = (T.empathy ?? .5) > .6, prim = (T.conformity ?? .5) > .65, close = a > 40;
+  const L = {wc:hot ? ["Out! Have you never heard of knocking?", "Get out!"] : close ? ["Do you mind?", "Occupied! ...Close the door."] : ["Occupied!", "Excuse me!"],
+    wash:hot ? ["Out, now!", "What are you staring at? Out!"] : prim ? ["Close the door. Please.", "Have some decency."] : ["Give me a minute.", "Shut the door, it's cold."],
+    sex:hot ? ["Get out! Get out!", "What the hell? Out!"] : kind ? ["Oh God. Could you... please.", "Please, give us a moment."] : ["Out.", "Close the door. Now."],
+    solo:hot ? ["Get out!", "Out! Now!"] : prim ? ["...Please leave.", "Get out. Please."] : ["Out. Just... out.", "Knock next time."]}[k] || ["Yes?"];
+  return pick(L); }
+// the flatmates' feelings after it: embarrassment for both, anger in some, and it travels round the flat
+function lhAfter(x, you, k, sev){ const A = x.ag && (x.ag.aff = x.ag.aff || {}), T = x.traits || {}; if(A) A[you.cid] = clamp((A[you.cid] ?? 10) - sev*(1 + (T.temper ?? .5)) - ((T.conformity ?? .5) > .6 ? sev*.5 : 0), -100, 100);
+  if(sev >= 10 && (T.temper ?? .5) > .55){ x.grudge = x.grudge || {}; x.grudge[you.cid] = (x.grudge[you.cid] || 0) + sev; }
+  if(sev >= 15){ const U = lhUnit(you); for(const y of U ? lhPeople(U) : []) if(y !== x && y !== you && y.ag && chance(.4)){ y.ag.aff = y.ag.aff || {}; y.ag.aff[you.cid] = clamp((y.ag.aff[you.cid] ?? 10) - sev*.25, -100, 100); } } }
+// opening a door, or knocking, or listening, or looking through the gap
+function lhDoor(rm, how){ const p = playerOf(), U = lhUnit(p); if(!p || !U || MS || PX) return; const inside = lhPeople(U).filter(x => !isPlayer(x) && lhAt(x).rm === rm), priv = inside.filter(x => ["wc", "wash", "sex", "solo"].includes(lhAt(x).k)), door = rm === "wc" || rm === "wash" ? U.doors[rm] : rm[0] === "r" ? (U.rooms[+rm.slice(1)] || {}).door : "none";
+  const x = priv[0] || inside[0], S = x ? lhAt(x) : null;
+  if(how === "knock"){ if(!priv.length){ lpLog(inside.length ? `You knock. “Come in,” says ${inside[0].name.split(" ")[0]}.` : "You knock. No answer."); lhGoRoom(rm, 1); return; }
+    const line = S.k === "sex" ? pick(["“Not now!”", "“Go away!”", "Silence, then a whispered “shh”."]) : S.k === "solo" ? pick(["“Just a minute!”", "A rustle, then “Who is it?”"]) : pick(["“Occupied!”", "“In a minute!”", "“Wait your turn!”"]);
+    lpLog(`You knock on the ${rm === "wc" ? "toilet" : rm === "wash" ? "washroom" : "door"}. ${line}`); if(S.k === "sex" && chance(.35)) lhStop(x, "interrupted"); return; }
+  if(how === "listen"){ const pk = priv.length ? lhAt(priv[0]).k : null; lpLog(pk === "sex" ? "Through the door: the bed creaking, breathing, a voice hushed." : pk === "solo" ? "Through the door: quick breathing, the bedsprings, then nothing." : pk === "wc" ? "Through the door: someone on the toilet." : pk === "wash" ? "Through the door: water in the basin." : inside.length ? `Through the door: ${inside.map(y => y.name.split(" ")[0]).join(" and ")}, ${lhAt(inside[0]).d}.` : "Through the door: nothing."); step(); dirty = true; refresh(true); return; }
+  if(how === "peek") return lhPeek(x);
+  // opening it: if someone is in the middle of something private, you have walked in on them
+  if(!priv.length){ lhGoRoom(rm, 1); return; }
+  const k = S.k, adult = x.age >= 18, sev = {wc:6, wash:adult ? 10 : 4, sex:22, solo:20}[k] || 3, th = lhThink(p, k, x);
+  lhAfter(x, p, k, sev); if(S.with) lhAfter(byCid(S.with), p, k, sev);
+  if(k === "sex" && chance(.55)) lhStop(x, "walked in on"); if(k === "solo") lhStop(x, "walked in on");
+  const say = adult ? lhReact(x, k, p) : "";
+  luEvent(lhScene(x, S), th, say ? [x.name.split(" ")[0], say] : null, [["out", "Sorry, back out"], ...(k === "wc" || k === "wash" ? [["wait", "Wait outside"]] : []), ...(adult && (k === "wc") ? [["hurry", "“Hurry up, I can't hold it”"]] : [])], v => {
+    lpLog(`You opened the ${rm === "wc" ? "toilet" : rm === "wash" ? "washroom" : "door"} on ${x.name.split(" ")[0]}.`, "warn"); if(say) lpLog(`«3|${x.name.split(" ")[0]}»${say}`);
+    if(v === "hurry"){ lpLog(`«2|You»Hurry up, I can't hold it.`); lhAfter(x, p, k, 4); } if(v === "wait") G.pRoom = "corr"; dirty = true; refresh(true); }); }
+const lhThink = (p, k, x) => pick({wc:["Of course. Of course they are.", "Great. Just great."], wash:["Don't look. Don't look.", "Oh— sorry, sorry."], sex:["Oh God. Oh God, shut the door.", "I did not need to see that."], solo:["Oh no. Oh no, no.", "Shut the door. Pretend you saw nothing."], sleep:["Quiet. Don't wake them."]}[k] || ["..."]);
+// stopping what they were doing (they heard the knock, or you walked in): the encounter's record already stands; only the minutes end
+function lhStop(x, why){ for(const y of [x, x && lhAt(x).with ? byCid(lhAt(x).with) : null]) if(y && G.fl[y.cid]) Object.assign(G.fl[y.cid], {k:"rest", d:"pulling the blanket up", rm:"r" + y.froom, until:G.t + rnd(5, 15), with:null}); }
+// watching through the gap (adults only, and only where there is a gap): minute by minute, while they may notice; it stirs you, and it carries
+function lhPeek(x){ const p = playerOf(), U = lhUnit(p); if(!x || x.age < 18 || p.age < 18) return; const S = lhAt(x); if(!["sex", "solo"].includes(S.k)) return;
+  const door = (U.rooms[x.froom] || {}).door, o = S.with ? byCid(S.with) : null, W = {x, o, n:0, door, seen:false};
+  const tick = () => { W.n++; step(); const S2 = lhAt(x); if(!["sex", "solo"].includes(S2.k)) return lhPeekEnd(W, "It is over. They lie still; you step back before anyone moves.");
+    const night = msHour() >= 21 || msHour() < 6, pN = (.035 + (W.n > 4 ? .02 : 0))*(door === "none" ? 1.6 : door === "curtain" ? 1.25 : 1)*(night ? .65 : 1.3)*(S2.k === "solo" ? 1.3 : 1);
+    // what it does to you: the sight, whom you are watching, your own desire
+    const at = (sxCompat(p, x) ? attrSeen(p, x)/60 : .15) + (o && sxCompat(p, o) ? attrSeen(p, o)/90 : 0); p.rp.arous = clamp((p.rp.arous || 0) + .08*desire(p)*clamp(at, .1, 1.6), 0, 1);
+    if(chance(pN)){ W.seen = true; return lhPeekEnd(W); } lhPeekShow(W); };
+  W.tick = tick; tick(); }
+function lhPeekShow(W){ const x = W.x, o = W.o, S = lhAt(x), left = Math.max(0, S.until - G.t), ph = left < 3 ? "near the end" : W.n < 3 ? "beginning" : "well under way";
+  const line = S.k === "sex" ? {beginning:`${x.name.split(" ")[0]} and ${o ? o.name.split(" ")[0] : "their partner"} are kissing, clothes pushed aside.`, "well under way":"They move together under the thin blanket; the bed knocks the wall.", "near the end":"Faster now; one of them muffles a sound against the other's shoulder."}[ph]
+    : {beginning:`${x.name.split(" ")[0]} lies back, eyes closed, hand moving slowly.`, "well under way":"Breath quickening, hips lifting from the mattress.", "near the end":"A held breath, a shudder, a hand pressed over the mouth."}[ph];
+  luEvent(`Through the gap in the ${W.door === "none" ? "doorway" : W.door === "curtain" ? "curtain" : "door"}`, pick(["Don't move. Don't breathe.", "They can't see me. They can't.", "I should go. I'm not going."]), null, [["more", "Keep watching"], ["go", "Slip away"]], v => { if(v === "more") W.tick(); else lhPeekEnd(W, "You slip away before anyone looks up."); }, line); }
+function lhPeekEnd(W, msg){ const p = playerOf(), x = W.x;
+  if(W.seen){ const k = lhAt(x).k; lhStop(x, "caught you"); const sev = 30; lhAfter(x, p, k, sev); if(W.o) lhAfter(W.o, p, k, sev);
+    // someone who likes being watched may not mind; most do
+    const kx = kinkOf(x) || {}, ok = ((kx.ints || {}).public || 0) > .6 && chance(.4);
+    if(ok){ (x.ag.aff || {})[p.cid] = ((x.ag.aff || {})[p.cid] ?? 10) + 30; lpLog(`${x.name.split(" ")[0]} sees you in the gap, and holds your eyes a moment too long before looking away.`, "hot"); }
+    else { const s = pick(["You! Get away from that door!", "Were you watching us? You sick—", "Get out of here before I call Civil Protection!"]); lpLog(`${x.name.split(" ")[0]} sees you at the gap.`, "warn"); lpLog(`«4|${x.name.split(" ")[0]}»${s}`); }
+    dirty = true; refresh(true); return; }
+  if(msg) lpLog(msg); if(W.n) lpLog(`You watched for ${W.n} minute${W.n === 1 ? "" : "s"}. No one saw you.`); dirty = true; refresh(true); }
+// someone comes for the room you are using (the toilet or the washroom): a door with a bolt holds; a plain door gets a knock; no door, they walk in
+function lhTheyCome(x, rm){ const U = lhUnit(playerOf()), d = U.doors[rm], p = playerOf();
+  if(d === "bolt" || d === "door"){ lpLog(`${x.name.split(" ")[0]} tries the ${rm === "wc" ? "toilet" : "washroom"} door${d === "bolt" ? "; the bolt holds" : ""}, then knocks.`); if(chance(.5)) lpLog(`«2|${x.name.split(" ")[0]}»${pick(["Who's in there?", "Are you going to be long?", "Hurry up!"])}`); G.fl[x.cid] = {rm:"corr", d:`waiting for the ${rm === "wc" ? "toilet" : "washroom"}`, k:"wait", until:G.t + rnd(3, 8)}; return; }
+  G.pWalkIn = {x:x.cid, rm}; G.fl[x.cid] = {rm, d:"in the doorway", k:"wait", until:G.t + 2}; lhAfter(x, p, "wc", 3); }
+// a little scene with a choice, in the same takeover as the intimacy windows
+function luEvent(title, thought, said, opts, cb, extra){ openModal("", `<div class="lutk lev">${extra ? `<p class="lev-x">${esc(extra)}</p>` : ""}<h4>${esc(title)}</h4>${thought ? `<p class="lufe th">“${esc(thought)}”</p>` : ""}${said ? `<div class="lufe say o v3"><small>${esc(said[0])} · aloud</small><q>${esc(said[1])}</q></div>` : ""}<div class="lutc">${opts.map(([k, n], j) => `<button class="btn${j ? "" : " pri"}" data-lev="${k}">${esc(n)}</button>`).join("")}</div></div>`, box => { $(".sheet").classList.add("lifeui", "levs"); box.querySelectorAll("[data-lev]").forEach(b => b.onclick = () => { closeModal(); cb(b.dataset.lev); }); }); }
+// ---- moving between rooms ----
+function lhGoRoom(rm, opened){ const p = playerOf(), U = lhUnit(p); if(!p || !U || MS || PX) return; if(rm === G.pRoom) return;
+  if(!opened && rm !== "corr" && rm !== "kit"){ const inside = lhPeople(U).filter(x => !isPlayer(x) && lhAt(x).rm === rm), door = rm === "wc" || rm === "wash" ? U.doors[rm] : (U.rooms[+rm.slice(1)] || {}).door;
+    // a closed door with someone behind it: choose how to go about it
+    if(inside.length && door !== "none"){ const priv = inside.some(x => ["sex", "solo"].includes(lhAt(x).k) && x.age >= 18), gap = door === "curtain" || (U.rooms[+rm.slice(1)] || {}).door === "curtain";
+      return luEvent(`The ${rm === "wc" ? "toilet" : rm === "wash" ? "washroom" : `door to ${lhRoomN(U, rm)}`} is ${door === "curtain" ? "curtained off" : "shut"}.`, null, null, [["knock", "Knock"], ["open", "Open it"], ["listen", "Listen at the door"], ...(priv && (gap || chance(.5)) ? [["peek", "Look through the gap"]] : [])], v => lhDoor(rm, v === "open" ? "open" : v)); }
+    if(inside.length) return lhDoor(rm, "open"); }
+  G.pRoom = rm; dirty = true; refresh(true); }
+const lhRoomN = (U, rm) => { if(LHR[rm]) return LHR[rm].n; const r = U.rooms[+rm.slice(1)]; const L = (r ? r.hh : []).map(byCid).filter(x => x && x.alive && !x.gone); return L.length ? `${L.map(x => x.name.split(" ")[0]).join(" and ")}'s room` : "an empty room"; };
+const lhMine = c => G.mode === "life" && !!G.flats && !!c.flat && c.flat === (playerOf() || {}).flat && !isPlayer(c);
+// ---- what can be done at home: where (room), which need it answers (g), a few minutes (min) or an hour-by-hour activity (act), when it is offered ----
+const LHG = {rest:"Rest", body:"Body", food:"Food & drink", mind:"Mind", intimate:"Intimate", people:"People", things:"Things"};
+const lhMens = c => { const M = isF(c) && c.rp && c.rp.mens; return M && G.t - M.t < M.days*1440 ? M : null; };
+const LHA = {
+  sleep:{n:"Sleep", rm:"own", g:"rest", act:"sleep", t:"Lie down on your mattress"},
+  nap:{n:"Nap for an hour", rm:"own", g:"rest", min:60, sleep:1, t:"If sleep comes", run:c => lpLog(c.emo.fatigue > 40 ? "You doze for an hour and wake heavier than you lay down." : "You lie with your eyes shut for an hour. Sleep does not come.")},
+  window:{n:"Look out of the window", rm:"own", g:"mind", min:3, t:"The street below", run:c => lhWindow(c)},
+  wall:{n:"Listen through the wall", rm:"own", g:"mind", min:3, t:"The next flat", run:c => lhWall(c)},
+  diary:{n:"Write in your diary", rm:"own", g:"mind", min:10, t:"A stub of pencil, a few lines", run:c => lhDiary(c)},
+  mirror:{n:"Look at yourself", rm:"own", g:"body", t:"The cracked mirror", now:1, run:c => openBody(c)},
+  under:{n:"Change your underwear", rm:"own", g:"body", min:2, t:"Your other pair", run:c => lhUnder(c)},
+  ms:{n:"Masturbate", rm:"own", g:"intimate", pxa:"solo", t:"On your mattress, or somewhere in the block", adult:1},
+  ask:{n:"Ask your partner", rm:"own", g:"intimate", pxa:"ask", adult:1, when:c => !!pxPartnerHere(c)[0] && lhAt(pxPartnerHere(c)[0]).rm === "r" + c.froom, t:"If they are in the mood"},
+  things:{n:"Your things", rm:"own", g:"things", now:1, t:"What you own, and where it is", run:c => lhThings(c)},
+  drink:{n:"Drink from the tap", rm:"kit", g:"food", min:1, t:"Whatever comes out of it", run:c => lhDrink(c)},
+  sit:{n:"Sit at the table", rm:"kit", g:"people", act:"social", t:"Company, if there is any"},
+  listen:{n:"Listen to the flat", rm:"corr", g:"mind", min:1, t:"Who is where", run:c => lhListen(c)},
+  wface:{n:"Wash your face and hands", rm:"wash", g:"body", min:5, t:"Cold water", run:c => lhWash(c, "face")},
+  wfull:{n:"Wash all over", rm:"wash", g:"body", min:20, t:"A rag and the grey soap", run:c => lpWash(c, "basin")},
+  whair:{n:"Wash your hair", rm:"wash", g:"body", min:15, t:"Bent over the basin", run:c => lhWash(c, "hair")},
+  pad:{n:"Change your pad", rm:"wash", g:"body", min:5, when:c => !!lhMens(c), t:"Your period", run:c => lhPad(c)},
+  wound:{n:"Clean a wound", rm:"wash", g:"body", min:10, when:c => activeInj(c).some(i => !["fracture", "tbi", "amputation"].includes(i.k)), t:"Water and a strip of cloth", run:c => lhWound(c)},
+  clothes:{n:"Wash your clothes", rm:"wash", g:"things", min:30, t:"In the basin; they dry on the radiator", run:c => lhClothes(c)},
+  toilet:{n:"Use the toilet", rm:"wc", g:"body", min:4, t:"The shared toilet", run:c => lhToilet(c)}
+};
+const lhRm = (c, rm) => rm === "own" ? "r" + c.froom : rm;
+const lhOffer = (c, k) => { const A = LHA[k]; return (!A.adult || c.age >= 18) && (!A.when || A.when(c)); };
+const lhPadN = c => { const M = lhMens(c); return M ? (/rag|cloth/.test(M.prod) ? "Change your rag" : "Change your pad") : "Change your pad"; };
+// the little things, each from the state of the city and the body
+function lhWindow(c){ const h = msHour(), units = G.units.filter(u => u.alive && !u.gone && curSector(u) === "S3" && !inRest(u)).length, out = free().filter(x => x.ag && x.ag.sec === "S3" && ["wander", "street", "protest", "steal", "trade"].includes(x.ag.act));
+  const wx = G.wx ? (G.wx.out < 0 ? "Frost on the inside of the glass." : G.wx.out < 8 ? "A grey, cold light." : "Thin sun between the blocks.") : "";
+  lpLog(`${wx} ${curfewH(h) ? (units ? `The street is empty under the lamps but for ${units === 1 ? "a Civil Protection pair" : `${units} units`} walking the curfew.` : "The street is empty under the lamps.") : `${out.length ? `${out.length} ${out.length === 1 ? "person" : "people"} in the street` : "Hardly anyone in the street"}${units ? `; ${units === 1 ? "a Civil Protection unit" : `${units} units`} by the scanner pole` : ""}.`}`.trim()); }
+function lhWall(c){ const U = lhUnit(c), others = Object.values(G.flats || {}).filter(u => u.block === c.block && u !== U), heard = [];
+  for(const u of others) for(const x of lhPeople(u)){ const R = x.rp, s = R && R.sx && R.sx[0]; if(s && s.where === "at home" && G.t >= s.t && G.t < s.t + (s.dur || 15) && x.age >= 18) heard.push("a bed knocking against the wall, and someone trying to be quiet");
+    if(x.ag && x.ag.act === "sleep" && chance(.15)) heard.push("someone snoring"); if(x.ag && (x.ag.act === "drink") && chance(.4)) heard.push("a slurred argument"); }
+  const babies = (G.infants || []).filter(n => n.alive && byCid(n.mom) && byCid(n.mom).block === c.block); if(babies.length && chance(.5)) heard.push("a baby crying, and no one hushing it");
+  if(!heard.length) heard.push(pick(["the pipes knocking", "a radio turned low to a Breencast", "nothing; the block holds its breath", "footsteps on the landing, then a door"]));
+  lpLog(`Through the wall: ${pick(heard)}.`); }
+function lhDiary(c){ const E = c.emo || {}, top = [["hunger", "Hungry again."], ["fatigue", "So tired I can hardly hold the pencil."], ["fear", "Every boot on the stairs is for me."], ["despair", "I don't know what I'm doing this for."], ["grief", "I keep setting out two cups."], ["hope", "Maybe it gets better. Maybe."]].map(([k, x]) => [(k === "fear" ? c.fear : E[k]) || 0, x]).sort((a, b) => b[0] - a[0])[0][1];
+  const last = (G.pFeed || []).filter(e => !/^«/.test(e.x) && G.t - e.t < 1440).slice(-1)[0], txt = `${top}${last ? ` ${last.x.replace(/^You /, "I ").replace(/ you /g, " I ")}` : ""}`;
+  if(c.journal) journal(c, txt, true); lpLog(`You write: “${txt}”`, "th"); }
+function lhDrink(c){ const w = G.policy.water || "open", h = msHour(); if(w === "shut" || (w === "restricted" && !(h >= 6 && h < 9 || h >= 18 && h < 21))){ lpLog(w === "shut" ? "The tap coughs and gives nothing. The water is shut off." : "Nothing comes: the water runs only mornings and evenings now.", "warn"); return; }
+  c.drank = (c.drank || 0) + .3; c.hyd = Math.max(0, (c.hyd || 0) - .15); c.emo.thirst = clamp((c.emo.thirst ?? 0) - 28, 0, 100);
+  lpLog(pick(["You drink two cups from the tap. It tastes of the pipes.", "Cold water, faintly metallic.", "You drink, and remember what they say: that they put something in it to make you forget."])); }
+function lhWash(c, how){ const w = G.policy.water || "open", q = ({open:.85, restricted:.5, shut:0})[w]; if(!q){ lpLog("You turn the tap. Nothing comes: the water is shut off.", "warn"); return; }
+  c.hyg = clamp((c.hyg ?? 60) + (how === "hair" ? 6 : 5)*q, 0, 100); lpLog(how === "hair" ? "You wash your hair bent over the basin; the cold makes your scalp ache." : "Cold water on your face and hands. It wakes you a little."); }
+function lhUnder(c){ const g = c.age >= 18 ? ghOf(c) : null; if(g){ for(const x of ["ur", "dc", "fa", "sw"]) g[x] = (g[x] || 0)*.6; } c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100); if(c.rp) c.rp.uw = null; lpLog("You change into your other pair and put the worn ones to soak."); }
+function lhPad(c){ const M = lhMens(c), g = ghOf(c), w = G.policy.water || "open"; if(!M) return; M.chg = G.t; if(g) g.bl = (g.bl || 0)*(w === "shut" ? .7 : .4); c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100);
+  lpLog(/rag|cloth/.test(M.prod) ? (w === "shut" ? "You fold a fresh cloth in; the used one waits for water to rinse it." : "You rinse the used cloth in cold water until it runs pink, wring it, and fold a fresh one in.") : `You change the ${M.prod.replace(/^black-market |^rationed /, "")}; ${M.prod.startsWith("black") ? "the last good one" : "the paper pulp kind that never quite holds"}.`); }
+function lhWound(c){ const L = activeInj(c).filter(i => !["fracture", "tbi", "amputation"].includes(i.k)).sort((a, b) => (b.inf || 0) - (a.inf || 0)), i = L[0], w = G.policy.water || "open"; if(!i) return;
+  i.inf = (i.inf || 0)*(w === "shut" ? .9 : .65); i.tx = i.tx || {}; i.tx.clean = G.t; c.emo.pain = clamp((c.emo.pain ?? 0) + 3, 0, 100);
+  lpLog(`You clean the ${esc(i.site || "wound")} with ${w === "shut" ? "the last of the drinking water" : "water from the basin"} and bind it with a strip of cloth. It stings.`); }
+function lhClothes(c){ const w = G.policy.water || "open", X = bodyX(c); if(w === "shut"){ lpLog("No water to wash anything in.", "warn"); return; } if(X.lice) X.lice = X.lice*(w === "open" ? .45 : .7); c.hyg = clamp((c.hyg ?? 60) + 3, 0, 100);
+  lpLog(`You scrub your clothes in the basin with the grey soap and hang them on the radiator.${X.lice ? " You crack what lice you find in the seams between your nails." : ""}`); }
+function lhToilet(c){ const w = G.policy.water || "open"; c.hyg = clamp((c.hyg ?? 60) - .5, 0, 100);
+  lpLog(w === "shut" ? "You use the toilet. The cistern is dry; you pour in a little water from the bucket to flush." : pick(["You use the toilet. The seat is cold and cracked.", "The shared toilet. Someone has left the window open; it is freezing.", "You use the toilet. The paper ran out days ago; a torn Breencast leaflet does instead."])); }
+function lhListen(c){ const U = lhUnit(c), L = lhPeople(U).filter(x => !isPlayer(x)); if(!L.length){ lpLog("The flat is quiet. You are alone in it."); return; }
+  lpLog(L.map(x => { const S = lhAt(x); return S.k === "away" ? `${x.name.split(" ")[0]} is out` : `${x.name.split(" ")[0]} ${S.rm === "corr" ? "is in the corridor" : S.rm === "kit" ? "is in the kitchen" : S.rm === "wc" ? "is in the toilet" : S.rm === "wash" ? "is in the washroom" : S.rm === "r" + x.froom ? `is in ${isF(x) ? "her" : "his"} room` : "is about"}${["sex", "solo"].includes(S.k) && x.age >= 18 ? ", door shut" : ""}`; }).join("; ") + "."); }
+function lhThings(c){ const I = G.pInv || {}, A = c.ag || {}, M = lhMens(c), L = [[`${A.tok || 0} ration token${(A.tok || 0) === 1 ? "" : "s"}`, "in your sock"], ...(I.condom ? [[`${I.condom} condom${I.condom > 1 ? "s" : ""}`, "under the mattress"]] : []), ...(I.lube ? [[`lubricant (${I.lube} uses)`, "a small tin"]] : []), ...(I.jelly ? [[`petroleum jelly (${I.jelly} uses)`, "from the CMU"]] : []), ...(I.toy ? [["a toy", "black market, hidden in the mattress"]] : []), ...(M ? [[M.prod, "for your period"]] : []), ["a blanket, a cup, a spoon", "the issue"]];
+  openModal("Your things", `<div class="lkv">${L.map(([a, b]) => `<div><span>${esc(b)}</span><span>${esc(a)}</span></div>`).join("")}</div>`); $(".sheet").classList.add("lifeui"); }
+// doing something at home: go to the room first (a taken toilet or washroom means waiting), then do it; while you are in there someone may come
+function lhAct(k){ const c = playerOf(), A = LHA[k]; if(!c || !A || MS || PX || !lhOffer(c, k)) return; const rm = lhRm(c, A.rm);
+  if(A.pxa){ if(A.pxa === "solo") msStart(); else pxAsk(); return; }
+  if(G.pRoom !== rm){ const b = lhBusy(rm); if(b && b !== "you"){ G.pRoom = "corr"; lpLog(`The ${rm === "wc" ? "toilet" : "washroom"} is taken: ${b.name.split(" ")[0]} is in there. You wait in the corridor.`); dirty = true; refresh(true); return; } G.pRoom = rm; }
+  if(A.now){ A.run(c); dirty = true; refresh(true); return; }
+  if(A.act){ if(G.pAct === A.act){ G.pAct = null; setAct(c, "home", {terms:[["you stopped", 10]], sec:"S3"}); lpLog("You stop."); } else { const why = lifeCan(c, A.act, msHour()); G.pAct = A.act; if(!why) setAct(c, A.act, {terms:[["your choice", 10]], sec:"S3"}); lpLog(A.act === "sleep" ? "You lie down to sleep." : "You sit down at the table."); } dirty = true; refresh(true); return; }
+  G.pBusy = {k, rm, t0:G.t}; G.pWalkIn = null; if(A.sleep) setAct(c, "sleep", {terms:[["a nap", 10]], sec:"S3"});
+  let i = 0; for(; i < A.min && !G.over && c.alive; i++){ step(); if(G.pWalkIn) break; }
+  G.pBusy = null; if(A.sleep) setAct(c, "home", {terms:[["awake", 10]], sec:"S3"});
+  if(G.pWalkIn){ const x = byCid(G.pWalkIn.x); G.pWalkIn = null; if(i >= A.min*.6) A.run(c); if(x){ const T = x.traits || {}, say = (T.temper ?? .5) > .6 ? pick(["Hurry up in there.", "Some of us have to work!"]) : pick(["Oh— sorry, sorry.", "I didn't know anyone was in here."]);
+      return luEvent(`${x.name} walks in on you${rm === "wc" ? " on the toilet" : " at the basin"}.`, pick(["There isn't even a door to shut.", "Can't I have five minutes?"]), [x.name.split(" ")[0], say], [["leave", "Ask them to leave"], ["carry", "Carry on, ignore them"], ["shout", "Shout at them"]], v => {
+        lpLog(`${x.name.split(" ")[0]} walked in on you.`, "warn"); lpLog(`«2|${x.name.split(" ")[0]}»${say}`);
+        if(v === "shout"){ lpLog("«3|You»Get out!"); lhAfter(x, c, "wc", 6); } else if(v === "leave"){ lpLog("«2|You»Do you mind?"); } else lpLog("You carry on as if they were not there; they back out.");
+        G.fl[x.cid] = {rm:"corr", d:"waiting", k:"wait", until:G.t + rnd(3, 8)}; dirty = true; refresh(true); }); } }
+  if(!G.over && i >= A.min) A.run(c); dirty = true; refresh(true); }
+// ---- the people of the flat: what you can see of them, and a few things to do with them ----
+const lhAff = (x, c) => ((x.ag || {}).aff || {})[c.cid] ?? 10;
+const lhAffW = v => v > 70 ? "very close" : v > 40 ? "close" : v > 15 ? "on good terms" : v > -15 ? "a stranger, more or less" : v > -50 ? "cold" : "hostile";
+// mood as it shows: the face, not the numbers
+function lhShows(x){ const E = x.emo || {}, L = [];
+  if((E.fatigue ?? 0) > 70) L.push("grey with tiredness"); if((E.hunger ?? 0) > 70) L.push("hollow-cheeked"); if((E.despair ?? 0) > 60) L.push("withdrawn, eyes down"); if((E.grief ?? 0) > 40) L.push("red-eyed"); if((x.fear ?? 0) > 60) L.push("jumpy");
+  if((E.pain ?? 0) > 40) L.push("moving stiffly, in pain"); if(x.sick) L.push("feverish, coughing"); if((x.resent ?? 0) > 65) L.push("tight-jawed"); if((E.hope ?? 0) > 60 && !L.length) L.push("almost cheerful");
+  return L.length ? L.slice(0, 3).join(", ") : "nothing you can read"; }
+const LHT = {talk:"Talk", how:"Ask how they are", comfort:"Comfort them", hug:"Hug them", share:"Share your food", askfood:"Ask for food", asktok:"Ask for a token", complain:"Complain", argue:"Argue", sex:"Ask for sex"};
+function lhTalkOpts(c, x){ const a = lhAff(x, c), E = x.emo || {}, kin = (c.rel || []).some(r => r.cid === x.cid && r.t !== "friend"), pr = partnerOf(c) === x;
+  return ["talk", "how", ...((E.despair ?? 0) > 35 || (E.grief ?? 0) > 25 || (x.fear ?? 0) > 50 ? ["comfort"] : []), ...(a > 30 || kin ? ["hug"] : []), ...((c.ate || 0) > 900 ? ["share"] : []), "askfood", "asktok", "complain", "argue", ...(pr && c.age >= 18 && x.age >= 18 ? ["sex"] : [])]; }
+function lhTalk(cid, k){ const c = playerOf(), x = byCid(cid); if(!c || !x || MS || PX) return; if(k === "sex"){ closeModal(); pxAsk(); return; }
+  const T = x.traits || {}, E = x.emo || {}, a = lhAff(x, c), warm = a > 35, cold = a < -15, hot = (T.temper ?? .5) > .62, kind = (T.empathy ?? .5) > .6, fn = x.name.split(" ")[0], A = x.ag.aff = x.ag.aff || {}, B = (c.ag.aff = c.ag.aff || {});
+  for(let i = 0; i < ({talk:5, how:3, comfort:6, hug:1, share:2, askfood:2, asktok:2, complain:2, argue:4}[k] || 2); i++) step();
+  const bump = d => { A[c.cid] = clamp((A[c.cid] ?? 10) + d, -100, 100); B[x.cid] = clamp((B[x.cid] ?? 10) + d*.7, -100, 100); };
+  let say = "", act = "";
+  if(k === "talk"){ interact(c, x, "social"); say = cold ? pick(["Mm.", "What do you want?", "I'm busy."]) : (E.fatigue ?? 0) > 70 ? pick(["I can barely keep my eyes open.", "Ask me tomorrow."]) : (E.hunger ?? 0) > 70 ? pick(["All I can think about is food.", "Did you get your ration? They shorted me again."]) : pick(["They say there'll be another inspection this week.", "The pipes were banging all night.", "Did you hear the train last night? More people.", warm ? "It's good to talk to someone." : "Cold today."]); act = `You talk with ${fn} for a few minutes.`; }
+  else if(k === "how"){ const tops = [["fatigue", "Tired. Always tired."], ["hunger", "Hungry."], ["despair", "What's the point of any of it?"], ["grief", "I miss them. Every day."], ["pain", "It hurts. It doesn't stop hurting."]].map(([q, t]) => [E[q] || 0, t]).sort((u, v) => v[0] - u[0]);
+    say = cold || (T.conformity ?? .5) > .75 && a < 30 ? pick(["Fine.", "I'm fine. Why?"]) : tops[0][0] > 40 ? tops[0][1] : pick(["Getting by.", "Same as everyone.", "Better than yesterday."]); bump(2); act = `You ask ${fn} how they are.`; }
+  else if(k === "comfort"){ if(cold && chance(.6)){ say = pick(["Don't.", "I don't need your pity."]); bump(-2); } else { E.despair = clamp((E.despair ?? 0) - 6, 0, 100); E.grief = clamp((E.grief ?? 0) - 3, 0, 100); say = pick(["...Thank you.", "I'm alright. I will be.", "You're kind."]); bump(6); } act = `You sit with ${fn} a while and say what you can.`; }
+  else if(k === "hug"){ if(a > 30 || chance(.3)){ say = pick(["Come here.", "...", "Thanks."]); E.despair = clamp((E.despair ?? 0) - 3, 0, 100); bump(4); act = `You hold ${fn} for a moment.`; } else { say = pick(["Er— no.", "Let's not."]); bump(-3); act = `${fn} steps back from your arms.`; } }
+  else if(k === "share"){ const g = 250; c.ate -= g; x.ate = (x.ate || 0) + g; E.hunger = clamp((E.hunger ?? 0) - 10, 0, 100); say = pick(["You'd do that? Thank you.", "I won't forget this."]); bump(9); act = `You give ${fn} part of today's ration (${g} kcal).`; }
+  else if(k === "askfood"){ const ok = !cold && foodInsecurity(x) < .1 && (x.ate || 0) > 1200 && chance(clamp(.15 + (T.empathy ?? .5)*.6 + a/200, .02, .9));
+    if(ok){ const g = rnd(150, 300); x.ate -= g; c.ate = (c.ate || 0) + g; say = pick(["Here. Not much, but here.", "Take this. Don't tell anyone."]); act = `${fn} gives you some of their ration (${g} kcal).`; bump(-1); } else { say = foodInsecurity(x) > .1 ? "I have nothing. Look at me." : pick(["No. Everyone's hungry.", "Get your own ration."]); act = `You ask ${fn} for food.`; bump(-2); } }
+  else if(k === "asktok"){ const ok = !cold && (x.ag.tok || 0) > 2 && chance(clamp(.1 + (T.empathy ?? .5)*.4 + a/150, .02, .8));
+    if(ok){ x.ag.tok--; c.ag.tok = (c.ag.tok || 0) + 1; say = pick(["One. Pay me back.", "Here. You owe me."]); act = `${fn} gives you a ration token.`; bump(-3); } else { say = pick(["Tokens? I wish.", "No."]); act = `You ask ${fn} for a token.`; bump(-2); } }
+  else if(k === "complain"){ say = hot ? pick(["Mind your own business.", "Oh, and you're perfect?"]) : kind ? pick(["I'm sorry. I'll try.", "You're right. Sorry."]) : pick(["Fine.", "Noted."]); bump(hot ? -8 : -3); act = `You complain to ${fn} about the toilet and the noise.`; }
+  else if(k === "argue"){ bump(-12); say = hot ? pick(["Say that again!", "You want to do this? Here?"]) : pick(["I'm not doing this.", "Leave me alone."]); act = `You and ${fn} argue.`; if(hot && ((c.traits || {}).temper ?? .5) > .55 && chance(.25)){ fight(c, x, "a quarrel in the flat"); act += " It comes to blows."; } }
+  lpLog(act); if(say) lpLog(`«${hot && ["argue", "complain"].includes(k) ? 3 : 2}|${fn}»${say}`); x.ag.soc = Math.max(0, (x.ag.soc || 0) - 8); c.ag.soc = Math.max(0, (c.ag.soc || 0) - 10);
+  lhPerson(cid, say); dirty = true; refresh(true); }
+function lhPerson(cid, said){ const c = playerOf(), x = byCid(cid); if(!c || !x) return; const S = lhAt(x), rel = (c.rel || []).find(r => r.cid === x.cid), a = lhAff(x, c), known = !!rel || x.flat === c.flat;
+  const opts = S.k === "away" ? [] : ["sex", "solo", "wc", "wash", "sleep"].includes(S.k) ? [] : lhTalkOpts(c, x);
+  openModal(known ? x.name : lpLooks(x), `<div class="lpcard lpbig"><div class="lpface">${portraitSvg(x, {k:"lc"})}</div><div><b>${esc(x.name)}</b><span>${esc(rel ? rel.t[0].toUpperCase() + rel.t.slice(1) : x.flat === c.flat ? "Lives in your flat" : "")}${x.age ? ` · ${x.age}` : ""}</span><small>${esc(S.d)}${S.rm && S.rm !== G.pRoom ? "" : ""}</small></div></div>
+    <div class="lkv"><div><span>How they look</span><span>${esc(lhShows(x))}</span></div><div><span>Between you</span><span>${esc(lhAffW(a))}</span></div>${JOBS[x.job] && x.job !== "none" ? `<div><span>Work</span><span>${esc(JOBS[x.job].n)}</span></div>` : ""}</div>
+    ${said ? `<div class="lufe say o v2"><small>${esc(x.name.split(" ")[0])}</small><q>${esc(said)}</q></div>` : ""}
+    ${opts.length ? `<div class="lacts lpacts">${opts.map(k => `<button class="btn lact" data-lht="${k}" data-c="${x.cid}">${esc(LHT[k])}</button>`).join("")}</div>` : `<p class="lsm">${S.k === "away" ? "Not here." : "Not now."}</p>`}`, box => { box.querySelectorAll("[data-lht]").forEach(b => b.onclick = () => lhTalk(b.dataset.c, b.dataset.lht)); });
+  $(".sheet").classList.add("lifeui"); }
+// ---- what needs doing now, across the flat and the day ----
+function lhNow(c){ const E = c.emo || {}, h = msHour(), out = [], M = lhMens(c), w = G.policy.water || "open";
+  if((E.thirst ?? 0) > 45) out.push([(E.thirst ?? 0), "lha", "drink", "Drink", w === "shut" ? "thirsty · the water is off" : "thirsty · the kitchen tap"]);
+  if(M && G.t - (M.chg ?? M.t) > 240) out.push([70, "lha", "pad", lhPadN(c), `${Math.round((G.t - (M.chg ?? M.t))/60)} h since you changed`]);
+  if((E.fatigue ?? 0) > 70) out.push([E.fatigue, "lha", curfewH(h) ? "sleep" : "nap", curfewH(h) ? "Sleep" : "Nap", "you are exhausted"]);
+  if((c.hyg ?? 60) < 40) out.push([60 - c.hyg, "lha", "wfull", "Wash", "you smell of yourself"]);
+  const inj = activeInj(c).find(i => (i.inf || 0) > .1 && !(i.tx && i.tx.clean && G.t - i.tx.clean < 720)); if(inj) out.push([65, "lha", "wound", "Clean a wound", `the ${inj.site || "wound"} is getting angry`]);
+  const nx = G.policy.times.map(t => ((t*60 - G.t % 1440) + 1440) % 1440).sort((a, b) => a - b)[0]; if(nx <= 100 && G.pAct !== "queue") out.push([80 - nx/3, "lto", "terminal", `Rations ${pad(Math.floor((G.t + nx) % 1440/60))}:00`, `${lpWalk(c, "flat", "terminal")} min walk`]);
+  const job = Object.keys(LPL).find(x => LPL[x].job && LPL[x].job === c.job), st = c.job === "ration" ? 7 : 8; if(job && h === st - 1) out.push([75, "lto", job, "Your shift", `starts at ${pad(st)}:00 · ${lpWalk(c, "flat", job)} min`]);
+  return out.sort((a, b) => b[0] - a[0]).slice(0, 3); }
+// ---- the screen ----
+function vHome(c, box, full){ lhHouse(); lhPlace(c); const U = lhUnit(c); if(!U) return false; const mine = "r" + c.froom, h = msHour(), A = c.ag || {};
+  if(!G.pRoom || !(G.pRoom === mine || LHR[G.pRoom] || /^r\d+$/.test(G.pRoom))) G.pRoom = mine; const rm = G.pRoom, lens = G.pLens || "rooms", need = G.pNeed || "body";
+  const L = lhPeople(U).filter(x => !isPlayer(x)), inRm = k => L.filter(x => lhAt(x).rm === k), busyK = k => inRm(k).some(x => ["sex", "solo", "wc", "wash"].includes(lhAt(x).k));
+  const rname = rm === mine ? "Your room" : LHR[rm] ? LHR[rm].n : lhRoomN(U, rm), sc = rm === mine || /^r/.test(rm) ? "bed" : LHR[rm].sc, night = h >= 20 || h < 6;
+  const tabs = [[mine, "Your room"], ["corr", "Corridor"], ["kit", "Kitchen"], ["wash", "Washroom"], ["wc", "Toilet"], ...(/^r/.test(rm) && rm !== mine ? [[rm, lhRoomN(U, rm)]] : [])];
+  const tabH = lens === "rooms" ? tabs.map(([k, n]) => `<button class="lrm${k === rm ? " on" : ""}" data-lrm="${k}">${esc(n)}${inRm(k).length ? `<em class="${busyK(k) ? "busy" : "two"}"></em>` : ""}</button>`).join("")
+    : Object.entries(LHG).map(([k, n]) => `<button class="lrm${k === need ? " on" : ""}" data-lneed="${k}">${esc(n)}</button>`).join("");
+  const btn = (k, main) => { const X = LHA[k], why = X.act ? lifeCan(c, X.act, h) : "", on = X.act && G.pAct === X.act, rk = lhRm(c, X.rm), b = (rk === "wc" || rk === "wash") && rk !== rm ? lhBusy(rk) : null;
+    return `<button class="btn lact${on ? " on" : ""}${main ? " big" : ""}" data-lha="${k}">${esc(on ? `Stop: ${X.n.toLowerCase()}` : k === "pad" ? lhPadN(c) : X.n)}<small>${esc(b && b !== "you" ? `taken: ${b.name.split(" ")[0]} is in there` : why || (lens === "needs" && rk !== rm ? `${rk === mine ? "your room" : LHR[rk] ? LHR[rk].n.toLowerCase() : ""} · ` : "") + (X.min ? `${X.min} min · ` : "") + X.t)}</small></button>`; };
+  const here = Object.keys(LHA).filter(k => lhRm(c, LHA[k].rm) === rm && lhOffer(c, k));
+  const main = here.slice(0, 4), more = here.slice(4);
+  // in the corridor: the doors of the flat
+  const doors = rm === "corr" ? U.rooms.map((r, i) => ["r" + i, r]).filter(([k]) => k !== mine).map(([k, r]) => { const ins = inRm(k); return `<button class="lwho ldoor" data-lrm="${k}"><b>${esc(lhRoomN(U, k))}</b>${esc(r.door === "none" ? "no door since the raid" : r.door === "curtain" ? "a blanket for a door" : ins.length ? "door shut; someone inside" : "door shut")}</button>`; }).join("") : "";
+  const ppl = (lens === "rooms" ? inRm(rm) : need === "people" ? L.filter(x => lhAt(x).k !== "away") : []).map(x => `<button class="lwho" data-lhp="${x.cid}"><b>${esc(lpKnown(c, x) || x.flat === c.flat ? x.name : lpLooks(x))}</b>${esc(lhAt(x).d)}${lens === "needs" ? ` · ${esc(lhAt(x).rm === mine ? "your room" : LHR[lhAt(x).rm] ? LHR[lhAt(x).rm].n.toLowerCase() : "their room")}` : ""}</button>`).join("");
+  const now = lhNow(c).map(([, t, k, n, s]) => `<button class="lnowb" data-${t}="${k}"><b>${esc(n)}</b><small>${esc(s)}</small></button>`).join("");
+  const nd = lens === "needs" ? Object.keys(LHA).filter(k => LHA[k].g === need && lhOffer(c, k)) : [];
+  const moreG = Object.entries(LHG).map(([g, n]) => { const ks = more.filter(k => LHA[k].g === g); return ks.length ? `<div class="lmg"><span class="lbl">${esc(n)}</span><div class="lacts">${ks.map(k => btn(k)).join("")}</div></div>` : ""; }).join("");
+  const doing = A.act === "sleep" ? "Asleep" : A.act === "social" ? "At the kitchen table" : G.pAct && A.act === G.pAct ? (LACT[A.act] || {n:"Here"}).n : rm === mine ? "In your room" : `In the ${rname.toLowerCase()}`;
+  const quick = [[Object.keys(LPL).find(x => LPL[x].job && LPL[x].job === c.job), "Work"], ["terminal", "Rations"], ["market", "Market"], ["block", "The landing"]].filter(([x]) => x && LPL[x]).map(([x, n]) => `<button class="btn sm" data-lto="${x}">${n}<small>${lpWalk(c, "flat", x)} min</small></button>`).join("");
+  setHTML(box, `<div class="lustrip">${luStrip(sc, {night, seed:(parseInt(c.cid, 10) % 97) + rm.length*31})}<div class="lut"><b>${esc(rname)}</b><span>${esc(U.n)}, Block ${esc(c.block)} · ${fmtT(G.t).replace(/^D\d+ /, "")}</span></div></div>
+    <div class="lnow lnowc"><div><span class="lbl">Now</span><b>${esc(doing)}</b></div>${now ? `<div class="lnows">${now}</div>` : ""}</div>
+    <div class="lsec lhome"><div class="llens"><button class="${lens === "rooms" ? "on" : ""}" data-llens="rooms">Rooms</button><button class="${lens === "needs" ? "on" : ""}" data-llens="needs">Needs</button></div><div class="lrms">${tabH}</div>
+      ${lens === "rooms" ? `${ppl || doors ? `<div class="lwhos">${ppl}${doors}</div>` : `<p class="lsm">${rm === mine ? "No one else here." : "No one here."}</p>`}
+        ${main.length ? `<div class="lacts">${main.map(k => btn(k, 1)).join("")}</div>` : ""}${more.length ? `<button class="lmore" data-lmore="1">${G.pMore ? "Less" : rm === mine ? "More in your room" : `More in the ${rname.toLowerCase()}`}<b>${G.pMore ? "‹" : `${more.length} ›`}</b></button>${G.pMore ? moreG : ""}` : ""}`
+      : `${ppl ? `<div class="lwhos">${ppl}</div>` : ""}<div class="lacts">${nd.map(k => btn(k)).join("") || `<span class="dim">Nothing here for that.</span>`}</div>`}</div>
+    <div class="lsec lgo"><button class="btn pri" data-lgo="1">Go out</button><div class="lquick">${quick}</div></div>
+    <div class="lsec"><span class="lbl">What has happened</span>${lpFeedH(c)}</div>`, "lhm");
+  const fd = box.querySelector("[data-feed]"); if(fd && (full || !fd._pin)){ fd.scrollTop = fd.scrollHeight; fd._pin = 1; } return true; }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-lha],[data-lrm],[data-llens],[data-lneed],[data-lmore],[data-lhp]"); if(!t || !G || G.mode !== "life" || !$("#lhere") || !$("#lhere").contains(t)) return; const c = playerOf(); if(!c) return;
+  if(t.dataset.lha) lhAct(t.dataset.lha); else if(t.dataset.lrm) lhGoRoom(t.dataset.lrm); else if(t.dataset.llens){ G.pLens = t.dataset.llens; refresh(true); } else if(t.dataset.lneed){ G.pNeed = t.dataset.lneed; refresh(true); }
+  else if(t.dataset.lmore){ G.pMore = !G.pMore; refresh(true); } else if(t.dataset.lhp) lhPerson(t.dataset.lhp); });
 
 // ---- life mode: intimacy as you choose it (masturbation, a partner, selling sex) ----
 // What you do with your own body and with another person is yours to choose, minute by minute; what they do is theirs. Every
@@ -19886,7 +20219,7 @@ function sxViewEl(P, x){ if(!x || x.age < 18) return null; const X = P.S[x.cid],
   const vb = (s.match(/viewBox="([^"]+)"/) || [])[1], q = vb ? vb.trim().split(/[\s,]+/).map(Number) : null, ratio = q && q[3] > 0 ? q[2]/q[3] : .5;
   el.style.maxWidth = `min(100%, calc(24vh * var(--luk, 1) * ${ratio.toFixed(4)}))`; el.innerHTML = `<div class="gyp" data-gyp="px">${s}</div>`; P.vKey[x.cid] = key; return el; }
 function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) return; const f = isF(p), PL = msPlaces(p), o = !p.det ? pxPartnerHere(p)[0] : null;
-  const kin = !p.det ? (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act)) : [], R = p.rp;
+  const kin = !p.det ? (G.flats && lhUnit(p) ? lhPeople(lhUnit(p)).filter(x => !isPlayer(x) && x !== o && x.age >= 18 && lhHome(x) && x.ag.act !== "sleep") : (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.age >= 18 && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act))) : [], R = p.rp;
   const sore = R.msSore ? R.msSore.v*Math.exp(-(G.t - R.msSore.t)/1440/1.2) : 0;
   MS = {p, f, t0:G.t, min:0, stage:"setup", pl:PL[0], pos:MSPL[PL[0]].pos[0], lube:"none", lubeAmt:0, washed:false, fant:"none", tec:f ? {spot:"clitH", motion:"circle", press:1, speed:1, second:"none", obj:null, site:null} : {focus:"shaft", grip:1, stroke:"full", speed:1, second:"none", obj:null, site:null},
     ar:clamp(.05 + desire(p)*.1 + ((R || {}).arous || 0)*.2, 0, .4), sens:0, fric:clamp(sore, 0, 60), sore, foc:clamp(.75 - (p.emo.despair ?? 0)/250 - (p.fear || 0)/300 - stressOf(p)*.25, .15, .95), or:[], edges:0, edgeOn:false, ej:null, ref:0, log:[], segs:[], pe:[], partner:o, kin, keep:0, caught:null, view:false, vStage:-1, m:msMap(p), eid:G.seq++, objIn:0, noise:0, quiet:false, auto:false, ev:null, evs:[], seenBy:[], intr:0, wf:{P:[], R:[], H:{}, H2:{}, pool:0, seq:0, f, cid:parseInt(p.cid, 10)}, wetA:0, penWet:0, dress:"bare", cl:{}, step:1};
