@@ -31,7 +31,7 @@ await p.evaluate(()=>{ const m=MS.m; Object.assign(MS.tec,{focus:m.focus, grip:m
 const t0=Date.now(); await click('[data-ms="keep"][data-v="1"]'); for(let i=0;i<90;i++){ await p.waitForTimeout(1000); const x=await st(); if(!x||x.stage!=='on') break; if(i===6) await (await p.$('.sheet')).screenshot({path:__OUT+'ms_him.png'}); }
 const hs=await st(); console.log('him', JSON.stringify(hs), 'secs', Math.round((Date.now()-t0)/1000), 'lube left', await p.evaluate(()=>G.pInv.lube), 'ef', await p.evaluate(()=>(andOf(playerOf())||{}).ef));
 console.log('clean-up buttons', await p.evaluate(()=>[...document.querySelectorAll('[data-ms="end"]')].map(b=>b.dataset.v).join(',')));
-await click('[data-ms="end"][data-v="sheets"]');
+await click('[data-ms="end"][data-v="leave"]');
 console.log('his record', await p.evaluate(()=>{ const c=playerOf(), r=c.rp.sx[0]; return JSON.stringify({dur:r.dur, out:r.out, ej:r.sim.ej, lastEj:(andOf(c).lastEj===G.t||G.t-andOf(c).lastEj<120)}); })); await click('[data-ms="close"]');
 // 2b. the lit view stays lit while the clock runs: real time (a game minute per real minute) and "1 minute" pressed quickly
 s=await setup('F',false); await p.waitForTimeout(500); await p.evaluate(()=>msStart()); await click('[data-ms="begin"]'); await click('[data-ms="view"]'); await click('[data-ms="keep"][data-v="2"]');
