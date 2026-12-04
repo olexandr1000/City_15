@@ -11434,7 +11434,7 @@ function gynVulva(c, o = {}){
     // residue first, then the wet thin to thick, so a thicker film is never covered by a thinner one
     const L = Wt.P.slice().sort((a, b) => ((a.df > .85 ? 0 : 1) - (b.df > .85 ? 0 : 1)) || (a.t - b.t));
     for(const P of L){ const K = MSK[P.k] || MSK.own, q = seeded(P.sd || 7), x = C.X(P.u), y = C.Y(P.v), rc = Math.sqrt(P.A/Math.PI), ax = Math.max(.5, rc/Math.sqrt(P.el || 1)*U2), ay = Math.max(.5, rc*Math.sqrt(P.el || 1)*U2);
-      const tw = P.tw ?? P.t, wv = 1 - Math.exp(-tw/25), dried = P.df > .85 && !K.oil, cl = P.col || K.col, glob = P.sh === "glob", clr = !!K.clear, gl2 = P.k === "spit" || P.k === "pre" || P.k === "own" || P.k === "lube", ang = P.ang || 0, left = P.left ?? 1;
+      const tw = P.tw ?? P.t, wv = 1 - Math.exp(-tw/25), dried = P.df > .85 && !K.oil, cl = P.col || K.col, glob = P.sh === "glob", clr = !!K.clear, gl2 = P.k === "spit" || P.k === "pre" || P.k === "own" || P.k === "lube" || P.k === "water" || P.k === "soap", ang = P.ang || 0, left = P.left ?? 1;
       const liq = P.k === "semen" && (P.liq || 0) > .5, hairy = W0f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, ca = Math.cos(ang*Math.PI/180), sa = Math.sin(ang*Math.PI/180), loc = (lx, ly) => [x + lx*ax*ca - ly*ay*sa, y + lx*ax*sa + ly*ay*ca];
       const muS = P.muF ?? (P.mu ? 1 : 0), hasM = !!(C.wfD && C.wfD.length), sk = x2 => !x2 || muS <= 0 ? x2 : muS >= 1 ? "" : hasM ? `<g mask="url(#${mI()})">${x2}</g>` : muS < .5 ? x2 : "", ln = x2 => !x2 || muS >= 1 ? x2 : muS <= 0 ? "" : hasM ? pc(x2) : muS >= .5 ? x2 : "";
       const pts = blobPts(q, glob ? 14 : 18, glob ? (P.k === "cream" || P.tk > .3 ? .2 : .07) : .13), DP = (k = 1) => blobAt(pts, x, y, ax*k, ay*k, ang), d = DP(), PT = (st, x2 = "") => `<path d="${d}" style="${st}"${x2}/>`;
@@ -11495,7 +11495,7 @@ function gynVulva(c, o = {}){
           const dF = (dx, dy) => smoothC(ptsF.map(p => [p[0] + dx, p[1] + dy]));
           top += sk(`<path d="${dF(.3, .4)}" style="fill:#2a140c;opacity:.06"/><path d="${dF(0, 0)}" style="fill:${fgr(fx, fy, r*1.1, r*.8, 0, fc)};opacity:${f3(.55 + q()*.2)}"/>`); if(lit) mat(sk(`<path d="${dF(0, 0)}" style="fill:rgb(40,0,${60 + (q()*30 | 0)})"/>`)); } }
       // fresh saliva: a raft of froth on the upper part of the drop, dense and white at its middle (bubbles 0.1-0.5 mm, popping within a minute or so)
-      if(P.k === "spit" && P.fr > .08 && !dried){ const n = clamp(Math.round(P.fr*P.A*100*.8), 6, 50), c0 = loc(0, -.3); col += `<ellipse cx="${F1(c0[0])}" cy="${F1(c0[1])}" rx="${F1(ax*.5)}" ry="${F1(ay*.3)}" style="fill:#f4f6f6;opacity:${f3(.06 + .14*P.fr)}"/>`;
+      if((P.k === "spit" || P.k === "soap") && P.fr > .08 && !dried){ const n = clamp(Math.round(P.fr*P.A*100*.8), 6, 50), c0 = loc(0, -.3); col += `<ellipse cx="${F1(c0[0])}" cy="${F1(c0[1])}" rx="${F1(ax*.5)}" ry="${F1(ay*.3)}" style="fill:#f4f6f6;opacity:${f3(.06 + .14*P.fr)}"/>`;
         for(let j = 0; j < n; j++){ const a = q()*6.283, rr = Math.pow(q(), .8), [bx, by] = loc(Math.cos(a)*rr*.55, -.3 + Math.sin(a)*rr*.35), r = clamp(.25*Math.exp(gauss2(q)*.5)*(1 + rr*.4), .1, .6), core = rr < .45;
           top += `<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:#fff;fill-opacity:${core ? .45 : .1};stroke:#8a9090;stroke-width:.1;opacity:${core ? .7 : .45}"/>`; if(lit) mat(`<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${f3(bx - r*.35)}" cy="${f3(by - r*.35)}" r="${f3(r*.25)}" style="fill:#fff;opacity:.8"/>`; } }
       // a fresh clear drop shows its edge: a thin, slightly darker line where it meets the skin
@@ -18431,8 +18431,12 @@ const MSK = {spit:{n:"spit", wat:.995, run:.5, sl:.9, hum:0, flk:.05, hold:15, g
   lube:{n:"lubricant", wat:.8, run:.35, sl:1.2, hum:.9, flk:.5, hold:60, gl:2.6, col:"#eef6f8", dcol:"#e9ecea", clear:1, th:90},
   jelly:{n:"petroleum jelly", wat:0, run:0, sl:1.3, hum:0, flk:0, oil:1, hold:80, gl:4, col:"#f2ecd6", dcol:"#f2ecd6", th:170},
   grease:{n:"grease", wat:0, run:.05, sl:1.1, hum:0, flk:0, oil:1, hold:60, gl:3, col:"#f0dfb0", dcol:"#ece0bf", th:120},
-  semen:{n:"semen", wat:.9, run:.3, sl:.9, hum:0, flk:1, hold:60, gl:3, col:"#efe9da", dcol:"#e2dccb", th:150}};
-const MSAPP = ["spit", "lube", "jelly", "grease"], MSDOSE = {spit:.6, lube:2, jelly:1.5, grease:1};   // a dose, in mL: a spit, a dollop from the tin
+  semen:{n:"semen", wat:.9, run:.3, sl:.9, hum:0, flk:1, hold:60, gl:3, col:"#efe9da", dcol:"#e2dccb", th:150},
+  // water from a tap: it wets and runs off at once, is hardly a lubricant, and dries to nothing; soap lather: slick while wet, then tacky
+  // and gone in minutes, and it stings the moist lining and the opening of the urethra
+  water:{n:"water", wat:1, run:1, sl:.25, hum:0, flk:0, hold:12, gl:1.6, col:"#eef4f8", dcol:"#eef4f8", clear:1, th:20},
+  soap:{n:"soap lather", wat:.96, run:.25, sl:.85, hum:.1, flk:.3, hold:40, gl:2.4, col:"#f5f6f4", dcol:"#eceee8", th:80}};
+const MSAPP = ["spit", "lube", "jelly", "grease", "soap"], MSDOSE = {spit:.6, lube:2, jelly:1.5, grease:1, soap:.8};   // a dose, in mL: a spit, a dollop from the tin
 const msLiveFor = c => { try { return !!(MS && MS.p === c && MS.stage !== "done"); } catch(e){ return false; } }, msMl = P => P.w + P.nv, msSmooth = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
 // her mucus today: how white and creamy what comes from her is (0 clear .. 1 white), and its colour
 function msMuc(p){ const R = p.rp, D = R.dx || {}, x = (R.cd || 0) - (R.fol || 14), men = R.cycling && !R.preg && (R.cd || 0) >= 1 && (R.cd || 0) <= (R.bleed || 0);
@@ -18446,16 +18450,17 @@ const msSc = W => W.sc || (W.sc = W.f ? {u:1.8, v1:3.2, v2:2.6} : {u:2.4, v1:3.4
 function msExt(W, P){ const r = Math.sqrt(P.A/Math.PI), a = r*Math.sqrt(P.el || 1), b = r/Math.sqrt(P.el || 1), th = (P.ang || 0)*Math.PI/180, su = msSc(W).u, sv = msSv(W, P.v);
   return {ru:Math.hypot(b*Math.cos(th), a*Math.sin(th))/su, rv:Math.hypot(a*Math.cos(th), b*Math.sin(th))/sv, rx:b, ry:a}; }
 // where the hand works (and the other hand), in body coordinates, with the skin it covers (cm²)
-function msZone(M){ const T = M.tec; if(M.pos === "prone") return {u:0, v:M.f ? .3 : 0, ru:.7, rv:.6, foot:90};
+function msZone(M){ const T = M.tec, hf = msHF(M); if(hf === "grind") return {u:0, v:M.f ? .3 : 0, ru:.7, rv:.6, foot:90};
+  if(hf === "squeeze") return {u:0, v:.25, ru:.45, rv:.5, foot:30}; if(hf === "water") return M.f ? {u:0, v:.1, ru:.35, rv:.3, foot:12} : {u:0, v:-.05, ru:.32, rv:.14, foot:12};
   if(M.f) return {clitH:{u:0, v:.05, ru:.24, rv:.2, foot:4}, clitD:{u:0, v:.08, ru:.17, rv:.15, foot:3}, labia:{u:0, v:.5, ru:.75, rv:.5, foot:21}, inside:{u:0, v:1, ru:.22, rv:.2, foot:3}, wall:{u:0, v:1, ru:.2, rv:.2, foot:3}}[T.spot];
   return {u:0, v:-.05, ru:.32, rv:.14, foot:12}; }
-function msZone2(M){ const T = M.tec; if(M.pos === "prone") return null; if(T.obj) return T.site === "anal" ? {u:0, v:2, ru:.15, rv:.12, foot:2} : {u:0, v:1, ru:.2, rv:.2, foot:3};
+function msZone2(M){ const T = M.tec; if(msHF(M)) return null; if(T.obj) return T.site === "anal" ? {u:0, v:2, ru:.15, rv:.12, foot:2} : {u:0, v:1, ru:.2, rv:.2, foot:3};
   return {inside:{u:0, v:1, ru:.2, rv:.2, foot:3}, anal:{u:0, v:2, ru:.15, rv:.12, foot:2}, prostate:{u:0, v:2, ru:.15, rv:.12, foot:2}, testes:{u:0, v:.5, ru:.45, rv:.35, foot:20}}[T.second] || null; }
 const msOv = (W, P, z) => { const e = msExt(W, P); return clamp(1 - Math.hypot((P.u - z.u)/(e.ru + z.ru), (P.v - z.v)/(e.rv + z.rv)), 0, 1); };
 // the moist lining between her inner lips, where nothing dries
 const msMuco = (W, u, v) => W.f && Math.abs(u) < .35 && v > .15 && v < 1.1;
 // the motion that spreads a film, as the direction of the streaks it leaves
-const msMot = M => M.pos === "prone" ? 90 : M.f ? ({circle:45, side:90, tap:0}[M.tec.motion] ?? 0) : 0;
+const msMot = M => msHF(M) ? (msHF(M) === "water" ? 0 : 90) : M.f ? ({circle:45, side:90, tap:0}[M.tec.motion] ?? 0) : 0;
 // a new or merged patch: wml water and nvml the rest, a glob (as it landed) or a film (as a hand laid it)
 function msAdd(W, u, v, k, wml, nvml, o = {}){ if(wml + nvml <= 0) return null; u = clamp(u, -2.2, 2.2); v = clamp(v, W.f ? -1.6 : -4.5, 2.8); const sh = o.sh || "glob", K = MSK[k];
   let best = null, bd = 1e9; for(const P of W.P){ if(sh === "strand" || P.k !== k || (P.sh === "film") !== (sh === "film") || P.sh === "strand") continue; const e = msExt(W, P), d = Math.hypot((P.u - u)/Math.max(.05, e.ru), (P.v - v)/Math.max(.05, e.rv)); if(d < .35 && d < bd){ bd = d; best = P; } }
@@ -18479,7 +18484,7 @@ const msRing = (pf, k) => pf.f[k] || (pf.f[k] = new Array(12).fill(0));
 // mL in a few (a log-normal tail; the gene preE maps onto it monotonically)
 function msPreV(p){ const q = clamp(maleGenes2(p).preE ?? .5, .001, .999), z = 4.91*(Math.pow(q, .14) - Math.pow(1 - q, .14)); return q < .06 ? 0 : clamp(.1*Math.exp(1.2*z), .005, 5); }
 // the stroke: which rings the hand covers
-const msReach = M => { const T = M.tec; if(M.pos === "prone") return [.1, .9]; return T.focus === "glans" ? [.74, 1] : T.focus === "frenulum" ? [.7, .84] : T.stroke === "short" ? [.5, .86] : [.06, .97]; };
+const msReach = M => { const T = M.tec; if(msHF(M)) return [.1, .9]; const D = msDr(M), r = T.focus === "glans" ? [.74, 1] : T.focus === "frenulum" ? [.7, .84] : T.stroke === "short" || msFab(M) ? [.5, .86] : [.06, .97]; if(D.root) r[0] = Math.max(r[0], D.root); if(D.room < .7) r[0] = Math.max(r[0], .22); return r; };
 function msPen(M, dt){ const W = M.wf, p = M.p, T = M.tec, pf = msPenGeo(M), A = andOf(p) || {}, [r0, r1] = msReach(M), ring = s => clamp(Math.floor(s*12), 0, 11), i0 = ring(r0), i1 = ring(r1 - .001);
   // production: on the plateau, more as arousal rises and in pulses as it climbs; refilled with time since he last came (modelling
   // assumptions), less with age; into the space under a long foreskin first, else straight out as a drop at the tip
@@ -18488,9 +18493,13 @@ function msPen(M, dt){ const W = M.wf, p = M.p, T = M.tec, pf = msPenGeo(M), A =
   if(rate > 0){ const covd = pf.unc && pf.cov0 > .8 && T.focus === "shaft" && T.stroke === "short", cap = .15 + .25*clamp(pf.cov0 - 1, 0, .45)/.45;
     if(covd){ pf.sac.pre = (pf.sac.pre || 0) + rate; if(pf.sac.pre > cap){ pf.bead.pre = (pf.bead.pre || 0) + pf.sac.pre - cap; pf.sac.pre = cap; } } else pf.bead.pre = (pf.bead.pre || 0) + rate;
     W.preTot = (W.preTot || 0) + rate; if(!W.preSaid && (pf.bead.pre || 0) > .004){ W.preSaid = 1; msLog("A clear drop at the tip."); } if(V > 1.2 && !W.preSaid2 && W.preTot > .6){ W.preSaid2 = 1; msLog("It keeps coming; the glans is dripping."); } }
+  // where the drop goes when nothing strokes it away: into the underwear lying on the glans, or into what he lies on or presses into; the
+  // underwear also takes up, a little each minute, what lies on the glans and the shaft
+  { const sk = msSink(M); if(sk && (pf.bead.pre || 0) > 0){ const t = pf.bead.pre*Math.min(1, .6*dt); pf.bead.pre -= t; if(sk === "cloth") msClAdd(M, "pre", t); else { W.bed = (W.bed || 0) + t; W.soakT = msSoakT(M); } }
+    if(sk === "cloth") for(const k in pf.f){ const g = pf.f[k]; for(let i = 6; i < 12; i++){ const t = g[i]*Math.min(.5, .12*msDr(M).gus*dt); g[i] -= t; msClAdd(M, k, t); } } }
   // the strokes: each pass evens out what lies in the rings it covers; with a foreskin the skin slides with the hand and carries less,
   // but the foreskin itself glides over the glans; at either end of the stroke a ridge gathers
-  const passes = [45, 80, 130][T.speed]*dt*(M.edgeOn ? .3 : 1), slick = M.lubeAmt || 0, slide = pf.unc && T.focus === "shaft" ? clamp(.15 + slick*.6 + (2 - T.grip)*.1, .15, .8) : 1, mix = 1 - Math.exp(-passes*.03*slide);
+  const passes = [45, 80, 130][T.speed]*dt*(M.edgeOn ? .3 : 1)*(1 - msFab(M)*.7), slick = M.lubeAmt || 0, slide = pf.unc && T.focus === "shaft" ? clamp(.15 + slick*.6 + (2 - T.grip)*.1, .15, .8) : 1, mix = 1 - Math.exp(-passes*.03*slide);
   const tipIn = r1 >= .95; if(tipIn) for(const k in pf.bead){ const b = pf.bead[k]; if(b > 0){ const keep = k === "pre" ? Math.min(b, rate/Math.max(1, passes)) : 0, mv = b - keep, g = msRing(pf, k); g[11] += mv*.7; g[10] += mv*.3; pf.bead[k] = keep; } }
   if(tipIn && pf.unc) for(const k in pf.sac){ const b = pf.sac[k]*mix*.5; if(b > 0){ msRing(pf, k)[11] += b; pf.sac[k] -= b; } }
   if(tipIn) pf.tipW = 1; else pf.tipW = 0;
@@ -18537,23 +18546,24 @@ function msSpitDose(M){ const S = msSal(M), flow = msMouth(M, 0), cap = msMouthC
 // putting something on. Spit: into the hand (fingertips hold about 0.35 mL, a cupped palm about 1.2; the excess drips on the way),
 // or for a man sitting or standing let fall from the mouth onto the penis, aimed, usually landing close, sometimes beside it, the
 // part that misses staying where it fell. Lubricant, jelly, grease: from the tin onto the fingers
-function msApply(M, k, ml, how){ if(!M || M.stage !== "on") return; const W = M.wf, z = msZone(M), alc = clamp((M.p.bac || 0)/.15, 0, 1), S = msSal(M);
+function msApply(M, k, ml, how){ if(!M || M.stage !== "on" || !msDr(M).lube) return; const W = M.wf, z = msZone(M), alc = clamp((M.p.bac || 0)/.15, 0, 1), S = msSal(M);
   let fr = 0, spin = S.spin; if(k === "spit"){ const d = msSpitDose(M); ml = d.ml; fr = d.foam; spin = d.spin; }
-  const K = MSK[k], drool = k === "spit" && how === "drool" && !M.f && !excised(M.p) && (M.pos === "sitting" || M.pos === "standing");
+  if(k === "soap"){ fr = .85; M.soap = true; if(!M.soapSaid){ M.soapSaid = 1; msLog("You work the ration soap to a lather in your hand."); } }
+  const K = MSK[k], drool = k === "spit" && how === "drool" && !M.f && !excised(M.p) && ["sitting", "standing", "kneel"].includes(msB(M)) && !msHF(M);
   if(drool) return msDrool(M, ml, fr, spin, alc);
   // into the hand: what the fingers cannot hold drips off on the way
-  const holdH = M.f || M.pos === "prone" ? .35 : 1.2, ex = Math.max(0, ml - holdH);
-  if(K.run && ex > 0 && chance(clamp(ex/ml*(1 - spin/40)*1.6 + alc*.2, 0, .95))){ const drip = ex*(.4 + Math.random()*.5), up = M.pos === "lying" || M.pos === "side";
-    const u = z.u + gauss(0, .35) + (M.pos === "side" ? .6 : 0), v = up ? z.v - .3 - Math.random()*1.3 : z.v + .4 + Math.random()*.8; msAdd(W, u, v, k, drip*K.wat, drip*(1 - K.wat), {sh:"glob", fr});
+  const holdH = M.f || msHF(M) ? .35 : 1.2, ex = Math.max(0, ml - holdH);
+  if(K.run && ex > 0 && chance(clamp(ex/ml*(1 - spin/40)*1.6 + alc*.2, 0, .95))){ const drip = ex*(.4 + Math.random()*.5), up = ["lying", "side"].includes(msB(M));
+    const u = z.u + gauss(0, .35) + (msB(M) === "side" ? .6 : 0), v = up ? z.v - .3 - Math.random()*1.3 : z.v + .4 + Math.random()*.8; msAdd(W, u, v, k, drip*K.wat, drip*(1 - K.wat), {sh:"glob", fr});
     ml -= drip; msLog(`Some drips from your hand onto ${msWhere(M, u, v)}.`); }
   // on first touch the fingers leave a dab where they meet the skin; the rest stays on them and is worked in
   const dab = ml*.35; msAdd(W, z.u + gauss(0, z.ru*.3), z.v + gauss(0, z.rv*.3), k, dab*K.wat, dab*(1 - K.wat), {sh:"glob", fr, el:1.4, ang:msMot(M)});
-  if(!M.f && M.pos !== "prone" && !excised(M.p)){ const pf = msPenGeo(M), g = msRing(pf, k), [r0, r1] = msReach(M); for(let i = Math.floor(r0*12); i <= Math.min(11, Math.floor(r1*12)); i++) g[i] += (ml - dab)*.5/((Math.min(11, Math.floor(r1*12)) - Math.floor(r0*12)) + 1); W.H[k] = (W.H[k] || 0) + (ml - dab)*.5; }
+  if(!M.f && !msHF(M) && !excised(M.p)){ const pf = msPenGeo(M), g = msRing(pf, k), [r0, r1] = msReach(M); for(let i = Math.floor(r0*12); i <= Math.min(11, Math.floor(r1*12)); i++) g[i] += (ml - dab)*.5/((Math.min(11, Math.floor(r1*12)) - Math.floor(r0*12)) + 1); W.H[k] = (W.H[k] || 0) + (ml - dab)*.5; }
   else W.H[k] = (W.H[k] || 0) + ml - dab; }
 // let fall from the mouth onto the penis: aim error grows with height, speed, drink and standing; the glob is a puddle about 2.2 mm deep;
 // what overlaps the penis lands on it (sliding off a share if it lands on the side), the rest lands on the true spot below; a tail
 // strand of saliva follows it down, and a satellite drop or two (saliva's elasticity mostly prevents splashing)
-function msDrool(M, ml, fr, spin, alc){ const W = M.wf, S = msSal(M), g = M.geo, standing = M.pos === "standing";
+function msDrool(M, ml, fr, spin, alc){ const W = M.wf, S = msSal(M), g = M.geo, standing = msB(M) === "standing";
   if(!g || !g.axs){ const pf = msPenGeo(M); msRing(pf, "spit")[10] += ml*.7; msAdd(W, gauss(0, .3), -.3, "spit", ml*.3*.995, ml*.3*.005, {sh:"glob", fr}); msLog("It lands on the glans and runs down."); return; }
   const mm = 1.9, s = clamp(.82 + S.aim + (Math.random() - .5)*.25, .55, .98), ai = Math.round(s*24), ap = g.axs[ai] || g.axs[20], h = standing ? 650 : 400;
   const sig = (6 + .02*h + 4*M.tec.speed + 12*alc + 5*(standing ? 1 : 0))*mm, ang = Math.atan2((g.axs[24][1] - g.axs[0][1]), (g.axs[24][0] - g.axs[0][0]));
@@ -18573,52 +18583,61 @@ function msDrool(M, ml, fr, spin, alc){ const W = M.wf, S = msSal(M), g = M.geo,
     if(offL > 1e-4) msAdd(W, u, v, "spit", offL*.995, offL*.005, {sh:"glob", fr}); }
   msLog(where || "It lands on the penis."); }
 // one slice of time for the fluid
-function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.pos === "prone", sp = 1 + T.speed*.5, z = msZone(M), z2 = msZone2(M), m = M.m, P0 = MSPL[M.pl] || {};
+function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, hf = msHF(M), bP = msB(M), prone = bP === "prone", D = msDr(M), fab = msFab(M), sp = 1 + T.speed*.5, z = msZone(M), z2 = msZone2(M), m = M.m, P0 = MSPL[M.pl] || {};
   W.f = f; W.cid = W.cid || parseInt(p.cid, 10); W.min = M.min; msMouth(M, dt);
   if(W.cap === undefined){ const FS = f ? fluidState(p) : null; W.cap = FS ? FS.cap : 0; }
   const mc = f ? msMuc(p) : null; if(mc) W.mc = mc; if(m.cream === undefined) m.cream = .5 + seeded(parseInt(p.cid, 10)*7129 + 9)()*.9;
   // her own fluid comes from the opening, more the more aroused and the more oestrogen her lining has; most of it pools inside
   if(f && !excised(p)){ const rate = Math.pow(clamp((M.ar - .22)/.6, 0, 1), 1.3)*W.cap*.32*dt; if(rate > 0){ const out = rate*.3, wh = mc.w*.18*m.cream; msAdd(W, (Math.random() - .5)*.06, 1 + Math.random()*.06, "own", out*(1 - wh)*.95, out*(1 - wh)*.05); if(wh > .02) msAdd(W, 0, 1.06, "cream", out*wh*.9, out*wh*.1); W.pool += rate*.7; }
-    if(W.pool > 0){ const pc = 1 + 3*W.cap, gd = M.pos === "standing" ? .15 : M.pos === "sitting" ? .08 : prone ? .2 : .02, ov = Math.max(0, W.pool - pc) + Math.min(W.pool, pc)*(1 - Math.exp(-gd*dt));
-      if(ov > 1e-4){ W.pool -= ov; if(prone) W.bed = (W.bed || 0) + ov; else msAdd(W, (Math.random() - .5)*.06, 1.03, "own", ov*.95, ov*.05); } } }
-  else if(!prone && !excised(p)) msPen(M, dt);
+    if(W.pool > 0){ const pc = 1 + 3*W.cap, gd = bP === "standing" || bP === "kneel" ? .15 : bP === "sitting" ? .08 : prone ? .2 : .02, ov = Math.max(0, W.pool - pc) + Math.min(W.pool, pc)*(1 - Math.exp(-gd*dt));
+      if(ov > 1e-4){ W.pool -= ov; const sk = msSink(M); if(sk === "cloth") msClAdd(M, "own", ov); else if(prone || sk){ W.bed = (W.bed || 0) + ov; W.soakT = msSoakT(M); } else msAdd(W, (Math.random() - .5)*.06, 1.03, "own", ov*.95, ov*.05); } } }
+  else if(!excised(p)) msPen(M, dt);
   // fingers or an object moving in and out of the vagina bring the pooled fluid out and whip it, with mucus and air, white at the opening
-  const inV = f && !prone && (T.spot === "inside" || T.spot === "wall" || T.second === "inside" || (T.obj && T.site === "vaginal"));
+  const inV = f && !hf && (T.spot === "inside" || T.spot === "wall" || T.second === "inside" || (T.obj && T.site === "vaginal"));
   if(inV){ const out = W.pool*Math.min(.5, .1*dt*sp); W.pool -= out; msAdd(W, 0, 1.02, "own", out*.95, out*.05);
     const at = W.P.filter(P => P.k === "own" && Math.hypot(P.u, P.v - 1) < .35), own = at.reduce((s, P) => s + msMl(P), 0), c = Math.min(own*.5, .07*dt*sp*mc.w*m.cream*(.4 + M.ar)*(T.obj ? 1.3 : 1));
     if(c > 0){ for(const P of at) msTake(P, c/own); msAdd(W, 0, 1.08, "cream", c*.6*.9, c*.6*.1, {fr:.5}); W.H.cream = (W.H.cream || 0) + c*.4; W.churn = (W.churn || 0) + c; } }
   // her fingers dip into her own wetness at the opening and bring it up to where they work
-  if(f && !prone && ["clitH", "clitD", "labia"].includes(T.spot)){ const at = W.P.filter(P => (P.k === "own" || P.k === "cream") && Math.hypot(P.u, P.v - 1) < .3), s = at.reduce((a, P) => a + msMl(P), 0);
+  if(f && !hf && !fab && ["clitH", "clitD", "labia"].includes(T.spot)){ const at = W.P.filter(P => (P.k === "own" || P.k === "cream") && Math.hypot(P.u, P.v - 1) < .3), s = at.reduce((a, P) => a + msMl(P), 0);
     if(s > .1 && chance((.25 + .5*M.ar)*dt)){ for(const P of at){ const [w, nv] = msTake(P, P.k === "cream" ? .08 : .3); W.H[P.k] = (W.H[P.k] || 0) + w + nv; } if(!W.dipSaid){ W.dipSaid = 1; msLog("You dip your fingers into your own wetness and bring it up."); } } }
   // the hand: picks up what lies where it works, and lays it back as a film over the skin it covers, which spreads toward what the skin
   // holds the longer it rubs; a man's hand lays most of it back on the penis (see msPen), a little at its root
   W.rub = (W.rub || 0) + dt*(.5 + T.speed*.25); const spread = Math.min(1.3, W.rub/18), ang = msMot(M);
   const work = (Z, H) => { if(!Z) return; for(const P of W.P){ if(P.sh === "strand" && msOv(W, P, Z) > 0){ P.sh = "glob"; } const o = msOv(W, P, Z); if(o <= 0) continue; if(P.sh === "glob" && o > .3){ P.sh = "film"; P.el = 1.4; P.ang = ang; } const [w, nv] = msTake(P, Math.min(.8, .3*dt*sp*o)); H[P.k] = (H[P.k] || 0) + w + nv; P.fr *= Math.pow(.3, dt*o); }
-    const dep = f || prone ? 1 : .25; for(const k in H){ const h = H[k]; if(h <= .001) continue; const K = MSK[k], cr = k === "cream" ? .5 : 1, d = h*Math.min(.9, .45*dt)*dep*(k === "cream" ? .6 : 1); H[k] -= d;
+    const dep = f || hf ? 1 : .25; for(const k in H){ const h = H[k]; if(h <= .001) continue; const K = MSK[k], cr = k === "cream" ? .5 : 1, d = h*Math.min(.9, .45*dt)*dep*(k === "cream" ? .6 : 1); H[k] -= d;
       const F = msAdd(W, Z.u, Z.v, k, d*K.wat, d*(1 - K.wat), {sh:"film", foot:Z.foot*cr, el:1.5, ang}); if(F){ const At = Math.min(msMl(F)*1e4/K.hold, Z.foot*(1 + spread)*cr); F.A += (At - F.A)*(1 - Math.exp(-dt/1.5)); F.ang = ang; F.el = 1.5; } } };
-  work(z, W.H); if(z2){ W.H2 = W.H2 || {}; work(z2, W.H2); }
+  if(!fab && hf !== "squeeze" && hf !== "water") work(z, W.H); if(z2){ W.H2 = W.H2 || {}; work(z2, W.H2); }
+  // the clothes: the gusset of the underwear lies on the vulva (or the front of the briefs on him) and soaks up what reaches it, a little
+  // each minute, more the more of it lies against the skin
+  if(D.gus > 0 && hf !== "water") for(const P of W.P){ if(Math.abs(P.u) > .85 || P.v < (f ? .15 : -.7) || P.v > 1.8 || P.k === "water") continue; const [w, nv] = msTake(P, Math.min(.5, .22*D.gus*dt)); msClAdd(M, P.k, w + nv); }
+  // running water: it washes off what lies where it falls and round about (an oil hardly at all) and leaves only itself, running away at once
+  if(hf === "water"){ const q = M.envQ ?? .8, wa = 1 - Math.exp(-.45*q*dt); for(const P of W.P) msTake(P, P.k === "water" ? Math.min(.8, .5*dt) : MSK[P.k].oil ? wa*.12 : wa);
+    for(const R of W.R) R.ml *= 1 - wa; for(const H of [W.H, W.H2 || {}]) for(const k in H) H[k] *= 1 - wa;
+    if(W.pf){ for(const k in W.pf.f) W.pf.f[k] = W.pf.f[k].map(x => x*(1 - (MSK[k] && MSK[k].oil ? wa*.12 : wa))); for(const k in W.pf.bead) W.pf.bead[k] *= 1 - wa; }
+    // (a running stream keeps a film of about 80 µm standing on everything it wets, some 35 cm² here: about 0.3 mL, renewed as it drains)
+    for(const [u, v] of [[0, f ? .15 : -.2], [-.35, f ? .55 : .1], [.35, f ? .55 : .1]]) msAdd(W, u + gauss(0, .08), v + gauss(0, .08), "water", .14*q*dt, 0, {sh:"film", foot:14, el:1.8, ang:0}); }
   // the palm and the wrist brush the skin round about: lying back above the hand (the mons, the belly) and to the sides; standing or
   // sitting below it; for a man below the root and on the scrotum
-  if(chance(.35*dt*sp) && !prone){ const ks = Object.keys(W.H).filter(k => W.H[k] > .05 && k !== "cream"); if(ks.length){ const k = pick(ks), K = MSK[k], d = f ? W.H[k]*.25 : W.H[k]*1e4/80 > K.hold ? W.H[k]*.05 : 0; if(d > .001){ W.H[k] -= d;
-    const up = M.pos === "lying" || M.pos === "side", u = clamp(z.u + (Math.random() - .5)*(1.4 + spread), -1.6, 1.6), v = f ? (up ? z.v - .2 - Math.random()*.4 : z.v + .3 + Math.random()*.5) : .3 + Math.random()*.6;
+  if(chance(.35*dt*sp) && !hf && !fab){ const ks = Object.keys(W.H).filter(k => W.H[k] > .05 && k !== "cream"); if(ks.length){ const k = pick(ks), K = MSK[k], d = f ? W.H[k]*.25 : W.H[k]*1e4/80 > K.hold ? W.H[k]*.05 : 0; if(d > .001){ W.H[k] -= d;
+    const up = bP === "lying" || bP === "side", u = clamp(z.u + (Math.random() - .5)*(1.4 + spread), -1.6, 1.6), v = f ? (up ? z.v - .2 - Math.random()*.4 : z.v + .3 + Math.random()*.5) : .3 + Math.random()*.6;
     msAdd(W, u, v, k, d*K.wat, d*(1 - K.wat), {sh:"film", foot:6, el:1.6, ang}); } } }
   // on the mucosa nothing dries: spit mixes into her own fluid, a lubricant is slowly carried away
-  for(const P of W.P) if(msMuco(W, P.u, P.v)){ P.w0 = Math.max(P.w0, P.w); if(P.k === "spit"){ const [w, nv] = msTake(P, Math.min(1, .3*dt)); msAdd(W, P.u, P.v, "own", w, nv, {sh:P.sh}); } else if(P.k === "lube"){ msTake(P, 1 - Math.pow(.5, dt/45)); } }
+  for(const P of W.P) if(msMuco(W, P.u, P.v)){ P.w0 = Math.max(P.w0, P.w); if(P.k === "spit"){ const [w, nv] = msTake(P, Math.min(1, .3*dt)); msAdd(W, P.u, P.v, "own", w, nv, {sh:P.sh}); } else if(P.k === "lube"){ msTake(P, 1 - Math.pow(.5, dt/45)); } else if(P.k === "water") msTake(P, Math.min(1, .7*dt)); }
   // drying: water leaves what is open to the air, faster at the rim of a small drop, in hair, outdoors in the cold, and where a hand keeps
   // spreading it thin; under a blanket much slower; what stays is the non-volatile part, tacky as the water goes
-  const shel = (P0.hide ? .2 : 1)*(P0.cold > 0 ? 1.4 : P0.cold < 0 ? 1.2 : 1);
+  const cw = msCold(M, true), shel = (P0.hide ? .2 : 1)*(cw > 0 ? 1.4 : cw < 0 ? 1.2 : 1)*(1 - .6*D.cov);
   for(const P of W.P){ const K = MSK[P.k]; if(K.oil || msMuco(W, P.u, P.v) || P.w <= 0) continue; const Rm = 10*Math.sqrt(P.A/Math.PI), hair = f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, worked = msOv(W, P, z) > 0 ? (2.5 + 1.5*T.speed) : 1;
     const E = shel*(hair ? 1.5 : 1)*Math.max(5, 52/Math.max(.5, Rm))*worked, l = Math.min(P.w, E*P.A*1e-4*dt); P.w -= l;
     const df = 1 - P.w/Math.max(1e-9, P.w0); P.tk = msSmooth(.55, .9, df)*(1 - .5*msSmooth(.97, 1, df)); if(K.hum) P.tk = Math.max(P.tk, K.hum*.8*msSmooth(.9, 1, df)); P.fr *= Math.pow(.5, dt); }
   // the hand's load dries too, over its skin (about 80 cm², about 5 µm of water a minute where it is open to the air: 0.04 mL a minute; a
   // fist closed round the penis leaves only the edges of the wet palm in the air, fingers working against the skin about half)
-  const hOpen = prone ? .3 : f ? .5 : .06; for(const H of [W.H, W.H2 || {}]) for(const k in H){ const K = MSK[k]; if(K.oil) continue; H[k] = Math.max(0, H[k] - Math.min(H[k]*K.wat, .04*hOpen*dt*(H[k]/(Object.values(H).reduce((a, b) => a + b, 0) || 1)))); }
+  const hOpen = hf ? .3 : f ? .5 : .06; for(const H of [W.H, W.H2 || {}]) for(const k in H){ const K = MSK[k]; if(K.oil) continue; H[k] = Math.max(0, H[k] - Math.min(H[k]*K.wat, .04*hOpen*dt*(H[k]/(Object.values(H).reduce((a, b) => a + b, 0) || 1)))); }
   // what is more than the skin holds runs off under gravity (into the bed when face down): it collects at the patch's low edge until there is
   // enough to move, then runs, a trail behind it that stays wet for a while
-  const g = prone ? null : M.pos === "standing" ? {u:0, v:1, s:1.2} : M.pos === "sitting" ? {u:0, v:1, s:.6, stop:2.25} : M.pos === "side" ? {u:W.side || (W.side = chance(.5) ? 1 : -1), v:.35, s:.6} : {u:0, v:1, s:.5};
+  const g = prone ? null : bP === "standing" || bP === "kneel" ? {u:0, v:1, s:1.2} : bP === "sitting" ? {u:0, v:1, s:.6, stop:2.25} : bP === "side" ? {u:W.side || (W.side = chance(.5) ? 1 : -1), v:.35, s:.6} : {u:0, v:1, s:.5};
   for(const P of W.P){ const K = MSK[P.k]; if(!K.run || P.sh === "strand") continue; const ml = msMl(P), t = ml*1e4/P.A, th = P.k === "lube" ? 400 : P.k === "cream" ? 800 : 250; if(t <= th) continue;
     const ex = (t - th)*P.A*1e-4*.5*K.run*dt; const [w, nv] = msTake(P, Math.min(.6, ex/ml)); P.ex = (P.ex || 0) + w + nv; if(P.ex < .01) continue;
-    if(!g){ W.bed = (W.bed || 0) + P.ex; P.ex = 0; continue; } let R = W.R.find(r => r.id === P.run && r.live); if(!R){ const e = msExt(W, P), tail = W.R.find(r => r.id === P.run); R = {id:++W.seq, sd:(W.cid*911 + W.seq*7) % 99991, k:P.k, ml:0, live:true, pts:tail ? [tail.pts[tail.pts.length - 1].slice()] : [[P.u + (Math.random() - .5)*e.ru*.4, P.v + e.rv*.8, 1]]}; W.R.push(R); P.run = R.id; }
+    if(!g || (D.gus >= .6 && Math.abs(P.u) < .85 && P.v > (f ? .15 : -.7))){ if(g) msClAdd(M, P.k, P.ex); else { W.bed = (W.bed || 0) + P.ex; W.soakT = msSoakT(M); } P.ex = 0; continue; } let R = W.R.find(r => r.id === P.run && r.live); if(!R){ const e = msExt(W, P), tail = W.R.find(r => r.id === P.run); R = {id:++W.seq, sd:(W.cid*911 + W.seq*7) % 99991, k:P.k, ml:0, live:true, pts:tail ? [tail.pts[tail.pts.length - 1].slice()] : [[P.u + (Math.random() - .5)*e.ru*.4, P.v + e.rv*.8, 1]]}; W.R.push(R); P.run = R.id; }
     R.ml += P.ex; P.ex = 0; }
   for(const R of W.R){ const K = MSK[R.k], h = R.pts[R.pts.length - 1];
     if(R.live && g && R.ml > .01 && !(g.stop && h[1] >= g.stop)){ const st = g.s*(K.run + .1)*(.2 + Math.min(R.ml, 1.5)*.5)*dt; let nu = h[0] + g.u*st + (Math.random() - .5)*.05*Math.sqrt(dt), nv = h[1] + g.v*st;
@@ -18660,7 +18679,7 @@ function msWetCome(M, inten){ const W = M.wf, p = M.p, m = M.m, mc = W.mc || msM
     if(b > .3) msLog(wf > .5 ? "The contractions push out thick white fluid from the opening." : "The contractions push out a gush of clear fluid."); }
   if(m.skene && chance(.6)){ const v = .2 + Math.random()*.6*inten; msAdd(W, 0, .62, "skene", v*.92, v*.08); msLog("A little thick, milky fluid comes from beside the urethra."); W.skene = (W.skene || 0) + 1; } }
 // what the renderer is handed: patches with their extent in body units, thickness (µm), how dry, how tacky, the residue left
-function msWetOut(M){ const W = M.wf; return msWetPack(W, W.P, W.R, {churn:W.churn || 0, mot:msMot(M), mc:W.mc, g:M.pos === "prone" ? null : M.pos === "side" ? {u:W.side || 0, v:.35} : {u:0, v:1}, str:W.mc && W.mc.str && M.ar > .5 && (msLook(M).open || 0) >= .85}); }
+function msWetOut(M){ const W = M.wf; return msWetPack(W, W.P, W.R, {churn:W.churn || 0, mot:msMot(M), mc:W.mc, g:msB(M) === "prone" ? null : msB(M) === "side" ? {u:W.side || 0, v:.35} : {u:0, v:1}, str:W.mc && W.mc.str && M.ar > .5 && (msLook(M).open || 0) >= .85}); }
 function msWetPack(W, PL, RL, x = {}){ return {sc:msSc(W), P:PL.map(P => { const e = msExt(W, P), ml = msMl(P), K = MSK[P.k]; const df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0; return {id:P.id, sd:P.sd, u:P.u, v:P.v, ru:e.ru, rv:e.rv, ang:P.ang || 0, el:P.el || 1, k:P.k, ml, A:P.A, t:ml*1e4/P.A, tw:(P.w + P.nv*(K.oil ? 1 : K.hum ? Math.max(.5, 1 - df) : 1 - df))*1e4/P.A, df, tk:P.tk || 0, hs:P.nv*1e4/P.A, fr:P.fr || 0, sh:P.sh, len:P.len || 0, mu:msMuco(W, P.u, P.v), muF:[[0, 0], [.8, 0], [-.8, 0], [0, .8], [0, -.8]].reduce((a, [du, dv]) => a + (msMuco(W, P.u + du*e.ru, P.v + dv*e.rv) ? .2 : 0), 0), fl:P.fl || 0, sh2:P.sh2 || 0, liq:P.liq || 0, left:P.left ?? 1, col:P.k === "cream" && x.mc ? x.mc.col : null, curd:P.k === "cream" && x.mc && x.mc.curd}; }),
   R:RL.map(R => ({id:R.id, sd:R.sd, k:R.k, ml:R.ml, live:!!R.live, pts:R.pts.map(q => q.slice()), col:R.k === "cream" && x.mc ? x.mc.col : null})), churn:x.churn || 0, mot:x.mot || 0, g:x.g || null, str:!!x.str}; }
 // ---- what is left after a session, and how it dries ----
@@ -18672,7 +18691,7 @@ function msWetPack(W, PL, RL, x = {}){ return {sc:msSc(W), P:PL.map(P => { const
 // only slowly wears off; fat stays greasy and turns rancid in a day. Between the inner lips nothing crusts: the lining takes it up and
 // carries it away within the hour or so. A wipe with the hand takes the liquid half of it and smears the rest; a rag takes most, less from
 // hair and from what has dried; washing takes what water dissolves (how well depends on the water there is) and little of an oil.
-const MSRES = {spit:.45, own:.55, cream:.55, skene:.55, pre:.45, lube:.5, semen:.45, jelly:0, grease:0};   // share of each kind a rag leaves in hair
+const MSRES = {water:0, soap:.4, spit:.45, own:.55, cream:.55, skene:.55, pre:.45, lube:.5, semen:.45, jelly:0, grease:0};   // share of each kind a rag leaves in hair
 function msClean(M, how){ const W = M.wf, p = M.p, g = ghOf(p), hairy = P => W.f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, out = [];
   const q = how === "wash" ? clamp((({open:.92, restricted:.6, shut:.3})[(G.policy || {}).water] ?? .6)*(.75 + (g.fast || .5)*.25), .1, .95) : 0;
   const rm = (P, k, dry, hair) => { const K = MSK[k]; if(how === "hand") return K.oil ? .3 : dry ? 0 : hair ? .15 : .5; if(how === "cloth") return K.oil ? .45 : dry ? .25 : hair ? .55 : .85; if(how === "wash") return K.oil ? .35*q : hair ? .8*q : q; return 0; };
@@ -18686,10 +18705,13 @@ function msClean(M, how){ const W = M.wf, p = M.p, g = ghOf(p), hairy = P => W.f
   else if(how === "cloth") out.push("Wiped off with a rag; a thin film left in the hair"); else if(how === "hand"){ out.push("Wiped on your hand"); p.hyg = clamp((p.hyg ?? 60) - 2, 0, 100); } else out.push("Left it to dry");
   return out; }
 // his ejaculate, where it went by how he lay, for the record of what is left (the demonstration of it already played in the view)
-function msSemen(M){ const W = M.wf, ml = M.ej && !M.ej.dry ? M.ej.vol : 0; if(!ml || M.f) return; const add = (u, v, f, sh = "glob") => msAdd(W, u, v, "semen", ml*f*.9, ml*f*.1, {sh, el:1.6, ang:(Math.random() - .5)*40});
-  if(M.pos === "lying" || M.pos === "side"){ add(gauss(0, .25), -1.6 - Math.random()*1.4, .45); add(gauss(0, .3), -2.6 - Math.random(), .25); add(gauss(0, .35), -.25, .2); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.06; msRing(pf, "semen")[10] += ml*.04; }
-  else if(M.pos === "prone"){ W.bed = (W.bed || 0) + ml*.9; add(0, -.3, .1, "film"); }
-  else if(M.pos === "standing"){ W.floor = (W.floor || 0) + ml*.8; add(gauss(.2, .3), .4, .1); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.1; }
+function msSemen(M){ const W = M.wf, ml = M.ej && !M.ej.dry ? M.ej.vol : 0; if(!ml || M.f) return; const add = (u, v, f, sh = "glob") => msAdd(W, u, v, "semen", ml*f*.9, ml*f*.1, {sh, el:1.6, ang:(Math.random() - .5)*40}), b = msB(M), hf = msHF(M), sk = msSink(M);
+  // into the underwear (most of it soaks into the cotton; the rest stays on the glans and in the hair), or washed away under the tap
+  if(sk === "cloth"){ msClAdd(M, "semen", ml*.72); add(gauss(0, .25), -.35, .12, "film"); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.1; msRing(pf, "semen")[10] += ml*.06; return; }
+  if(hf === "water"){ add(gauss(0, .2), -.2, .04, "film"); return; }
+  if(b === "lying" || b === "side"){ add(gauss(0, .25), -1.6 - Math.random()*1.4, .45); add(gauss(0, .3), -2.6 - Math.random(), .25); add(gauss(0, .35), -.25, .2); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.06; msRing(pf, "semen")[10] += ml*.04; }
+  else if(b === "prone" || hf === "grind"){ W.bed = (W.bed || 0) + ml*.9; W.soakT = msSoakT(M); add(0, -.3, .1, "film"); }
+  else if(b === "standing" || b === "kneel"){ W.floor = (W.floor || 0) + ml*.8; add(gauss(.2, .3), .4, .1); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.1; }
   else { W.H.semen = (W.H.semen || 0) + ml*.65; add(gauss(0, .5), -.4, .15); add((Math.random() < .5 ? -1 : 1)*1.4, .2, .1); const pf = msPenGeo(M); msRing(pf, "semen")[11] += ml*.1; } }
 // keep what is left on the person: at most 16 patches, 6 runs and the penis rings, with when it was left
 function msKeep(M, how){ const W = M.wf, p = M.p, g = ghOf(p), t = G.t, vis = P => msMl(P) + P.nv*1e4/P.A*.02, wq = how === "wash" ? g.wq || .5 : 0, good = wq >= .6;
@@ -18697,7 +18719,7 @@ function msKeep(M, how){ const W = M.wf, p = M.p, g = ghOf(p), t = G.t, vis = P 
   const R = W.R.filter(R => R.pts.length > 1 && !wq).slice(-6).map(R => ({k:R.k, ml:+R.ml.toFixed(4), pts:R.pts.filter((_, i, a) => a.length <= 10 || i % Math.ceil(a.length/10) === 0 || i === a.length - 1).map(q => [+q[0].toFixed(3), +q[1].toFixed(3)]), id:R.id, sd:R.sd, at:t}));
   const pfS = W.pf && !excised(p) && W.pf.A.some((a, i) => Object.values(W.pf.f).reduce((s2, g2) => s2 + g2[i], 0)*1e4/a > 1.5 || W.pf.hs[i] >= 2.5), pf = pfS ? {sG:W.pf.sG, A:W.pf.A.map(a => +a.toFixed(2)), unc:W.pf.unc, f:Object.fromEntries(Object.entries(W.pf.f).map(([k, a]) => [k, a.map(v => +v.toFixed(4))])), hs:W.pf.hs.map(v => +v.toFixed(1)), cov:W.pf.unc && W.pf.cov0 > .8 ? 1 : 0, at:t} : null;
   const old = g.msr && !(g.w > g.msr.t) ? g.msr : null, keepOld = old ? old.P.filter(q => (t - q.at) < 72*60).slice(0, Math.max(0, 16 - P.length)) : [];
-  if(!P.length && !R.length && !pf){ if(wq) g.msr = null; return; } g.msr = {t, f:W.f, sc:{...msSc(W)}, cov:MSPL[M.pl] && MSPL[M.pl].hide ? 1 : 0, P:[...P, ...(wq ? [] : keepOld)], R, pf, wq};
+  if(!P.length && !R.length && !pf){ if(wq) g.msr = null; return; } g.msr = {t, f:W.f, sc:{...msSc(W)}, cov:MSPL[M.pl] && MSPL[M.pl].hide || msDr(M).cov >= .6 ? 1 : 0, P:[...P, ...(wq ? [] : keepOld)], R, pf, wq};
   // what dries into the skin's own grime: her mucus and fluid with the discharge, his pre-ejaculate and semen under the foreskin
   if(W.f){ const sol = P.reduce((s2, q) => s2 + (["own", "cream", "skene"].includes(q.k) ? q.nv : 0), 0); g.dc = clamp((g.dc || 0) + sol*2, 0, 1); }
   else if(pf && pf.unc){ let sol = 0; for(const k of ["pre", "semen"]) if(pf.f[k]) for(let i = 9; i < 12; i++) sol += pf.f[k][i]*(1 - MSK[k].wat); g.sm = clamp((g.sm || 0) + sol*1.5, 0, 1); } }
@@ -18726,7 +18748,7 @@ function msResPen(c){ const g = c.gh && c.gh.msr; if(!g || !g.pf || c.age < 18 |
 // in words, for the file
 function msResText(c){ const r = msResAt(c); if(!r) return ""; const g = c.gh.msr, m0 = G.t - g.t, h = Math.round(m0/60), when = m0 < 20 ? "just now" : m0 < 45 ? "about half an hour ago" : h <= 1 ? "about an hour ago" : `about ${h} hours ago`, by = {}, byV = {};
   for(const P of r.P){ const K = MSK[P.k], df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0, st = K.oil ? ((P.left ?? 1) > .5 ? "greasy" : (P.left ?? 1) > .15 ? "a thin greasy film" : "almost worn off") : df < .5 ? (P.k === "semen" ? (P.liq > .5 ? "liquefied, watery" : "still a gel") : "still wet") : df < .9 ? "tacky" : P.fl > .2 ? "dried and flaking" : "dried"; const vv = msMl(P) + P.nv; if(!byV[P.k] || vv > byV[P.k]){ byV[P.k] = vv; by[P.k] = new Set([st]); } }
-  const L = Object.entries(by).filter(([k]) => k !== "own" || by[k].has("still wet")).map(([k, s2]) => `${{spit:"saliva", lube:"lubricant", jelly:"petroleum jelly", grease:"fat", own:"her own fluid", cream:"white mucus", skene:"milky fluid", pre:"pre-ejaculate", semen:"semen"}[k]} ${[...s2].join(", ")}`);
+  const L = Object.entries(by).filter(([k]) => k !== "water" && (k !== "own" || by[k].has("still wet"))).map(([k, s2]) => `${{soap:"soap", spit:"saliva", lube:"lubricant", jelly:"petroleum jelly", grease:"fat", own:"her own fluid", cream:"white mucus", skene:"milky fluid", pre:"pre-ejaculate", semen:"semen"}[k]} ${[...s2].join(", ")}`);
   return L.length ? `left from masturbation ${when}, ${g.wq ? `washed${g.wq < .5 ? " with little water" : ""} but not all off` : "not washed"}: ${L.join("; ")}` : ""; }
 // ---- life mode: masturbation, simulated ----
 // Done by hand, step by step: where (at home, somewhere hidden, or in the open), how, how hard and how fast, with what, thinking of whom.
@@ -18746,10 +18768,185 @@ let MS = null;
 function msMap(c){ const R = c.rp; if(R.msm){ if(R.msm.build === undefined) R.msm.build = seeded(parseInt(c.cid, 10)*5119 + 3)() < .6; return R.msm; } const r = seeded(parseInt(c.cid, 10)*5113 + 41), f = isF(c), pk = a => a[Math.floor(r()*a.length)];
   return R.msm = f ? {spot:pk(["clitH", "clitH", "clitD", "clitH", "clitH", "clitD", "labia", "clitH", "inside", "wall"]), motion:pk(["circle", "circle", "side", "tap"]), press:pk([1, 1, 2, 0, 1]), speed:pk([1, 1, 2, 0]), second:pk(["nipples", "inside", "none", "nipples"]), sens:.4 + r()*.5, n:0, xp:{}, build:r() < .6}
     : {focus:pk(["shaft", "glans", "frenulum", "shaft"]), grip:pk([1, 1, 2, 0]), stroke:pk(["full", "full", "short"]), speed:pk([1, 2, 1, 0]), second:pk(["testes", "none", "nipples", "prostate"]), sens:.4 + r()*.5, n:0, xp:{}, build:r() < .6}; }
-const MSL = {pos:{lying:"Lying on your back", side:"On your side", sitting:"Sitting", standing:"Standing", prone:"Face down, against the bed"}, lube:{none:"Nothing", spit:"Spit", grease:"Grease from a ration bar", lube:"Lubricant (water-based)", jelly:"Petroleum jelly"},
+const MSL = {pos:{lying:"Lying on your back", side:"On your side", sitting:"Sitting", standing:"Standing", prone:"Face down, against the bed"}, lube:{none:"Nothing", spit:"Spit", grease:"Grease from a ration bar", lube:"Lubricant (water-based)", jelly:"Petroleum jelly", soap:"Soap lather"},
   spot:{clitH:"Clitoris, through the hood", clitD:"Clitoris, directly", labia:"The lips", inside:"Fingers inside", wall:"Inside, the front wall"}, motion:{circle:"Circling", side:"Side to side", tap:"Tapping"},
   focus:{shaft:"The shaft", glans:"The glans", frenulum:"The frenulum"}, stroke:{full:"Full strokes", short:"Short strokes"},
-  second:{none:"Nothing else", nipples:"Nipples", inside:"Fingers inside", testes:"The testes", prostate:"The prostate (a finger inside)", anal:"The anus"}, press:["Light", "Medium", "Firm"], speed:["Slow", "Steady", "Fast"], grip:["Loose", "Firm", "Tight"]};
+  second:{none:"Nothing else", nipples:"Nipples", inside:"Fingers inside", testes:"The testes", prostate:"The prostate (a finger inside)", anal:"The anus"}, press:["Light", "Medium", "Firm"], speed:["Slow", "Steady", "Fast"], grip:["Loose", "Firm", "Tight"], hips:{circle:"Circling your hips", side:"Rocking back and forth", tap:"Pressing in pulses"}};
+// ---- how dressed ----
+// The genitals bare, or covered and reached past or through the clothes (the city's issue: cotton underwear under work trousers).
+// fab: what lies between the hand and the skin (0 nothing; .45 thin cotton; 1 the trousers' twill over the underwear); cov: how much of
+// the genitals a passer-by could see (0 all of them, 1 nothing); legs: how far the thighs can part (trousers round the knees hold them
+// close); room: room for the hand (a waistband holds it to short movements); dec: minutes to be decent again; warm: how much of the cold
+// the clothes keep off; lube: whether anything can be put on the skin; gus: how much of the gusset (or the front of his briefs) lies
+// against the skin to soak up what comes; root: the fly's edge holds the root of the penis; go: what you do to get so
+const MSDR = {bare:{n:"Undressed", x:"Everything off below the waist.", fab:0, cov:0, legs:1, room:1, dec:1.5, warm:0, lube:1, gus:0, go:"You strip off below the waist."},
+  down:{n:"Trousers and underwear round your knees", x:"Quick to pull up, but the thighs cannot open far.", fab:0, cov:.35, legs:.45, room:1, dec:.3, warm:.5, lube:1, gus:0, go:"You push your trousers and underwear down to your knees."},
+  fly:{n:"Out through the fly", sx:"m", x:"The trousers stay on: the zip and the cloth hold the root, and the testes stay inside.", fab:0, cov:.6, legs:1, room:.85, dec:.15, warm:.85, lube:1, gus:0, root:.28, go:"You open your fly and take it out."},
+  aside:{n:"Underwear pulled to one side", sx:"f", x:"Trousers off; the gusset held aside with a finger, or tucked into the crease of the thigh.", fab:0, cov:.45, legs:1, room:.85, dec:.2, warm:.35, lube:1, gus:.1, go:"Trousers off, you pull your underwear to one side."},
+  inside:{n:"A hand down inside your underwear", x:"Trousers open and a hand under the waistband: hidden, but cramped, and what comes soaks into the cotton.", fab:0, cov:.85, legs:.75, room:.55, dec:.05, warm:.9, lube:1, gus:.6, go:"You open your trousers and slide a hand inside your underwear."},
+  under:{n:"Through your underwear", x:"Trousers off; rubbing through the thin cotton, which soaks up what comes.", fab:.45, cov:.7, legs:1, room:1, dec:1, warm:.35, lube:0, gus:1, go:"Trousers off, you keep your underwear on."},
+  over:{n:"Through your trousers", x:"Fully dressed, rubbing through the cloth: it looks like almost nothing, and it does less.", fab:1, cov:1, legs:.85, room:1, dec:0, warm:1, lube:0, gus:1, go:"You do your trousers up and go on through them."}};
+const msDr = M => MSDR[M.dress] || MSDR.bare;
+// ---- positions: the plain ones, and those a place offers (its furniture, its machines, its water, its warmth) ----
+// b: the body's posture (how fluid runs, whether he can let spit fall); hf: hands free, moving against something (grind: on, how firm it
+// is), the thighs pressed together (squeeze) or a stream of water (water); m: what changes for a man (null: not for a man); f0: not for a
+// woman; dr: the ways of being dressed it allows; see: how easily a passer-by notices; watch: you see anyone coming first; cpM: how
+// exposed to patrols and cameras; warm, cold: heat or cold beside the skin; vib: a machine that shakes (a: how strongly; cyc: minutes
+// running and stopped); noise: creaks; burn: a bare hot pipe; splinter: rough wood; mirror; sad: a place with a history; legs: how
+// open the thighs are; deep: fingers reach further; soap: soap to hand; k: how easy it is to keep going
+const MSPO = {
+  lying:{n:"Lying on your back", b:"lying"}, side:{n:"On your side", b:"side"}, sitting:{n:"Sitting", b:"sitting"}, standing:{n:"Standing", b:"standing"},
+  prone:{n:"Face down, against the bed", b:"prone", hf:"grind", on:{firm:.3, n:"the mattress", soak:"The sheets are wet"}},
+  knees:{n:"On your back, knees up and apart", b:"lying", legs:1.25, deep:1, x:"The opening tips up toward the hand: fingers reach the front wall more easily."},
+  kneel:{n:"Kneeling up, knees apart", b:"kneel", k:1.03, x:"Your hips are free to move against your hand."},
+  pillow:{n:"Astride a rolled pillow", b:"kneel", hf:"grind", on:{firm:.25, n:"the pillow", soak:"The pillow is damp"}, x:"You rock your weight down onto it; your hands are free.", m:{n:"Thrusting into a folded pillow", b:"prone", x:"Face down, the pillow folded under your hips."}},
+  roll:{n:"The blanket rolled between your thighs", b:"side", hf:"grind", on:{firm:.35, n:"the blanket", soak:"The blanket is damp"}, x:"Thighs clamped round it, rocking.", m:{n:"Thrusting into the bunched blanket", b:"prone", x:"Face down, the blanket bunched under your hips."}},
+  tap:{n:"In the tub, under the running tap", b:"lying", hf:"water", dr:["bare"], cold:.5, x:"Hips pushed up under the tap so the water drums on you. It comes cold, and in fits.", m:{n:"In the tub, the tap running onto you"}},
+  basin:{n:"At the basin, a soaped hand", b:"standing", soap:1, dr:["bare", "down", "fly", "aside", "inside"], x:"Ration soap worked to a lather: slick at first; then it stings, and dries."},
+  step:{n:"On a step, watching the flight below", b:"sitting", watch:1, x:"You would see anyone coming before they saw you."},
+  banister:{n:"Astride the banister rail", b:"standing", hf:"grind", on:{firm:.85, n:"the rail"}, watch:1, x:"Worn smooth by a thousand hands; you can see down the well of the stairs.", m:null},
+  chimney:{n:"Against the warm chimney stack", b:"standing", warm:.7, x:"The bricks hold the heat of the block's stoves."},
+  parapet:{n:"Astride the parapet", b:"sitting", hf:"grind", on:{firm:.9, n:"the parapet's edge"}, see:1.3, cpM:1.8, k:1.06, x:"The city spread out below you, and the drones above it.", m:null},
+  machine:{n:"Pressed against a machine on its spin", b:"standing", hf:"grind", on:{firm:.7, n:"the machine's corner"}, vib:{a:.8, cyc:[4, 6], nm:"the machine", on:"The machine judders into its spin.", off:"The spin winds down; the machine goes still, and the laundry with it."}, x:"An old machine with an unbalanced load: when it spins, the whole frame shakes.", m:{x:"Through your clothes, against the shaking corner."}},
+  sheets:{n:"In a heap of warm washing", b:"lying", warm:.4, x:"Someone's sheets, still warm from the drying pipes."},
+  pipes:{n:"Back against the warm pipes", b:"standing", warm:.9, burn:.012, x:"The lagging is torn in places, and the bare iron is too hot to touch."},
+  lagging:{n:"Astride the lagged pipe", b:"sitting", hf:"grind", on:{firm:.45, n:"the lagged pipe"}, warm:.8, x:"Warm through its old grey wrapping.", m:null},
+  brace:{n:"Braced in the corner of the car", b:"standing", noise:12, x:"The car sways and creaks with every movement, and the shaft carries it up."},
+  rail:{n:"Astride the handrail", b:"standing", hf:"grind", on:{firm:.8, n:"the handrail"}, noise:10, x:"Cold steel; the car creaks as you move.", m:null},
+  beam:{n:"Astride a low rafter", b:"sitting", hf:"grind", on:{firm:.8, n:"the beam"}, splinter:1, x:"Rough timber: mind the splinters.", m:null},
+  heap:{n:"On a heap of old washing", b:"lying", x:"Grey and musty, but soft."},
+  mattress:{n:"On the taken family's mattress", b:"lying", sad:1, x:"Their smell is still on it."},
+  doorway:{n:"In the doorway, watching the corridor", b:"standing", watch:1, x:"You can see along the corridor both ways."},
+  bunk:{n:"On the old bunk", b:"lying", noise:6, x:"Wire springs that creak."},
+  crate:{n:"Astride the corner of a crate", b:"standing", hf:"grind", on:{firm:.85, n:"the crate's corner"}, splinter:.5, x:"Rough boards; you rock against the corner.", m:null},
+  bins:{n:"Crouched between the bins", b:"kneel", see:.6, k:.95, x:"The smell is terrible, but no one looks here."},
+  wallback:{n:"Back to the wall, watching both ends", b:"standing", watch:1, x:"Nobody comes down the alley without your seeing them first."},
+  tree:{n:"Against the dead tree, out of the windows' line", b:"standing", see:.7, x:"The trunk hides you from most of the windows."},
+  crossed:{n:"Legs crossed, pressing your thighs", b:"sitting", hf:"squeeze", dr:["over", "inside"], see:.3, x:"Hands in your lap: to anyone passing, you are just sitting.", m:null},
+  counter:{n:"Against the edge of the counter", b:"standing", hf:"grind", on:{firm:.9, n:"the counter's edge"}, x:"You lean into the blackened edge and rock.", m:{dr:["over", "under", "inside"], x:"Through your clothes, against the edge."}},
+  behind:{n:"Down behind the counter", b:"sitting", see:.55, x:"Out of sight from the street."},
+  feetup:{n:"Feet up on the seat", b:"kneel", see:.35, k:.93, x:"Crouched on the seat so no feet show under the door; hard to keep your balance."},
+  stack:{n:"Wedged behind the stacked crates", b:"standing", see:.6, x:"A gap only you know about."},
+  mirror:{n:"In front of the cracked mirror", b:"standing", mirror:1, x:"Watching yourself in the glass."},
+  benchA:{n:"Astride the bench", b:"sitting", hf:"grind", on:{firm:.6, n:"the bench"}, x:"Rocking along the worn wood.", m:{n:"Lying along the bench", b:"lying", hf:null, x:"Narrow and hard."}},
+  housing:{n:"Pressed to the motor housing", b:"standing", hf:"grind", on:{firm:.75, n:"the motor housing"}, vib:{a:.55, cyc:[25, 3], nm:"the line", on:"The line starts again; the housing hums against you.", off:"The line stops. In the quiet you can hear yourself."}, x:"The conveyor's motor hums through the steel."},
+  truck:{n:"Behind a parked truck", b:"standing", see:.7, x:"Between the truck and the wall."},
+  dockedge:{n:"On the edge of the dock, legs over", b:"sitting", cold:.3, x:"The concrete is cold under you."},
+  turbine:{n:"Against the turbine casing", b:"standing", hf:"grind", on:{firm:.75, n:"the turbine casing"}, vib:{a:.7, nm:"the turbine"}, warm:.3, x:"A deep, steady shudder you feel in your teeth."},
+  ledge:{n:"On the ledge, legs over the water", b:"sitting", cold:.4, x:"Cold stone, the water black below."},
+  pier:{n:"In the pier's shadow", b:"standing", see:.7, x:"Out of the light from the bridge."},
+  slope:{n:"Lying back on the sloped concrete", b:"lying", cold:.6, x:"The cold comes up through you."},
+  coat:{n:"Under a coat on your lap", b:"sitting", dr:["over", "inside", "fly"], x:"Your hands under the coat."},
+  seatedge:{n:"On the seat's edge, rocking with the carriage", b:"sitting", hf:"grind", on:{firm:.6, n:"the seat's edge"}, dr:["over"], see:.4, x:"Every jolt of the rails presses you down onto it.", m:null},
+  pocket:{n:"A hand in your trouser pocket", b:"sitting", dr:["over"], pocket:1, see:.45, f0:1, x:"Through the thin lining of the pocket."},
+  pillar:{n:"Back to the pillar, timing the cameras", b:"standing", see:.6, cpM:.5, x:"You count the seconds while the camera turns away."},
+  broken:{n:"Astride the broken bench", b:"sitting", hf:"grind", on:{firm:.7, n:"the bench's broken end"}, splinter:.5, x:"Splintered slats, worn smooth on top.", m:null},
+  landing:{n:"On the landing, watching the stairs", b:"sitting", watch:1, x:"You would hear the door below before anyone reached you."},
+  fallen:{n:"Astride the fallen stair", b:"sitting", hf:"grind", on:{firm:.8, n:"the fallen stair"}, splinter:.4, x:"A broken tread, its edge worn round.", m:null},
+  ruinmat:{n:"On a mouldy mattress in the rubble", b:"lying", cold:.2, x:"Damp, but softer than the ground."},
+  gprone:{n:"Face down, pressed into the grass", b:"prone", hf:"grind", on:{firm:.45, n:"the ground", soak:"The grass under you is wet"}, cold:.3},
+  cotedge:{n:"Astride the cot's edge", b:"sitting", hf:"grind", on:{firm:.75, n:"the cot's frame"}, x:"The steel frame under the thin mattress.", m:null},
+  corner:{n:"Crouched in the corner", b:"kneel", see:.8, x:"Your back to the slot."},
+  cprone:{n:"Face down on the cot", b:"prone", hf:"grind", on:{firm:.5, n:"the cot", soak:"The cot's blanket is damp"}}};
+MSL.pos = Object.fromEntries(Object.entries(MSPO).map(([k, v]) => [k, v.n]));
+// a position as it is for this body (a man's variant where there is one)
+function msPoOf(k, f){ const po = MSPO[k] || MSPO.standing; return f || !po.m ? po : {...po, ...po.m}; }
+const msPo = M => msPoOf(M.pos, M.f), msB = M => msPo(M).b, msHF = M => msPo(M).hf || null;
+const msPosOK = (k, f) => { const po = MSPO[k]; return !!po && (f ? !po.f0 : po.m !== null); };
+// what lies between the hand and the skin: the clothes, or the thin lining of a trouser pocket
+const msFab = M => msPo(M).pocket ? .45 : msDr(M).fab;
+// the ways of being dressed that fit this body and this position
+function msDressOK(M, d, pos = M.pos){ const D = MSDR[d], po = msPoOf(pos, M.f); return !!D && (!D.sx || D.sx === (M.f ? "f" : "m")) && (!po.dr || po.dr.includes(d)); }
+const msDressL = (M, pos) => Object.keys(MSDR).filter(d => msDressOK(M, d, pos));
+// dressed as one would be there: undressed at home, fully dressed in the open, otherwise a hand inside (her) or out through the fly (him)
+const msDef = M => { const P = MSPL[M.pl] || {}; return P.home ? "bare" : P.k === "public" ? "over" : P.k === "cell" ? "down" : M.f ? "inside" : "fly"; };
+// what the hands can do as dressed and placed: through cloth only the clitoris through its hood and the lips (or rubbing along the penis
+// and the glans, in short strokes); a waistband allows only short strokes; the fly holds the testes in; nothing inside, and no object,
+// without the cloth out of the way; hands free, only the nipples are left to the hands (face down, not even they)
+function msAllow(M, k, v){ const D = msDr(M), fab = msFab(M), hf = msHF(M), open = ["bare", "down", "aside"].includes(M.dress);
+  if(k === "spot") return !fab || v === "clitH" || v === "labia";
+  if(k === "focus") return !(fab >= 1 && v === "frenulum");
+  if(k === "stroke") return v === "short" || !fab;
+  if(k === "second"){ if(v === "none") return true; if(hf) return v === "nipples" && msB(M) !== "prone"; if(v === "nipples") return true; if(fab) return false;
+    return v === "testes" ? M.dress !== "fly" : v === "inside" ? M.dress !== "inside" : open; }
+  if(k === "obj") return !fab && !hf && open;
+  return true; }
+// keep the choices possible: the position one of the place's, the clothes ones the position allows, the hands' work what the clothes allow
+function msFix(M){ const T = M.tec, P = MSPL[M.pl] || {pos:["standing"]};
+  if(!P.pos.includes(M.pos) || !msPosOK(M.pos, M.f)) M.pos = P.pos.find(k => msPosOK(k, M.f)) || "standing";
+  if(!msDressOK(M, M.dress)) M.dress = msDressL(M)[0] || "bare";
+  for(const k of M.f ? ["spot"] : ["focus", "stroke"]) if(!msAllow(M, k, T[k])) T[k] = msOpts(M, k).find(v => msAllow(M, k, v));
+  if(!msAllow(M, "second", T.second)) T.second = "none"; if(T.obj && !msAllow(M, "obj")){ T.obj = null; T.site = null; }
+  if(M.stage === "setup" && ((!msDr(M).lube && M.lube !== "none") || (M.lube === "soap" && !msPo(M).soap))) M.lube = "none"; }
+// how this person mostly does it. For women Hite (1976) found about three in four lying on the back with a hand on the clitoris and
+// vulva, about one in twenty the same face down, and a few percent each pressing and moving against something soft, pressing the thighs
+// together in a rhythm, or using running water (Kinsey, 1953, had about one woman in ten using thigh pressure at some time). For men
+// nearly all use the hand; a few come face down, a habit that can make coming any other way hard (Perelman 2014). Also: how readily she
+// comes from pressing her thighs, and how much seeing oneself adds
+function msTr(M){ const m = M.m; if(m.way === undefined){ const r = seeded(parseInt(M.p.cid, 10)*7193 + 17), x = r();
+    m.way = M.f ? (x < .8 ? "hand" : x < .86 ? "prone" : x < .91 ? "grind" : x < .95 ? "squeeze" : x < .975 ? "water" : "hand") : (x < .9 ? "hand" : x < .95 ? "prone" : x < .985 ? "grind" : "water");
+    m.sq = M.f ? clamp((m.way === "squeeze" ? .7 : .08) + r()*.4, 0, 1) : 0; m.vis = r(); } return m; }
+// how well a hands-free way suits this body: their own way best, a near one well, a new one less, better with practice
+function msWayFit(M){ const m = msTr(M), hf = msHF(M), w = hf === "grind" && msB(M) === "prone" ? "prone" : hf, xp = Math.min(1, m.xp["hf:" + w] || 0); if(!hf) return 1;
+  if(hf === "squeeze") return .15 + .85*Math.pow(Math.max(m.sq, xp*.5), 1.3);   // steep: for most who do not use it, it hardly builds
+  const own = m.way === w ? 1 : (w === "prone" && m.way === "grind") || (w === "grind" && m.way === "prone") ? .8 : .6; return clamp(own + (1 - own)*xp*.6, 0, 1); }
+// moving against something, pressing the thighs, or under running water: what reaches the clitoris (or the penis) when the hand does not.
+// Grinding presses broadly on the mons and the clitoris through the hood (her body's weight face down; a hard edge focuses it, a pillow
+// spreads it); a man thrusting does to the shaft what a firm, short stroke would. Pressing the thighs together squeezes the lips over the
+// clitoris and its bulbs while the floor of the pelvis tightens with it: slow to build, and only for those it works for. A stream of water
+// on the clitoris (the hood drawn back) is strong and even, and too strong too close; on a man it does far less
+// how much the surface itself adds to the pressure (a firm edge more, a pillow less, the body's weight face down) or the tap's flow
+const msHFsh = M => { const po = msPo(M), on = po.on || {firm:.5}; return po.hf === "grind" ? (on.firm - .5)*1.6 + (po.b === "prone" ? 1 : 0) : po.hf === "water" ? ((M.envQ ?? .8) - .8)*2.5 : 0; };
+function msHFst(M, sensM, erect, wet){ const T = M.tec, m = M.m, po = msPo(M), hf = po.hf, fab = msFab(M), f = M.f, wf = msWayFit(M), on = po.on || {firm:.5}, sp = T.speed, pr = f ? T.press : T.grip;
+  const prE = clamp(Math.round(pr + (hf === "grind" ? msHFsh(M) : 0)), 0, 2), q = M.envQ ?? .8, prW = clamp(Math.round(pr + (hf === "water" ? msHFsh(M) : 0)), 0, 2); let st = 0, ov = 0, fr = 0, fq;
+  if(hf === "squeeze"){ fq = wf*msFit(pr, msTgt(M, "press"))*msFit(sp, msTgt(M, "speed")); st = .085*fq;
+    // it arouses most women, but carries over the edge only those whose body has learned it: past a ceiling set by that, it barely builds
+    const apt = Math.max(m.sq || 0, Math.min(1, m.xp["hf:squeeze"] || 0)*.5); if(M.ar > .45 + .65*apt) st *= .25; }
+  else if(hf === "water"){ fq = wf*msFit(prW, msTgt(M, f ? "press" : "grip"))*msFit(sp, msTgt(M, "speed")); st = (f ? .13 : .07)*fq*clamp(q, .15, 1.1)*(f ? 1 : .35 + .65*erect); ov = prW === 2 ? (f ? .5 : .3)*sensM*q : 0; }
+  else { fq = wf*msFit(prE, msTgt(M, f ? "press" : "grip"))*msFit(sp, msTgt(M, "speed"))*(f ? .1 + .9*msFit(T.motion, m.motion) : 1); if(!f) fq = Math.max(.35, fq);
+    st = (f ? .11 : .13)*fq*(f ? 1 : .35 + .65*erect)*(1 - fab*(f ? .15 : .35)); ov = f && on.firm > .75 && prE === 2 ? .35*sensM*(1 - fab*.5) : 0;
+    fr = fab ? .05*(1 + sp*.4) : f ? Math.max(0, .3 - wet)*(1 + prE*.4 + sp*.3)*2*on.firm : (maleGenes(M.p).fsk > 0 ? 0 : Math.max(0, .3 - wet)*(1 + prE*.6 + sp*.5)*1.1); }
+  // a machine that shakes: it carries into whatever presses on it, more the harder you lean (low and coarse, not a vibrator's buzz: an
+  // old drum spins at a few hundred turns a minute, a motor hums at mains frequency), and held there hard it soon numbs
+  if(po.vib && M.vOn){ const a = po.vib.a*(.5 + prE*.35)*(1 - fab*.2); st += (f ? .075 : .05)*a; ov += a*.12*(prE === 2 ? 1 : .4)*sensM; }
+  // a carriage's jolts press you down onto the seat in a rhythm of their own
+  if(MSPL[M.pl] && MSPL[M.pl].rock && hf !== "water") st += .012;
+  return {st, ov, fr, fq}; }
+function msHFnote(M){ const po = msPo(M), hf = po.hf, on = po.on || {};
+  if(hf === "grind") return `${M.f ? `You move against ${on.n}: it presses broadly on the mons and the clitoris` : `You move against ${on.n}: it does what a hand would`}${po.vib ? (M.vOn ? `, and ${po.vib.nm} shakes through it` : `; ${po.vib.nm} is still for now`) : ""}. Your hands are free.`;
+  if(hf === "squeeze") return "Legs crossed, you squeeze your thighs together in a rhythm: the pressure reaches the clitoris through the lips, and the floor of the pelvis tightens with it. No hands.";
+  if(hf === "water") return `The stream falls on ${M.f ? "the clitoris, the lips held apart with your fingers" : "the frenulum"}; it comes and goes (${Math.round((M.envQ ?? .8)*100)}%), and it washes everything else away.`; return ""; }
+// how cold it is on the skin: the place's air (colder at night) less what the clothes keep off, the cold of what one lies or sits on where
+// the skin touches it, and a warm pipe or chimney close by (below zero: warm)
+function msCold(M, night){ const P = MSPL[M.pl] || {}, po = msPo(M), D = msDr(M); return clamp((P.cold || 0)*(1 - D.warm*.7)*(night ? 1 : .5) + (po.cold || 0)*(.4 + .6*(1 - D.cov)) - (po.warm || 0)*.6, -.8, 1.6); }
+// how easily a passer-by notices: the place, the position, and how much the clothes hide
+const msVis = M => { const P = MSPL[M.pl] || {}, po = msPo(M), D = msDr(M); return clamp((P.see || .5)*(po.see || 1)*(1 - D.cov*.55), 0, 1); };
+// where what comes goes when it is not on the skin: into the underwear lying against it, or into what one lies on or presses into
+const msSink = M => msDr(M).gus >= .6 && msHF(M) !== "water" ? "cloth" : msHF(M) === "grind" ? "bed" : null;
+const msSoakT = M => { const on = msPo(M).on || {}; return on.soak || (on.n ? `A wet patch on ${on.n}` : "A wet patch where you lay"); };
+const msSemWhere = M => { const sk = msSink(M), hf = msHF(M), b = msB(M), on = msPo(M).on || {}; return sk === "cloth" ? " into your underwear" : hf === "water" ? ", and the water carries it away" : hf === "grind" ? ` into ${on.n || "the bed"}` : b === "lying" || b === "side" ? " onto your belly" : b === "standing" || b === "kneel" ? " onto the floor" : " into your hand"; };
+const msClAdd = (M, k, ml) => { if(ml > 0){ M.cl = M.cl || {}; M.cl[k] = (M.cl[k] || 0) + ml; } };
+// what soaked into the clothes. Cotton underwear takes up a few mL at the gusset before it is wet through (about 3 mL, a modelling
+// assumption from a gusset's area and cotton's uptake); past that, through trousers, a dark patch shows. Semen soaks in warm, goes cold
+// and sticky, and dries stiff with a pale crust; her own fluid dries to a pale yellowish stain, cream to white streaks. Worn wet, the
+// skin under it stays damp and soiled
+function msClOut(M, out){ const C = M.cl || {}, tot = Object.values(C).reduce((a, b) => a + b, 0); if(tot < .15) return; const p = M.p, R = p.rp, g = ghOf(p), sem = C.semen || 0, cr = (C.cream || 0) + (C.skene || 0), thru = tot > 3 && M.dress === "over";
+  out.push(sem > .3 ? `Came in your underwear: ${r1(sem)} mL soaking into the cotton, warm and then cold; it will dry stiff` : tot > 1.5 ? "Your underwear is soaked at the gusset" : "Your underwear is damp");
+  if(cr > .3) out.push("White streaks of cream in the gusset"); if(thru) out.push("A dark wet patch shows through the front of your trousers");
+  R.msCl = {t:G.t, ml:rd2(tot), k:sem > .3 ? "semen" : cr > .3 ? "cream" : "own", thru:thru ? 1 : 0};
+  p.hyg = clamp((p.hyg ?? 60) - Math.min(6, tot*1.2), 0, 100); g.sw = clamp((g.sw || 0) + .06 + (M.f ? 0 : sem*.02), 0, 1); if(M.f) g.dc = clamp((g.dc || 0) + Math.min(.25, tot*.05), 0, 1);
+  if(thru && !(MSPL[M.pl] || {}).home && chance(.35)){ p.fear = clamp((p.fear || 0) + 3, 0, 100); out.push("Someone glanced at the wet patch on your trousers"); } }
+// what the place does by itself: a machine runs and stops (and with it the noise that covers you), the water comes in fits, a bare pipe
+// burns, rough wood splinters; a mattress that was someone's keeps its history
+function msEnv(M, dt){ const po = msPo(M), p = M.p, bare = 1 - Math.max(msDr(M).cov, msFab(M));
+  if(po.vib){ const V = po.vib; if(M.vOn === undefined){ M.vOn = !V.cyc || chance(.6); M.vT = V.cyc ? (M.vOn ? V.cyc[0] : V.cyc[1])*(.4 + Math.random()*.8) : 1e9; }
+    M.vT -= dt; if(M.vT <= 0 && V.cyc){ M.vOn = !M.vOn; M.vT = (M.vOn ? V.cyc[0] : V.cyc[1])*(.6 + Math.random()*.8); msLog(M.vOn ? V.on : V.off); } } else M.vOn = undefined;
+  if(po.hf === "water"){ const q0 = M.envQ ?? .8; M.envQ = clamp(q0 + gauss(0, .18)*Math.sqrt(dt) + (.8 - q0)*.2*dt, .15, 1.2); M.wat = (M.wat || 0) + dt; if(M.envQ < .3 && q0 >= .3) msLog("The water sputters and almost stops, then comes again in a rush."); }
+  if(po.sad) M.sadT = (M.sadT || 0) + dt;
+  if(po.burn && bare > .4 && chance(po.burn*bare*dt) && !(M.hurt || []).includes("burn")){ (M.hurt = M.hurt || []).push("burn"); p.emo.pain = clamp((p.emo.pain ?? 0) + 18, 0, 100); M.ar = Math.max(0, M.ar - .15); msLog("Your bare thigh touches the hot iron: a sharp burn.");
+    try { addInjury(p, "burn", pick(["lleg", "rleg"]), .07, "A small burn on the inner thigh from a bare hot pipe", "intimate", "inner thigh"); } catch(e){} }
+  if(po.splinter && po.hf === "grind" && msFab(M) < .5 && chance(.012*po.splinter*dt) && !(M.hurt || []).includes("splinter")){ (M.hurt = M.hurt || []).push("splinter"); p.emo.pain = clamp((p.emo.pain ?? 0) + 6, 0, 100); msLog("A splinter from the rough wood, in the skin of your thigh.");
+    try { addInjury(p, "abrasion", pick(["lleg", "rleg"]), .05, "A splinter in the inner thigh from rough timber", "intimate", "inner thigh"); } catch(e){} } }
 // how each lubricant behaves: how much a dose gives and how much of it is left a minute later (spit dries in a few minutes, a water-based
 // lubricant in ten or so, fat and petroleum jelly hardly at all; oils left inside the vagina are linked with bacterial vaginosis, Brown 2013)
 const MSLU = {none:[0, 0], spit:[.3, .8], grease:[.5, .94], lube:[.75, .9], jelly:[.7, .97]};
@@ -18758,51 +18955,51 @@ const MSLU = {none:[0, 0], spit:[.3, .8], grease:[.5, .94], lube:[.75, .9], jell
 // otherwise anyone); see: they notice; hear: how far a sound carries (machine noise or running water covers it, a stairwell or a lift
 // shaft rings with it); cp: a unit or a scanner catches you, per minute (cpx: how); cold: how cold it is (warm below zero); hide: a cover
 // over the hands; door: a door to knock on; gd: how often a guard looks in; walk: minutes to get there; day: only by day; out: outdoors
-// (curfew); pos: the ways one can be there; x: what it is like; step: who is coming
+// (curfew); rock: a moving carriage; pos: the ways one can be there (see MSPO); x: what it is like; step: who is coming
 const MSPL = {
   // home, in your own block
-  bed:{n:"Your bed", k:"private", home:1, hear:1, pos:["lying", "side", "sitting", "prone"], x:"Your own bed. The walls of the block are thin."},
-  blanket:{n:"Under the blanket", k:"hidden", home:1, hear:.8, hide:.65, pos:["lying", "side", "prone"], x:"Whoever comes in sees only a shape under the blanket."},
-  wash:{n:"The washroom, door shut", k:"private", home:1, door:1, hear:1.2, pos:["standing", "sitting"], x:"Bolted; cold tiles, and sooner or later someone wants it."},
-  stair:{n:"The stairwell landing", k:"hidden", walk:2, pass:.03, who:"block", see:.55, hear:1.6, cp:.002, pos:["standing", "sitting"], x:"Between floors; it echoes, and the whole block uses it.", step:"someone from the block is coming up the stairs"},
-  roof:{n:"The roof of the block", k:"hidden", walk:4, pass:.006, who:"block", see:.6, hear:.5, cp:.003, cold:1, pos:["standing", "sitting", "lying"], x:"Above the city: wind, and the hum of the Citadel. Hardly anyone comes up.", step:"someone is coming out onto the roof"},
+  bed:{n:"Your bed", k:"private", home:1, hear:1, pos:["lying", "side", "sitting", "knees", "kneel", "prone", "pillow"], x:"Your own bed. The walls of the block are thin."},
+  blanket:{n:"Under the blanket", k:"hidden", home:1, hear:.8, hide:.65, pos:["lying", "side", "prone", "roll"], x:"Whoever comes in sees only a shape under the blanket."},
+  wash:{n:"The washroom, door shut", k:"private", home:1, door:1, hear:1.2, pos:["standing", "sitting", "tap", "basin"], x:"Bolted; cold tiles, and sooner or later someone wants it."},
+  stair:{n:"The stairwell landing", k:"hidden", walk:2, pass:.03, who:"block", see:.55, hear:1.6, cp:.002, pos:["standing", "sitting", "step", "banister"], x:"Between floors; it echoes, and the whole block uses it.", step:"someone from the block is coming up the stairs"},
+  roof:{n:"The roof of the block", k:"hidden", walk:4, pass:.006, who:"block", see:.6, hear:.5, cp:.003, cold:1, pos:["standing", "sitting", "lying", "chimney", "parapet"], x:"Above the city: wind, and the hum of the Citadel. Hardly anyone comes up.", step:"someone is coming out onto the roof"},
   // what some blocks have and others do not (each block has two of these, its own)
-  laundry:{n:"The basement laundry, behind the drying sheets", k:"hidden", walk:3, pass:.025, who:"block", see:.4, hear:.45, cp:.001, cold:-.4, pos:["standing", "sitting"], x:"Warm and damp; the old machines drown small sounds, and the sheets hide you until someone comes for theirs.", step:"someone is coming down for their washing"},
-  boiler:{n:"The boiler room under the block", k:"hidden", walk:4, pass:.006, who:"block", see:.5, hear:.3, cp:.001, cold:-.7, pos:["standing", "sitting", "lying"], x:"Hot, loud and dim. Only the caretaker has a reason to come down.", step:"the caretaker's keys rattle in the door"},
-  lift:{n:"The dead lift, its doors jammed half open", k:"hidden", walk:2, pass:.015, who:"block", see:.55, hear:1.5, cp:.001, pos:["standing", "sitting"], x:"A steel box stuck between floors. Every sound rings up the shaft.", step:"someone is peering into the lift"},
-  loft:{n:"The drying loft under the roof", k:"hidden", walk:4, pass:.008, who:"block", see:.45, hear:.8, cp:.001, cold:.5, pos:["standing", "sitting", "lying"], x:"Rafters, old washing lines and pigeons. Draughty; the hatch creaks when anyone comes up.", step:"the loft hatch creaks open"},
-  flat:{n:"An empty flat on the third floor, its door off", k:"hidden", walk:3, pass:.012, who:"block", see:.4, hear:1, cp:.002, cold:.3, pos:["standing", "sitting", "lying"], x:"The family that lived here was taken. Their mattress is still on the floor.", step:"someone is coming along the corridor"},
-  shelter:{n:"The old shelter in the cellar", k:"hidden", walk:5, pass:.004, who:"block", see:.35, hear:.3, cp:.001, cold:.4, pos:["standing", "sitting", "lying"], x:"Concrete and dark, built for a war already lost. Nothing carries out of here.", step:"a torch beam comes down the cellar steps"},
+  laundry:{n:"The basement laundry, behind the drying sheets", k:"hidden", walk:3, pass:.025, who:"block", see:.4, hear:.45, cp:.001, cold:-.4, pos:["standing", "sitting", "machine", "sheets"], x:"Warm and damp; the old machines drown small sounds, and the sheets hide you until someone comes for theirs.", step:"someone is coming down for their washing"},
+  boiler:{n:"The boiler room under the block", k:"hidden", walk:4, pass:.006, who:"block", see:.5, hear:.3, cp:.001, cold:-.7, pos:["standing", "sitting", "lying", "pipes", "lagging"], x:"Hot, loud and dim. Only the caretaker has a reason to come down.", step:"the caretaker's keys rattle in the door"},
+  lift:{n:"The dead lift, its doors jammed half open", k:"hidden", walk:2, pass:.015, who:"block", see:.55, hear:1.5, cp:.001, pos:["standing", "sitting", "brace", "rail"], x:"A steel box stuck between floors. Every sound rings up the shaft.", step:"someone is peering into the lift"},
+  loft:{n:"The drying loft under the roof", k:"hidden", walk:4, pass:.008, who:"block", see:.45, hear:.8, cp:.001, cold:.5, pos:["standing", "sitting", "lying", "heap", "beam"], x:"Rafters, old washing lines and pigeons. Draughty; the hatch creaks when anyone comes up.", step:"the loft hatch creaks open"},
+  flat:{n:"An empty flat on the third floor, its door off", k:"hidden", walk:3, pass:.012, who:"block", see:.4, hear:1, cp:.002, cold:.3, pos:["standing", "sitting", "lying", "mattress", "doorway"], x:"The family that lived here was taken. Their mattress is still on the floor.", step:"someone is coming along the corridor"},
+  shelter:{n:"The old shelter in the cellar", k:"hidden", walk:5, pass:.004, who:"block", see:.35, hear:.3, cp:.001, cold:.4, pos:["standing", "sitting", "lying", "bunk", "crate"], x:"Concrete and dark, built for a war already lost. Nothing carries out of here.", step:"a torch beam comes down the cellar steps"},
   // the streets of the residential sector
-  alley:{n:"A back alley, behind the bins", k:"hidden", walk:8, out:1, pass:.02, see:.5, hear:.8, cp:.01, cold:1, pos:["standing"], x:"Out of the street's sight; scavengers and patrols cut through.", step:"someone is coming down the alley"},
-  courtyard:{n:"The courtyard behind the blocks, under the dead tree", k:"hidden", walk:3, out:1, pass:.03, who:"block", see:.6, hear:.9, cp:.006, cold:.6, pos:["standing", "sitting"], x:"Overlooked by a hundred windows, most of them dark.", step:"a window opens above you"},
-  shop:{n:"A burnt-out shopfront", k:"hidden", walk:6, out:1, pass:.015, see:.45, hear:.7, cp:.008, cold:.8, pos:["standing", "sitting"], x:"Blackened counters and broken glass, off the patrol route but not far from it.", step:"glass crunches in the doorway"},
+  alley:{n:"A back alley, behind the bins", k:"hidden", walk:8, out:1, pass:.02, see:.5, hear:.8, cp:.01, cold:1, pos:["standing", "bins", "wallback"], x:"Out of the street's sight; scavengers and patrols cut through.", step:"someone is coming down the alley"},
+  courtyard:{n:"The courtyard behind the blocks, under the dead tree", k:"hidden", walk:3, out:1, pass:.03, who:"block", see:.6, hear:.9, cp:.006, cold:.6, pos:["standing", "sitting", "tree", "crossed"], x:"Overlooked by a hundred windows, most of them dark.", step:"a window opens above you"},
+  shop:{n:"A burnt-out shopfront", k:"hidden", walk:6, out:1, pass:.015, see:.45, hear:.7, cp:.008, cold:.8, pos:["standing", "sitting", "counter", "behind"], x:"Blackened counters and broken glass, off the patrol route but not far from it.", step:"glass crunches in the doorway"},
   // Factory 3
-  stall:{n:"A toilet stall at work", k:"hidden", work:1, walk:1, pass:.05, who:"job", see:.08, hear:2, cp:.001, pos:["sitting", "standing"], x:"The only door at Factory 3 that locks; feet show under the gap, and the foreman times breaks.", step:"someone is coming into the washroom"},
-  store:{n:"The storeroom behind the crates", k:"hidden", work:1, walk:2, pass:.03, who:"job", see:.45, hear:.6, cp:.003, pos:["standing", "sitting"], x:"Stacked crates of parts; workers come for stock, and the supervisor checks the count.", step:"a worker is coming for stock"},
-  locker:{n:"The locker room between shifts", k:"hidden", work:1, walk:1, pass:.06, who:"job", see:.7, hear:1.2, cp:.002, pos:["sitting", "standing"], x:"Empty until the shift changes: benches, a cracked mirror, no door that locks.", step:"the next shift is coming in"},
-  gantry:{n:"Under the conveyor gantry", k:"hidden", work:1, walk:2, pass:.02, who:"job", see:.35, hear:.15, cp:.006, pos:["standing", "sitting"], x:"The machines' roar covers anything, but a scanner drone sweeps the floor on its round.", step:"boots ring on the gantry above you", cpx:"A scanner drone sweeps under the gantry and holds on you."},
-  dock:{n:"The far end of the loading dock", k:"hidden", walk:4, out:1, pass:.015, who:"job", see:.5, hear:.7, cp:.01, cold:1, pos:["standing"], x:"Open to the yard and the wind; Civil Protection checks the trucks.", step:"a truck is backing in"},
+  stall:{n:"A toilet stall at work", k:"hidden", work:1, walk:1, pass:.05, who:"job", see:.08, hear:2, cp:.001, pos:["sitting", "standing", "feetup"], x:"The only door at Factory 3 that locks; feet show under the gap, and the foreman times breaks.", step:"someone is coming into the washroom"},
+  store:{n:"The storeroom behind the crates", k:"hidden", work:1, walk:2, pass:.03, who:"job", see:.45, hear:.6, cp:.003, pos:["standing", "sitting", "crate", "stack"], x:"Stacked crates of parts; workers come for stock, and the supervisor checks the count.", step:"a worker is coming for stock"},
+  locker:{n:"The locker room between shifts", k:"hidden", work:1, walk:1, pass:.06, who:"job", see:.7, hear:1.2, cp:.002, pos:["sitting", "standing", "mirror", "benchA"], x:"Empty until the shift changes: benches, a cracked mirror, no door that locks.", step:"the next shift is coming in"},
+  gantry:{n:"Under the conveyor gantry", k:"hidden", work:1, walk:2, pass:.02, who:"job", see:.35, hear:.15, cp:.006, pos:["standing", "sitting", "housing"], x:"The machines' roar covers anything, but a scanner drone sweeps the floor on its round.", step:"boots ring on the gantry above you", cpx:"A scanner drone sweeps under the gantry and holds on you."},
+  dock:{n:"The far end of the loading dock", k:"hidden", walk:4, out:1, pass:.015, who:"job", see:.5, hear:.7, cp:.01, cold:1, pos:["standing", "truck", "dockedge"], x:"Open to the yard and the wind; Civil Protection checks the trucks.", step:"a truck is backing in"},
   // the canals and the waterworks
-  pump:{n:"The pump house, by the turbines", k:"hidden", work:1, walk:3, pass:.02, who:"job", see:.45, hear:.2, cp:.002, cold:.5, pos:["standing", "sitting"], x:"The turbines thunder; damp air and the smell of the water.", step:"a canal worker is coming to check the gauges"},
-  bridge:{n:"Under the canal bridge", k:"hidden", walk:5, out:1, pass:.01, see:.45, hear:.4, cp:.005, cold:1, pos:["standing", "sitting"], x:"Graffiti and the slap of the water; scavengers and runners use the ledge.", step:"someone is coming along the ledge"},
-  culvert:{n:"A dry drainage culvert", k:"hidden", walk:8, out:1, pass:.003, see:.25, hear:.6, cp:.002, cold:1.2, pos:["standing", "sitting", "lying"], x:"Cold concrete and almost no one. Things live further down.", step:"something moves further down the culvert"},
+  pump:{n:"The pump house, by the turbines", k:"hidden", work:1, walk:3, pass:.02, who:"job", see:.45, hear:.2, cp:.002, cold:.5, pos:["standing", "sitting", "turbine"], x:"The turbines thunder; damp air and the smell of the water.", step:"a canal worker is coming to check the gauges"},
+  bridge:{n:"Under the canal bridge", k:"hidden", walk:5, out:1, pass:.01, see:.45, hear:.4, cp:.005, cold:1, pos:["standing", "sitting", "ledge", "pier"], x:"Graffiti and the slap of the water; scavengers and runners use the ledge.", step:"someone is coming along the ledge"},
+  culvert:{n:"A dry drainage culvert", k:"hidden", walk:8, out:1, pass:.003, see:.25, hear:.6, cp:.002, cold:1.2, pos:["standing", "sitting", "lying", "slope"], x:"Cold concrete and almost no one. Things live further down.", step:"something moves further down the culvert"},
   // the trainstation
-  train:{n:"On the train, under a coat", k:"hidden", walk:15, out:1, pass:.15, see:.15, hear:.7, cp:.02, pos:["sitting"], day:1, x:"The carriage rocks; a coat over your lap, strangers a seat away.", step:"someone is moving down the carriage"},
-  plaza:{n:"The plaza, in the open", k:"public", walk:10, out:1, pass:.25, see:.95, hear:.6, cp:.05, cold:.6, pos:["standing", "sitting"], day:1, x:"In plain sight, under the Breencast screens.", step:"people are crossing the plaza toward you"},
-  sttoilet:{n:"The station toilets, past the scanner", k:"hidden", walk:6, out:1, pass:.07, see:.12, hear:1.6, cp:.012, pos:["sitting", "standing"], x:"A cubicle with no lock; the scanner at the entrance logs everyone who comes in.", step:"someone is coming into the toilets", cpx:"A Civil Protection officer kicks the cubicle door open."},
-  platform:{n:"The far end of the platform, behind a pillar", k:"hidden", walk:8, out:1, pass:.08, see:.5, hear:.6, cp:.015, pos:["standing"], day:1, x:"Nearly empty between trains; the cameras turn slowly.", step:"a train is pulling in"},
-  waiting:{n:"The derelict waiting room", k:"hidden", walk:7, out:1, pass:.02, see:.4, hear:1.1, cp:.006, cold:.6, pos:["sitting", "lying", "standing"], x:"Boarded windows and a broken bench; the homeless sleep here some nights.", step:"someone pushes at the boarded door"},
+  train:{n:"On the train, under a coat", k:"hidden", rock:1, walk:15, out:1, pass:.15, see:.15, hear:.7, cp:.02, pos:["coat", "crossed", "seatedge", "pocket"], day:1, x:"The carriage rocks; a coat over your lap, strangers a seat away.", step:"someone is moving down the carriage"},
+  plaza:{n:"The plaza, in the open", k:"public", walk:10, out:1, pass:.25, see:.95, hear:.6, cp:.05, cold:.6, pos:["standing", "sitting", "crossed", "pocket"], day:1, x:"In plain sight, under the Breencast screens.", step:"people are crossing the plaza toward you"},
+  sttoilet:{n:"The station toilets, past the scanner", k:"hidden", walk:6, out:1, pass:.07, see:.12, hear:1.6, cp:.012, pos:["sitting", "standing", "feetup"], x:"A cubicle with no lock; the scanner at the entrance logs everyone who comes in.", step:"someone is coming into the toilets", cpx:"A Civil Protection officer kicks the cubicle door open."},
+  platform:{n:"The far end of the platform, behind a pillar", k:"hidden", walk:8, out:1, pass:.08, see:.5, hear:.6, cp:.015, pos:["standing", "pillar"], day:1, x:"Nearly empty between trains; the cameras turn slowly.", step:"a train is pulling in"},
+  waiting:{n:"The derelict waiting room", k:"hidden", walk:7, out:1, pass:.02, see:.4, hear:1.1, cp:.006, cold:.6, pos:["sitting", "lying", "standing", "broken"], x:"Boarded windows and a broken bench; the homeless sleep here some nights.", step:"someone pushes at the boarded door"},
   // the Nexus
-  nexusrr:{n:"A washroom in the Nexus", k:"hidden", walk:3, pass:.06, see:.15, hear:1.4, cp:.02, pos:["sitting", "standing"], x:"Spotless, watched and bugged: the most dangerous door in the city.", step:"boots in the corridor outside", cpx:"A unit opens the cubicle: the Nexus washrooms are monitored."},
-  records:{n:"The records stairwell", k:"hidden", walk:4, pass:.025, see:.5, hear:1.6, cp:.01, pos:["standing", "sitting"], x:"Concrete stairs between filing floors; the clerks mostly take the lift.", step:"a clerk is coming down with files"},
+  nexusrr:{n:"A washroom in the Nexus", k:"hidden", walk:3, pass:.06, see:.15, hear:1.4, cp:.02, pos:["sitting", "standing", "feetup"], x:"Spotless, watched and bugged: the most dangerous door in the city.", step:"boots in the corridor outside", cpx:"A unit opens the cubicle: the Nexus washrooms are monitored."},
+  records:{n:"The records stairwell", k:"hidden", walk:4, pass:.025, see:.5, hear:1.6, cp:.01, pos:["standing", "sitting", "landing"], x:"Concrete stairs between filing floors; the clerks mostly take the lift.", step:"a clerk is coming down with files"},
   // beyond the wall
-  ruin:{n:"A ruined house outside the wall", k:"hidden", walk:10, out:1, pass:.003, see:.4, hear:.4, cp:.004, cold:.9, pos:["standing", "sitting", "lying"], x:"Roofless rooms and a fallen stair, far from anyone, and far from help.", step:"someone is moving through the rubble"},
-  grass:{n:"The long grass by the fence", k:"hidden", walk:6, out:1, pass:.004, see:.3, hear:.3, cp:.009, cold:.8, pos:["lying", "sitting"], x:"Waist-high grass along the wire; a patrol walks the fence line.", step:"someone is walking the fence line", cpx:"A perimeter patrol has seen you in the grass."},
+  ruin:{n:"A ruined house outside the wall", k:"hidden", walk:10, out:1, pass:.003, see:.4, hear:.4, cp:.004, cold:.9, pos:["standing", "sitting", "lying", "fallen", "ruinmat"], x:"Roofless rooms and a fallen stair, far from anyone, and far from help.", step:"someone is moving through the rubble"},
+  grass:{n:"The long grass by the fence", k:"hidden", walk:6, out:1, pass:.004, see:.3, hear:.3, cp:.009, cold:.8, pos:["lying", "sitting", "gprone"], x:"Waist-high grass along the wire; a patrol walks the fence line.", step:"someone is walking the fence line", cpx:"A perimeter patrol has seen you in the grass."},
   // in custody
-  cell:{n:"The cot in the holding cell", k:"cell", hear:1.5, gd:1, pos:["lying", "sitting", "side", "standing"], x:"In full view of the slot in the door."},
-  cellcorner:{n:"The cell's corner, back to the door", k:"cell", hear:1.5, gd:.55, pos:["sitting", "standing"], x:"The slot does not see straight down into this corner."},
-  cellblanket:{n:"Under the cell's thin blanket", k:"cell", hear:1.3, gd:.8, hide:.5, pos:["lying", "side"], x:"A blanket the guards can see through when they care to look."}};
+  cell:{n:"The cot in the holding cell", k:"cell", hear:1.5, gd:1, pos:["lying", "sitting", "side", "standing", "cotedge"], x:"In full view of the slot in the door."},
+  cellcorner:{n:"The cell's corner, back to the door", k:"cell", hear:1.5, gd:.55, pos:["sitting", "standing", "corner"], x:"The slot does not see straight down into this corner."},
+  cellblanket:{n:"Under the cell's thin blanket", k:"cell", hear:1.3, gd:.8, hide:.5, pos:["lying", "side", "cprone"], x:"A blanket the guards can see through when they care to look."}};
 const msHour = () => Math.floor(G.t % 1440/60);
 // each block's own two places, fixed for that block (the buildings differ: one has a boiler room, another a dead lift)
 const MSBLK = ["laundry", "boiler", "lift", "loft", "flat", "shelter"];
@@ -18832,7 +19029,8 @@ function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) retur
   const kin = !p.det ? (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act)) : [], R = p.rp;
   const sore = R.msSore ? R.msSore.v*Math.exp(-(G.t - R.msSore.t)/1440/1.2) : 0;
   MS = {p, f, t0:G.t, min:0, stage:"setup", pl:PL[0], pos:MSPL[PL[0]].pos[0], lube:"none", lubeAmt:0, washed:false, fant:"none", tec:f ? {spot:"clitH", motion:"circle", press:1, speed:1, second:"none", obj:null, site:null} : {focus:"shaft", grip:1, stroke:"full", speed:1, second:"none", obj:null, site:null},
-    ar:clamp(.05 + desire(p)*.1 + ((R || {}).arous || 0)*.2, 0, .4), sens:0, fric:clamp(sore, 0, 60), sore, foc:clamp(.75 - (p.emo.despair ?? 0)/250 - (p.fear || 0)/300 - stressOf(p)*.25, .15, .95), or:[], edges:0, edgeOn:false, ej:null, ref:0, log:[], segs:[], pe:[], partner:o, kin, keep:0, caught:null, view:false, vStage:-1, m:msMap(p), eid:G.seq++, objIn:0, noise:0, quiet:false, auto:false, ev:null, evs:[], seenBy:[], intr:0, wf:{P:[], R:[], H:{}, H2:{}, pool:0, seq:0, f, cid:parseInt(p.cid, 10)}, wetA:0, penWet:0};
+    ar:clamp(.05 + desire(p)*.1 + ((R || {}).arous || 0)*.2, 0, .4), sens:0, fric:clamp(sore, 0, 60), sore, foc:clamp(.75 - (p.emo.despair ?? 0)/250 - (p.fear || 0)/300 - stressOf(p)*.25, .15, .95), or:[], edges:0, edgeOn:false, ej:null, ref:0, log:[], segs:[], pe:[], partner:o, kin, keep:0, caught:null, view:false, vStage:-1, m:msMap(p), eid:G.seq++, objIn:0, noise:0, quiet:false, auto:false, ev:null, evs:[], seenBy:[], intr:0, wf:{P:[], R:[], H:{}, H2:{}, pool:0, seq:0, f, cid:parseInt(p.cid, 10)}, wetA:0, penWet:0, dress:"bare", cl:{}};
+  MS.dress = msDef(MS); msFix(MS);
   if(G.speed) setSpeed(0); $(".sheet").classList.add("wide"); openModal("Alone", `<div id="msbox"></div>`); msRender(); }
 function msLog(t){ const mn = Math.floor(MS.min + 1e-9); MS.log.unshift(`${mn ? `${mn} min · ` : ""}${t}`); if(MS.log.length > 50) MS.log.pop(); }
 // how well a choice fits this body: 1 right, less the further off
@@ -18846,9 +19044,14 @@ const msOpts = (M, k) => k === "press" || k === "grip" || k === "speed" ? [0, 1,
 // letting the body lead: the hand moves by feel toward what works, surely for someone who knows their body, by trial for someone who does not
 function msAuto(M){ const T = M.tec, ks = msKeys(M), xp = Object.values(M.m.xp), know = clamp(.25 + M.m.n*.04 + (xp.length ? xp.reduce((a, b) => a + b, 0)/xp.length : 0)*.3, .25, .85);
   if(M.sens > 55){ const k = M.f ? "press" : "grip"; if(T[k] > 0){ T[k]--; msLog("Too much: your hand eases off."); return; } }
-  if((M.fric > 30 && M.lubeAmt < .2) || (M.tackA || 0) > .5){ if(M.lube === "none") M.lube = "spit"; msLog(M.lube === "spit" ? "You spit on your fingers again." : "More on your fingers."); msApply(M, M.lube, MSDOSE[M.lube]*.8, "hand"); msSlick(M); return; }
-  if(M.pos === "prone") return; const off = ks.filter(k => String(T[k]) !== String(msTgt(M, k))); if(!off.length || !chance(.6)) return; const k = pick(off);
-  const v = chance(know) ? msTgt(M, k) : pick(msOpts(M, k).filter(x => String(x) !== String(T[k]))); T[k] = v;
+  if(msDr(M).lube && msHF(M) !== "squeeze" && ((M.fric > 30 && M.lubeAmt < .2) || (M.tackA || 0) > .5)){ if(M.lube === "none") M.lube = "spit"; msLog(M.lube === "spit" ? "You spit on your fingers again." : "More on your fingers."); msApply(M, M.lube, MSDOSE[M.lube]*.8, "hand"); msSlick(M); return; }
+  // hands free the body finds its pressure and rhythm (and her hips their motion); by hand, what the clothes allow
+  const hf = msHF(M), ks2 = hf ? (M.f ? (hf === "grind" ? ["motion", "press", "speed"] : ["press", "speed"]) : ["grip", "speed"]) : ks;
+  // (hands free, the pressure wanted is less what the surface already gives, or the tap's flow: you move closer as the water weakens)
+  const tg = k => hf && (k === "press" || k === "grip") ? clamp(Math.round(msTgt(M, k) - msHFsh(M)), 0, 2) : msTgt(M, k);
+  const off = ks2.filter(k => String(T[k]) !== String(tg(k)) && msAllow(M, k, tg(k))); if(!off.length || !chance(.6)) return; const k = pick(off);
+  const alt = msOpts(M, k).filter(x => String(x) !== String(T[k]) && msAllow(M, k, x)); if(!alt.length) return; const v = chance(know) ? tg(k) : pick(alt); T[k] = v;
+  if(hf){ msLog(k === "motion" ? `Your hips find their way: ${MSL.hips[v].toLowerCase()}.` : k === "speed" ? `You find a ${MSL.speed[v].toLowerCase()} rhythm.` : `You press ${["lightly", "harder", "hard"][v]}.`); return; }
   msLog(`Your hand finds ${k === "spot" || k === "focus" ? MSL[k][v].toLowerCase() : k === "motion" || k === "stroke" ? MSL[k][v].toLowerCase() : `${MSL[k === "grip" ? "grip" : k === "press" ? "press" : "speed"][v].toLowerCase()} ${k === "speed" ? "pace" : k === "grip" ? "grip" : "pressure"}`}.`); }
 // an interruption: the clock stops until the player answers
 function msEv(k, txt, opts, x){ const M = MS; M.ev = {k, txt, opts, x}; M.evs.push(k); clearTimeout(M.keepT); M.keepWas = M.keep; M.keep = 0; msLog(txt); }
@@ -18859,53 +19062,67 @@ function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on"
   M.min = Math.round((M.min + dt)*1000)/1000; const whole = Math.floor(M.min + 1e-9) > m0; if(whole && !live) step();
   if(M.auto && whole) msAuto(M);
   const R = p.rp || {}, h = msHour(), night = h >= 21 || h < 6, fx = p.drugFx && p.drugFx.until > G.t ? p.drugFx.k || [] : [];
+  msEnv(M, dt); const po = msPo(M), D = msDr(M), hf = msHF(M), fab = msFab(M);
   // drink and drugs: alcohol blunts sensation and delays orgasm (and erection), opioids much more, stimulants race the heart and weaken erection
   const alc = clamp(Math.max((p.bac || 0)/.15, fx.includes("moonshine") ? .5 : 0), 0, 1), opi = fx.includes("morphium") ? 1 : 0, stim = fx.includes("redline") ? 1 : 0;
   // her cycle: around ovulation desire, wetness and sensitivity are at their highest; in the days before a period, a little lower
   const cx = f && R.cycling && !R.preg ? (R.cd || 0) - (R.fol || 14) : 99, ovu = Math.abs(cx) <= 1.5, pms = cx > 9 && cx < 99;
-  const cold = (P.cold || 0)*(night ? 1 : .5);
+  const cold = msCold(M, night);
   // the mind: intrusions from despair, fear and noise; the fantasy holds it; unwanted memories for someone carrying trauma
   const fp = M.fant[0] === "c" ? byCid(M.fant.slice(1)) : null, fz = M.fant === "none" ? 0 : M.fant === "memory" ? ((E.hope ?? 30) > 40 ? .04 : -.04) : fp ? (fp === partnerOf(p) ? .05 + (sxQ(p, fp) - 50)/800 : .035 + (sxQ(p, fp) - 50)/1000) : 0;
-  M.foc = clamp(M.foc + (.03 + fz - (M.quiet ? .015 : 0))*dt - (chance((((E.despair ?? 0) + (p.fear || 0))/600 + (M.kin.length ? .05 : 0) + (P.k !== "private" ? .04 : 0))*dt) ? .2 : 0), 0, 1);
+  M.foc = clamp(M.foc + (.03 + fz - (M.quiet ? .015 : 0))*dt - (chance((((E.despair ?? 0) + (p.fear || 0))/600 + (M.kin.length ? .05 : 0) + (P.k !== "private" ? .04 : 0) + (po.sad ? .05 : 0))*dt) ? .2 : 0), 0, 1);
   if(M.foc < .3 && !M.wander){ M.wander = 1; msLog(pick(["Your mind goes to the ration line.", "You think of the Combine; it goes.", "A door bangs somewhere and you lose it.", "You cannot stop thinking about tomorrow."])); } else if(M.foc > .5) M.wander = 0;
   if(chance(((p.trauma || 0)/100*.03 + (msAssaulted(p) ? .025 : 0))*(.5 + M.ar)*dt) && M.intr < 3){ M.intr++; M.foc = clamp(M.foc - .3, 0, 1); M.ar = Math.max(0, M.ar - .1); p.fear = clamp((p.fear || 0) + 3, 0, 100);
     msEv("intr", "A memory you do not want pushes in.", [["think", "Think of something else"], ["breathe", "Breathe through it"], ["stop", "Stop"]]); return; }
   // lubrication: what was put on, and (for her) what arousal brings
   msWet(M, dt);
-  const natL = f ? M.ar*.8*(R.dx && R.dx.meno ? .5 : 1)*((R.E2 ?? 80) < 30 ? .6 : 1)*(ovu ? 1.2 : 1)*(1 - alc*.3) : (T.focus === "shaft" && !genGenes(p).circ && !((andOf(p) || {}).circd) ? .35 : 0) + (M.preSlick || 0), wet = clamp(natL + M.lubeAmt, 0, 1); M.slickUI = wet;
-  const prone = M.pos === "prone";
+  const natL = f ? M.ar*.8*(R.dx && R.dx.meno ? .5 : 1)*((R.E2 ?? 80) < 30 ? .6 : 1)*(ovu ? 1.2 : 1)*(1 - alc*.3) : (T.focus === "shaft" && !genGenes(p).circ && !((andOf(p) || {}).circd) ? .35 : 0) + (M.preSlick || 0), wet = clamp(natL*(hf === "water" ? .55 : 1) + M.lubeAmt, 0, 1); M.slickUI = wet;
+  const prone = msB(M) === "prone";
   // the stimulation, by fit to what this body wants now
   let st, fr = 0, ov = 0, fq; const sensM = m.sens*(ovu ? 1.1 : 1);
-  if(f){ // most women need the clitoris touched to come; the few whose own way is inside (about one in five can come from penetration alone,
-    // Herbenick 2017) get as much from it as others from the clitoris. Face down, the bed presses broadly on the mons and the clitoris
-    const spot = prone ? "clitH" : T.spot, press = prone ? Math.min(2, T.press + 1) : T.press, tS = msTgt(M, "spot");
-    const base = spot === tS ? Math.max(.11, {clitH:.11, clitD:.13}[spot] || 0) : {clitH:.11, clitD:.13, labia:.05, inside:.045, wall:.06}[spot]; fq = msFit(spot, tS)*(prone ? .8 : msFit(T.motion, m.motion))*msFit(press, msTgt(M, "press"))*msFit(T.speed, msTgt(M, "speed")); st = base*fq;
+  // hands free (face down, astride a pillow or an edge, the thighs pressed together, under the tap): see msHFst
+  if(f && hf){ ({st, ov, fr, fq} = msHFst(M, sensM, 1, wet)); }
+  else if(f){ // most women need the clitoris touched to come; the few whose own way is inside (about one in five can come from penetration alone,
+    // Herbenick 2017) get as much from it as others from the clitoris
+    const spot = T.spot, press = T.press, tS = msTgt(M, "spot");
+    const base = spot === tS ? Math.max(.11, {clitH:.11, clitD:.13}[spot] || 0) : {clitH:.11, clitD:.13, labia:.05, inside:.045, wall:.06}[spot]; fq = msFit(spot, tS)*msFit(T.motion, m.motion)*msFit(press, msTgt(M, "press"))*msFit(T.speed, msTgt(M, "speed"))*(D.room < .7 && T.speed === 2 ? .85 : 1); st = base*fq;
+    // fingers go in less far with the thighs held together by the trousers or cramped under a waistband, further with the knees drawn up
+    if(spot === "inside" || spot === "wall") st *= (.65 + .35*Math.min(1, D.legs*(po.legs || 1)))*(D.room < .7 ? .88 : 1)*(po.deep && spot === "wall" ? 1.15 : 1);
     // the clitoral glans has about as many nerve endings as the penile glans in a fraction of the area: touched directly, hard or fast, it
     // soon becomes too much, the more so before arousal has built, and more again straight after an orgasm
     if(spot === "clitD") ov = (press + T.speed)*.6*sensM*(M.ar < .5 ? 1.6 : 1)*(spot === m.spot ? .5 : 1)*(1.4 - wet*.6)*(M.or.length ? 1.6 : 1); if(spot === "clitH" && press === 2) ov = .5*sensM*(m.press === 2 ? .3 : 1);
-    fr = Math.max(0, (spot.startsWith("clit") || spot === "labia" ? .3 : .42) - wet)*(1 + press*.5 + T.speed*.4)*4*(prone ? .5 : 1); }
+    fr = Math.max(0, (spot.startsWith("clit") || spot === "labia" ? .3 : .42) - wet)*(1 + press*.5 + T.speed*.4)*4;
+    // through cloth: the pressure reaches the clitoris spread out and softened (many women rub through their underwear for just that), the
+    // hand slides on the cloth, the cloth rubs the skin a little, and nothing put on the hand reaches her
+    if(fab){ st *= 1 - fab*.38; ov *= 1 - fab*.65; fr = .05*fab*(1 + press*.5 + T.speed*.4)*4; } }
   else { const A = andOf(p) || {ef:.9}, erect = clamp((M.ar - .15)*1.6, 0, 1)*clamp((A.ef ?? .9)*1.05 - (E.pain ?? 0)/200 - alc*.35 - stim*.15 - cold*.15, .1, 1)*(M.ref > 0 ? .3 : 1);
     if(M.lastErect !== undefined && erect < .3 && M.lastErect >= .3) msLog(alc > .5 ? "The drink: your erection fades." : "Your erection fades."); M.lastErect = erect;
-    // face down the mattress does what the hand would: firm, short, on the shaft (a habit that can make coming any other way hard:
-    // idiosyncratic or "prone" masturbation is a recognised cause of delayed ejaculation with a partner, Perelman 2014)
-    const focus = prone ? "shaft" : T.focus, grip = prone ? 2 : T.grip, stroke = prone ? "short" : T.stroke, base = {shaft:.13, glans:.15, frenulum:.16}[focus];
-    fq = msFit(focus, msTgt(M, "focus"))*msFit(grip, msTgt(M, "grip"))*msFit(stroke, msTgt(M, "stroke"))*msFit(T.speed, msTgt(M, "speed")); if(prone) fq = Math.max(fq, .55); st = base*fq*(.35 + .65*erect);
+    // hands free (face down, into a pillow, against an edge, under the tap): see msHFst (face down the mattress does what a hand would, firm
+    // and short on the shaft: a habit that can make coming any other way hard, a recognised cause of delayed ejaculation, Perelman 2014)
+    if(hf){ ({st, ov, fr, fq} = msHFst(M, sensM, erect, wet)); } else {
+    // by hand: through cloth or under a waistband only short strokes; out through the fly the zip holds the root
+    const focus = T.focus, grip = T.grip, stroke = fab ? "short" : T.stroke, base = {shaft:.13, glans:.15, frenulum:.16}[focus];
+    fq = msFit(focus, msTgt(M, "focus"))*msFit(grip, msTgt(M, "grip"))*msFit(stroke, msTgt(M, "stroke"))*msFit(T.speed, msTgt(M, "speed")); st = base*fq*(.35 + .65*erect); if(D.root && stroke === "full") st *= .93; if(D.room < .7 && stroke === "full") st *= .88;
     // the glans and frenulum carry the densest nerve endings: worked hard and dry they get too much quickly, less for a man who likes it
     // there, and a glans kept under a foreskin is more sensitive than one long exposed. On the shaft a foreskin glides over itself, so dry
     // strokes rarely chafe; on a circumcised shaft the hand slides on skin, which a long, fast, tight session can rub raw
     const fsk = maleGenes(p).fsk > 0; if(focus !== "shaft") ov = (grip + T.speed)*.35*sensM*(fsk ? 1.2 : .8)*(1.5 - wet)*(focus === m.focus ? .4 : 1);
-    fr = focus === "shaft" ? (fsk ? 0 : Math.max(0, .3 - wet)*(1 + grip*.6 + T.speed*.5)*2.2) : Math.max(0, .45 - wet)*(1 + grip*.6 + T.speed*.5)*3; if(prone) fr *= .5;
+    fr = focus === "shaft" ? (fsk ? 0 : Math.max(0, .3 - wet)*(1 + grip*.6 + T.speed*.5)*2.2) : Math.max(0, .45 - wet)*(1 + grip*.6 + T.speed*.5)*3;
+    // through cloth: the strokes cannot carry the skin, and the glans is rubbed through the cotton (raw soon, hard and fast)
+    if(fab){ st *= 1 - fab*.5; ov *= 1 - fab*.6; fr = (focus === "shaft" ? .08 : .25)*fab*(1 + grip*.5 + T.speed*.4)*2; } }
     st *= (1 + (SD.pe || 0)*1.4)*(1 - (SD.de || 0)*.55); }
+  // soap: the lather slicks, but it stings the moist lining and the opening of the urethra
+  if(M.lube === "soap" && M.lubeAmt > .1) ov += M.lubeAmt*(f ? .5 : T.focus !== "shaft" && !hf ? .35 : .1)*sensM;
   if(f && M.or.length) st *= Math.pow(.8, M.or.length);
   // the other hand
-  const s2 = prone ? 0 : {none:0, nipples:.025, inside:f ? .03 : 0, testes:.02, prostate:.05, anal:.02}[T.second] || 0; st += s2*(T.second === m.second ? 1.6 : 1);
+  const s2 = hf && T.second !== "nipples" ? 0 : ({none:0, nipples:.025, inside:f ? .03 : 0, testes:.02, prostate:.05, anal:.02}[T.second] || 0)*(T.second === "nipples" && D.cov >= 1 ? .75 : 1); st += s2*(T.second === m.second ? 1.6 : 1);
   // the anus makes no lubrication of its own: only what was put on counts there
   const wetA = M.wetA, wetO = T.site === "anal" ? wetA : wet;
-  if(!prone && (T.second === "prostate" || T.second === "anal" || (T.obj && T.site === "anal")) && wetA < .5){ fr += (.6 - wetA)*5; }
-  if(T.obj && !prone){ st += /toy/.test(T.obj.n) ? .07 : .05; M.objIn += dt; fr += Math.max(0, .5 - wetO)*(T.obj.rough + .3)*6; }
+  if(!hf && (T.second === "prostate" || T.second === "anal" || (T.obj && T.site === "anal")) && wetA < .5){ fr += (.6 - wetA)*5; }
+  if(T.obj && !hf){ st += /toy/.test(T.obj.n) ? .07 : .05; M.objIn += dt; fr += Math.max(0, .5 - wetO)*(T.obj.rough + .3)*6; }
   // body and mind together (alone, the timing is fastest when it is done the way that suits the body: most adults come in about 4 to 10
   // minutes, women a little longer on average than men, per Kinsey's figures and later surveys; arousal climbs fast, then slower on the plateau)
-  const k = clamp(.55 + desire(p)*.45, .5, 1.3)*(1 - stressOf(p)*.35)*(.4 + .6*M.foc)*(1 - (SD.hsdd || 0)*.45)*({lying:1, side:1, sitting:.95, standing:.9, prone:1}[M.pos] || 1)*(1 - M.sens/220)
+  const k = clamp(.55 + desire(p)*.45, .5, 1.3)*(1 - stressOf(p)*.35)*(.4 + .6*M.foc)*(1 - (SD.hsdd || 0)*.45)*({lying:1, side:1, sitting:.95, standing:.9, prone:1, kneel:.95}[po.b] || 1)*(po.k || 1)*(po.mirror ? 1 + .1*(msTr(M).vis || 0) : 1)*(P.rock && !hf ? .96 : 1)*(D.room < .7 ? .97 : 1)*(1 - M.sens/220)
     *(1 - alc*.35)*(1 - opi*.45)*(1 - Math.max(0, (E.fatigue ?? 0) - 40)/200)*(1 - Math.max(0, (E.hunger ?? 0) - 50)/250)*(1 - cold*.12)*(ovu ? 1.12 : pms ? .95 : 1)*(M.quiet ? .85 : 1);
   M.sens = clamp(M.sens + (ov*6 - 3 + (M.or.length ? 4 : 0))*dt, 0, 100); M.fric = clamp(M.fric + (fr + (M.tackA || 0)*4 - 2)*dt, 0, 100); if((M.tackA || 0) > .5 && !M.tackSaid){ M.tackSaid = 1; msLog(M.lube === "lube" ? "The lubricant has gone tacky." : "The spit has gone tacky."); }
   if(M.sens > 70){ st *= .4; if(!M.sensSaid){ M.sensSaid = 1; msLog("Too much: it has gone from good to sore."); } } else if(M.sens < 45) M.sensSaid = 0;
@@ -18916,11 +19133,11 @@ function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on"
   M.ar = clamp(M.ar + (st*k*2.4*(M.ar > .6 ? .75 : 1)*(.85 + Math.random()*.3) + pace - (st < .02 ? .03 : 0) - M.fric/1600)*dt, 0, 1.05);
   if(M.edgeOn && M.ar < .8){ M.edges++; M.edgeOn = false; msLog(`You hold it off${M.edges > 1 ? ` (${M.edges} times now)` : ""}, then build again.`); }
   // breathing and sounds rise with arousal; kept quiet they are a third as loud, at a cost
-  M.noise = clamp((Math.pow(M.ar, 2)*70 + (T.speed === 2 ? 8 : 0) + (M.or.length && M.min - M.or[M.or.length - 1].at < 1 ? 30 : 0))*(M.quiet ? .35 : 1), 0, 100);
+  M.noise = clamp((Math.pow(M.ar, 2)*70 + (T.speed === 2 ? 8 : 0) + (M.or.length && M.min - M.or[M.or.length - 1].at < 1 ? 30 : 0))*(M.quiet ? .35 : 1)*(hf === "squeeze" ? .6 : 1) + (po.noise || 0)*(.5 + T.speed*.25), 0, 100);
   // what the player can feel: cues, and learning the map
   const cue = M.sens > 70 ? null : fq > .8 ? "That is exactly right." : fq > .5 ? "Good, but not quite." : fq > .25 ? "Something is off: the pressure, the speed or the place." : "Hardly anything.";
   if(cue && whole && Math.floor(M.min) % 2 === 0 && !M.auto) msLog(cue);
-  if(!prone) for(const key of msKeys(M)){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06*dt); }
+  if(!hf) for(const key of msKeys(M)){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06*dt); } else { const w = "hf:" + (hf === "grind" && prone ? "prone" : hf); m.xp[w] = Math.min(1, (m.xp[w] || 0) + .008*dt); }   // a new way is learned over many sessions, not one
   // climax
   if(M.ar >= 1 && M.ref <= 0){ const can = f ? chance(1 - (SD.an || 0)*.8 - opi*.3) : !chance(opi*.4); if(!can){ M.ar = .94; if(!M.anSaid){ M.anSaid = 1; msLog(opi ? "The morphium: you are at the edge and it will not come." : "You are right at the edge and it will not come."); } }
     else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fq > .8 ? .1 : 0) - (M.quiet ? .1 : 0) - alc*.15, 0, 1); M.or.push({at:Math.max(1, Math.round(M.min)), i:inten}); M.edges = 0; M.noise = M.quiet ? 25 : 90;
@@ -18928,43 +19145,43 @@ function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on"
       // too sensitive to touch afterwards. For those who can, each one after the first takes a little longer
       if(f){ if(m.multi === undefined) m.multi = seeded(parseInt(p.cid, 10)*7121 + 5)() < .45; if(m.multi) M.ar = .55; else { M.ar = .3; M.sens = Math.max(M.sens, 78); } const n = Math.round(3 + inten*9); msWetCome(M, inten); msLog(`You come${inten > .75 ? ", hard" : inten < .55 ? ", faintly" : ""}: ${n} contractions.${m.multi ? "" : " Afterwards it is too sensitive to touch."}`); if(M.view) msPulse(n); }
       else { const Lv = andLive(p), dry = !!(R.dx && R.dx.retro && (R.dx.retro.sev ?? 1) > .5), vol = dry ? 0 : rd2(Lv.vol || 2.5); M.ej = {vol, dry}; M.ar = .12; M.ref = 12 + Math.round(Math.max(0, p.age - 25)*.6);
-        if(M.view && !dry) msEjView(p); const A = andOf(p); if(A) A.lastEj = G.t; R.ejT = G.t;
-        msLog(dry ? "You come, but almost nothing comes out." : `You come: about ${vol} mL.`); M.stage = "after"; }
+        if(M.view && !dry && !msSink(M) && !hf) msEjView(p); const A = andOf(p); if(A) A.lastEj = G.t; R.ejT = G.t;
+        msLog(dry ? "You come, but almost nothing comes out." : `You come: about ${vol} mL${msSemWhere(M)}.`); M.stage = "after"; }
       // after an orgasm at night, in bed and tired, sleep comes easily (prolactin and the relaxation that follows)
       if(night && MSPL[M.pl].home && (E.fatigue ?? 0) > 40 && chance(.25 + (E.fatigue ?? 0)/250)){ M.slept = true; msLog("You drift off to sleep."); M.stage = "after"; } } }
   if(M.ref > 0) M.ref = Math.max(0, M.ref - dt);
   // privacy: who is about, and what they notice
-  const loud = M.noise/50, hearN = P.hear || 1;
+  const loud = M.noise/50, hearN = po.vib && !M.vOn ? Math.max(1, P.hear || 1) : (P.hear || 1)*(hf === "water" ? .6 : 1), cvS = 1 - D.cov*.6;
   if(!M.caught && M.stage === "on"){
     if(P.k === "cell"){ if(chance(.03*(P.gd ?? 1)*dt)){ M.caught = "guard"; msEv("guard", "A guard is watching through the slot.", [["stop", "Stop"], ["keep", "Keep going"]]); return; } }
     else if(P.home){ const hide = P.hide || 0;
       if(M.partner && chance(.007*(.5 + loud)*dt)){ if(P.door){ msEv("knock", `${M.partner.name.split(" ")[0]} knocks on the washroom door.`, [["wait", "\"Just a minute\""], ["ignore", "Ignore it"], ["invite", "Let them in"]], M.partner); return; }
-        if(chance(hide)){ msLog(`${M.partner.name.split(" ")[0]} comes in, and does not seem to notice.`); }
+        if(chance(1 - (1 - hide)*cvS)){ msLog(`${M.partner.name.split(" ")[0]} comes in, and does not seem to notice.`); }
         else { M.caught = "partner"; msEv("walkin", `${M.partner.name.split(" ")[0]} walks in.`, [["explain", "Explain"], ["leave", "Ask them to leave"], ["invite", "Invite them to join you"]], M.partner); return; } }
       else if(M.kin.length && chance(.007*(.5 + loud)*dt)){ const x = M.kin[0]; if(P.door){ msEv("knock", `${x.name.split(" ")[0]} knocks on the washroom door.`, [["wait", "\"Just a minute\""], ["ignore", "Ignore it"]], x); return; }
-        if(!chance(hide)){ M.caught = "kin"; msEv("walkin", `${x.name.split(" ")[0]} walks in.`, [["leave", "Ask them to leave"], ["nothing", "Say nothing"]], x); return; } }
+        if(!chance(1 - (1 - hide)*cvS)){ M.caught = "kin"; msEv("walkin", `${x.name.split(" ")[0]} walks in.`, [["leave", "Ask them to leave"], ["nothing", "Say nothing"]], x); return; } }
       else if(chance(.002*loud*hearN*dt)){ M.caught = "heard"; msLog("Someone on the other side of the wall has gone quiet. They heard."); } }
     else { const busy = night ? .3 : 1;
-      if(chance((P.cp || 0)*(curfewH(h) && P.out ? 3 : 1)*dt)){ M.caught = "cp"; msEv("cp", P.cpx || "Civil Protection: a unit has seen you.", [["stop", "Stop"]]); return; }
-      if(chance((P.pass || 0)*busy*dt)){ const w = msPasser(p, P.who); if(w) msEv("steps", `Footsteps: ${P.step || "someone is coming"}.`, [["stop", "Stop"], ["cover", "Cover up and wait"], ["keep", "Keep going, quietly"]], w); return; }
+      if(chance((P.cp || 0)*(curfewH(h) && P.out ? 3 : 1)*(1 - D.cov*.5)*(po.cpM || 1)*dt)){ M.caught = "cp"; msEv("cp", P.cpx || "Civil Protection: a unit has seen you.", [["stop", "Stop"]]); return; }
+      if(chance((P.pass || 0)*busy*dt)){ const w = msPasser(p, P.who); if(w) msEv("steps", `Footsteps: ${P.step || "someone is coming"}.${po.watch ? " You see them before they see you." : ""}`, [["stop", "Stop"], ["cover", "Cover up and wait"], ["keep", "Keep going, quietly"]], w); return; }
       if(chance(.002*loud*hearN*dt)) msLog("Someone nearby has heard something."); } }
   // a weak heart feels it
   const hr = (p.ph ? p.ph.hr : 72) + M.ar*55 + stim*25; if(p.chronic && p.chronic.cad && hr > 120 && chance(.04*dt)){ msLog("A tight pain across your chest. It passes, slowly."); p.emo.pain = clamp((p.emo.pain ?? 0) + 20, 0, 100); }
   M.hr = Math.round(hr); if(whole) M.segs.push(f ? `${T.spot}/${T.motion}` : T.focus); }
 // seen in a hidden or public place: what the passer-by does (most look away; some shout; the loyal report)
 function msSeen(w){ const M = MS, p = M.p, P = MSPL[M.pl], pub = P.k === "public"; M.seenBy.push(w.cid); p.fear = clamp((p.fear || 0) + 6, 0, 100); p.emo.despair = clamp(p.emo.despair + 3, 0, 100);
-  const rep = chance(clamp(.12 + Math.max(0, (w.loyalty || 0))/250 + (pub ? .25 : 0), 0, .8)), r = rep ? "reports" : chance(.3) ? "shouts" : "away";
-  msLog(r === "away" ? `${w.sex === "F" ? "A woman" : "A man"} sees you, and looks quickly away.` : r === "shouts" ? `${w.sex === "F" ? "A woman" : "A man"} sees you and shouts at you to get out.` : `${w.sex === "F" ? "A woman" : "A man"} sees you, and hurries off toward the Nexus.`);
+  const unsure = msDr(M).cov >= .7, rep = chance(clamp(.12 + Math.max(0, (w.loyalty || 0))/250 + (pub ? .25 : 0), 0, .8)*(unsure ? .4 : 1)), r = rep ? "reports" : chance(unsure ? .1 : .3) ? "shouts" : "away";
+  msLog(unsure && r === "away" ? `${w.sex === "F" ? "A woman" : "A man"} glances at you, frowns at where your hands are, and walks on.` : r === "away" ? `${w.sex === "F" ? "A woman" : "A man"} sees you, and looks quickly away.` : r === "shouts" ? `${w.sex === "F" ? "A woman" : "A man"} sees you and shouts at you to get out.` : `${w.sex === "F" ? "A woman" : "A man"} sees you, and hurries off toward the Nexus.`);
   if(rep){ M.reported = true; if(chance(.5)){ M.caught = "cp"; msEv("cp", "Civil Protection arrives: you were reported.", [["stop", "Stop"]]); } } }
 function msAnswer(a){ const M = MS, p = M.p, ev = M.ev, x = ev ? ev.x : null; if(!ev) return; M.ev = null; const nm = x && x.name ? x.name.split(" ")[0] : "";
   const resume = () => { if(M.keepWas){ M.keep = M.keepWas; M.keepAt = performance.now(); M.keepT = setTimeout(msTick, M.keep === 2 ? 2000 : 4000); } };
   if(ev.k === "intr"){ if(a === "stop"){ msLog("You stop."); M.stage = "after"; return; } if(a === "think"){ M.fant = "none"; M.foc = clamp(M.foc + .1, 0, 1); msLog("You think of nothing, of the ceiling."); } else { M.foc = clamp(M.foc + .2, 0, 1); msLog("You breathe until it passes."); } resume(); return; }
   if(ev.k === "guard"){ if(a === "stop"){ msLog("You stop."); M.stage = "after"; return; } p.fear = clamp((p.fear || 0) + 8, 0, 100); msLog(chance(.4) ? "The guard bangs on the door and shouts. You keep going." : "The guard watches, says nothing."); resume(); return; }
   if(ev.k === "cp"){ msLog("You stop. The unit takes you in."); M.arrest = true; M.stage = "after"; return; }
-  if(ev.k === "steps"){ const P = MSPL[M.pl];
-    if(a === "stop"){ msLog("You stop and straighten up."); if(chance((P.see || .5)*.15)) msSeen(x); if(!M.ev) M.stage = "after"; return; }
-    if(a === "cover"){ M.ar = Math.max(0, M.ar - .12); M.foc = clamp(M.foc - .2, 0, 1); for(let i = 0; i < 2; i++) step(); M.min += 2; if(chance((P.see || .5)*.2)) msSeen(x); else msLog("They pass. You wait, then go on."); if(!M.ev) resume(); return; }
-    M.quiet = true; if(chance((P.see || .5)*(.35 + M.noise/150))) msSeen(x); else msLog("They pass without seeing."); if(!M.ev) resume(); return; }
+  if(ev.k === "steps"){ const D = msDr(M), vis = msVis(M), qk = clamp(.45 + D.dec*.55, .3, 1.3)*(msPo(M).watch ? .4 : 1);
+    if(a === "stop"){ msLog(D.dec < .3 ? "You take your hand away and keep still." : "You stop and straighten up."); if(chance(vis*.15*qk)) msSeen(x); if(!M.ev) M.stage = "after"; return; }
+    if(a === "cover"){ const n = D.dec < .3 ? 1 : 2; M.ar = Math.max(0, M.ar - .12); M.foc = clamp(M.foc - .2, 0, 1); for(let i = 0; i < n; i++) step(); M.min += n; if(chance(vis*.2*qk)) msSeen(x); else msLog(D.dec < .3 ? "You keep still. They pass, and you go on." : "They pass. You wait, then go on."); if(!M.ev) resume(); return; }
+    M.quiet = true; if(chance(vis*(.35 + M.noise/150)*(msHF(M) === "squeeze" ? .5 : 1))) msSeen(x); else msLog("They pass without seeing."); if(!M.ev) resume(); return; }
   if(ev.k === "knock"){ if(a === "wait"){ M.ar = Math.max(0, M.ar - .15); msLog(`"Just a minute." ${nm} waits, then goes.`); resume(); return; }
     if(a === "ignore"){ if(chance(.4)){ M.caught = x === M.partner ? "partner" : "kin"; msEv("walkin", `${nm} opens the door.`, x === M.partner ? [["explain", "Explain"], ["leave", "Ask them to leave"], ["invite", "Invite them to join you"]] : [["leave", "Ask them to leave"], ["nothing", "Say nothing"]], x); return; } msLog(`${nm} gives up and goes.`); resume(); return; }
     a = "invite"; }
@@ -18976,22 +19193,22 @@ function msAnswer(a){ const M = MS, p = M.p, ev = M.ev, x = ev ? ev.x : null; if
     if(a === "leave"){ if(x === M.partner) sxQAdd(p, x, -.4); M.wiOut = `${nm} walked in; you asked them to leave`; msLog(`${nm} goes, and shuts the door.`); M.stage = "after"; return; }
     M.wiOut = `${nm} walked in; neither of you will mention it`; msLog(`${nm} backs out without a word.`); M.stage = "after"; } }
 function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stage = "done"; clearTimeout(M.keepT); clearInterval(M.pulseT); const p = M.p, E = p.emo, R = p.rp, out = [], f = M.f, came = M.or.length > 0, P = MSPL[M.pl];
-  M.min = Math.max(M.or.length ? 1 : 0, Math.round(M.min)); M.objIn = Math.round(M.objIn); M.m.n++; out.push(came ? (M.or.length > 1 ? `Came ${M.or.length} times` : "Came") : "Did not come");
+  M.min = Math.max(M.or.length ? 1 : 0, Math.round(M.min)); M.objIn = Math.round(M.objIn); M.m.n++; out.push(came ? (M.or.length > 1 ? `Came ${M.or.length} times` : "Came") : "Did not come"); if(M.dress !== "bare" || msHF(M) || msPo(M).x) out.push(`${msPo(M).n}${M.dress !== "bare" ? `, ${MSDR[M.dress].n.toLowerCase()}` : ""}`);
   // what the hands and objects did, and what stays sore (healing over a few days)
   if(M.fric > 55){ out.push("Chafed raw"); E.pain = clamp((E.pain ?? 0) + M.fric/8, 0, 100); }
   const soreNow = M.sore*Math.exp(-M.min/1440/1.2); R.msSore = {v:Math.max(soreNow, M.fric > 35 ? M.fric*.6 : 0), t:G.t};
   const sim = {solo:1, fore:0, ph:[{k:"selfstim", min:M.min, t0:0}], inj:[], or:{[p.cid]:came ? M.or[0].at : 0}, or2:{[p.cid]:M.or.slice(1).map(o => o.at)}, nm:{[p.cid]:p.name.split(" ")[0]}, prot:"—", br:0, ej:M.ej ? (M.ej.dry ? "dry (retrograde)" : `${M.ej.vol} mL`) : "", ex:[], tot:M.min, pe:M.pe, tr:[], fe:[], why:{},
     st:{[p.cid]:{d:Math.round(desire(p)*100)/100, lib:Math.round(R.lib ?? 50), hope:Math.round(E.hope ?? 0), desp:Math.round(E.despair ?? 0), fat:Math.round(E.fatigue ?? 0), pain:Math.round(E.pain ?? 0), fear:Math.round(p.fear || 0), intox:(p.drugFx && p.drugFx.until > G.t ? p.drugFx.k || [] : []).slice(0, 3), hr0:p.ph ? Math.round(p.ph.hr) : 72, age:p.age, f:f ? 1 : 0, a0:.2, a1:.5}}};
-  const inV = f && (["inside", "wall"].includes(M.tec.spot) || M.tec.second === "inside" || (M.tec.obj && M.tec.site === "vaginal")) && M.pos !== "prone";
+  const inV = f && (["inside", "wall"].includes(M.tec.spot) || M.tec.second === "inside" || (M.tec.obj && M.tec.site === "vaginal")) && !msHF(M);
   if(M.tec.obj && M.objIn > 0){ const intox = p.drugFx && p.drugFx.until > G.t ? 1 : 0; try { out.push(...objHarm(p, M.tec.obj, M.tec.site, clamp(M.lubeAmt + (f && M.tec.site === "vaginal" ? M.ar*.6 : 0), 0, 1), intox, sim, p)); } catch(e){} sim.ph.push({k:"object", min:M.objIn, t0:Math.max(0, M.min - M.objIn), x:`${M.tec.obj.n}, ${M.tec.site === "anal" ? "anally" : "vaginally"}`}); }
   // unwashed hands inside: bowel bacteria carried to the urethra (cystitis); oils inside: bacterial vaginosis
   if(inV && !M.washed && (p.hyg ?? 60) < 55 && !R.dx.uti && chance(.04)){ rset(p, "uti", .3, true); out.push("Cystitis a day or two later (unwashed hands)"); }
   if(inV && (M.lube === "grease" || M.lube === "jelly") && !R.dx.bv && chance(.03)){ rset(p, "bv", .3, true); out.push("Bacterial vaginosis after the oil"); }
   // the fluid: creaming, female ejaculation, a wet bed, wet thighs
   { const W = M.wf, t = W.tot || {}; if((t.cream || 0) + (W.churn || 0)*.5 > .35) out.push(`Creamed: thick white fluid at the opening; her mucus ${(W.mc || msMuc(p)).k}`); if(W.skene) out.push("Female ejaculation: a little milky fluid at orgasm");
-    if((W.bed || 0) > .4) out.push("The sheets are wet"); if(W.P.some(P => Math.abs(P.u) > 1.15 && msMl(P) > .15) || W.R.some(r => r.pts.some(q => Math.abs(q[0]) > 1.15))) out.push("Wet down the inner thighs"); }
+    if((W.bed || 0) > .4) out.push(W.soakT || "The sheets are wet"); if(W.P.some(P => Math.abs(P.u) > 1.15 && msMl(P) > .15) || W.R.some(r => r.pts.some(q => Math.abs(q[0]) > 1.15))) out.push("Wet down the inner thighs"); }
   // a man who mostly comes face down learns to need that pressure
-  if(!f && M.pos === "prone"){ R.msPr = (R.msPr || 0) + 1; const sd = sdOf(p); if(sd && R.msPr > 8){ const de0 = sd.de || 0; sd.de = rd2(Math.max(de0, Math.min(.45, (R.msPr - 8)*.02))); if(sd.de > .15 && de0 <= .15) out.push("Coming any other way is getting harder"); } }
+  if(!f && msHF(M) === "grind"){ R.msPr = (R.msPr || 0) + 1; const sd = sdOf(p); if(sd && R.msPr > 8){ const de0 = sd.de || 0; sd.de = rd2(Math.max(de0, Math.min(.45, (R.msPr - 8)*.02))); if(sd.de > .15 && de0 <= .15) out.push("Coming any other way is getting harder"); } }
   // being seen
   if(M.caught || M.seenBy.length){ const who = M.caught || "seen"; E.despair = clamp(E.despair + (who === "guard" || who === "cp" ? 8 : 5), 0, 100); p.fear = clamp((p.fear || 0) + (who === "guard" || who === "cp" ? 8 : 2), 0, 100);
     if(M.wiOut) out.push(M.wiOut); else if(who === "partner" && M.partner) out.push(`${M.partner.name.split(" ")[0]} walked in`); else if(who === "kin" && M.kin[0]) out.push(`${M.kin[0].name.split(" ")[0]} walked in`); else if(who === "cp" && !M.arrest) out.push("Seen by Civil Protection"); else if(who === "heard") out.push(p.det ? "Heard from the next cell" : "A neighbour heard"); else if(who === "guard"){ out.push("Watched by a guard"); hist(p, "Watched by a guard while alone in the cell."); }
@@ -19001,13 +19218,20 @@ function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stag
   // afterwards: the body, the mood, the mess
   if(came){ E.despair = clamp(E.despair - 4, 0, 100); E.hope = clamp(E.hope + 2, 0, 100); E.fatigue = clamp(E.fatigue - (curfewH(msHour()) ? 6 : 2), 0, 100); if(f && R.cycling && (R.cd || 99) <= (R.bleed || 0)){ E.pain = Math.max(0, (E.pain ?? 0) - 12); out.push("Eased the cramps"); } }
   else E.despair = clamp(E.despair + 1, 0, 100);
-  const T2 = p.traits || {}, other = M.fant[0] === "c" && partnerOf(p) && M.fant.slice(1) !== partnerOf(p).cid, guilt = chance(clamp((T2.conformity ?? .5)*.35 + (p.loyalty > 40 ? .1 : 0) + (M.caught ? .3 : 0) + (other ? .1 : 0) + (P.k === "public" ? .15 : 0) - .1, 0, .75)), lonely = !partnerOf(p) && (E.despair ?? 0) > 55 && chance(.4);
+  const T2 = p.traits || {}, other = M.fant[0] === "c" && partnerOf(p) && M.fant.slice(1) !== partnerOf(p).cid, guilt = chance(clamp((T2.conformity ?? .5)*.35 + (p.loyalty > 40 ? .1 : 0) + (M.caught ? .3 : 0) + (other ? .1 : 0) + (P.k === "public" ? .15 : 0) + ((M.sadT || 0) > 2 ? .12 : 0) - .1, 0, .75)), lonely = !partnerOf(p) && (E.despair ?? 0) > 55 && chance(.4);
   if(guilt){ out.push(other ? "Felt guilty for thinking of someone else" : "Felt ashamed afterwards"); E.despair = clamp(E.despair + 3, 0, 100); } if(lonely){ out.push("Felt lonelier afterwards"); if(p.ag) p.ag.soc = Math.min(100, (p.ag.soc || 0) + 8); }
   if(M.slept) out.push("Fell asleep afterwards");
   // what is on the skin: cleaned off as chosen (asleep or arrested, it stays), and what stays is kept to dry (see msKeep)
   { const how = M.slept || M.arrest || !clean || clean === "sheets" ? "leave" : clean; if(how === "wash") for(let i = 0; i < 5; i++) step(); msSemen(M); const W = M.wf;
-    if(Object.values(W.tot || {}).reduce((a, b) => a + b, 0) > .03 || W.P.length || (M.ej && !M.ej.dry)) out.push(...msClean(M, how)); if((W.bed || 0) > .2 && P.home) out.push("Some of it on the sheets"); msKeep(M, how);
+    // what is still on the skin where the underwear lies soaks into it (and into what is pulled back on over it, left uncleaned)
+    { const gs = msDr(M).gus || (how === "leave" && !M.slept && !P.home ? .4 : 0); if(gs > 0) for(const Q of W.P) if(Math.abs(Q.u) < .85 && Q.v > (f ? .15 : -.7) && Q.v < 1.8 && Q.k !== "water"){ const [w, nv] = msTake(Q, .5*gs); msClAdd(M, Q.k, w + nv); } }
+    if(Object.values(W.tot || {}).reduce((a, b) => a + b, 0) > .03 || W.P.length || (M.ej && !M.ej.dry)) out.push(...msClean(M, how)); if((W.bed || 0) > .2 && P.home && !out.includes(W.soakT || "The sheets are wet")) out.push(W.soakT && !/sheets/.test(W.soakT) ? W.soakT : "Some of it on the sheets"); msKeep(M, how);
     if(how === "leave" && M.ej && !M.ej.dry && !f){ const g2 = ghOf(p); g2.sw = clamp((g2.sw || 0) + .15, 0, 1); p.hyg = clamp((p.hyg ?? 60) - 4, 0, 100); } }
+  msClOut(M, out);
+  // what the place did: a burn from a bare pipe, a splinter; soap left on the skin stings and dries it; a while under the tap washes
+  for(const h of M.hurt || []) out.push(h === "burn" ? "A small burn on the thigh from the bare pipe" : "A splinter in the thigh");
+  if(M.soap){ const g3 = ghOf(p); g3.irr = clamp((g3.irr || 0) + (f ? .18 : .08), 0, 1); out.push(f ? "The soap left the lips stinging" : "The soap left the skin dry and tight"); }
+  if((M.wat || 0) > 3){ p.hyg = clamp((p.hyg ?? 60) + 3, 0, 100); out.push("Rinsed under the tap"); }
   if(M.washed) p.hyg = clamp((p.hyg ?? 60) + 3, 0, 100); R.arous = 0;
   const fl = msFants(p).find(x => x[0] === M.fant);
   R.sx = R.sx || []; R.sx.unshift({id:M.eid, t:M.t0, w:null, n:"Alone", kind:"solo", dur:M.min, why:M.fant === "none" || !fl ? "Your choice" : `Thinking of ${fl[1].replace(/,.*$/, "").replace(/^A memory/, "a memory").replace(/^Someone/, "someone")}`, prot:"—", where:P.n.replace(/, door shut$/, "").toLowerCase(), out, acts:M.tec.obj ? [`object (${M.tec.site})`] : [], sim});
@@ -19025,13 +19249,16 @@ function msEjView(p){ const M = MS; if(!M || !M.vEl) return; try { ejPurge(); EJ
 const msStg = M => M.ar < .3 ? 0 : M.ar < .6 ? 1 : M.ar < .9 ? 2 : 3;
 // what the hands do to the picture: lips held apart (stroking the lips, fingers inside, an object), the hood drawn back (touching the
 // clitoris directly), spit or lubricant shining; for him the foreskin drawn back for the glans, half way on full strokes
-function msLook(M){ const T = M.tec, stg = msStg(M), prone = M.pos === "prone", wl = M.lubeAmt > .45 ? 1 : M.lubeAmt > .15 ? .5 : 0;
+// Hands free or through cloth nothing parts the lips or draws the foreskin (the cloth stays between the hand and the skin; the clothes
+// themselves are not drawn); under the tap her fingers hold the lips apart and the hood back; trousers round the knees keep the thighs, and
+// so the lips, from opening far
+function msLook(M){ const T = M.tec, stg = msStg(M), hf = msHF(M), fab = msFab(M), D = msDr(M), prone = (!!hf && hf !== "water") || fab > 0, lg = Math.min(1, Math.sqrt(D.legs*(msPo(M).legs || 1))), wl = M.lubeAmt > .45 ? 1 : M.lubeAmt > .15 ? .5 : 0;
   // what is inside stretches the opening round it: a finger or two (about 2 cm across) a little, an object by its size
-  const anDil = prone ? 0 : T.obj && T.site === "anal" ? clamp(T.obj.size*.8, .5, 1) : T.second === "anal" || T.second === "prostate" ? .5 : 0;
-  if(M.f){ const open = prone ? 0 : Math.max({labia:.55, inside:.9, wall:.9, clitD:.35, clitH:0}[T.spot] || 0, T.second === "inside" ? .9 : 0, T.obj && T.site === "vaginal" ? .95 : 0);
-    const dil = prone ? 0 : T.obj && T.site === "vaginal" ? clamp(T.obj.size*.85, .6, 1) : T.spot === "inside" || T.spot === "wall" || T.second === "inside" ? .55 : 0;
-    return {open, hoodB:!prone && T.spot === "clitD" ? 1 : 0, ret:stg === 3 ? (T.spot === "clitD" ? .6 : 1) : 0, dil, anDil}; }
-  return {fsk:prone ? 0 : T.focus !== "shaft" ? 1 : T.stroke === "full" ? .5 : .2, tum:Math.round(clamp(M.lastErect ?? clamp((M.ar - .15)*1.6, 0, 1), 0, 1)*4)/4, anDil, pw:Math.round((M.penWet || 0)*5)/5}; }
+  const anDil = prone || hf ? 0 : T.obj && T.site === "anal" ? clamp(T.obj.size*.8, .5, 1) : T.second === "anal" || T.second === "prostate" ? .5 : 0;
+  if(M.f){ const open = hf === "water" ? .55*lg : prone ? 0 : Math.max({labia:.55, inside:.9, wall:.9, clitD:.35, clitH:0}[T.spot] || 0, T.second === "inside" ? .9 : 0, T.obj && T.site === "vaginal" ? .95 : 0)*lg;
+    const dil = prone || hf ? 0 : T.obj && T.site === "vaginal" ? clamp(T.obj.size*.85, .6, 1) : T.spot === "inside" || T.spot === "wall" || T.second === "inside" ? .55 : 0;
+    return {open, hoodB:hf === "water" || (!prone && T.spot === "clitD") ? 1 : 0, ret:stg === 3 ? (T.spot === "clitD" ? .6 : 1) : 0, dil, anDil}; }
+  return {fsk:hf === "water" ? 1 : hf ? 0 : fab ? .2 : T.focus !== "shaft" ? 1 : T.stroke === "full" ? (D.room >= .7 ? .5 : .35) : .2, tum:Math.round(clamp(M.lastErect ?? clamp((M.ar - .15)*1.6, 0, 1), 0, 1)*4)/4, anDil, pw:Math.round((M.penWet || 0)*5)/5}; }
 // the picture's scale (cm per body unit) and, for him, the penis's outline and axis, so the fluid is simulated true to the drawing
 function msGeo(M, g){ if(!g) return; const W = M.wf; if(M.f && g.majW) W.sc = {u:g.majW/19, v1:Math.max(1, (g.oy - g.hy)/19), v2:Math.max(1, (g.ay - g.oy)/19)};
   else if(!M.f && g.U){ W.sc = {u:g.U/19, v1:Math.max(1, (g.B0 - g.T0)/19), v2:Math.max(1, (g.A0 - g.B0)/19)}; if(g.axs) M.geo = g; } }
@@ -19041,7 +19268,7 @@ function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, s
   const gap = M.keep === 2 ? 8000 : 3000; if(M.vEl && M.vKey && M.vKey.split("|")[0] === k0 && now - (M.vT || 0) < gap){ clearTimeout(M.vLate); M.vLate = setTimeout(() => { if(MS === M && M.stage !== "done") msRender(); }, gap + 100 - (now - (M.vT || 0))); return M.vEl; } M.vT = now;
   // the picture shows the stage, not each minute: at rest, waking, aroused, at the edge (the same arousal each time, so a picture once lit is reused)
   const ar = [.12, .45, .75, .97][stg]; M.vKey = key; M.vStage = stg; let s = "", s2 = ""; R.arous = ar;
-  const pf = M.wf.pf, sum = a2 => a2.reduce((x2, y2) => x2 + y2, 0), pk = !M.f && pf ? Object.keys(pf.f).sort((a2, b2) => sum(pf.f[b2]) - sum(pf.f[a2]))[0] : null, wk = pk && (M.penWet || 0) > .1 ? {spit:"Wet with spit", lube:"Slick with lubricant", jelly:"Greasy with petroleum jelly", grease:"Greasy with fat", pre:"Glazed with pre-ejaculate", own:"Wet"}[pk] || "Wet" : "";
+  const pf = M.wf.pf, sum = a2 => a2.reduce((x2, y2) => x2 + y2, 0), pk = !M.f && pf ? Object.keys(pf.f).sort((a2, b2) => sum(pf.f[b2]) - sum(pf.f[a2]))[0] : null, wk = pk && (M.penWet || 0) > .1 ? {spit:"Wet with spit", lube:"Slick with lubricant", jelly:"Greasy with petroleum jelly", grease:"Greasy with fat", pre:"Glazed with pre-ejaculate", own:"Wet", soap:"Lathered with soap", water:"Wet from the tap"}[pk] || "Wet" : "";
   if(!M.f) EXTV = {cid:p.cid, ar:clamp(ar*1.1, 0, 1), tum:L.tum*(ref ? .3 : 1), fsk:L.fsk, wet:M.penWet || 0, wk, pf:msPenOut(M)};
   const pose = L.open >= .85 ? "part" : "rest";
   const MO = {...L, wet:msWetOut(M)};
@@ -19051,17 +19278,18 @@ function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, s
   // about a third of the screen: an inline SVG left to size itself from the viewBox is drawn differently by Safari and Chrome
   const vb = (s.match(/viewBox="([^"]+)"/) || [])[1], q = vb ? vb.trim().split(/[\s,]+/).map(Number) : null, ratio = q && q[3] > 0 ? q[2]/q[3] : .5;
   M.vEl.style.maxWidth = `min(100%, calc(32vh * ${ratio.toFixed(4)}))`; M.vEl.innerHTML = `<div class="gyp" data-gyp="ms">${s}</div>${s2 ? `<div class="gyp msq" data-gyp="ms2" style="position:absolute;left:0;top:0;right:0;opacity:0;pointer-events:none">${s2}</div>` : ""}`; return M.vEl; }
-function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; const p = M.p, f = M.f, T = M.tec, m = M.m, P = MSPL[M.pl], prone = M.pos === "prone";
+function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; const p = M.p, f = M.f, T = M.tec, m = M.m, P = MSPL[M.pl], po = msPo(M), hf = msHF(M), prone = msB(M) === "prone" && hf === "grind";
   const bar = (n, v, c2, extra = "") => `<div class="ybar"><span>${n}</span><i style="position:relative"><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${c2}"></s>${extra}</i><b>${Math.round(v)}</b></div>`;
   const B = (grp, k, v, n, kn, dis) => `<button class="btn sm${String(T[k] ?? M[k]) === String(v) ? " on" : ""}" data-ms="${grp}" data-k="${k}" data-v="${v}"${dis ? " disabled" : ""}>${esc(n)}${kn ? " ✓" : ""}</button>`, known = (k, v) => (m.xp[k + ":" + v] || 0) > .5 && String(m[k]) === String(v);
-  const view = `<div>${M.view ? `<div id="msvh" data-mon="1"></div>` : `<button class="btn sm" data-ms="view">Show yourself</button><div class="dim" style="font-size:12px;margin-top:4px">Your own lit view, as your hands and body change it (takes a moment to light)</div>`}</div>`;
+  const view = `<div>${M.view ? `<div id="msvh" data-mon="1"></div>${msDr(M).cov >= .7 && !hf ? `<div class="dim" style="font-size:11px;margin-top:3px">Beneath your clothes${msFab(M) ? ": the cloth stays between your hand and the skin" : ""}.</div>` : ""}` : `<button class="btn sm" data-ms="view">Show yourself</button><div class="dim" style="font-size:12px;margin-top:4px">Your own lit view, as your hands and body change it (takes a moment to light)</div>`}</div>`;
   const attach = () => { const h = $("#msvh"); if(h && M.view){ const v = msView(); if(v.parentNode !== h) h.appendChild(v); } };
   if(M.stage === "setup"){ const o = M.partner, inv = G.pInv || {}, ate = (p.ate || 0) > 300, PL = msPlaces(p), A = andOf(p), dd = A && A.lastEj ? (G.t - A.lastEj)/1440 : null;
     const who = P.home ? `${o ? ` ${esc(o.name.split(" ")[0])} is home.` : ""}${M.kin.length ? ` ${esc(M.kin.map(x => x.name.split(" ")[0]).join(", "))} ${M.kin.length > 1 ? "are" : "is"} home.` : ""}${!o && !M.kin.length ? " You are alone; the walls are thin." : ""}` : P.k === "cell" ? " A guard may look in at any time." : P.k === "public" ? " People pass all the time, and Civil Protection patrols: this is public indecency." : ` Out of sight, but people pass${P.cp ? ", and Civil Protection patrols" : ""}.${P.walk ? ` ${P.walk} minutes to get there.` : ""}`;
     setHTML(box, `<div class="lbl">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${PL.map(k => `<button class="btn sm${M.pl === k ? " on" : ""}" data-ms="pl" data-v="${k}">${esc(MSPL[k].n)}<small style="display:block;font-size:10px;opacity:.7">${{private:"private", hidden:"hidden", public:"public", cell:"in custody"}[MSPL[k].k]}</small></button>`).join("")}</div>
       <p style="margin:8px 0">${esc(P.n)}. ${P.x ? `<span class="dim">${esc(P.x)}</span>` : ""}${who}${curfewH(msHour()) && P.out ? " It is curfew: being out at all is an offence." : ""}</p>
-      <div class="lbl">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${P.pos.map(k => B("set", "pos", k, MSL.pos[k])).join("")}</div>
-      <div class="lbl" style="margin-top:8px">Lubrication</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.lube).filter(([k]) => (k !== "grease" || ate) && (k !== "lube" || inv.lube > 0) && (k !== "jelly" || inv.jelly > 0)).map(([k, n]) => B("set", "lube", k, n)).join("")}</div>
+      <div class="lbl">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${P.pos.filter(k => msPosOK(k, f)).map(k => B("set", "pos", k, msPoOf(k, f).n)).join("")}</div>${po.x ? `<div class="dim" style="font-size:12px;margin-top:3px">${esc(po.x)}</div>` : ""}
+      <div class="lbl" style="margin-top:8px">Clothes</div><div class="row" style="gap:4px;flex-wrap:wrap">${msDressL(M).map(d => B("set", "dress", d, MSDR[d].n)).join("")}</div><div class="dim" style="font-size:12px;margin-top:3px">${esc(msDr(M).x)}</div>
+      ${msDr(M).lube ? `<div class="lbl" style="margin-top:8px">Lubrication</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.lube).filter(([k]) => (k !== "grease" || ate) && (k !== "lube" || inv.lube > 0) && (k !== "jelly" || inv.jelly > 0) && (k !== "soap" || po.soap)).map(([k, n]) => B("set", "lube", k, n)).join("")}</div>` : `<p class="dim" style="font-size:12px;margin:8px 0 0">Through cloth, nothing you put on would reach the skin.</p>`}
       <div class="lbl" style="margin-top:8px">Thinking of</div><div class="row" style="gap:4px;flex-wrap:wrap">${msFants(p).map(([k, n]) => B("set", "fant", k, n)).join("")}</div>
       <p class="dim" style="font-size:12px;margin:8px 0 0">${[M.sore > 15 ? "Still sore from last time." : "", dd !== null && !f ? `Last ejaculated ${dd < 1 ? `${Math.round(dd*24)} hours` : `${r1(dd)} days`} ago.` : "", inv.toy ? "You have a black-market toy." : ""].filter(Boolean).join(" ")}</p>
       <div class="row" style="gap:6px;margin-top:10px"><button class="btn" data-ms="wash"${M.washed || !P.home ? " disabled" : ""}>${M.washed ? "Washed" : "Wash first (5 min)"}</button><button class="btn pri" data-ms="begin">${P.walk ? `Go (${P.walk} min) and begin` : "Begin"}</button><button class="btn" data-ms="cancel">Not now</button></div>`, "ms-setup"); return; }
@@ -19070,19 +19298,22 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
   const edge = `<em style="position:absolute;left:80%;top:-2px;bottom:-2px;border-left:1px dashed rgba(255,255,255,.5)"></em><em style="position:absolute;left:95%;top:-2px;bottom:-2px;border-left:1px solid rgba(255,255,255,.7)"></em>`;
   const inv = G.pInv || {}, objs = [null, ...SXOBJ.filter(o => !/toy/.test(o.n) || inv.toy)], sites = f ? ["vaginal", "anal"] : ["anal"], E2 = M.ev, dis = !!E2;
   const evb = E2 ? `<div class="msev"><b>${esc(E2.txt)}</b><div class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px">${E2.opts.map(([k, n]) => `<button class="btn sm${k === E2.opts[0][0] ? " pri" : ""}" data-ms="ev" data-v="${k}">${esc(n)}</button>`).join("")}</div></div>` : "";
-  setHTML(box, `<div class="pxhd">${esc(P.n)} · ${Math.floor(M.min + 1e-9)} min · ${esc(MSL.pos[M.pos].toLowerCase())}${M.lube !== "none" ? ` · ${esc(MSL.lube[M.lube].toLowerCase())} (${Math.round(M.lubeAmt*100)})` : ""}</div>
-    <div class="pxg msg"><div>${bar("Arousal", M.ar*100, "var(--accent)", edge)}${bar("Too much", M.sens, "#d07050")}${bar("Chafing", M.fric, "#e05050")}${bar("Focus", M.foc*100, "#7fc8a9")}${bar("Noise", M.noise, "#c9a227")}${bar("Wet", (M.slickUI ?? M.lubeAmt)*100, "#8fcde6")}<div class="dim" style="font-size:12px">Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)} bpm${M.edges ? ` · edged ${M.edges}×` : ""}${M.or.length ? ` · came ${M.or.length}×` : ""}${M.ref > 0 ? " · refractory" : ""}${M.keep === 2 ? " · real time" : M.keep === 1 ? " · keeping going" : ""}${M.quiet ? " · quiet" : ""}</div>${(() => { const t = M.wf.tot || {}, ks = Object.keys(t).filter(k => t[k] >= .05).sort((a, b) => t[b] - t[a]); return ks.length ? `<div class="dim" style="font-size:11.5px">On you: ${ks.map(k => `${MSK[k].n} ${r1(t[k])} mL`).join(" · ")}</div>` : ""; })()}${evb || (M.log[0] ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.35">${esc(M.log[0])}</div>` : "")}</div>${view}</div>
-    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm${M.auto ? " on" : ""}" data-ms="auto">Let your body lead</button><button class="btn sm${M.quiet ? " on" : ""}" data-ms="quiet">Stay quiet</button></div>
-    ${prone ? `<p class="dim" style="font-size:12.5px;margin:8px 0 0">Face down: ${f ? "the bed presses on the mons and the clitoris; you move against it" : "the mattress does what a hand would; you move against it"}.</p>` : f ? `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.spot).map(([k, n]) => B("tec", "spot", k, n, known("spot", k))).join("")}</div>
-      <div class="lbl">Motion</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.motion).map(([k, n]) => B("tec", "motion", k, n, known("motion", k))).join("")}</div>`
-    : `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.focus).map(([k, n]) => B("tec", "focus", k, n, known("focus", k))).join("")}</div>
+  setHTML(box, `<div class="pxhd">${esc(P.n)} · ${Math.floor(M.min + 1e-9)} min · ${esc(po.n.toLowerCase())}${M.dress !== "bare" ? ` · ${esc(MSDR[M.dress].n.toLowerCase())}` : ""}${M.lube !== "none" ? ` · ${esc(MSL.lube[M.lube].toLowerCase())} (${Math.round(M.lubeAmt*100)})` : ""}</div>
+    <div class="pxg msg"><div>${bar("Arousal", M.ar*100, "var(--accent)", edge)}${bar("Too much", M.sens, "#d07050")}${bar("Chafing", M.fric, "#e05050")}${bar("Focus", M.foc*100, "#7fc8a9")}${bar("Noise", M.noise, "#c9a227")}${bar("Wet", (M.slickUI ?? M.lubeAmt)*100, "#8fcde6")}<div class="dim" style="font-size:12px">Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)} bpm${M.edges ? ` · edged ${M.edges}×` : ""}${M.or.length ? ` · came ${M.or.length}×` : ""}${M.ref > 0 ? " · refractory" : ""}${M.keep === 2 ? " · real time" : M.keep === 1 ? " · keeping going" : ""}${M.quiet ? " · quiet" : ""}${po.vib ? ` · ${po.vib.nm} ${M.vOn ? "running" : "still"}` : ""}${hf === "water" ? ` · water ${Math.round((M.envQ ?? .8)*100)}%` : ""}${(() => { const t = Object.values(M.cl || {}).reduce((a, b) => a + b, 0); return t > .2 ? ` · underwear ${r1(t)} mL` : ""; })()}</div>${(() => { const t = M.wf.tot || {}, ks = Object.keys(t).filter(k => t[k] >= .05).sort((a, b) => t[b] - t[a]); return ks.length ? `<div class="dim" style="font-size:11.5px">On you: ${ks.map(k => `${MSK[k].n} ${r1(t[k])} mL`).join(" · ")}</div>` : ""; })()}${evb || (M.log[0] ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.35">${esc(M.log[0])}</div>` : "")}</div>${view}</div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm${M.auto ? " on" : ""}" data-ms="auto">Let your body lead</button><button class="btn sm${M.quiet ? " on" : ""}" data-ms="quiet">Stay quiet</button><button class="btn sm${M.chg ? " on" : ""}" data-ms="chg">Shift position or clothes</button></div>
+    ${M.chg ? `<div class="lbl" style="margin-top:6px">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${P.pos.filter(k => msPosOK(k, f)).map(k => `<button class="btn sm${M.pos === k ? " on" : ""}" data-ms="mv" data-k="pos" data-v="${k}"${dis ? " disabled" : ""}>${esc(msPoOf(k, f).n)}</button>`).join("")}</div><div class="lbl">Clothes</div><div class="row" style="gap:4px;flex-wrap:wrap">${msDressL(M).map(d => `<button class="btn sm${M.dress === d ? " on" : ""}" data-ms="mv" data-k="dress" data-v="${d}"${dis ? " disabled" : ""}>${esc(MSDR[d].n)}</button>`).join("")}</div>` : ""}
+    ${hf ? `<p class="dim" style="font-size:12.5px;margin:8px 0 0">${esc(msHFnote(M))}</p>${f && hf === "grind" ? `<div class="lbl">Your hips</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.hips).map(([k, n]) => B("tec", "motion", k, n, known("motion", k))).join("")}</div>` : ""}
+      <div class="lbl">${hf === "squeeze" ? "How hard you squeeze" : hf === "water" ? "How close to the tap" : "How hard you press"}</div><div class="row" style="gap:4px">${MSL.press.map((n, i) => B("tec", f ? "press" : "grip", i, hf === "water" ? ["Further off", "Close", "Right under it"][i] : n)).join("")}</div>`
+    : f ? `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.spot).map(([k, n]) => B("tec", "spot", k, n, known("spot", k), !msAllow(M, "spot", k))).join("")}</div>
+      <div class="lbl">Motion</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.motion).map(([k, n]) => B("tec", "motion", k, n, known("motion", k))).join("")}</div>
+      <div class="lbl">Pressure</div><div class="row" style="gap:4px">${MSL.press.map((n, i) => B("tec", "press", i, n, known("press", i))).join("")}</div>`
+    : `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.focus).map(([k, n]) => B("tec", "focus", k, n, known("focus", k), !msAllow(M, "focus", k))).join("")}</div>
       <div class="lbl">Grip</div><div class="row" style="gap:4px">${MSL.grip.map((n, i) => B("tec", "grip", i, n, known("grip", i))).join("")}</div>
-      <div class="lbl">Strokes</div><div class="row" style="gap:4px">${Object.entries(MSL.stroke).map(([k, n]) => B("tec", "stroke", k, n, known("stroke", k))).join("")}</div>`}
-    ${f ? `<div class="lbl">Pressure</div><div class="row" style="gap:4px">${MSL.press.map((n, i) => B("tec", "press", i, n, known("press", i))).join("")}</div>` : ""}
+      <div class="lbl">Strokes</div><div class="row" style="gap:4px">${Object.entries(MSL.stroke).map(([k, n]) => B("tec", "stroke", k, n, known("stroke", k), !msAllow(M, "stroke", k))).join("")}</div>`}
     <div class="lbl">Speed</div><div class="row" style="gap:4px">${MSL.speed.map((n, i) => B("tec", "speed", i, n, known("speed", i))).join("")}</div>
-    ${prone ? "" : `<div class="lbl">The other hand</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.second).filter(([k]) => f ? ["none", "nipples", "inside", "anal"].includes(k) : ["none", "testes", "nipples", "prostate"].includes(k)).map(([k, n]) => B("tec", "second", k, n)).join("")}</div>
-    <div class="lbl">An object</div><div class="row" style="gap:4px;flex-wrap:wrap">${objs.map(o => `<button class="btn sm${(T.obj ? T.obj.n : null) === (o ? o.n : null) ? " on" : ""}" data-ms="obj" data-v="${o ? SXOBJ.indexOf(o) + 1 : 0}">${o ? esc(o.n) : "None"}</button>`).join("")}${T.obj ? sites.map(s2 => `<button class="btn sm${T.site === s2 ? " on" : ""}" data-ms="site" data-v="${s2}">${s2 === "anal" ? "Anally" : "Vaginally"}</button>`).join("") : ""}</div>`}
-    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go"${dis ? " disabled" : ""}>1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1"${dis ? " disabled" : ""}>${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2"${dis ? " disabled" : ""}>${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off at the edge</button>${!f && !excised(p) && (M.pos === "sitting" || M.pos === "standing") ? `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit into your hand</button><button class="btn" data-ms="spit" data-v="spit" data-k="drool">Let spit fall onto it</button>` : `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit on your fingers</button>`}${M.lube !== "none" && M.lube !== "spit" ? `<button class="btn" data-ms="spit" data-v="${M.lube}">More ${esc(MSK[M.lube].n)}</button>` : ""}<button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
+    ${prone ? "" : `<div class="lbl">The other hand</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.second).filter(([k]) => f ? ["none", "nipples", "inside", "anal"].includes(k) : ["none", "testes", "nipples", "prostate"].includes(k)).map(([k, n]) => B("tec", "second", k, n, false, !msAllow(M, "second", k))).join("")}</div>
+    ${msAllow(M, "obj") ? `<div class="lbl">An object</div><div class="row" style="gap:4px;flex-wrap:wrap">${objs.map(o => `<button class="btn sm${(T.obj ? T.obj.n : null) === (o ? o.n : null) ? " on" : ""}" data-ms="obj" data-v="${o ? SXOBJ.indexOf(o) + 1 : 0}">${o ? esc(o.n) : "None"}</button>`).join("")}${T.obj ? sites.map(s2 => `<button class="btn sm${T.site === s2 ? " on" : ""}" data-ms="site" data-v="${s2}">${s2 === "anal" ? "Anally" : "Vaginally"}</button>`).join("") : ""}</div>` : ""}`}
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go"${dis ? " disabled" : ""}>1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1"${dis ? " disabled" : ""}>${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2"${dis ? " disabled" : ""}>${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off at the edge</button>${!msDr(M).lube || hf === "squeeze" ? "" : !f && !excised(p) && !hf && ["sitting", "standing", "kneel"].includes(msB(M)) ? `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit into your hand</button><button class="btn" data-ms="spit" data-v="spit" data-k="drool">Let spit fall onto it</button>` : `<button class="btn" data-ms="spit" data-v="spit" data-k="hand">Spit on your fingers</button>`}${M.lube !== "none" && M.lube !== "spit" && msDr(M).lube ? `<button class="btn" data-ms="spit" data-v="${M.lube}">More ${esc(MSK[M.lube].n)}</button>` : ""}<button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
     <div class="pxlog">${M.log.slice(0, 10).map(t => `<div>${esc(t)}</div>`).join("")}</div>`, "ms-on");
   attach(); }
 function msTick(){ const M = MS; if(!M || M.stage !== "on" || M.ev){ if(M && !M.ev) M.keep = 0; if(M) msRender(); return; } const now = performance.now();
@@ -19091,19 +19322,22 @@ function msTick(){ const M = MS; if(!M || M.stage !== "on" || M.ev){ if(M && !M.
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-ms]"); if(!t || !MS) return; const M = MS, a = t.dataset.ms, k = t.dataset.k, v = t.dataset.v;
   if(a === "close"){ clearTimeout(M.keepT); clearInterval(M.pulseT); M.vEl = null; MS = null; closeModal(); dirty = true; return; }
   if(a === "cancel"){ MS = null; closeModal(); return; }
-  if(a === "pl"){ M.pl = v; const P = MSPL[v]; if(!P.pos.includes(M.pos)) M.pos = P.pos[0]; if(!P.home) M.washed = false; }
-  else if(a === "set"){ M[k] = v; if(k === "pos" && v === "prone"){ M.tec.obj = null; M.tec.second = "none"; } }
+  if(a === "pl"){ M.pl = v; const P = MSPL[v]; if(!P.pos.includes(M.pos)) M.pos = P.pos[0]; if(!P.home) M.washed = false; M.dress = msDef(M); msFix(M); }
+  else if(a === "set"){ M[k] = v; if(k === "pos" || k === "dress") msFix(M); }
   else if(a === "wash"){ M.washed = true; for(let i = 0; i < 5; i++) step(); const g = ghOf(M.p); for(const x of ["sm", "dc", "ur", "sw", "fa"]) g[x] = (g[x] || 0)*.4; g.w = G.t; }
   else if(a === "begin"){ const P = MSPL[M.pl]; for(let i = 0; i < (P.walk || 0); i++) step(); M.stage = "on"; if(M.lube === "lube") G.pInv.lube--; if(M.lube === "jelly") G.pInv.jelly--; M.lubeAmt = 0;
     if(!P.home){ M.partner = null; M.kin = []; } if(P.out && curfewH(msHour())) violation(M.p, "Curfew violation", "Out after curfew");
-    msLog(`${P.n}. ${MSL.pos[M.pos]}${M.lube !== "none" ? `, with ${MSL.lube[M.lube].toLowerCase()}` : ""}.`); if(M.lube !== "none") msApply(M, M.lube, MSDOSE[M.lube], "hand"); msSlick(M); }
-  else if(a === "tec"){ M.tec[k] = /^\d$/.test(v) ? +v : v; }
+    M.envQ = .8; M.vOn = undefined; msLog(`${P.n}. ${msPo(M).n}; ${MSDR[M.dress].n.toLowerCase()}${M.lube !== "none" ? `, with ${MSL.lube[M.lube].toLowerCase()}` : ""}.`); msEnv(M, 0); { const V = msPo(M).vib; if(V) msLog(M.vOn ? `${V.nm[0].toUpperCase() + V.nm.slice(1)} is running.` : `${V.nm[0].toUpperCase() + V.nm.slice(1)} is still, for now.`); } if(M.lube !== "none") msApply(M, M.lube, MSDOSE[M.lube], "hand"); msSlick(M); }
+  else if(a === "chg"){ M.chg = !M.chg; }
+  else if(a === "mv"){ if(k === "pos" && v !== M.pos){ M.pos = v; M.vOn = undefined; msFix(M); M.foc = clamp(M.foc - .05, 0, 1); msLog(`You shift: ${msPo(M).n.toLowerCase()}.`); if(msPo(M).hf === "water") M.envQ = M.envQ ?? .8; msEnv(M, 0); }
+    else if(k === "dress" && v !== M.dress){ M.dress = v; msFix(M); msLog(MSDR[v].go); } M.chg = false; msSlick(M); }
+  else if(a === "tec"){ const vv = /^\d$/.test(v) ? +v : v; if(msAllow(M, k, vv)) M.tec[k] = vv; }
   else if(a === "obj"){ M.tec.obj = +v ? SXOBJ[+v - 1] : null; M.tec.site = M.tec.obj ? (M.f ? "vaginal" : "anal") : null; } else if(a === "site") M.tec.site = v;
   else if(a === "auto"){ M.auto = !M.auto; msLog(M.auto ? "You stop thinking about it and let your body lead." : "You take over again."); }
   else if(a === "quiet"){ M.quiet = !M.quiet; msLog(M.quiet ? "You keep your breathing down and bite back the sounds." : "You stop holding it in."); }
   else if(a === "ev"){ msAnswer(v); }
   else if(a === "go"){ msMinute(); } else if(a === "keep"){ clearTimeout(M.keepT); M.keep = M.keep === +v ? 0 : +v; M.keepAt = performance.now(); if(M.keep){ if(M.keep === 2 && G.speed) setSpeed(0); M.keepT = setTimeout(msTick, M.keep === 2 ? 2000 : 4000); } msRender(); return; }
-  else if(a === "edge"){ M.edgeOn = true; msLog("You slow right down, almost stop."); } else if(a === "spit"){ const kk = v || (M.lube === "none" ? "spit" : M.lube); if(M.lube === "none") M.lube = "spit"; msApply(M, kk, MSDOSE[kk]*(kk === "spit" ? 1 : .8), k || "hand"); msSlick(M); }
+  else if(a === "edge"){ M.edgeOn = true; msLog("You slow right down, almost stop."); } else if(a === "spit"){ if(msDr(M).lube){ const kk = v || (M.lube === "none" ? "spit" : M.lube); if(M.lube === "none") M.lube = "spit"; msApply(M, kk, MSDOSE[kk]*(kk === "spit" ? 1 : .8), k || "hand"); msSlick(M); } }
   else if(a === "refocus"){ M.foc = clamp(M.foc + .2, 0, 1); msLog("You breathe and let the thought go."); }
   else if(a === "view"){ M.view = true; }
   else if(a === "stop"){ clearTimeout(M.keepT); M.keep = 0; if(M.ev && M.ev.k === "cp"){ M.arrest = true; msLog("The unit takes you in."); } M.ev = null; msLog("You stop."); M.stage = "after"; }
@@ -19111,7 +19345,7 @@ document.addEventListener("click", e => { const t = e.target.closest && e.target
   msRender(); });
 // closing the window mid-way is stopping: the session is written up as it stood
 { const cm2 = closeModal; closeModal = function(){ if(MS && MS.stage !== "done" && MS.stage !== "setup"){ clearTimeout(MS.keepT); MS.keep = 0;
-    if(MS.ev && MS.ev.k === "steps" && chance((MSPL[MS.pl].see || .5)*.15)){ const x = MS.ev.x; MS.ev = null; try { msSeen(x); } catch(e){} }
+    if(MS.ev && MS.ev.k === "steps" && chance(msVis(MS)*.15)){ const x = MS.ev.x; MS.ev = null; try { msSeen(x); } catch(e){} }
     if(MS.ev && MS.ev.k === "cp"){ MS.arrest = true; msLog("The unit takes you in."); } MS.ev = null;
     if(MS.joined){ const x = MS.joined; try { sxQAdd(MS.p, x, -.3); } catch(e){} MS.wiOut = (MS.wiOut || "").replace(/, and they did$/, ", then sent them away"); } MS.joined = null; msEnd("leave"); MS = null; cm2(); dirty = true; return; } if(MS){ clearTimeout(MS.keepT); clearInterval(MS.pulseT); if(EJV && EJV.cid === MS.p.cid) ejPurge(); MS = null; } cm2(); }; $("#mclose").onclick = closeModal; }
 /* ---------------- end states ---------------- */

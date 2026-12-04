@@ -11,7 +11,7 @@ const r=await p.evaluate(()=>{ newGame('sandbox'); const c=G.citizens.find(x=>x.
   const blocks={}; for(const blk of BLOCKS) blocks[blk]=msBlockSpots(blk).join('+');
   // every place: a short session with interruptions answered as they come
   const ran={}, bad=[]; const all=[...new Set(Object.values(locs).flat())];
-  for(const k of all){ try { MS=null; msStart(); MS.stage='on'; MS.pl=k; MS.pos=MSPL[k].pos[0]; let ev=0; for(let i=0;i<30;i++){ if(MS.ev){ ev++; const o=MS.ev.opts[0][0]; msAnswer(o); if(MS.stage!=='on'){ MS.stage='on'; MS.caught=null; } } msMinute(1); } ran[k]=ev; msEnd('leave'); MS=null; } catch(e){ bad.push(k+': '+e.message); MS=null; } }
+  for(const k of all){ try { MS=null; msStart(); MS.stage='on'; MS.pl=k; MS.pos=MSPL[k].pos[0]; MS.dress=msDef(MS); msFix(MS); let ev=0; for(let i=0;i<30;i++){ if(MS.ev){ ev++; const o=MS.ev.opts[0][0]; msAnswer(o); if(MS.stage!=='on'){ MS.stage='on'; MS.caught=null; } } msMinute(1); } ran[k]=ev; msEnd('leave'); MS=null; } catch(e){ bad.push(k+': '+e.message); MS=null; } }
   return {locs, blocks, ran, bad, distinctBlocks:new Set(Object.values(blocks)).size, allHaveText:all.every(k=>MSPL[k].x)}; });
 const L=r.locs, uniq=Object.entries(L).every(([k,v])=>v.length>=2), sep=['factory','canal','station','nexus','outlands','cell'].every(k=>!L[k].some(x=>L.home.includes(x)&&!['train','plaza'].includes(x)));
 console.log(JSON.stringify(r.locs)); console.log('blocks',JSON.stringify(r.blocks),'distinct',r.distinctBlocks); console.log('interruptions per place',JSON.stringify(r.ran));
