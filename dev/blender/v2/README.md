@@ -21,6 +21,16 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   The upper buttock carries the convexity up to the iliac crests (where the lower back's hollow turns). Size and shape follow her
   weight and age: from her buttock fat thickness (lean about 2.5 cm less projection than the reference, heavier about 3 cm more,
   wider, set lower, deeper furrow), age sag (lower, flatter on top), and a per-woman gluteal muscle factor (`glute`).
+  The buttock lobe is tilted (top toward the back) so it rises out of the lower back. Its numbers were fitted so the back profile is one
+  convex curve with no dent between the upper cheek and the lower one for lean, average, heavy and older builds together
+  (`node fprof.js <fat> '<extra P json>'` prints the profile every 10 mm with the step per 10 mm; the steps should shrink going down).
+  The upper cheek is rounder on its inner side, so the natal cleft runs deep (about 3 cm at mid-height) up toward the sacrum and closes
+  there (`node cleft.js <fat>` prints the groove depth by height).
+  Smoothness rules learnt the hard way: the smooth union is a cubic (curvature-continuous) blend; any weight that sets a blend size or a
+  radius must be smooth (no hard max/min of two ramps: `orS` is the smooth 'either'); radius switches inside a mass need room (several
+  cm), or they draw a line on the skin. `node gscan.js <fat> '[x,y,z]' '[x,y,z]'` walks across the skin between two points and prints
+  how far the normal turns per step for the whole field and for each mass (`parts()`), which finds where a seam comes from;
+  `colparts.js` colours a mesh by the nearest mass.
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

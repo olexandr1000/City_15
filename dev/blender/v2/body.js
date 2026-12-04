@@ -12,7 +12,11 @@ var VBODY = (function(){
 "use strict";
 // (transitions use the smoother step: continuous in curvature too, so they leave no line in the highlights)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (e0, e1, x) => { const t = clamp((x - e0)/(e1 - e0), 0, 1); return t*t*t*(t*(6*t - 15) + 10); }, mix = (a, b, t) => a + (b - a)*t;
-const smin = (a, b, k) => { const h = clamp(.5 + .5*(b - a)/k, 0, 1); return b*(1 - h) + a*h - k*h*(1 - h); }, smax = (a, b, k) => -smin(-a, -b, k);
+// smooth union: a cubic blend (continuous in curvature, so no highlight line where a blend begins); k is scaled so the deepest fill
+// (k/4) is that of the usual quadratic blend
+// a smooth 'either' of two 0..1 weights (a hard max would put a crease in the surface where the two weights are equal)
+const orS = (a, b) => 1 - (1 - a)*(1 - b);
+const smin = (a, b, k) => { k *= 1.5; const h = Math.max(k - Math.abs(a - b), 0)/k; return Math.min(a, b) - h*h*h*k/6; }, smax = (a, b, k) => -smin(-a, -b, k);
 // an ellipsoid's (approximate) signed distance
 const ell = (p, c, r) => { const q0 = (p[0] - c[0])/r[0], q1 = (p[1] - c[1])/r[1], q2 = (p[2] - c[2])/r[2], k0 = Math.hypot(q0, q1, q2), k1 = Math.hypot(q0/r[0], q1/r[1], q2/r[2]); return k0 < 1e-9 ? -Math.min(...r) : k0*(k0 - 1)/k1; };
 // an egg-shaped section swept along a line, with separate medial / lateral / front / back half-widths that change along it
@@ -28,7 +32,7 @@ function egg(p, A, B, sec, s){ const ax = [B[0] - A[0], B[1] - A[1], B[2] - A[2]
   if(h < 0){ const R = S.cap || 60, sc = Math.sqrt(Math.max(1e-4, 1 - (h/R)*(h/R))); const q2 = Math.hypot(dx/(rx*sc), dy/(ry*sc)); dist = h < -R ? Math.hypot(dx, dy, -h - R) + 0 : (q2 - 1)*r*sc; }
   if(h > L) dist = Math.max(dist, h - L);
   return dist; }
-function make(P){
+function make(P){ const UBM = 54;
   const BF = P.fat, dF = clamp(BF - 27, -11, 19), tB = 8 + .9*(BF - 15), tT = 5 + .75*(BF - 15), tM = (6 + .65*(BF - 15))*(P.monsF || 1);
   const g = 1 + dF*.012;                                               // overall girth with fat
   // ---- the masses (reference woman; grown with fat where fat collects) ----
@@ -53,12 +57,13 @@ function make(P){
   // the mass under the fat.
   // kb: her buttock fat thickness against the reference woman's (mm); sagA: age sag 0..1
   const kb = tB - 18.8, sagA = clamp((P.age - 35)/30, 0, 1)*(1 + .3*Math.max(0, kb)/12), glu = P.glute || 1;
-  const bu = {cx:64 + .45*kb, cy:-100 - 1.1*kb, cz:40 - .5*Math.max(0, kb) - 10*sagA, med:60 + .4*kb, medLow:80 + .6*kb, lat:(90 + 1.3*kb)*glu,
-    up:132 + .8*kb - 8*sagA, down:76 + .9*Math.max(0, kb) + .4*Math.min(0, kb) + 8*sagA, backUp:(70 + .9*kb)*glu*(1 - .1*sagA), backDown:(76 + 1.5*kb)*glu};
-  function buttD(p, s){ const x = s*p[0] - bu.cx, y = p[1] - bu.cy, z = p[2] - bu.cz;
+  const bu = {cx:64 + .45*kb, cy:-100 - 1.1*kb, cz:40 - .5*Math.max(0, kb) - 10*sagA, med:72 + .4*kb, medLow:82 + .6*kb, lat:(90 + 1.3*kb)*glu,
+    up:132 + .8*kb - 22*sagA, down:76 + .9*Math.max(0, kb) + .4*Math.min(0, kb) + 12*sagA, backUp:(88 + .9*kb)*glu*(1 - .1*sagA), backDown:(80 + 1.5*kb)*glu};
+  const tilt = .44 - .16*sagA, ct = Math.cos(tilt), st = Math.sin(tilt);
+  function buttD(p, s){ const x = s*p[0] - bu.cx, y0 = p[1] - bu.cy, z0 = p[2] - bu.cz, z = z0*ct + y0*st, y = y0*ct - z0*st;
     // (fullest back a little above its centre's height, tapering above into the lower back)
     // (the inner side fuller toward the bottom: the two buttocks stay together down to the furrow, the cleft closed almost to the anus)
-    const rx = mix(mix(bu.medLow, bu.med, ss(-50, 40, z)), bu.lat, ss(-30, 30, x)), rz = mix(bu.down, bu.up, ss(-30, 30, z)), ryB = mix(bu.backDown, bu.backUp, ss(-20, 90, z)), ry = mix(ryB, 60, ss(-20, 20, y));
+    const rx = mix(mix(bu.medLow, bu.med, ss(-50, 40, z)), bu.lat, ss(-30, 30, x)), rz = mix(bu.down, bu.up, ss(-30, 30, z)), ryB = mix(bu.backDown, bu.backUp, ss(-64 - 5.6*sagA, 106 + 3*kb + 9.4*sagA, z)), ry = mix(ryB, 60, ss(-60, 45, y));
     const q0 = x/rx, q1 = y/ry, q2 = z/rz, k0 = Math.hypot(q0, q1, q2), k1 = Math.hypot(q0/rx, q1/ry, q2/rz); return k0 < 1e-9 ? -50 : k0*(k0 - 1)/k1; }
   // the thigh: from inside the hip down toward the knee, converging inward; its section egg-shaped and fullest at the inner thigh
   // a little below the crotch
@@ -77,20 +82,26 @@ function make(P){
   const sac = {c:[0, -98 - .2*dF, 142], r:[98*g, 30 + .25*dF, 60]};
   // the upper buttock (the upper fibres of gluteus maximus and the fat over them): it carries the buttock's convexity up to the level
   // of the iliac crests, where the hollow of the lower back turns, so the profile is one rounded mass from there to the furrow
-  const ubS = s => ({c:[s*(58 + .3*kb), -110 - 1.1*kb, 124 - 6*sagA], r:[66 + .6*kb, (34 + .8*kb)*glu*(1 - .12*sagA), 62]});
+  const ubS = s => ({c:[s*(54 + .7*kb - 9*sagA), -117 - 1.1*kb, 108 - 6*sagA], r:[93 + 1.4*kb - 27*sagA, (38 + .8*kb)*glu*(1 - .12*sagA), 69], med:UBM + .4*kb});
+  // its inner side is rounder than its outer (the cheek curves in to meet the other one, so the cleft runs deep up to the sacrum),
+  // its outer side long and flat into the hip
+  const ubD = (p, s, u) => { const x = s*p[0] - s*u.c[0], rx = mix(u.med, u.r[0], ss(-36, 36, x)); return ell([x, p[1], p[2]], [0, u.c[1], u.c[2]], [rx, u.r[1], u.r[2]]); };
   function sdfSide(p, s){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
     d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), 45);
     d = smin(d, ell(p, mons.c, mons.r), 30);
     d = smin(d, ell(p, sac.c, sac.r), 44);
-    { const ub = ubS(s); d = smin(d, Math.max(ell(p, ub.c, ub.r), .4 - s*p[0]), 40); }
+    { const ub = ubS(s); d = smin(d, Math.max(ubD(p, s, ub), .4 - s*p[0]), 40); }
     d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);
     const mid = .4 - s*p[0], hp = hipS(s), sd = sadS(s), th = thighS(s);
     d = smin(d, ell(p, hp.c, hp.r), 48);
     // the buttock and the thigh stay on her side (where the two sides would cross, they touch: the natal cleft, the inner thighs)
     const dB = Math.max(buttD(p, s), mid), dT = Math.max(egg(p, th.A, th.B, th.sec, s), mid);
-    d = smin(d, dB, mix(18, 46, Math.max(ss(20, 110, p[2]), ss(95, 150, s*p[0]))));      // tight at the furrow, melting into the lower back above and the hip at the side
+    // tight at the furrow and along the cleft (so the crease stays crisp up to the sacral glabella), melting into the lower back
+    // above and the hip at the side
+    const kB = mix(18, 46, orS(ss(20, 110, p[2]), ss(95, 150, s*p[0])))*mix(.28, 1, orS(ss(6, 34, s*p[0]), ss(185, 215, p[2])));
+    d = smin(d, dB, kB);
     // the thigh joins: at the gluteal furrow a crease, deepest on the inner side and under the buttock, fading out toward the outer
     // thigh; at the front of the hip and the groin a looser join
     const fold = ss(-55, -95, p[1])*ss(135, 55, s*p[0])*ss(30, -12, p[2]);
@@ -98,6 +109,7 @@ function make(P){
     d = smin(d, ell(p, sd.c, sd.r), 40);
     // above the waist cut nothing more is needed; below the thighs' cut nothing either
     return d; }
+  function parts(p, s){ const ub = ubS(s); return {waist:ell(p, waist.c, waist.r), pelvis:smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), sac:ell(p, sac.c, sac.r), ubS:ubD(p, s, ub), hip:ell(p, hipS(s).c, hipS(s).r), butt:buttD(p, s), sad:ell(p, sadS(s).c, sadS(s).r), thigh:egg(p, thighS(s).A, thighS(s).B, thighS(s).sec, s)}; }
   function grad(p, s){ const e = .3, q = [...p], gr = [0, 0, 0]; for(let a = 0; a < 3; a++){ q[a] = p[a] + e; const d1 = sdfSide(q, s); q[a] = p[a] - e; const d0 = sdfSide(q, s); q[a] = p[a]; gr[a] = (d1 - d0)/(2*e); }
     const l = Math.hypot(...gr) || 1; return [gr[0]/l, gr[1]/l, gr[2]/l]; }
   function project(p, s, it){ let q = [...p]; for(let i = 0; i < (it || 10); i++){ const d = sdfSide(q, s), gr = grad(q, s); q = [q[0] - gr[0]*d, q[1] - gr[1]*d, q[2] - gr[2]*d]; if(Math.abs(d) < .02) break; } return q; }
@@ -120,7 +132,7 @@ function make(P){
     out.girth = [-30, -150, -250].map(z => { const th = thighS(1); let c = 0, prev = null; const cx = th.A[0] + (th.B[0] - th.A[0])*((th.A[2] - z)/(th.A[2] - th.B[2])), cy = th.A[1] + (th.B[1] - th.A[1])*((th.A[2] - z)/(th.A[2] - th.B[2]));
       for(let a = 0; a <= 360; a += 3){ const r = a*Math.PI/180, dir = [Math.cos(r), Math.sin(r), 0]; let lo = 0, hi = 200; for(let i = 0; i < 30; i++){ const m = (lo + hi)/2, q = [cx + dir[0]*m, cy + dir[1]*m, z]; if(sdfSide(q, 1) < 0 && q[0] > .4) lo = m; else hi = m; } const q = [cx + dir[0]*lo, cy + dir[1]*lo]; if(prev) c += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; } return [z, Math.round(c)]; });
     return out; }
-  return {P, sdfSide, grad, project, ray, measure, tB, tT, tM};
+  return {P, parts, sdfSide, grad, project, ray, measure, tB, tT, tM};
 }
 return {make};
 })();
