@@ -31,6 +31,20 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   cm), or they draw a line on the skin. `node gscan.js <fat> '[x,y,z]' '[x,y,z]'` walks across the skin between two points and prints
   how far the normal turns per step for the whole field and for each mass (`parts()`), which finds where a seam comes from;
   `colparts.js` colours a mesh by the nearest mass.
+- `vulva.js` (VVULVA): the vulva, perineum and anus as one detailed skin laid on the body, at true scale from her traits
+  (`anat.js` randomWoman/REF). The deep midline is the body's own midline skin (traced just off the midline: up the mons, along the
+  floor of the vulva, round the anus, up the bottom of the natal cleft); arc length s along it (0 at the opening) places every landmark.
+  The outer labia are fat pads added to the body's field along that midline (crest about 13 mm out, sloping to the groin crease,
+  lower and wider in front), cut on their inner side by the inner labia (or the hood) plus a skin gap, so at rest they touch each other
+  and the inner labia: the closed cleft is a contact face. The cleft shallows toward both commissures (the pads join from the bottom
+  up) and the pads' fat runs on into the mons and thins over the perineum. Stations (cross-sections) stand across the midline; in the
+  open cleft each side's chain is the vestibule and inner labium (explicit, from `blade()`/`hoodPts()`), then the body's section traced
+  outward from the outer labium's inner face (`section.js`, a contour walk that keeps the inside on one hand so it rounds sharp folds);
+  elsewhere the chain is the body's section from the midline. The loft (`loft.js`) makes the surface with pockets for the vagina, anus,
+  urethra and the glans under the hood; rows and outer columns are put back on the body's surface and evened out over it.
+  `node vbuild.js out/v 27` writes the strip; `node vbody.js out/vb 27` + `mcube.py` the body with the outer labia;
+  `python stitch2.py out/v out/vb out/w` joins them into one watertight surface (the body is cut along the strip's edge and both
+  edges are threaded into one shared seam). `vsec2.js` + `plot2.py` plot sections.
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

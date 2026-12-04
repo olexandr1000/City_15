@@ -17,6 +17,13 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (e0, e1, x) => { cons
 // a smooth 'either' of two 0..1 weights (a hard max would put a crease in the surface where the two weights are equal)
 const orS = (a, b) => 1 - (1 - a)*(1 - b);
 const smin = (a, b, k) => { k *= 1.5; const h = Math.max(k - Math.abs(a - b), 0)/k; return Math.min(a, b) - h*h*h*k/6; }, smax = (a, b, k) => -smin(-a, -b, k);
+// a smooth curve through table points (monotone where the data are: no overshoot, no flat terraces at the points)
+function pchip(X, Y){ const n = X.length, h = [], d = [], m = new Array(n);
+  for(let i = 0; i < n - 1; i++){ h[i] = X[i + 1] - X[i]; d[i] = (Y[i + 1] - Y[i])/h[i]; }
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for(let i = 1; i < n - 1; i++){ if(d[i - 1]*d[i] <= 0) m[i] = 0; else { const w1 = 2*h[i] + h[i - 1], w2 = h[i] + 2*h[i - 1]; m[i] = (w1 + w2)/(w1/d[i - 1] + w2/d[i]); } }
+  return x => { let i = 0; while(i < n - 2 && x > X[i + 1]) i++; const t = (x - X[i])/h[i], t2 = t*t, t3 = t2*t;
+    return (2*t3 - 3*t2 + 1)*Y[i] + (t3 - 2*t2 + t)*h[i]*m[i] + (-2*t3 + 3*t2)*Y[i + 1] + (t3 - t2)*h[i]*m[i + 1]; }; }
 // an ellipsoid's (approximate) signed distance
 const ell = (p, c, r) => { const q0 = (p[0] - c[0])/r[0], q1 = (p[1] - c[1])/r[1], q2 = (p[2] - c[2])/r[2], k0 = Math.hypot(q0, q1, q2), k1 = Math.hypot(q0/r[0], q1/r[1], q2/r[2]); return k0 < 1e-9 ? -Math.min(...r) : k0*(k0 - 1)/k1; };
 // an egg-shaped section swept along a line, with separate medial / lateral / front / back half-widths that change along it
@@ -42,7 +49,7 @@ function make(P){ const UBM = 54;
   // between the legs (the strip's midline from the reference rig: mons, vulva, perineum, anus, natal cleft)
   const pelvis = {c:[0, -26, 62], r:[170*g, 88*g, 205]};
   const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 33, 12, 0, -1, 3, 6, 18, 40, 90, 300];
-  const floorZ = (x, y) => { let i = 0; while(i < FY.length - 2 && y < FY[i + 1]) i++; const t = clamp((FY[i] - y)/(FY[i] - FY[i + 1]), 0, 1), z = FZ[i] + (FZ[i + 1] - FZ[i])*(t*t*(3 - 2*t)); return z - .004*x*x; };
+  const floorT = pchip(FY.slice().reverse(), FZ.slice().reverse()), floorZ = (x, y) => floorT(clamp(y, FY[FY.length - 1], FY[0])) - .004*x*x;
   const mons = {c:[0, 36 + tM*.45, 88], r:[66 + .7*tM, 22 + .45*tM, 48 + .3*tM]};  // the fat pad over the symphysis
   // the side of the hip: a long, gentle fullness from the iliac crest over the trochanter into the outer thigh (gluteus medius above,
   // the trochanteric fat and the outer thigh below), blended wide so the contour runs on without a step; with more fat the outer
@@ -93,7 +100,7 @@ function make(P){ const UBM = 54;
     d = smin(d, ell(p, mons.c, mons.r), 30);
     d = smin(d, ell(p, sac.c, sac.r), 44);
     { const ub = ubS(s); d = smin(d, Math.max(ubD(p, s, ub), .4 - s*p[0]), 40); }
-    d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);
+    if(!P.noMaj) d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);      // (left out when the detailed vulva strip is laid on the body)
     const mid = .4 - s*p[0], hp = hipS(s), sd = sadS(s), th = thighS(s);
     d = smin(d, ell(p, hp.c, hp.r), 48);
     // the buttock and the thigh stay on her side (where the two sides would cross, they touch: the natal cleft, the inner thighs)
