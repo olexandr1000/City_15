@@ -423,7 +423,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .ybar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.ybar s{display:block;height:100%;text-decoration:none}.ybar b{font-weight:500;text-align:right}
 .pacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}.pact{text-align:left;white-space:normal}.pact.on{outline:2px solid var(--accent)}.pact[data-off]{opacity:.62}
 .ytl{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:10px;height:10px}.ytl i{display:block;border-radius:2px;outline:1px solid rgba(255,255,255,.06)}
-#msbox .gyp{display:flex;justify-content:center}#msbox .gyp svg{max-height:34vh;max-width:100%;width:auto;height:auto;display:block}#msbox .lbl{margin-top:6px}#msbox .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#msbox .btn:disabled{opacity:.45}.pxhd{font-size:13px;color:var(--accent);margin-bottom:8px}.pxg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}@media (max-width:600px){.pxg{grid-template-columns:1fr}}.pxlog{margin-top:10px;font-size:12.5px;max-height:220px;overflow:auto;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.pxlog div{padding:2px 0}
+#msbox .gyp{display:flex;justify-content:center}#msbox .gyp svg{max-height:34vh;max-width:100%;width:auto;height:auto;display:block}#msbox .msg{position:sticky;top:0;z-index:3;background:var(--panel);padding:6px 0 8px;margin-top:-6px;border-bottom:1px solid var(--line2);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}@media (max-width:600px){#msbox .msg{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}#msbox .msg .ybar{grid-template-columns:62px 1fr 26px;font-size:12px}#msbox .gyp svg{max-height:30vh}}#msbox .lbl{margin-top:6px}#msbox .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#msbox .btn:disabled{opacity:.45}.pxhd{font-size:13px;color:var(--accent);margin-bottom:8px}.pxg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}@media (max-width:600px){.pxg{grid-template-columns:1fr}}.pxlog{margin-top:10px;font-size:12.5px;max-height:220px;overflow:auto;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.pxlog div{padding:2px 0}
 .crbody .bodyzoom,.youfig .bodyzoom{display:none}.crgen .gyv,.crgen svg{width:100%;height:auto;max-height:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
 body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 </style>
@@ -18153,16 +18153,18 @@ function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) retur
   MS = {p, f, t0:G.t, min:0, stage:"setup", place:p.det ? "a holding cell" : "your apartment", pos:"lying", lube:"none", lubeAmt:0, washed:false, fant:"none", tec:f ? {spot:"clitH", motion:"circle", press:1, speed:1, second:"none", obj:null, site:null} : {focus:"shaft", grip:1, stroke:"full", speed:1, second:"none", obj:null, site:null},
     ar:clamp(.05 + desire(p)*.1 + ((p.rp || {}).arous || 0)*.2, 0, .4), sens:0, fric:0, foc:clamp(.75 - (p.emo.despair ?? 0)/250 - (p.fear || 0)/300 - stressOf(p)*.25, .15, .95), or:[], edges:0, edgeOn:false, ej:null, ref:0, log:[], segs:[], pe:[], partner:o, kin, keep:0, caught:null, view:false, vStage:-1, m:msMap(p), eid:G.seq++, objIn:0};
   if(G.speed) setSpeed(0); $(".sheet").classList.add("wide"); openModal("Alone", `<div id="msbox"></div>`); msRender(); }
-function msLog(t){ MS.log.unshift(`${MS.min ? `${MS.min} min · ` : ""}${t}`); if(MS.log.length > 50) MS.log.pop(); }
+function msLog(t){ const mn = Math.floor(MS.min + 1e-9); MS.log.unshift(`${mn ? `${mn} min · ` : ""}${t}`); if(MS.log.length > 50) MS.log.pop(); }
 // how well a choice fits this body: 1 right, less the further off
 const msFit = (v, w) => v === w ? 1 : typeof v === "number" ? (Math.abs(v - w) === 1 ? .62 : .3) : .45;
-function msMinute(){ const M = MS; if(!M || M.stage !== "on") return; const p = M.p, E = p.emo, SD = sdOf(p) || {}, m = M.m, T = M.tec, f = M.f; M.min++; step();
+// one slice of time: dt in game minutes (1 for a step or "keep going", a fraction in real time); the city's clock moves on a whole minute
+function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on") return; const p = M.p, E = p.emo, SD = sdOf(p) || {}, m = M.m, T = M.tec, f = M.f, m0 = Math.floor(M.min + 1e-9);
+  M.min = Math.round((M.min + dt)*1000)/1000; const whole = Math.floor(M.min + 1e-9) > m0; if(whole && !live) step();
   // the mind: intrusions from despair, fear and noise; the fantasy holds it
   const fz = {none:0, partner:M.partner || partnerOf(p) ? .05 + (sxQ(p, partnerOf(p) || p) - 50)/800 : -.02, memory:(E.hope ?? 30) > 40 ? .04 : -.04, stranger:.03}[M.fant] || 0;
-  M.foc = clamp(M.foc + .03 + fz - (chance(((E.despair ?? 0) + (p.fear || 0))/600 + (M.kin.length ? .05 : 0)) ? .2 : 0), 0, 1);
+  M.foc = clamp(M.foc + (.03 + fz)*dt - (chance((((E.despair ?? 0) + (p.fear || 0))/600 + (M.kin.length ? .05 : 0))*dt) ? .2 : 0), 0, 1);
   if(M.foc < .3 && !M.wander){ M.wander = 1; msLog(pick(["Your mind goes to the ration line.", "You think of the Combine; it goes.", "A door bangs somewhere and you lose it.", "You cannot stop thinking about tomorrow."])); } else if(M.foc > .5) M.wander = 0;
   // lubrication: what was put on, and (for her) what arousal brings
-  M.lubeAmt = Math.max(0, M.lubeAmt*({spit:.8, grease:.94, lube:.96}[M.lube] || 0));
+  M.lubeAmt = Math.max(0, M.lubeAmt*Math.pow({spit:.8, grease:.94, lube:.96}[M.lube] || 0, dt));
   const R = p.rp || {}, natL = f ? M.ar*.8*(R.dx && R.dx.meno ? .5 : 1)*((R.E2 ?? 80) < 30 ? .6 : 1) : (T.focus === "glans" || T.focus === "frenulum" ? 0 : (maleGenes(p).fsk > 0 ? .35 : 0)) + M.ar*.08, wet = clamp(natL + M.lubeAmt, 0, 1);
   // the stimulation, by fit to this body
   let st, fr = 0, ov = 0, fq;
@@ -18187,42 +18189,42 @@ function msMinute(){ const M = MS; if(!M || M.stage !== "on") return; const p = 
   // the anus makes no lubrication of its own: only what was put on counts there
   const wetA = M.lubeAmt, wetO = T.site === "anal" ? wetA : wet;
   if((T.second === "prostate" || T.second === "anal" || (T.obj && T.site === "anal")) && wetA < .5){ fr += (.6 - wetA)*5; }
-  if(T.obj){ st += .05; M.objIn++; fr += Math.max(0, .5 - wetO)*(T.obj.rough + .3)*6; }
+  if(T.obj){ st += .05; M.objIn += dt; fr += Math.max(0, .5 - wetO)*(T.obj.rough + .3)*6; }
   // body and mind together (alone, the timing is fastest when it is done the way that suits the body: most adults come in about 4 to 10
   // minutes, women a little longer on average than men, per Kinsey's figures and later surveys; arousal climbs fast, then slower on the plateau)
   const k = clamp(.55 + desire(p)*.45, .5, 1.3)*(1 - stressOf(p)*.35)*(.4 + .6*M.foc)*(1 - (SD.hsdd || 0)*.45)*({lying:1, side:1, sitting:.95, standing:.9}[M.pos])*(1 - M.sens/220);
-  M.sens = clamp(M.sens + ov*6 - 3 + (M.or.length ? 4 : 0), 0, 100); M.fric = clamp(M.fric + fr - 2, 0, 100);
+  M.sens = clamp(M.sens + (ov*6 - 3 + (M.or.length ? 4 : 0))*dt, 0, 100); M.fric = clamp(M.fric + (fr - 2)*dt, 0, 100);
   if(M.sens > 70){ st *= .4; if(!M.sensSaid){ M.sensSaid = 1; msLog("Too much: it has gone from good to sore."); } } else if(M.sens < 45) M.sensSaid = 0;
-  if(M.fric > 40 && !M.fricSaid){ M.fricSaid = 1; msLog("It is starting to chafe."); M.pe.push({w:p.cid, at:M.min, v:Math.round(M.fric), d:3}); }
+  if(M.fric > 40 && !M.fricSaid){ M.fricSaid = 1; msLog("It is starting to chafe."); M.pe.push({w:p.cid, at:Math.floor(M.min), v:Math.round(M.fric), d:3}); }
   // easing off at the edge: the touch almost stops and arousal sinks back a little; held there and built again, the build-up is longer and
   // the orgasm stronger (each time counts, up to a point). Ease off too late, past the point of no return, and it comes anyway
-  const late = M.edgeOn && M.ar > .97 && chance(.6), pace = M.edgeOn && !late ? -.07 : 0; if(M.edgeOn && !late) st *= .15;
-  M.ar = clamp(M.ar + st*k*2.4*(M.ar > .6 ? .75 : 1)*(.85 + Math.random()*.3) + pace - (st < .02 ? .03 : 0) - M.fric/1600, 0, 1.05);
+  const late = M.edgeOn && M.ar > .97 && chance(1 - Math.pow(.4, dt)), pace = M.edgeOn && !late ? -.07 : 0; if(M.edgeOn && !late) st *= .15;
+  M.ar = clamp(M.ar + (st*k*2.4*(M.ar > .6 ? .75 : 1)*(.85 + Math.random()*.3) + pace - (st < .02 ? .03 : 0) - M.fric/1600)*dt, 0, 1.05);
   if(M.edgeOn && M.ar < .8){ M.edges++; M.edgeOn = false; msLog(`You hold it off${M.edges > 1 ? ` (${M.edges} times now)` : ""}, then build again.`); }
   // what the player can feel: cues, and learning the map
   const fitAll = fq;
   const cue = M.sens > 70 ? null : fitAll > .8 ? "That is exactly right." : fitAll > .5 ? "Good, but not quite." : fitAll > .25 ? "Something is off: the pressure, the speed or the place." : "Hardly anything.";
-  if(cue && M.min % 2 === 0) msLog(cue);
-  for(const key of f ? ["spot", "motion", "press", "speed"] : ["focus", "grip", "stroke", "speed"]){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06); }
+  if(cue && whole && Math.floor(M.min) % 2 === 0) msLog(cue);
+  for(const key of f ? ["spot", "motion", "press", "speed"] : ["focus", "grip", "stroke", "speed"]){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06*dt); }
   // climax
   if(M.ar >= 1 && M.ref <= 0){ const can = f ? chance(1 - (SD.an || 0)*.8) : true; if(!can){ M.ar = .94; if(!M.anSaid){ M.anSaid = 1; msLog("You are right at the edge and it will not come."); } }
-    else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fitAll > .8 ? .1 : 0), 0, 1); M.or.push({at:M.min, i:inten}); M.edges = 0;
+    else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fitAll > .8 ? .1 : 0), 0, 1); M.or.push({at:Math.max(1, Math.round(M.min)), i:inten}); M.edges = 0;
       if(f){ M.ar = .62; msLog(`You come${inten > .75 ? ", hard" : inten < .55 ? ", faintly" : ""}.`); }
       else { const Lv = andLive(p), dry = !!(R.dx && R.dx.retro && (R.dx.retro.sev ?? 1) > .5), vol = dry ? 0 : rd2(Lv.vol || 2.5); M.ej = {vol, dry}; M.ar = .12; M.ref = 12 + Math.round(Math.max(0, p.age - 25)*.6); const A = andOf(p); if(A) A.lastEj = G.t; R.ejT = G.t;
         msLog(dry ? "You come, but almost nothing comes out." : `You come: about ${vol} mL.`); M.stage = "after"; } } }
-  if(M.ref > 0) M.ref--;
+  if(M.ref > 0) M.ref = Math.max(0, M.ref - dt);
   // privacy: walked in on, overheard, watched
   const loud = (M.ar > .7 ? 1.5 : 1)*(M.tec.speed === 2 ? 1.3 : 1);
-  if(!M.caught){ if(p.det && chance(.03)){ M.caught = "guard"; msLog("A guard is watching through the slot."); }
-    else if(M.partner && chance(.007*loud)){ M.caught = "partner"; msLog(`${M.partner.name.split(" ")[0]} walks in.`); }
-    else if(M.kin.length && chance(.007*loud)){ M.caught = "kin"; msLog(`${M.kin[0].name.split(" ")[0]} walks in.`); }
-    else if(chance(.002*loud)){ M.caught = "heard"; msLog(p.det ? "The next cell has gone quiet. They heard." : "Someone on the other side of the wall has gone quiet. They heard."); } }
+  if(!M.caught){ if(p.det && chance(.03*dt)){ M.caught = "guard"; msLog("A guard is watching through the slot."); }
+    else if(M.partner && chance(.007*loud*dt)){ M.caught = "partner"; msLog(`${M.partner.name.split(" ")[0]} walks in.`); }
+    else if(M.kin.length && chance(.007*loud*dt)){ M.caught = "kin"; msLog(`${M.kin[0].name.split(" ")[0]} walks in.`); }
+    else if(chance(.002*loud*dt)){ M.caught = "heard"; msLog(p.det ? "The next cell has gone quiet. They heard." : "Someone on the other side of the wall has gone quiet. They heard."); } }
   if(M.caught && M.caught !== "heard" && !M.caughtStop){ M.caughtStop = 1; M.stage = "after"; msLog("You stop."); }
   // a weak heart feels it
-  const hr = (p.ph ? p.ph.hr : 72) + M.ar*55; if(p.chronic && p.chronic.cad && hr > 120 && chance(.04)){ msLog("A tight pain across your chest. It passes, slowly."); p.emo.pain = clamp((p.emo.pain ?? 0) + 20, 0, 100); }
-  M.hr = Math.round(hr); M.segs.push(f ? `${T.spot}/${T.motion}` : T.focus); }
+  const hr = (p.ph ? p.ph.hr : 72) + M.ar*55; if(p.chronic && p.chronic.cad && hr > 120 && chance(.04*dt)){ msLog("A tight pain across your chest. It passes, slowly."); p.emo.pain = clamp((p.emo.pain ?? 0) + 20, 0, 100); }
+  M.hr = Math.round(hr); if(whole) M.segs.push(f ? `${T.spot}/${T.motion}` : T.focus); }
 function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stage = "done"; const p = M.p, E = p.emo, R = p.rp, out = [], f = M.f, came = M.or.length > 0;
-  M.m.n++; out.push(came ? (M.or.length > 1 ? `Came ${M.or.length} times` : "Came") : "Did not come");
+  M.min = Math.max(M.or.length ? 1 : 0, Math.round(M.min)); M.objIn = Math.round(M.objIn); M.m.n++; out.push(came ? (M.or.length > 1 ? `Came ${M.or.length} times` : "Came") : "Did not come");
   // what the hands and objects did
   if(M.fric > 55){ out.push("Chafed raw"); E.pain = clamp((E.pain ?? 0) + M.fric/8, 0, 100); }
   const sim = {solo:1, fore:0, ph:[{k:"selfstim", min:M.min, t0:0}], inj:[], or:{[p.cid]:came ? M.or[0].at : 0}, or2:{[p.cid]:M.or.slice(1).map(o => o.at)}, nm:{[p.cid]:p.name.split(" ")[0]}, prot:"—", br:0, ej:M.ej ? (M.ej.dry ? "dry (retrograde)" : `${M.ej.vol} mL`) : "", ex:[], tot:M.min, pe:M.pe, tr:[], fe:[], why:{},
@@ -18241,27 +18243,30 @@ function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stag
   if(M.washed) p.hyg = clamp((p.hyg ?? 60) + 3, 0, 100); R.arous = 0;
   R.sx = R.sx || []; R.sx.unshift({id:M.eid, t:M.t0, w:null, n:"Alone", kind:"solo", dur:M.min, why:M.fant === "none" ? "Your choice" : `Thinking of ${MSL.fant[M.fant].toLowerCase()}`, prot:"—", where:M.place, out, acts:M.tec.obj ? [`object (${M.tec.site})`] : [], sim});
   if(R.sx.length > 60) R.sx.pop(); sxTrim(R); R.sxS = (R.sxS || 0) + 1; R.sxSoloT = G.t; M.out = out; msRender(); }
-function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous; let s = "";
-  const stg = M.ar < .3 ? 0 : M.ar < .6 ? 1 : M.ar < .9 ? 2 : 3; M.vStage = stg; R.arous = M.ar;
-  if(!M.f) EXTV = {cid:p.cid, ar:clamp(M.ar*1.1, 0, 1), tum:clamp((M.ar - .15)*1.6, 0, 1)*(M.ref > 0 ? .3 : 1)};
-  try { s = gynVulva(p, M.f ? {close:true, pose:"part"} : {close:true}); } catch(e){ s = ""; } finally { EXTV = keep; R.arous = a0; }
-  return `<div class="rpview" data-cid="${esc(p.cid)}"><div class="gyp" data-gyp="ms">${s}</div></div>`; }
+const msStg = M => M.ar < .3 ? 0 : M.ar < .6 ? 1 : M.ar < .9 ? 2 : 3;
+function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, stg = msStg(M), ref = M.ref > 0 ? 1 : 0, key = stg + "/" + ref; if(M.vEl && M.vKey === key) return M.vEl;
+  // the picture shows the stage, not each minute: at rest, waking, aroused, at the edge (the same arousal each time, so a stage once lit is reused)
+  const ar = [.12, .45, .75, .97][stg]; M.vKey = key; M.vStage = stg; let s = ""; R.arous = ar;
+  if(!M.f) EXTV = {cid:p.cid, ar:clamp(ar*1.1, 0, 1), tum:clamp((ar - .15)*1.6, 0, 1)*(ref ? .3 : 1)};
+  try { s = gynVulva(p, M.f ? {close:true, pose:"part"} : {close:true}); } catch(e){ s = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { EXTV = keep; R.arous = a0; }
+  if(!M.vEl){ M.vEl = document.createElement("div"); M.vEl.className = "rpview"; M.vEl.dataset.cid = p.cid; }
+  M.vEl.innerHTML = `<div class="gyp" data-gyp="ms">${s}</div>`; return M.vEl; }
 function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; const p = M.p, f = M.f, T = M.tec, m = M.m;
   const bar = (n, v, c2, extra = "") => `<div class="ybar"><span>${n}</span><i style="position:relative"><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${c2}"></s>${extra}</i><b>${Math.round(v)}</b></div>`;
   const B = (grp, k, v, n, kn) => `<button class="btn sm${String(T[k] ?? M[k]) === String(v) ? " on" : ""}" data-ms="${grp}" data-k="${k}" data-v="${v}">${esc(n)}${kn ? " ✓" : ""}</button>`, known = (k, v) => (m.xp[k + ":" + v] || 0) > .5 && String(m[k]) === String(v);
   if(M.stage === "setup"){ const o = M.partner, hasL = (G.pInv || {}).lube > 0, ate = (p.ate || 0) > 300;
-    box.innerHTML = `<p>${p.det ? "A holding cell: a guard may look in at any time." : `Your apartment.${o ? ` ${esc(o.name.split(" ")[0])} is home.` : ""}${M.kin.length ? ` ${esc(M.kin.map(x => x.name.split(" ")[0]).join(", "))} ${M.kin.length > 1 ? "are" : "is"} home.` : ""}${!o && !M.kin.length ? " You are alone; the walls are thin." : ""}`}</p>
+    setHTML(box, `<p>${p.det ? "A holding cell: a guard may look in at any time." : `Your apartment.${o ? ` ${esc(o.name.split(" ")[0])} is home.` : ""}${M.kin.length ? ` ${esc(M.kin.map(x => x.name.split(" ")[0]).join(", "))} ${M.kin.length > 1 ? "are" : "is"} home.` : ""}${!o && !M.kin.length ? " You are alone; the walls are thin." : ""}`}</p>
       <div class="lbl">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.pos).map(([k, n]) => B("set", "pos", k, n)).join("")}</div>
       <div class="lbl" style="margin-top:8px">Lubrication</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.lube).filter(([k]) => k !== "grease" || ate).filter(([k]) => k !== "lube" || hasL).map(([k, n]) => B("set", "lube", k, n)).join("")}</div>
       <div class="lbl" style="margin-top:8px">Thinking of</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.fant).filter(([k]) => k !== "partner" || partnerOf(p)).map(([k, n]) => B("set", "fant", k, n)).join("")}</div>
-      <div class="row" style="gap:6px;margin-top:12px"><button class="btn" data-ms="wash"${M.washed || p.det ? " disabled" : ""}>${M.washed ? "Washed" : "Wash first (5 min)"}</button><button class="btn pri" data-ms="begin">Begin</button><button class="btn" data-ms="cancel">Not now</button></div>`; return; }
-  if(M.stage === "done"){ box.innerHTML = `<div class="pxlog">${M.log.slice(0, 14).map(t => `<div>${esc(t)}</div>`).join("")}</div><p>${M.min} minutes. ${esc(M.out.join("; "))}.</p><p class="dim">The record is in your file, under Reproductive, Sexual activity.</p><div class="row"><button class="btn pri" data-ms="close">Close</button></div>`; return; }
-  if(M.stage === "after"){ box.innerHTML = `<div class="pxlog">${M.log.slice(0, 8).map(t => `<div>${esc(t)}</div>`).join("")}</div>${M.ej && !M.ej.dry ? `<div class="lbl" style="margin-top:8px">Clean up</div><div class="row" style="gap:4px;flex-wrap:wrap"><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button><button class="btn sm" data-ms="end" data-v="hand">Wipe your hand</button><button class="btn sm" data-ms="end" data-v="sheets">Leave it on the sheets</button></div>` : `<div class="row" style="margin-top:8px"><button class="btn pri" data-ms="end" data-v="">Done</button></div>`}`; return; }
+      <div class="row" style="gap:6px;margin-top:12px"><button class="btn" data-ms="wash"${M.washed || p.det ? " disabled" : ""}>${M.washed ? "Washed" : "Wash first (5 min)"}</button><button class="btn pri" data-ms="begin">Begin</button><button class="btn" data-ms="cancel">Not now</button></div>`, "ms-setup"); return; }
+  if(M.stage === "done"){ setHTML(box, `<div class="pxlog">${M.log.slice(0, 14).map(t => `<div>${esc(t)}</div>`).join("")}</div><p>${M.min} minutes. ${esc(M.out.join("; "))}.</p><p class="dim">The record is in your file, under Reproductive, Sexual activity.</p><div class="row"><button class="btn pri" data-ms="close">Close</button></div>`, "ms-done"); return; }
+  if(M.stage === "after"){ setHTML(box, `<div class="pxlog">${M.log.slice(0, 8).map(t => `<div>${esc(t)}</div>`).join("")}</div>${M.ej && !M.ej.dry ? `<div class="lbl" style="margin-top:8px">Clean up</div><div class="row" style="gap:4px;flex-wrap:wrap"><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button><button class="btn sm" data-ms="end" data-v="hand">Wipe your hand</button><button class="btn sm" data-ms="end" data-v="sheets">Leave it on the sheets</button></div>` : `<div class="row" style="margin-top:8px"><button class="btn pri" data-ms="end" data-v="">Done</button></div>`}`, "ms-after"); return; }
   const edge = `<em style="position:absolute;left:80%;top:-2px;bottom:-2px;border-left:1px dashed rgba(255,255,255,.5)"></em><em style="position:absolute;left:95%;top:-2px;bottom:-2px;border-left:1px solid rgba(255,255,255,.7)"></em>`;
   const objs = [null, ...SXOBJ], sites = f ? ["vaginal", "anal"] : ["anal"];
-  box.innerHTML = `<div class="pxhd">${esc(M.place)} · ${M.min} min · ${esc(MSL.pos[M.pos].toLowerCase())}${M.lube !== "none" ? ` · ${esc(MSL.lube[M.lube].toLowerCase())} (${Math.round(M.lubeAmt*100)})` : ""}</div>
-    <div class="pxg"><div>${bar("Arousal", M.ar*100, "var(--accent)", edge)}${bar("Too much", M.sens, "#d07050")}${bar("Chafing", M.fric, "#e05050")}${bar("Focus", M.foc*100, "#7fc8a9")}<div class="dim" style="font-size:12px">Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)} bpm${M.edges ? ` · edged ${M.edges}×` : ""}${M.or.length ? ` · came ${M.or.length}×` : ""}${M.ref > 0 ? " · refractory" : ""}</div></div>
-      <div>${M.view ? msView() : `<button class="btn sm" data-ms="view">Show yourself</button><div class="dim" style="font-size:12px;margin-top:4px">Your own lit view, at each stage (takes a moment to light)</div>`}</div></div>
+  setHTML(box, `<div class="pxhd">${esc(M.place)} · ${Math.floor(M.min + 1e-9)} min · ${esc(MSL.pos[M.pos].toLowerCase())}${M.lube !== "none" ? ` · ${esc(MSL.lube[M.lube].toLowerCase())} (${Math.round(M.lubeAmt*100)})` : ""}</div>
+    <div class="pxg msg"><div>${bar("Arousal", M.ar*100, "var(--accent)", edge)}${bar("Too much", M.sens, "#d07050")}${bar("Chafing", M.fric, "#e05050")}${bar("Focus", M.foc*100, "#7fc8a9")}<div class="dim" style="font-size:12px">Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)} bpm${M.edges ? ` · edged ${M.edges}×` : ""}${M.or.length ? ` · came ${M.or.length}×` : ""}${M.ref > 0 ? " · refractory" : ""}${M.keep === 2 ? " · real time" : M.keep === 1 ? " · keeping going" : ""}</div>${M.log[0] ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.35">${esc(M.log[0])}</div>` : ""}</div>
+      <div>${M.view ? `<div id="msvh" data-mon="1"></div>` : `<button class="btn sm" data-ms="view">Show yourself</button><div class="dim" style="font-size:12px;margin-top:4px">Your own lit view, at each stage (takes a moment to light)</div>`}</div></div>
     ${f ? `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.spot).map(([k, n]) => B("tec", "spot", k, n, known("spot", k))).join("")}</div>
       <div class="lbl">Motion</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.motion).map(([k, n]) => B("tec", "motion", k, n, known("motion", k))).join("")}</div>
       <div class="lbl">Pressure</div><div class="row" style="gap:4px">${MSL.press.map((n, i) => B("tec", "press", i, n, known("press", i))).join("")}</div>`
@@ -18271,26 +18276,27 @@ function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; con
     <div class="lbl">Speed</div><div class="row" style="gap:4px">${MSL.speed.map((n, i) => B("tec", "speed", i, n, known("speed", i))).join("")}</div>
     <div class="lbl">The other hand</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.second).filter(([k]) => f ? ["none", "nipples", "inside", "anal"].includes(k) : ["none", "testes", "nipples", "prostate"].includes(k)).map(([k, n]) => B("tec", "second", k, n)).join("")}</div>
     <div class="lbl">An object</div><div class="row" style="gap:4px;flex-wrap:wrap">${objs.map((o, i) => `<button class="btn sm${(T.obj ? T.obj.n : null) === (o ? o.n : null) ? " on" : ""}" data-ms="obj" data-v="${i}">${o ? esc(o.n) : "None"}</button>`).join("")}${T.obj ? sites.map(s2 => `<button class="btn sm${T.site === s2 ? " on" : ""}" data-ms="site" data-v="${s2}">${s2 === "anal" ? "Anally" : "Vaginally"}</button>`).join("") : ""}</div>
-    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go">1 minute</button><button class="btn${M.keep ? " on" : ""}" data-ms="keep">${M.keep ? "Stop the clock" : "Keep going"}</button><button class="btn" data-ms="edge"${M.ar > .7 ? "" : " disabled"}>Ease off at the edge</button><button class="btn" data-ms="spit">More ${M.lube === "none" ? "spit" : esc(MSL.lube[M.lube].toLowerCase())}</button><button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
-    <div class="pxlog">${M.log.slice(0, 10).map(t => `<div>${esc(t)}</div>`).join("")}</div>`; }
-function msTick(){ if(!MS || MS.stage !== "on"){ if(MS) MS.keep = 0; return; } msMinute(); msRender(); if(MS && MS.keep && MS.stage === "on") MS.keepT = setTimeout(msTick, 1400); }
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go">1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1">${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2">${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 ? "" : " disabled"}>Ease off at the edge</button><button class="btn" data-ms="spit">More ${M.lube === "none" ? "spit" : esc(MSL.lube[M.lube].toLowerCase())}</button><button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
+    <div class="pxlog">${M.log.slice(0, 10).map(t => `<div>${esc(t)}</div>`).join("")}</div>`, "ms-on");
+  const h = $("#msvh"); if(h && M.view){ const v = msView(); if(v.parentNode !== h) h.appendChild(v); } }
+function msTick(){ const M = MS; if(!M || M.stage !== "on"){ if(M) M.keep = 0; return; } const now = performance.now();
+  if(M.keep === 2){ const dt = clamp((now - (M.keepAt || now - 2000))/60000, 0, .1); msMinute(dt, true); } else msMinute(1); M.keepAt = now;
+  msRender(); if(MS && MS.keep && MS.stage === "on") MS.keepT = setTimeout(msTick, MS.keep === 2 ? 2000 : 4000); else if(MS){ MS.keep = 0; msRender(); } }
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-ms]"); if(!t || !MS) return; const M = MS, a = t.dataset.ms, k = t.dataset.k, v = t.dataset.v;
-  if(a === "close"){ clearTimeout(M.keepT); MS = null; closeModal(); dirty = true; return; }
+  if(a === "close"){ clearTimeout(M.keepT); M.vEl = null; MS = null; closeModal(); dirty = true; return; }
   if(a === "cancel"){ MS = null; closeModal(); return; }
   if(a === "set"){ M[k] = v; if(k === "lube") M.lubeAmt = {none:0, spit:.3, grease:.5, lube:.75}[v] || 0; }
   else if(a === "wash"){ M.washed = true; for(let i = 0; i < 5; i++) step(); const g = ghOf(M.p); for(const x of ["sm", "dc", "ur", "sw", "fa"]) g[x] = (g[x] || 0)*.4; g.w = G.t; }
   else if(a === "begin"){ M.stage = "on"; if(M.lube === "lube") G.pInv.lube--; msLog(`${MSL.pos[M.pos]}${M.lube !== "none" ? `, with ${MSL.lube[M.lube].toLowerCase()}` : ""}.`); }
   else if(a === "tec"){ M.tec[k] = /^\d$/.test(v) ? +v : v; }
   else if(a === "obj"){ M.tec.obj = +v ? SXOBJ[+v - 1] : null; M.tec.site = M.tec.obj ? (M.f ? "vaginal" : "anal") : null; } else if(a === "site") M.tec.site = v;
-  else if(a === "go"){ msMinute(); } else if(a === "keep"){ M.keep = M.keep ? 0 : 1; clearTimeout(M.keepT); if(M.keep) msTick(); return; }
+  else if(a === "go"){ msMinute(); } else if(a === "keep"){ clearTimeout(M.keepT); M.keep = M.keep === +v ? 0 : +v; M.keepAt = performance.now(); if(M.keep){ if(M.keep === 2 && G.speed) setSpeed(0); M.keepT = setTimeout(msTick, M.keep === 2 ? 2000 : 4000); } msRender(); return; }
   else if(a === "edge"){ M.edgeOn = true; msLog("You slow right down, almost stop."); } else if(a === "spit"){ M.lubeAmt = Math.min(.8, M.lubeAmt + (M.lube === "none" || M.lube === "spit" ? .25 : .35)); if(M.lube === "none") M.lube = "spit"; }
   else if(a === "refocus"){ M.foc = clamp(M.foc + .2, 0, 1); msLog("You breathe and let the thought go."); }
   else if(a === "view"){ M.view = true; }
   else if(a === "stop"){ clearTimeout(M.keepT); M.keep = 0; msLog("You stop."); M.stage = "after"; }
   else if(a === "end"){ msEnd(v); return; }
   msRender(); });
-// the view is redrawn (and relit) only when arousal crosses into a new stage
-setInterval(() => { if(MS && MS.view && MS.stage === "on"){ const stg = MS.ar < .3 ? 0 : MS.ar < .6 ? 1 : MS.ar < .9 ? 2 : 3; if(stg !== MS.vStage) msRender(); } }, 900);
 // closing the window mid-way is stopping: the session is written up as it stood
 { const cm2 = closeModal; closeModal = function(){ if(MS && MS.stage !== "done" && MS.stage !== "setup"){ clearTimeout(MS.keepT); MS.keep = 0; msEnd("cloth"); MS = null; cm2(); dirty = true; return; } if(MS){ clearTimeout(MS.keepT); MS = null; } cm2(); }; $("#mclose").onclick = closeModal; }
 

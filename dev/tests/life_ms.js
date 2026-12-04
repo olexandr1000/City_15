@@ -1,6 +1,6 @@
 // life mode masturbation: setup (place, position, lubrication, washing), a woman finding her own map (a poor technique then her own),
 // edging and more than one orgasm, refusal under 18, the live lit view at each stage; a man to ejaculation (volume from his stores, clean-up, refractory),
-// the "keep going" timer, an object used anally, being walked in on by a partner, a cell with a guard; records and the viewer
+// the "keep going" timer (a minute every 4 s), real time with the lit view kept, an object used anally, being walked in on by a partner, a cell with a guard; records and the viewer
 const __PAGE='file://'+require('path').resolve(__dirname,'../../overwatch.html'), __OUT=require('path').resolve(__dirname,'../out')+'/'; require('fs').mkdirSync(__OUT,{recursive:true});
 const {chromium,devices}=require('playwright');
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({...devices['iPhone 13']});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -28,11 +28,16 @@ console.log('viewer', await p.evaluate(()=>{ const c=playerOf(); openSxRecord(c.
 // 2. a man: lubricant, his own map, keep going to ejaculation, clean-up, refractory
 s=await setup('M',false); await p.waitForTimeout(600); await click('[data-pxa="solo"]'); if(await p.evaluate(()=>!MS)) await p.evaluate(()=>msStart()); await click('[data-ms="set"][data-k="lube"][data-v="lube"]'); await click('[data-ms="begin"]');
 await p.evaluate(()=>{ const m=MS.m; Object.assign(MS.tec,{focus:m.focus, grip:m.grip, stroke:m.stroke, speed:m.speed}); MS.view=true; });
-const t0=Date.now(); await click('[data-ms="keep"]'); for(let i=0;i<60;i++){ await p.waitForTimeout(1000); const x=await st(); if(!x||x.stage!=='on') break; if(i===6) await (await p.$('.sheet')).screenshot({path:__OUT+'ms_him.png'}); }
+const t0=Date.now(); await click('[data-ms="keep"][data-v="1"]'); for(let i=0;i<90;i++){ await p.waitForTimeout(1000); const x=await st(); if(!x||x.stage!=='on') break; if(i===6) await (await p.$('.sheet')).screenshot({path:__OUT+'ms_him.png'}); }
 const hs=await st(); console.log('him', JSON.stringify(hs), 'secs', Math.round((Date.now()-t0)/1000), 'lube left', await p.evaluate(()=>G.pInv.lube), 'ef', await p.evaluate(()=>(andOf(playerOf())||{}).ef));
 console.log('clean-up buttons', await p.evaluate(()=>[...document.querySelectorAll('[data-ms="end"]')].map(b=>b.dataset.v).join(',')));
 await click('[data-ms="end"][data-v="sheets"]');
 console.log('his record', await p.evaluate(()=>{ const c=playerOf(), r=c.rp.sx[0]; return JSON.stringify({dur:r.dur, out:r.out, ej:r.sim.ej, lastEj:(andOf(c).lastEj===G.t||G.t-andOf(c).lastEj<120)}); })); await click('[data-ms="close"]');
+// 2b. the lit view stays lit while the clock runs: real time (a game minute per real minute) and "1 minute" pressed quickly
+s=await setup('F',false); await p.waitForTimeout(500); await p.evaluate(()=>msStart()); await click('[data-ms="begin"]'); await click('[data-ms="view"]'); await click('[data-ms="keep"][data-v="2"]');
+for(let i=0;i<5;i++){ await click('[data-ms="go"]'); await p.waitForTimeout(250); } await p.waitForTimeout(7000);
+console.log('real time', await p.evaluate(()=>{ const h=document.querySelector('#msvh'); const blob=h?[...h.querySelectorAll('image')].filter(i=>(i.getAttribute('href')||'').startsWith('blob:')).length:0; return JSON.stringify({min:MS.min, keep:MS.keep, lit:blob, pinned:getComputedStyle(document.querySelector('#msbox .msg')).position}); }));
+await click('[data-ms="keep"][data-v="2"]'); await click('[data-ms="stop"]'); await click('[data-ms="end"]'); await click('[data-ms="close"]');
 // 3. a man with a sanded handle anally, dry: chafing and the object's risks
 s=await setup('M',false); await p.waitForTimeout(600); await p.evaluate(()=>msStart()); await click('[data-ms="begin"]');
 await p.evaluate(()=>{ MS.tec.obj=SXOBJ.find(o=>/handle/.test(o.n)); MS.tec.site='anal'; MS.tec.speed=2; MS.tec.grip=2; });
