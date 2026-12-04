@@ -7,5 +7,13 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   out and joined by rings (vagina, anus, urethra, the space under the hood). Fast enough to recompute live.
 - `anat.js`: the anatomy on the loft (first pass; the large-scale form is being redone on a body-shape base for the thighs, buttocks,
   belly and mons).
+- `body.js`: the large form as a smooth signed distance (lower torso from above the navel, pelvis, buttocks, thighs to mid-thigh, mons),
+  sized by body fat with the fat-thickness fits from the research, the thighs swung about the hip joints by the pose; each side has its
+  own field so the inner thighs and the natal cleft meet as contact surfaces. `bodygrid.js` + `mcube.py` mesh it for a quick look.
+  Status: first blocking; a ledge where the torso meets the thighs, the exam swing needs work.
+- Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
+  navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
+  `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from
+  shaved to fully grown and razor / bad razor / wax effects, textures, and the viewer.
 - `run.js` + `render.py`: build a woman in a pose and render it with Blender (`node run.js out/t '{"legs":1}' ref 1`, then
   `<python with bpy> render.py out/t "front=0 0 260:0 5 0" 480 10`).
