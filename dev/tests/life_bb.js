@@ -7,7 +7,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+(e.stack||'').split('\n')[1]));
 await p.goto('file://'+require('path').resolve(__dirname,'../../overwatch.html')); await p.selectOption('#diff','sandbox'); await p.click('#begin'); await p.waitForTimeout(300);
-const r=await p.evaluate(()=>{ const out={}, start=(f)=>{ newGame('sandbox'); const c=G.citizens.find(f); G.mode='life'; G.player=c.cid; G.pAl={}; enter(); window.toast=()=>{}; for(let i=0;i<61;i++) step(); setSpeed(0); return c; };
+const r=await p.evaluate(()=>{ const out={}, start=(f)=>{ newGame('sandbox'); const c=G.citizens.find(f); G.mode='life'; G.player=c.cid; G.pAl={}; enter(); window.toast=()=>{}; invOf(c).eat=true; for(let i=0;i<61;i++) step(); setSpeed(0); return c; };
   // two days, going when needed
   let c=start(x=>x.alive&&!x.cp&&x.age>=25&&x.age<45&&x.job==='factory'), urine=0, voids=0, bms=0, stool=0, ks=[], acc=0, wc={};
   const wrap=bbUseNpc; window.bbUseNpc=x=>{ wc[x.cid]=(wc[x.cid]||0)+1; return wrap(x); };

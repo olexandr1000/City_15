@@ -28,7 +28,7 @@ This file is read automatically by Claude Code. It is the handover for any agent
 6. **Test runs stay within 60 days of game time.**
 7. **Git:** develop on the branch the session names (historically `claude/metro-police-hl2-database-vhi4rl`), commit and push when a task is done, never open a pull request unless asked. Never put model names or IDs in commits, code, comments, docs or the artifact. End commit messages with the attribution lines the session's system reminder gives.
 8. **Publish** the updated page to the user's existing artifact when a user-visible change is done (see "Publishing").
-9. **All work goes to the life sim (Dec 4, 2026).** The dispatcher game stays exactly as it is, with no changes: its views, look, navigation and controls. Shared simulation code may change only in ways that leave the dispatcher's behaviour the same (`dev/tests/life_places.js` checks its navigation, colours and header). The life sim has its own look (`body.life`), its own four screens (the place you are in, City, You, People) and places you walk between; new features go there.
+9. **All work goes to the life sim (Dec 4, 2026).** The dispatcher game stays exactly as it is, with no changes: its views, look, navigation and controls. Shared simulation code may change only in ways that leave the dispatcher's behaviour the same (`dev/tests/life_places.js` checks its navigation, colours and header). The life sim has its own look (`body.life`), its own five screens (the place you are in, City, You, Inventory, People) and places you walk between; new features go there.
 
 ## How to work in this file
 

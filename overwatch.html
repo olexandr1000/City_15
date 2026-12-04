@@ -539,6 +539,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .lacts .btn.lact.big{min-height:64px}
 .lmore{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:12px;border:1px dashed var(--line2);background:none;color:var(--dim);font:500 13px/1.2 var(--sans);cursor:pointer}.lmore b{color:var(--lamb2)}
 .lmg{display:grid;gap:6px}.lmg>.lbl{margin:2px 0 0}
+/* things: the inventory tab, your room's storage, a thing's own sheet */
+.linv{display:grid;gap:12px}.lstore{display:grid;gap:10px}.lirows{display:grid;gap:6px}
+.lirow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;min-height:44px;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--fg);font:600 13.5px/1.25 var(--sans);cursor:pointer}
+.lirow small{grid-column:1;font:500 11.5px/1.3 var(--sans);color:var(--dim);overflow-wrap:anywhere}.lirow em{grid-row:1/3;grid-column:2;font:500 11.5px/1.2 var(--sans);font-style:normal;color:var(--dim);white-space:nowrap}
+.lirow.in{margin-left:14px;width:calc(100% - 14px)}.lirow.bad small{color:var(--warn)}.lirow.hot{border-color:rgba(214,98,82,.55)}
+.lispot{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}.lish{display:grid;gap:2px}.lish b{font:600 14px/1.25 var(--sans)}.lish span{font-size:12px;line-height:1.35;color:var(--dim)}
+.twm.over s{background:var(--crit)}.twm.over span{color:var(--warn)}
 .lsay{display:inline-block;padding:6px 11px;border-radius:14px 14px 4px 14px;border:1px solid rgba(240,166,100,.42);background:rgba(240,166,100,.1);color:var(--lsay)}.lsay.o{border-radius:14px 14px 14px 4px;border-color:rgba(120,200,170,.42);background:rgba(120,200,170,.08);color:var(--lsayo)}.lsay b{display:block;font:600 10.5px/1.3 var(--sans);letter-spacing:.05em;text-transform:uppercase;opacity:.75}.lsay.v3,.lsay.v4{font-weight:600}
 .lfe.th span{font-family:var(--lserif);font-style:italic;color:var(--lvoice)}
 .sheet.levs{width:min(460px,100%)}.sheet.levs .sheet-h{display:none}.sheet.levs .sheet-b{padding:0}.lev{display:grid;gap:12px;padding:18px;border:1px solid var(--lamb);border-radius:16px;background:#1d1814}.lev h4{margin:0;font:650 18px/1.35 var(--sans);color:var(--lfg)}.lev .lev-x{margin:0;color:var(--ldim);font-size:14px;line-height:1.5}.lev .lufe{max-width:none}.lev .lutc{display:grid;gap:8px}.lev .lutc .btn{min-height:48px;font-size:14.5px}
@@ -1954,7 +1961,7 @@ function bodyCityDaily(){
     if(day % 365 === c.bdoy){ c.age++; } }
   const del = G.policy.delouse && day % 7 === 0;
   let treated = 0;
-  for(const c of L){ if(!c.org) continue; const X = bodyX(c), B = byB[gk(c)], hy = c.hyg ?? 60, crowd = c.gone ? 2.2 : c.det ? 2.5 : 1, E = c.emo;
+  for(const c of L){ if(!c.org) continue; const X = bodyX(c), B = byB[gk(c)], hy = isPlayer(c) && G.inv ? invLiceHy(c) : c.hyg ?? 60, crowd = c.gone ? 2.2 : c.det ? 2.5 : 1, E = c.emo;
     // scabies: skin-to-skin contact; mites multiply for weeks; only a scabicide clears them
     if(!X.scab && chance((.0004 + .02*B.sc/B.n)*crowd*(hy < 40 ? 1.5 : 1))) X.scab = .05;
     if(X.scab) X.scab = clamp(X.scab + .025, 0, 1);
@@ -3610,8 +3617,8 @@ function physHourly(c, quiet){
   // --- temperature ---
   const pyro = sepsis*1.8 + (c.sick ? (c.dis === "tb" ? .6 : c.dis === "flu" ? 1.6*c.sev : 1.1*c.sev) : 0) + (inj.some(i => i.inf > .3) ? .9 : 0) + (D.pneumonia ? .8 : 0) + (R && R.dx.mastitis ? 1.2 : 0) + (R && R.dx.pid ? R.dx.pid.sev : 0) + (D.tetanus ? .6 : 0) + (stim > 1 ? (stim - 1)*1.5 : 0) + (AP ? AP.pyro : 0);
   P.set = 36.9 + pyro + (h >= 14 && h < 20 ? .2 : h < 6 ? -.25 : 0);
-  const ins = 1 + fatPct(c)/10 + (outdoor ? .9 : .7)*(c.det ? .6 : 1);
-  const g = (wet ? 1.6 : 1)/ins*(drunk ? 1.3 : 1)*(c.mob === "bedbound" && !cared(c) ? 1.2 : 1);
+  const ins = 1 + fatPct(c)/10 + (isPlayer(c) && G.inv ? invIns(c) : outdoor ? .9 : .7)*(c.det ? .6 : 1);
+  const g = (wet || (isPlayer(c) && G.inv && invWetOn(c) > .35) ? 1.6 : 1)/ins*(drunk ? 1.3 : 1)*(c.mob === "bedbound" && !cared(c) ? 1.2 : 1);
   const Hp = Math.max(.35, bmrF*(1 + P.shiver*1.5 + ex*1.2)*(P.gly <= 2 && P.glu < 3.5 ? .6 : 1)*(c.age > 70 ? .75 : 1));
   const teq = P.set - Math.max(0, P.set - amb - 12)*g/Hp*.1*(AP ? 1 - AP.thermo : 1) + ex*.3;
   P.temp = clamp(P.temp + (teq - P.temp)*.3 + ((P.warmT || 0) > G.t ? .3 : 0), 18, 43);
@@ -4281,7 +4288,7 @@ function vitalSigns(c){
 // --- feelings ---
 function updatePsyche(c, A, r){
   const E = c.emo, T = c.traits, need = tdee(c), b = bmi(c);
-  E.hunger = clamp((1 - c.lastAte/need)*110 + (b < 17 ? 15 : 0) + (c.org.gut < 50 ? 10 : 0), 0, 100);
+  E.hunger = isPlayer(c) && G.inv ? invHungerV(c) : clamp((1 - c.lastAte/need)*110 + (b < 17 ? 15 : 0) + (c.org.gut < 50 ? 10 : 0), 0, 100);
   E.thirst = clamp((1 - (c.lastDrank ?? waterNeed(c))/waterNeed(c))*130 + c.hyd*20, 0, 100);
   let painP = 0; for(const [k,P] of Object.entries(PARTS)) painP += (100 - c.parts[k].hp)*P.w;
   E.pain = clamp(E.pain*.3 + painP*1.4 + (c.sick ? c.sev*35 : 0) + (100 - c.org.gut)*.15 + (c.micro < 20 ? 10 : 0), 0, 100);
@@ -5065,7 +5072,7 @@ function doAct(c, h){
     if(v){ v.ate = Math.max(0, v.ate - k); if(chance(.35)){ v.grudge = v.grudge || {}; v.grudge[c.cid] = (v.grudge[c.cid] || 0) + 35; v.ag && agLog(v, `Caught #${c.cid} stealing my ration.`); } }
     c.ate = (c.ate || 0) + k; c.ateR = (c.ateR || 0) + k; G.today.thefts = (G.today.thefts || 0) + 1; agLog(c, v ? `Stole food from #${v.cid}.` : "Took a second ration pack from the dispenser."); A.lock = 0; }
   if(act === "scavenge"){ G.today.scav = (G.today.scav || 0) + 1;
-    if(chance(.3)){ const k = rnd(150, 500); c.ate = (c.ate || 0) + k; agLog(c, `Scavenged ${k} kcal of food in the ${SECT[A.sec].s.toLowerCase()}.`); } else if(chance(.2)) A.tok++;
+    if(isPlayer(c) && invOf(c)) invScav(c); else if(chance(.3)){ const k = rnd(150, 500); c.ate = (c.ate || 0) + k; agLog(c, `Scavenged ${k} kcal of food in the ${SECT[A.sec].s.toLowerCase()}.`); } else if(chance(.2)) A.tok++;
     if(chance(A.sec === "S6" ? .03 : .015)){ const m = A.sec === "S6" ? "antlion" : wpick({headcrab:3, barnacle:1, poisoncrab:.5}); injure(c, rnd(12, 40), m, null, "xen"); agLog(c, `Attacked by Xen fauna while scavenging.`); A.lock = 0; } }
   if(act === "inform") inform(c);
   if(act === "protest"){ const here = free().filter(x => x.ag && x.ag.act === "protest" && x.ag.sec === A.sec); if(here.length >= 5 && !G.inc.some(i => i.type === "assembly" && i.sec === A.sec)){ G.protestCool = G.t + rnd(30, 70)*60; addInc("assembly", {sec:A.sec, cids:here.map(x => x.cid), block:c.block, note:`${here.length} citizens gathered without sanction: ${pick(["shouting about the rations","demanding news of the detained","refusing to disperse"])}.`}); here.forEach(x => agLog(x, "Joined a protest in the plaza.")); } }
@@ -5092,6 +5099,7 @@ function interact(a, b, act){
   if(foodInsecurity(b) > .3 && foodInsecurity(a) < .05 && a.traits.empathy > .6 && (a.ate || 0) > 1000 && chance(.3)){ const k = rnd(150, 350); a.ate -= k; b.ate = (b.ate || 0) + k; agLog(a, `Gave ${b.name.split(" ")[0]} part of my ration.`); agLog(b, `${a.name.split(" ")[0]} shared food with me.`); B.aff[a.cid] = clamp((B.aff[a.cid] || 0) + 8, -100, 100); }
 }
 function trade(c){
+  if(isPlayer(c) && invOf(c)) return invTrade(c);
   const A = c.ag, fi = foodInsecurity(c), price = Math.max(1, Math.round(1 + (G.hunger || 0)*3 + (G.bm < 20 ? 2 : 0)));
   G.today.trades = (G.today.trades || 0) + 1; G.bm = clamp(G.bm + .04*(1 - G.bm/100), 0, 100);
   if(fi < .02 && A.tok < 3 && (c.ate || 0) > 900){ const k = rnd(250, 500); c.ate -= k; A.tok += Math.max(1, Math.round(k/500*price)); A.sold += k; agLog(c, `Sold ${k} kcal of ration for tokens.`); A.lock = 0; return; }
@@ -5454,7 +5462,7 @@ function distribute(){
     if(c.ag && upright(c) && !["queue","work","cmu"].includes(c.ag.act)){ c.missed++; G.today.missed++; G.today.skipped = (G.today.skipped || 0) + 1; continue; }
     if(served >= cap || k <= 0){ c.missed++; G.today.missed++; continue; }
     if(!upright(c) && !cared(c)){ c.missed++; G.today.missed++; G.today.stranded = (G.today.stranded || 0) + 1; c.strand = (c.strand || 0) + 1; continue; }
-    c.ate += k; c.ateR = (c.ateR || 0) + k; c.drank += .5; kcal += k; served++;
+    if(!(isPlayer(c) && invRation(c, k))){ c.ate += k; c.ateR = (c.ateR || 0) + k; c.drank += .5; } kcal += k; served++;
   }
   const cost = kcal*(KCAL_PRICE + FORMS[P.form || "standard"].cost) + served*.5*.4;
   G.credits -= cost; G.today.kcal += kcal; G.today.rationCost += cost; G.today.served += served;
@@ -18304,7 +18312,7 @@ const RENDER = {you:vYou, command:vCommand, city:(f)=>{ if(!f && hovering($("#vi
 const LSPEEDS = [1/600, 1.5, 3, 6, 12];   // game minutes per 100 ms tick: 1x is half the dispatcher's, and each speed doubles it
 const isPlayer = c => !!(c && G && G.mode === "life" && c.cid === G.player);
 const playerOf = () => G && G.mode === "life" ? byCid(G.player) : null;
-const LIFEV = ["here", "town", "you", "people"];
+const LIFEV = ["here", "town", "you", "inv", "people"];
 // how hard an hour of each activity works the body, as a multiple of the resting rate: sleep a little below it; a shift by the job,
 // sized so that the job's whole-day activity level comes out right for a ten-hour shift, eight hours' sleep and six hours about the home
 function lifeMET(c, act){ const J = JOBS[c.job] || {act:1.4}; return {sleep:.95, bed:1, home:1.2, social:1.5, care:1.8, queue:1.6, cmu:1.3, trade:1.8, scavenge:3.2, wander:2.5, drink:1.3, hide:1.2, steal:2.2,
@@ -18333,14 +18341,11 @@ function playerHour(c, h){ const A = c.ag, bed = c.mob === "bedbound" || (c.ph &
   const opts = citizenOptions(c, h), o = opts[want] || {v:0, terms:[]};
   setAct(c, want, {...o, sec:LPL[G.pLoc].a, terms:[[bed ? "too ill to get up" : "your choice", 10]]}); doAct(c, h);
   c._burn = (c._burn || 0) + bmr(c)/24*lifeMET(c, A.act); lifeAlerts(c, h);
-  G.pInv = G.pInv || {condom:0};
-  if(A.act === "trade" && (A.tok || 0) >= 1 && chance(.2)){ A.tok--; G.pInv.condom++; logLine("YOU", "Traded a ration token for a condom.", ""); }
-  // lubricant is a black-market luxury: a small tin now and then, for two tokens, enough for a few times
-  if(A.act === "trade" && (A.tok || 0) >= 2 && chance(.03)){ A.tok -= 2; G.pInv.lube = (G.pInv.lube || 0) + 3; logLine("YOU", "Traded two ration tokens for a small tin of lubricant.", ""); }
-  // a toy from the black market (four tokens, now and then); petroleum jelly from the CMU, given for chapped skin
-  if(A.act === "trade" && (A.tok || 0) >= 4 && !G.pInv.toy && chance(.02)){ A.tok -= 4; G.pInv.toy = 1; logLine("YOU", "Traded four ration tokens for a black-market toy.", ""); }
-  if(A.act === "cmu" && chance(.06)){ G.pInv.jelly = (G.pInv.jelly || 0) + 4; logLine("YOU", "The CMU gave you a small tub of petroleum jelly.", ""); }
-  if(A.act === "cmu" && chance(.12)){ G.pInv.condom += 2; logLine("YOU", "The CMU gave you two condoms.", ""); }
+  G.pInv = G.pInv || {condom:0}; invSync();
+  // the market (in trade) and the CMU give things now: lubricant, a toy and moonshine from the market for adults; condoms, jelly, dressings,
+  // tablets and pads from the clinic
+  if(A.act === "cmu") invClinic(c);
+  invHour(c, h); invSync();
   if(A.act === "street" && !PX) pxClientHour(c, h);
   else if(!PX && !PX_OFFER && !PX_ASKER && h >= 19 && h <= 23 && ["home", "sleep"].includes(A.act)){ const [o] = pxPartnerHere(c); if(o && chance(.035*desire(o)*(sxQ(o, c)/60))){ if(G.speed) setSpeed(0); pxBeAsked(o); } } }
 // what needs you: time drops to real time and a note says why (each kind at most twice a day)
@@ -18348,7 +18353,7 @@ function lifeAlert(k, msg, every = 720){ const P = G.pAl = G.pAl || {}; if(P[k] 
 function lifeAlerts(c, h){ const E = c.emo || {}, nx = (h + 1) % 24;
   if(G.policy.times.includes(nx) && G.pAct !== "queue") lifeAlert("ration" + nx, `Rations are handed out at ${pad(nx)}:00 and you are not in the queue.`, 600);
   if(h === 21 && (["wander", "scavenge", "trade", "street", "escape"].includes(G.pAct) || (LPL[G.pLoc] && !LPL[G.pLoc].in && G.pLoc !== "cell"))) lifeAlert("curfew", "Curfew begins at 22:00. Anyone out after it risks arrest.", 600);
-  if(E.hunger > 75) lifeAlert("hunger", "You are starving."); if(E.thirst > 75) lifeAlert("thirst", "You are badly dehydrated.");
+  if(E.hunger > 75) lifeAlert("hunger", G.inv && invFood().some(i => invD(i).kc) ? "You are starving, and you have food with you." : "You are starving."); if(E.thirst > 75) lifeAlert("thirst", "You are badly dehydrated.");
   if(E.fatigue > 85 && G.pAct !== "sleep") lifeAlert("tired", "You are exhausted."); if((E.pain ?? 0) > 70) lifeAlert("pain", "You are in severe pain.");
   if((c.health ?? 80) < 35) lifeAlert("health", "Your health is failing."); if(c.det) lifeAlert("det", "You have been detained by Civil Protection.", 1440);
   const nI = (c.inj || []).length; if(nI > (c._injN ?? nI)) lifeAlert("inj" + nI, "You have been hurt.", 60); c._injN = nI;
@@ -18441,7 +18446,7 @@ function lcRender(){ const c = LC.c; if(!c) return; const v = LC.view, z = BODYZ
 const litSig = () => LITC.size + ":" + [...LITC.values()].map(e => e.key.slice(-5)).join("");
 function lcBegin(){ const S = LC, c = S.c; if(!c) return;
   if(!G.citizens.includes(c)){ const i = G.citizens.findIndex(x => x.alive && !x.cp && x.block === c.block && !(x.rel || []).length && !G.inc.some(n => n.cid === x.cid)); if(i >= 0) G.citizens.splice(i, 1, c); else G.citizens.push(c); c.arrived = G.t - rnd(30, 2000)*1440; }
-  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pInv = {condom:rnd(0, 2), lube:LC && LC.mode === "sandbox" ? 3 : 0, jelly:LC && LC.mode === "sandbox" ? 3 : 0, toy:LC && LC.mode === "sandbox" ? 1 : 0}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
+  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pInv = {condom:rnd(0, 2), lube:LC && LC.mode === "sandbox" ? 3 : 0, jelly:LC && LC.mode === "sandbox" ? 3 : 0, toy:LC && LC.mode === "sandbox" ? 1 : 0}; G.inv = null; G.pInvX = null; G.pEv = []; G.pHunt = null; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
   logLine("YOU", `You are ${c.name}, ${c.age}, ${JOBS[c.job].n.toLowerCase()}, Block ${c.block}.`, "ow"); location.hash = "#here"; enter(); save(); }
 document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-lc]"); if(!el || !LC) return; const k = el.dataset.lc, f = LC.f, v = el.value;
   if(k === "sex"){ f.sex = v; f.h = undefined; if(LC.mode === "sandbox") f.h = v === "M" ? 176 : 163; } else if(k === "eth"){ f.eth = v; delete f.hairC; delete f.eye; delete f.curl; } else if(k === "name") f.name = v.trim() || undefined;
@@ -18539,7 +18544,9 @@ const lpXY = (c, k) => { const P = LPL[k]; if(P.in){ const b = String(c.block ||
 // how fast this body walks today, in metres a minute: about 80 at an easy adult pace (1.3 m/s); slower past 60, tired, in pain, ill, with a walking aid,
 // very heavy or starved, or with a hurt leg or foot
 function lpPace(c){ const E = c.emo || {}, b = bmi(c); let v = 80*(c.age > 60 ? 1 - (c.age - 60)*.012 : 1)*(1 - Math.max(0, (E.fatigue ?? 0) - 55)/100*.6)*(1 - (E.pain ?? 0)/100*.5)*(c.sick ? 1 - (c.sev || 0)*.4 : 1)*(c.mob === "aided" ? .55 : 1)*(b > 35 ? .85 : b < 16 ? .8 : 1);
-  if(activeInj(c).some(i => /leg|foot/.test(i.site || i.loc || ""))) v *= .6; return clamp(v, 18, 95); }
+  if(activeInj(c).some(i => /leg|foot/.test(i.site || i.loc || ""))) v *= .6;
+  // a load past about a sixth of body weight slows the walk (soldiers' load-carriage studies: preferred speed falls as the load grows)
+  if(isPlayer(c) && G.inv){ const r = invLoad()/Math.max(30, c.w); v *= 1 - clamp(r - .15, 0, .5)*.6; } return clamp(v, 18, 95); }
 // minutes on foot: stairs down and out of your own building; the scanners at the Nexus and the station; a gap in the wire for the outlands
 function lpWalk(c, from, to){ if(from === to) return 0; const A = LPL[from], B = LPL[to]; if(A.in && B.in) return 1;
   const [x0, y0] = lpXY(c, from), [x1, y1] = lpXY(c, to), m = Math.hypot(x1 - x0, y1 - y0)*4*1.25/lpPace(c);
@@ -18556,20 +18563,21 @@ function lpNote(c, to, m){ const h = Math.floor((G.t + m) % 1440/60), P = LPL[to
   if(P.job && P.job === c.job) out.push("where you work"); if(to === "fence") out.push("beyond it, the outlands");
   return out.join(" · "); }
 // the walk: the clock runs minute by minute and the city goes on; the body works; out after curfew, every district crossed is a chance of being stopped
-function lpGo(to){ const c = playerOf(); if(!c || !LPL[to]) return; const from = lpHere(c); if(from === to) return; const why = lpCant(c, to); if(why){ toast(why, true); return; }
+function lpGo(to){ const c = playerOf(); if(!c || !LPL[to]) return; const from = lpHere(c); if(from === to) return; const why = lpCant(c, to); if(why){ toast(why, true); return; } invSync();
   const m = lpWalk(c, from, to), A = c.ag, a0 = LPL[from].a, a1 = LPL[to].a, h0 = msHour(), out = !(LPL[from].in && LPL[to].in);
   G.pGo = {from, to, t0:G.t, m}; G.pAct = null; if(out) setAct(c, "wander", {terms:[["walking", 10]], sec:a0});
   for(let i = 0; i < m && !G.over && !c.det && c.alive; i++){ if(i === Math.floor(m/2)) A.sec = a1; step(); }
   G.pGo = null; if(G.over) return;
-  if(out){ c._burn = (c._burn || 0) + bmr(c)/1440*2.1*m; c.emo.fatigue = clamp((c.emo.fatigue ?? 0) + m*.04, 0, 100); }
+  if(out){ c._burn = (c._burn || 0) + bmr(c)/1440*2.1*m*(1 + (G.inv ? invLoad()/Math.max(30, c.w) : 0)); c.emo.fatigue = clamp((c.emo.fatigue ?? 0) + m*.04, 0, 100); }
   if(out && !c.det) for(const [s, f, hh] of a0 === a1 ? [[a0, m/60, h0]] : [[a0, m/120, h0], [a1, m/120, msHour()]]){ if(curfewH(hh)) exposed(c, "wander", s, hh, f*1.6); if(c.det) break; }
+  if(out && !c.det && invOf(c)) invStopMaybe(c, a0, a1, curfewH(msHour()));
   if(c.det){ G.pLoc = "cell"; lpLog(`Stopped by Civil Protection on the way to ${LPL[to].n.toLowerCase()}.`, "cold"); }
-  else { G.pLoc = to; if(to === "flat") G.pRoom = "r" + c.froom; setAct(c, LPL[to].idle, {terms:[["arrived", 10]], sec:a1}); lpLog(out ? `You walk to ${to === "flat" ? "your flat" : LPL[to].n.replace(/^The /, "the ")} (${m} min).` : `You go ${to === "flat" ? "back up to your flat" : "out onto the landing"}.`); }
-  dirty = true; if(VIEW !== "here") location.hash = "#here"; else refresh(true); }
+  else { G.pLoc = to; if(to === "flat") G.pRoom = "r" + c.froom; setAct(c, LPL[to].idle, {terms:[["arrived", 10]], sec:a1}); lpLog(out ? `You walk to ${to === "flat" ? "your flat" : LPL[to].n.replace(/^The /, "the ")} (${m} min).` : `You go ${to === "flat" ? "back up to your flat" : "out onto the landing"}.`); if(to === "flat") invHomeArrive(c); }
+  invSync(); dirty = true; if(VIEW !== "here") location.hash = "#here"; else refresh(true); }
 // washing: the body and the groin (sweat, smegma, discharge, urine), and whatever a session left; how well depends on the water the city lets through
 function lpWash(c, how){ const w = G.policy.water || "open", q = how === "shower" ? ({open:.95, restricted:.8, shut:.45})[w] : ({open:.85, restricted:.5, shut:0})[w];
   if(!q){ lpLog("You turn the tap. Nothing comes: the water is shut off.", "warn"); return; }
-  c.hyg = clamp((c.hyg ?? 60) + 26*q, 0, 100); const g = c.age >= 18 ? ghOf(c) : null;
+  const so = !G.inv ? 1 : invSoap() ? 1 : how === "shower" ? .8 : .65; c.hyg = clamp((c.hyg ?? 60) + 26*q*so, 0, 100); const g = c.age >= 18 ? ghOf(c) : null; if(so < 1) lpLog(how === "shower" ? "No soap of your own; a sliver left on the shower shelf does what it can." : "You have no soap: water alone only does so much.");
   if(g){ g.w = G.t; for(const x of ["sm", "dc", "ur", "sw", "fa"]) g[x] = (g[x] || 0)*(1 - q); if(g.msr && q > .6) g.msr = null; }
   lpLog(how === "shower" ? (q > .9 ? "A hot shower, for once: the water runs until you are clean." : "A thin shower, lukewarm, but you come out cleaner.") : q > .8 ? "You wash at the basin, all over, with a rag and the grey soap." : "You wash what you can with the trickle from the tap."); }
 // doing something here: a few minutes at once, or an activity that goes on hour by hour (tap it again to stop)
@@ -18641,7 +18649,7 @@ function vTown(full){ const c = playerOf(); if(!c) return; let box = $("#ltown")
   for(const i of G.inc || []) if(!i.hidden && (i.block === c.block || i.sec === (LPL[lpHere(c)] || {}).a) && IT[i.type]) news.push([i.t || G.t, `People are talking: ${IT[i.type].n.toLowerCase()}${i.block ? ` in Block ${i.block}` : ` in the ${(SECT[i.sec] || {s:"city"}).s.toLowerCase()}`}.`]);
   if(A.seenBeat && G.t - A.seenBeat.t < 2880) news.push([A.seenBeat.t, A.seenBeat.heard ? "Someone told you about a beating by Civil Protection." : "You saw Civil Protection beat someone."]);
   const say = news.sort((a, b) => b[0] - a[0]).slice(0, 8).map(([, x]) => `<li>${esc(x)}</li>`).join("");
-  setHTML(box, `<div class="lustrip">${luStrip("plaza", {night:h >= 20 || h < 6, seed:15})}<div class="lut"><b>City 15</b><span>Day ${day} · ${fmtT(G.t).replace(/^D\d+ /, "")}${G.wx ? ` · ${degF0(G.wx.out)}` : ""}</span></div></div>
+  setHTML(box, `<div class="lustrip">${luStrip("plaza", {night:h >= 20 || h < 6, seed:15})}<div class="lut"><b>City 15</b><span>Day ${day} · ${fmtT(G.t).replace(/^D\d+ /, "")}${G.wx ? ` · ${degF0(G.wx.out)}${invRain(G.t) ? (G.wx.out < 0 ? ", snow" : ", rain") : ""}` : ""}</span></div></div>
     <div class="lsec"><span class="lbl">On the wall</span><div class="lkv"><div><span>Curfew</span><span>22:00 to 06:00${curfewH(h) ? " · <b>now</b>" : ""}</span></div><div><span>Rations</span><span>${P.times.map(t => `${pad(t)}:00`).join(" and ")} at the terminal · next at ${pad(nx)}:00</span></div>
       <div><span>Your ration</span><span>about ${Math.round(P.kcal*tier/10)*10} kcal a day for a ${esc(String(c.status || "citizen").toLowerCase())}${tier !== 1 ? ` (${tier > 1 ? "more" : "less"} than most)` : ""}</span></div><div><span>Water</span><span>${esc(water)}</span></div>
       <div><span>Your tokens</span><span>${A.tok || 0} ration token${(A.tok || 0) === 1 ? "" : "s"}</span></div></div></div>
@@ -18660,14 +18668,14 @@ function vPeople(full){ const c = playerOf(); if(!c) return; if(!full && $("#lpe
     <div class="lsec"><span class="lbl">Block ${esc(c.block)}</span><p class="lsm">The people you pass on the stairs every day.</p><ul class="lplist">${blk.map(line).join("")}</ul></div>
     ${wk.length ? `<div class="lsec"><span class="lbl">At work</span><p class="lsm">${esc(JOBS[c.job].n)}.</p><ul class="lplist">${wk.map(line).join("")}</ul></div>` : ""}</div>`; }
 // the bar along the top in life mode: your name, and what your body needs at a glance
-function lifeTop(){ const c = playerOf(), box = $("#lneeds"); if(!c || !box) return; const E = c.emo || {}, A = c.ag || {};
+function lifeTop(){ const c = playerOf(), box = $("#lneeds"); if(!c || !box) return; invSync(); const E = c.emo || {}, A = c.ag || {}, cold = invOf(c) ? invCold(c) : 0;
   const n = (k, v, warn, crit) => `<span class="lneed${v >= crit ? " crit" : v >= warn ? " warn" : ""}" title="${k}"><i style="--v:${Math.round(clamp(v, 0, 100))}%"></i>${k} ${Math.round(v)}</span>`;
-  const html = n("Hunger", E.hunger ?? 0, 50, 75) + n("Thirst", E.thirst ?? 0, 50, 75) + n("Tired", E.fatigue ?? 0, 65, 85) + ((E.pain ?? 0) > 8 ? n("Pain", E.pain, 40, 70) : "") + (bbUrge(c) > 35 ? n("Bladder", bbUrge(c), 65, 88) : "") + (bbBowel(c) > 35 ? n("Bowel", bbBowel(c), 65, 88) : "") + `<span class="lneed tok">${A.tok || 0} token${(A.tok || 0) === 1 ? "" : "s"}</span>`;
+  const html = n("Hunger", E.hunger ?? 0, 50, 75) + n("Thirst", E.thirst ?? 0, 50, 75) + n("Tired", E.fatigue ?? 0, 65, 85) + ((E.pain ?? 0) > 8 ? n("Pain", E.pain, 40, 70) : "") + (bbUrge(c) > 35 ? n("Bladder", bbUrge(c), 65, 88) : "") + (bbBowel(c) > 35 ? n("Bowel", bbBowel(c), 65, 88) : "") + (cold > .5 ? n("Cold", cold*50, 40, 60) : "") + `<span class="lneed tok">${A.tok || 0} token${(A.tok || 0) === 1 ? "" : "s"}</span>`;
   if(box.innerHTML !== html) box.innerHTML = html; const w = $("#lwho"); if(w && w.textContent !== c.name) w.textContent = c.name;
-  if(G.pAcc && $("#modal").hidden && !MS && !PX && !TW) bbAccShow(); }
-const LICO = {here:`<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>`, town:`<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l4-2v14M9 21V4l6 3v14M15 21v-9l4-2v11"/></svg>`, you:`<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.6-4.4 3.3-7 7-7s6.4 2.6 7 7"/></svg>`, people:`<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 20c.5-3.8 2.6-6 5.5-6s5 2.2 5.5 6M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.4 0 4.1 1.9 4.5 5"/></svg>`};
+  if(G.pAcc && $("#modal").hidden && !MS && !PX && !TW) bbAccShow(); else if((G.pEv || []).length && $("#modal").hidden && !MS && !PX && !TW) invEvShow(); }
+const LICO = {here:`<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>`, town:`<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l4-2v14M9 21V4l6 3v14M15 21v-9l4-2v11"/></svg>`, you:`<svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.6-4.4 3.3-7 7-7s6.4 2.6 7 7"/></svg>`, inv:`<svg viewBox="0 0 24 24"><path d="M5 9h14l-1.2 11H6.2z"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M9.5 13h5"/></svg>`, people:`<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 20c.5-3.8 2.6-6 5.5-6s5 2.2 5.5 6M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.4 0 4.1 1.9 4.5 5"/></svg>`};
 function lifeNav(){ const c = playerOf(), k = c ? lpHere(c) : null, here = k === "flat" ? "Your flat" : k === "block" ? "Your block" : k ? (n => n[0].toUpperCase() + n.slice(1))(LPL[k].n.replace(/^The /, "")) : "Here";
-  const html = [["here", here], ["town", "City"], ["you", "You"], ["people", "People"]].map(([v, n]) => `<a href="#${v}" class="${v === VIEW ? "on" : ""}">${LICO[v]}<span>${esc(n)}</span></a>`).join("");
+  const html = [["here", here], ["town", "City"], ["you", "You"], ["inv", "Inventory"], ["people", "People"]].map(([v, n]) => `<a href="#${v}" class="${v === VIEW ? "on" : ""}">${LICO[v]}<span>${esc(n)}</span></a>`).join("");
   if($("#nav").innerHTML !== html) $("#nav").innerHTML = html; lifeTop(); }
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-ldo],[data-lgo],[data-lto]"); if(!t || !G || G.mode !== "life") return;
   if(t.dataset.ldo){ if(t.dataset.off){ const s = t.querySelector("small"); toast(s ? s.textContent : "Not now.", true); return; } lpDo(t.dataset.ldo); }
@@ -18910,7 +18918,7 @@ function bbMinute(c, dt = 1){ if(!c || !c.alive || c.gone) return; const B = bbO
 function bbAccident(c, k, amt, why){ const B = bbOf(c), g = c.age >= 18 ? ghOf(c) : null; amt = Math.max(5, amt);
   if(k === "urine"){ B.u = Math.max(0, B.u - amt); if(g) g.ur = clamp((g.ur || 0) + clamp(amt/300, .1, .8), 0, 1); c.hyg = clamp((c.hyg ?? 60) - clamp(amt/40, 1, 10), 0, 100); }
   else { B.rec = Math.max(0, B.rec - amt); if(g) g.fa = clamp((g.fa || 0) + clamp(amt/150, .2, .9), 0, 1); c.hyg = clamp((c.hyg ?? 60) - 14, 0, 100); }
-  if(c.rp) c.rp.uw = {k, t:G.t, ml:Math.round(amt)};
+  if(c.rp) c.rp.uw = {k, t:G.t, ml:Math.round(amt)}; if(isPlayer(c) && G.inv) invSoil(c, k, amt);
   if(isPlayer(c)){ const E = c.emo; E.despair = clamp((E.despair ?? 0) + (k === "stool" ? 8 : 4), 0, 100); G.pAcc = {k, ml:Math.round(amt), why, t:G.t}; } }
 function bbWind(c, v){ const U = lhUnit(c), here = G.pLoc === "flat" && U ? lhPeople(U).filter(x => !isPlayer(x) && lhAt(x).rm === G.pRoom && lhAt(x).k !== "sleep") : [];
   if(here.length && v > 70){ const x = pick(here); lpLog(`You break wind${v > 100 ? ", loudly" : ""}. ${x.name.split(" ")[0]} ${pick(["pretends not to hear", "looks up", "snorts", "wrinkles their nose"])}.`); } }
@@ -18957,7 +18965,7 @@ function twAct(k){ const c = playerOf(), T = TWKIND[TW.kind], w = G.policy.water
   else if(k === "poo"){ const r = bbPoo(c); twSpend(r.min); if(r.g){ TW.poo = true; TW.dirty = true; TW.k = r.k; } TW.log.push(...r.out); twSeen(c); }
   else if(k.startsWith("wipe")){ const how = k.slice(5), g = c.age >= 18 ? ghOf(c) : null; twSpend(1); TW.wiped = true;
     const q = {paper:.8, rag:.7, water:.95, hand:.3, none:0}[how] ?? .5; if(g){ g.fa = (g.fa || 0) + (TW.poo ? (1 - q)*(TW.k >= 6 ? .25 : .12) : 0); g.ur = (g.ur || 0) + (TW.pee && how === "none" && isF(c) ? .04 : 0); }
-    if(how !== "water") TW.handsDirty = TW.poo; TW.log.push({paper:`You wipe with ${T.paper}.`, rag:"You use your rag, and will have to wash it.", water:"You wash yourself clean with water from the jug.", hand:"Nothing else for it: your hand, and then the wall.", none:"You pull your clothes up as you are."}[how]);
+    if(how !== "water") TW.handsDirty = TW.poo; const pp = twPaper(T); if(how === "paper") twPaperUse(T); else if(how === "rag") twRagUse(); TW.log.push({paper:`You wipe with ${pp || "paper"}.`, rag:"You use your rag, and will have to wash it.", water:"You wash yourself clean with water from the jug.", hand:"Nothing else for it: your hand, and then the wall.", none:"You pull your clothes up as you are."}[how]);
     if(TW.poo && (TW.k >= 6) && how !== "water") TW.log.push("It takes a long time to feel clean. The skin is getting sore."); }
   else if(k === "hands"){ if(!T.sink || !wat){ TW.log.push(T.sink ? "The tap gives nothing at this hour." : "There is nowhere to wash your hands."); } else { twSpend(1); TW.hands = true; TW.handsDirty = false; TW.log.push("You wash your hands in cold water."); } }
   else if(k === "flush"){ if(!T.flush) return; if(!wat){ TW.log.push("You pull the chain. Nothing: the cistern is dry. You pour in what is left in the bucket."); TW.flushed = TW.kind !== "wc" || chance(.5); } else { TW.flushed = true; TW.log.push("The cistern clanks and empties."); } }
@@ -18977,7 +18985,7 @@ function bbAccShow(){ const c = playerOf(), A = G.pAcc; if(!c || !A) return; G.p
     [["clean", G.pLoc === "flat" ? "Go and clean yourself up" : "Carry on, wet"], ["ok", "Carry on"]], v => { if(v === "clean" && G.pLoc === "flat"){ G.pRoom = "wash"; lpWash(c, "basin"); lhUnder(c); } dirty = true; refresh(true); }); }
 function twRender(){ const c = playerOf(); if(!TW || !c) return; const T = TWKIND[TW.kind], B = bbOf(c), cap = bbCap(c), u = bbUrge(c), b = bbBowel(c), w = G.policy.water || "open", M = lhMens(c);
   const bar = (n, v, s) => `<div class="twm"><div><b>${n}</b><span>${esc(s)}</span></div><i><s style="width:${Math.round(clamp(v, 0, 100))}%"></s></i></div>`;
-  const wipes = [["paper", T.paper ? `Wipe with ${T.paper}` : null], ["rag", "Wipe with your rag"], ["water", T.sink && w !== "shut" ? "Wash with water from the jug" : null], ["hand", "Use your hand"], ["none", "Don't wipe"]].filter(x => x[1]);
+  const pp = twPaper(T), wipes = [["paper", pp ? `Wipe with ${pp}` : null], ["rag", twRag() ? "Wipe with your rag" : null], ["water", T.sink && w !== "shut" ? "Wash with water from the jug" : null], ["hand", "Use your hand"], ["none", "Don't wipe"]].filter(x => x[1]);
   const html = `<div class="lustrip">${luStrip(T.sc, {night:msHour() >= 20 || msHour() < 6, seed:7})}<div class="lut"><b>${esc(T.n)}</b><span>${fmtT(G.t).replace(/^D\d+ /, "")}</span></div></div>
     <div class="twms">${bar("Bladder", u, `${mlOz(B.u)} of about ${mlOz(cap)} · ${u > 90 ? "bursting" : u > 70 ? "urgent" : u > 40 ? "need to go" : u > 15 ? "aware of it" : "empty"}`)}${bar("Bowel", b, b > 90 ? "can't wait" : b > 70 ? "urgent" : b > 40 ? "need to go" : b > 15 ? "something there" : "nothing")}</div>
     <div class="lacts">${!TW.pee ? `<button class="btn lact big" data-tw="pee">Pass water<small>${u > 15 ? "" : "there is little in there"}</small></button>` : ""}${!TW.poo ? `<button class="btn lact big" data-tw="poo">Open your bowels<small>${b > 15 ? "" : "you could try"}</small></button>` : ""}
@@ -19009,7 +19017,10 @@ const LHA = {
   diary:{n:"Write in your diary", rm:"own", g:"mind", min:10, t:"A stub of pencil, a few lines", run:c => lhDiary(c)},
   mirror:{n:"Look at yourself", rm:"own", g:"body", t:"The cracked mirror", now:1, run:c => openBody(c)},
   under:{n:"Change your underwear", rm:"own", g:"body", min:2, t:"Your other pair", run:c => lhUnder(c)},
-  things:{n:"Your things", rm:"own", g:"things", now:1, t:"What you own, and where it is", run:c => lhThings(c)},
+  things:{n:"Your things", rm:"own", g:"things", now:1, t:"What you own, and where it is", run:c => { G.pStore = true; G.pLens = "rooms"; }},
+  dress:{n:"Change your clothes", rm:"own", g:"body", min:5, when:c => invDressable(c).length > 0, t:"Into the cleanest you have", run:c => invDress(c)},
+  photo:{n:"Look at your photograph", rm:"own", g:"mind", min:4, when:c => invIt().some(i => i.k === "photo" && invReach(i)), t:"From before", run:c => { const it = invIt().find(i => i.k === "photo" && invReach(i)); c.emo.despair = clamp((c.emo.despair ?? 0) - 3, 0, 100); c.emo.grief = clamp((c.emo.grief ?? 0) + 2, 0, 100); lpLog(`You look at the photograph for a long time. ${it && it.nt ? it.nt.replace(/^A creased photograph from before: /, "").replace(/^./, x => x.toUpperCase()) : ""}`, "th"); }},
+  eat:{n:"Eat something", rm:"kit", g:"food", now:1, when:c => invFood().length > 0, t:"From what you have", run:c => invEatPick(c)},
   drink:{n:"Drink from the tap", rm:"kit", g:"food", min:1, t:"Whatever comes out of it", run:c => lhDrink(c)},
   sit:{n:"Sit at the table", rm:"kit", g:"people", act:"social", t:"Company, if there is any"},
   listen:{n:"Listen to the flat", rm:"corr", g:"mind", min:1, t:"Who is where", run:c => lhListen(c)},
@@ -19041,15 +19052,28 @@ function lhDrink(c){ const w = G.policy.water || "open", h = msHour(); if(w === 
   c.drank = (c.drank || 0) + .3; c.hyd = Math.max(0, (c.hyd || 0) - .15); c.emo.thirst = clamp((c.emo.thirst ?? 0) - 28, 0, 100); bbOf(c).bol.push({t:G.t, ml:300});
   lpLog(pick(["You drink two cups from the tap. It tastes of the pipes.", "Cold water, faintly metallic.", "You drink, and remember what they say: that they put something in it to make you forget."])); }
 function lhWash(c, how){ const w = G.policy.water || "open", q = ({open:.85, restricted:.5, shut:0})[w]; if(!q){ lpLog("You turn the tap. Nothing comes: the water is shut off.", "warn"); return; }
-  c.hyg = clamp((c.hyg ?? 60) + (how === "hair" ? 6 : 5)*q, 0, 100); lpLog(how === "hair" ? "You wash your hair bent over the basin; the cold makes your scalp ache." : "Cold water on your face and hands. It wakes you a little."); }
-function lhUnder(c){ const g = c.age >= 18 ? ghOf(c) : null; if(g){ for(const x of ["ur", "dc", "fa", "sw"]) g[x] = (g[x] || 0)*.6; } c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100); if(c.rp) c.rp.uw = null; lpLog("You change into your other pair and put the worn ones to soak."); }
-function lhPad(c){ const M = lhMens(c), g = ghOf(c), w = G.policy.water || "open"; if(!M) return; M.chg = G.t; if(g) g.bl = (g.bl || 0)*(w === "shut" ? .7 : .4); c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100);
+  c.hyg = clamp((c.hyg ?? 60) + (how === "hair" ? 6 : 5)*q*(how === "hair" && G.inv && !invSoap() ? .6 : 1), 0, 100); lpLog(how === "hair" ? "You wash your hair bent over the basin; the cold makes your scalp ache." : "Cold water on your face and hands. It wakes you a little."); }
+function lhUnder(c){ if(G.inv){ const cur = invIt().find(i => i.at === "worn" && i.k === "under"), alt = invIt().filter(i => i.k === "under" && i.at !== "worn" && invReach(i) && (i.w || 0) < .2).sort((a, b) => (a.d || 0) - (b.d || 0))[0];
+    if(!alt || (cur && (alt.d || 0) >= (cur.d || 0) && (cur.w || 0) < .3)){ lpLog(invIt().some(i => i.k === "under" && i.at !== "worn") ? "Your other pair is no cleaner, or still wet on the radiator." : "You have no other pair.", "warn"); return; } if(cur) cur.at = "open"; alt.at = "worn"; }
+  const g = c.age >= 18 ? ghOf(c) : null; if(g){ for(const x of ["ur", "dc", "fa", "sw"]) g[x] = (g[x] || 0)*.6; } c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100); if(c.rp) c.rp.uw = null; lpLog("You change into your other pair and put the worn ones to soak."); }
+function lhPad(c){ const M = lhMens(c), g = ghOf(c), w = G.policy.water || "open"; if(!M) return;
+  if(G.inv){ const R = i => invReach(i), pad = invIt().find(i => i.k === "pad" && R(i)), cl = invIt().find(i => i.k === "cloth" && R(i) && (i.d || 0) < 30 && (i.w || 0) < .3), rag = invIt().find(i => i.k === "rag" && R(i) && (i.d || 0) < 30), pp = invIt().find(i => (i.k === "tp" || i.k === "leaflet") && R(i));
+    if(!pad && !cl && !rag && !pp){ const u = invIt().find(i => i.at === "worn" && i.k === "under"); if(u) u.d = clamp((u.d || 0) + 15, 0, 100); c.hyg = clamp((c.hyg ?? 60) - 2, 0, 100); lpLog("You have nothing to change into: no pad, no clean cloth, not even paper. You fold your underwear as best you can.", "warn"); return; }
+    M.chg = G.t; if(g) g.bl = (g.bl || 0)*(w === "shut" ? .7 : .4); c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100);
+    if(pad){ invDel(pad, 1); lpLog(`You change the pad: ${invQ(pad) > 1 && invIt().includes(pad) ? `${invQ(pad)} left` : "your last one"}. The paper-pulp kind that never quite holds.`); }
+    else if(cl){ cl.d = 85; lpLog(w === "shut" ? "You fold a fresh cloth in; the used one waits for water to rinse it." : "You fold a fresh cloth in, and rinse the used one in cold water until it runs pink."); }
+    else if(rag){ rag.d = 90; lpLog("No pads, no clean cloth: you fold a rag in instead."); } else { if(pp.k === "tp"){ pp.u -= 4; if(pp.u <= 0) invDel(pp); } else invDel(pp, 1); lpLog("Nothing else: you fold paper into your underwear. It will not last long."); } return; }
+  M.chg = G.t; if(g) g.bl = (g.bl || 0)*(w === "shut" ? .7 : .4); c.hyg = clamp((c.hyg ?? 60) + 2, 0, 100);
   lpLog(/rag|cloth/.test(M.prod) ? (w === "shut" ? "You fold a fresh cloth in; the used one waits for water to rinse it." : "You rinse the used cloth in cold water until it runs pink, wring it, and fold a fresh one in.") : `You change the ${M.prod.replace(/^black-market |^rationed /, "")}; ${M.prod.startsWith("black") ? "the last good one" : "the paper pulp kind that never quite holds"}.`); }
-function lhWound(c){ const L = activeInj(c).filter(i => !["fracture", "tbi", "amputation"].includes(i.k)).sort((a, b) => (b.inf || 0) - (a.inf || 0)), i = L[0], w = G.policy.water || "open"; if(!i) return;
-  i.inf = (i.inf || 0)*(w === "shut" ? .9 : .65); i.tx = i.tx || {}; i.tx.clean = G.t; c.emo.pain = clamp((c.emo.pain ?? 0) + 3, 0, 100);
-  lpLog(`You clean the ${esc(i.site || "wound")} with ${w === "shut" ? "the last of the drinking water" : "water from the basin"} and bind it with a strip of cloth. It stings.`); }
-function lhClothes(c){ const w = G.policy.water || "open", X = bodyX(c); if(w === "shut"){ lpLog("No water to wash anything in.", "warn"); return; } if(X.lice) X.lice = X.lice*(w === "open" ? .45 : .7); c.hyg = clamp((c.hyg ?? 60) + 3, 0, 100);
-  lpLog(`You scrub your clothes in the basin with the grey soap and hang them on the radiator.${X.lice ? " You crack what lice you find in the seams between your nails." : ""}`); }
+function lhWound(c, band){ const L = activeInj(c).filter(i => !["fracture", "tbi", "amputation"].includes(i.k)).sort((a, b) => (b.inf || 0) - (a.inf || 0)), i = L[0], w = G.policy.water || "open"; if(!i) return;
+  const b = band || (G.inv ? invIt().find(x => x.k === "band" && invReach(x)) : null), rag = !b && G.inv ? invIt().filter(x => x.k === "rag" && invReach(x) && (x.d || 0) < 30)[0] : null, vest = !b && !rag && G.inv ? invIt().find(x => x.at === "worn" && ["vest", "shirt"].includes(x.k)) : null;
+  // a sterile dressing keeps a wound cleaner than a washed rag, and a washed rag cleaner than a strip of a shirt worn for days
+  i.inf = (i.inf || 0)*(w === "shut" ? .9 : .65)*(b ? .8 : rag ? .92 : vest ? 1.05 : 1); i.tx = i.tx || {}; i.tx.clean = G.t; c.emo.pain = clamp((c.emo.pain ?? 0) + 3, 0, 100);
+  if(b) invDel(b, 1); else if(rag) rag.d = 95; else if(vest) vest.cn = Math.max(0, (vest.cn ?? 80) - 15);
+  lpLog(`You clean the ${esc(i.site || "wound")} with ${w === "shut" ? "the last of the drinking water" : "water from the basin"} and bind it with ${b ? "a clean CMU bandage" : rag ? "your cleanest rag" : vest ? `a strip torn from your ${invD(vest).n.toLowerCase()}` : "a strip of cloth"}. It stings.`); }
+function lhClothes(c){ const w = G.policy.water || "open", X = bodyX(c); if(w === "shut"){ lpLog("No water to wash anything in.", "warn"); return; } const soap = !G.inv || invIt().some(i => i.k === "soap" && invReach(i)), n = G.inv ? invLaundry(c) : 1;
+  if(G.inv && !n){ lpLog("Nothing that needs washing is off your back: change first, then wash what you took off."); return; } if(X.lice) X.lice = X.lice*(w === "open" ? .45 : .7); c.hyg = clamp((c.hyg ?? 60) + 3, 0, 100);
+  lpLog(`You scrub ${G.inv ? `${n} thing${n > 1 ? "s" : ""}` : "your clothes"} in the basin${soap ? " with the grey soap" : " with no soap, only cold water"} and hang ${n > 1 || !G.inv ? "them" : "it"} on the radiator to dry.${X.lice ? " You crack what lice you find in the seams between your nails." : ""}`); }
 function lhListen(c){ const U = lhUnit(c), L = lhPeople(U).filter(x => !isPlayer(x)); if(!L.length){ lpLog("The flat is quiet. You are alone in it."); return; }
   lpLog(L.map(x => { const S = lhAt(x); return S.k === "away" ? `${x.name.split(" ")[0]} is out` : `${x.name.split(" ")[0]} ${S.rm === "corr" ? "is in the corridor" : S.rm === "kit" ? "is in the kitchen" : S.rm === "wc" ? "is in the toilet" : S.rm === "wash" ? "is in the washroom" : S.rm === "r" + x.froom ? `is in ${isF(x) ? "her" : "his"} room` : "is about"}${["sex", "solo"].includes(S.k) && x.age >= 18 ? ", door shut" : ""}`; }).join("; ") + "."); }
 function lhThings(c){ const I = G.pInv || {}, A = c.ag || {}, M = lhMens(c), L = [[`${A.tok || 0} ration token${(A.tok || 0) === 1 ? "" : "s"}`, "in your sock"], ...(I.condom ? [[`${I.condom} condom${I.condom > 1 ? "s" : ""}`, "under the mattress"]] : []), ...(I.lube ? [[`lubricant (${I.lube} uses)`, "a small tin"]] : []), ...(I.jelly ? [[`petroleum jelly (${I.jelly} uses)`, "from the CMU"]] : []), ...(I.toy ? [["a toy", "black market, hidden in the mattress"]] : []), ...(M ? [[M.prod, "for your period"]] : []), ["a blanket, a cup, a spoon", "the issue"]];
@@ -19079,7 +19103,7 @@ function lhShows(x){ const E = x.emo || {}, L = [];
   return L.length ? L.slice(0, 3).join(", ") : "nothing you can read"; }
 const LHT = {talk:"Talk", how:"Ask how they are", comfort:"Comfort them", hug:"Hug them", share:"Share your food", askfood:"Ask for food", asktok:"Ask for a token", complain:"Complain", argue:"Argue", sex:"Ask for sex"};
 function lhTalkOpts(c, x){ const a = lhAff(x, c), E = x.emo || {}, kin = (c.rel || []).some(r => r.cid === x.cid && r.t !== "friend"), pr = partnerOf(c) === x;
-  return ["talk", "how", ...((E.despair ?? 0) > 35 || (E.grief ?? 0) > 25 || (x.fear ?? 0) > 50 ? ["comfort"] : []), ...(a > 30 || kin ? ["hug"] : []), ...((c.ate || 0) > 900 ? ["share"] : []), "askfood", "asktok", "complain", "argue", ...(pr && c.age >= 18 && x.age >= 18 ? ["sex"] : [])]; }
+  return ["talk", "how", ...((E.despair ?? 0) > 35 || (E.grief ?? 0) > 25 || (x.fear ?? 0) > 50 ? ["comfort"] : []), ...(a > 30 || kin ? ["hug"] : []), ...((G.inv ? invFood().some(i => invD(i).kc && invReach(i)) : (c.ate || 0) > 900) ? ["share"] : []), "askfood", "asktok", "complain", "argue", ...(pr && c.age >= 18 && x.age >= 18 ? ["sex"] : [])]; }
 function lhTalk(cid, k){ const c = playerOf(), x = byCid(cid); if(!c || !x || MS || PX) return; if(k === "sex"){ closeModal(); pxAsk(); return; }
   const T = x.traits || {}, E = x.emo || {}, a = lhAff(x, c), warm = a > 35, cold = a < -15, hot = (T.temper ?? .5) > .62, kind = (T.empathy ?? .5) > .6, fn = x.name.split(" ")[0], A = x.ag.aff = x.ag.aff || {}, B = (c.ag.aff = c.ag.aff || {});
   for(let i = 0; i < ({talk:5, how:3, comfort:6, hug:1, share:2, askfood:2, asktok:2, complain:2, argue:4}[k] || 2); i++) step();
@@ -19090,9 +19114,10 @@ function lhTalk(cid, k){ const c = playerOf(), x = byCid(cid); if(!c || !x || MS
     say = cold || (T.conformity ?? .5) > .75 && a < 30 ? pick(["Fine.", "I'm fine. Why?"]) : tops[0][0] > 40 ? tops[0][1] : pick(["Getting by.", "Same as everyone.", "Better than yesterday."]); bump(2); act = `You ask ${fn} how they are.`; }
   else if(k === "comfort"){ if(cold && chance(.6)){ say = pick(["Don't.", "I don't need your pity."]); bump(-2); } else { E.despair = clamp((E.despair ?? 0) - 6, 0, 100); E.grief = clamp((E.grief ?? 0) - 3, 0, 100); say = pick(["...Thank you.", "I'm alright. I will be.", "You're kind."]); bump(6); } act = `You sit with ${fn} a while and say what you can.`; }
   else if(k === "hug"){ if(a > 30 || chance(.3)){ say = pick(["Come here.", "...", "Thanks."]); E.despair = clamp((E.despair ?? 0) - 3, 0, 100); bump(4); act = `You hold ${fn} for a moment.`; } else { say = pick(["Er— no.", "Let's not."]); bump(-3); act = `${fn} steps back from your arms.`; } }
-  else if(k === "share"){ const g = 250; c.ate -= g; x.ate = (x.ate || 0) + g; E.hunger = clamp((E.hunger ?? 0) - 10, 0, 100); say = pick(["You'd do that? Thank you.", "I won't forget this."]); bump(9); act = `You give ${fn} part of today's ration (${g} kcal).`; }
+  else if(k === "share"){ const f = G.inv ? invFood().filter(i => invD(i).kc).sort((a, b) => (a.kc ?? invD(a).kc) - (b.kc ?? invD(b).kc))[0] : null, g = f ? Math.min(250, Math.round(f.kc ?? invD(f).kc)) : 250;
+    if(f){ if((f.kc ?? invD(f).kc) - g > 30) f.kc = (f.kc ?? invD(f).kc) - g; else invDel(f, 1); } else c.ate -= g; x.ate = (x.ate || 0) + g; E.hunger = clamp((E.hunger ?? 0) - 10, 0, 100); say = pick(["You'd do that? Thank you.", "I won't forget this."]); bump(9); act = `You give ${fn} part of today's ration (${g} kcal).`; }
   else if(k === "askfood"){ const ok = !cold && foodInsecurity(x) < .1 && (x.ate || 0) > 1200 && chance(clamp(.15 + (T.empathy ?? .5)*.6 + a/200, .02, .9));
-    if(ok){ const g = rnd(150, 300); x.ate -= g; c.ate = (c.ate || 0) + g; say = pick(["Here. Not much, but here.", "Take this. Don't tell anyone."]); act = `${fn} gives you some of their ration (${g} kcal).`; bump(-1); } else { say = foodInsecurity(x) > .1 ? "I have nothing. Look at me." : pick(["No. Everyone's hungry.", "Get your own ration."]); act = `You ask ${fn} for food.`; bump(-2); } }
+    if(ok){ const g = rnd(150, 300); x.ate -= g; if(G.inv) invAdd("piece", {kc:g, nt:`Part of ${fn}'s ration, given to you.`}); else c.ate = (c.ate || 0) + g; say = pick(["Here. Not much, but here.", "Take this. Don't tell anyone."]); act = `${fn} gives you some of their ration (${g} kcal).`; bump(-1); } else { say = foodInsecurity(x) > .1 ? "I have nothing. Look at me." : pick(["No. Everyone's hungry.", "Get your own ration."]); act = `You ask ${fn} for food.`; bump(-2); } }
   else if(k === "asktok"){ const ok = !cold && (x.ag.tok || 0) > 2 && chance(clamp(.1 + (T.empathy ?? .5)*.4 + a/150, .02, .8));
     if(ok){ x.ag.tok--; c.ag.tok = (c.ag.tok || 0) + 1; say = pick(["One. Pay me back.", "Here. You owe me."]); act = `${fn} gives you a ration token.`; bump(-3); } else { say = pick(["Tokens? I wish.", "No."]); act = `You ask ${fn} for a token.`; bump(-2); } }
   else if(k === "complain"){ say = hot ? pick(["Mind your own business.", "Oh, and you're perfect?"]) : kind ? pick(["I'm sorry. I'll try.", "You're right. Sorry."]) : pick(["Fine.", "Noted."]); bump(hot ? -8 : -3); act = `You complain to ${fn} about the toilet and the noise.`; }
@@ -19109,6 +19134,8 @@ function lhPerson(cid, said){ const c = playerOf(), x = byCid(cid); if(!c || !x)
 // ---- what needs doing now, across the flat and the day ----
 function lhNow(c){ const E = c.emo || {}, h = msHour(), out = [], M = lhMens(c), w = G.policy.water || "open";
   const ug = bbUrgeAll(c); if(ug > 55){ const b = lhBusy("wc"); out.push([ug + 10, "lha", "toilet", "Toilet", `${bbUrge(c) >= bbBowel(c) ? (ug > 88 ? "bladder bursting" : "you need to pee") : (ug > 88 ? "you can't wait" : "your bowels")}${b && b !== "you" ? ` · ${b.name.split(" ")[0]} is in there` : ""}`]); }
+  const fd = G.inv ? invFood().filter(i => invD(i).kc) : []; if((E.hunger ?? 0) > 45 && fd.length) out.push([(E.hunger ?? 0) + 5, "lha", "eat", "Eat", `hungry · ${fd.length} thing${fd.length > 1 ? "s" : ""} to eat`]);
+  const cd = G.inv ? invCold(c) : 0, coat = cd > .3 ? invIt().find(i => ["coat", "jacket"].includes(i.k) && i.at !== "worn" && invReach(i)) : null; if(coat) out.push([50 + cd*20, "inv", coat.id, `Put on your ${invD(coat).n.toLowerCase()}`, `cold · ${degF0(invTemp(c))} in here`]);
   if((E.thirst ?? 0) > 45) out.push([(E.thirst ?? 0), "lha", "drink", "Drink", w === "shut" ? "thirsty · the water is off" : "thirsty · the kitchen tap"]);
   if(M && G.t - (M.chg ?? M.t) > 240) out.push([70, "lha", "pad", lhPadN(c), `${Math.round((G.t - (M.chg ?? M.t))/60)} h since you changed`]);
   if((E.fatigue ?? 0) > 70) out.push([E.fatigue, "lha", curfewH(h) ? "sleep" : "nap", curfewH(h) ? "Sleep" : "Nap", "you are exhausted"]);
@@ -19140,8 +19167,8 @@ function vHome(c, box, full){ lhHouse(); lhPlace(c); const U = lhUnit(c); if(!U)
   setHTML(box, `<div class="lustrip">${luStrip(sc, {night, seed:(parseInt(c.cid, 10) % 97) + rm.length*31})}<div class="lut"><b>${esc(rname)}</b><span>${esc(U.n)}, Block ${esc(c.block)} · ${fmtT(G.t).replace(/^D\d+ /, "")}</span></div></div>
     <div class="lnow lnowc"><div><span class="lbl">Now</span><b>${esc(doing)}</b></div>${now ? `<div class="lnows">${now}</div>` : ""}</div>
     <div class="lsec lhome"><div class="llens"><button class="${lens === "rooms" ? "on" : ""}" data-llens="rooms">Rooms</button><button class="${lens === "needs" ? "on" : ""}" data-llens="needs">Needs</button></div><div class="lrms">${tabH}</div>
-      ${lens === "rooms" ? `${ppl || doors ? `<div class="lwhos">${ppl}${doors}</div>` : `<p class="lsm">${rm === mine ? "No one else here." : "No one here."}</p>`}
-        ${main.length ? `<div class="lacts">${main.map(k => btn(k, 1)).join("")}</div>` : ""}${more.length ? `<button class="lmore" data-lmore="1">${G.pMore ? "Less" : rm === mine ? "More in your room" : `More in the ${rname.toLowerCase()}`}<b>${G.pMore ? "‹" : `${more.length} ›`}</b></button>${G.pMore ? moreG : ""}` : ""}`
+      ${lens === "rooms" ? `${rm === mine ? `<div class="llens"><button class="${G.pStore ? "" : "on"}" data-lstore="0">In the room</button><button class="${G.pStore ? "on" : ""}" data-lstore="1">Your things</button></div>` : ""}${rm === mine && G.pStore ? invStoreH(c) : `${ppl || doors ? `<div class="lwhos">${ppl}${doors}</div>` : `<p class="lsm">${rm === mine ? "No one else here." : "No one here."}</p>`}
+        ${main.length ? `<div class="lacts">${main.map(k => btn(k, 1)).join("")}</div>` : ""}${more.length ? `<button class="lmore" data-lmore="1">${G.pMore ? "Less" : rm === mine ? "More in your room" : `More in the ${rname.toLowerCase()}`}<b>${G.pMore ? "‹" : `${more.length} ›`}</b></button>${G.pMore ? moreG : ""}` : ""}${rm === "kit" ? invKitH(c) : ""}`}`
       : `${ppl ? `<div class="lwhos">${ppl}</div>` : ""}<div class="lacts">${nd.map(k => btn(k)).join("") || `<span class="dim">Nothing here for that.</span>`}</div>`}</div>
     <div class="lsec lgo"><button class="btn pri" data-lgo="1">Go out</button><div class="lquick">${quick}</div></div>
     <div class="lsec"><span class="lbl">What has happened</span>${lpFeedH(c)}</div>`, "lhm");
@@ -19149,6 +19176,395 @@ function vHome(c, box, full){ lhHouse(); lhPlace(c); const U = lhUnit(c); if(!U)
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-lha],[data-lrm],[data-llens],[data-lneed],[data-lmore],[data-lhp]"); if(!t || !G || G.mode !== "life" || !$("#lhere") || !$("#lhere").contains(t)) return; const c = playerOf(); if(!c) return;
   if(t.dataset.lha) lhAct(t.dataset.lha); else if(t.dataset.lrm) lhGoRoom(t.dataset.lrm); else if(t.dataset.llens){ G.pLens = t.dataset.llens; refresh(true); } else if(t.dataset.lneed){ G.pNeed = t.dataset.lneed; refresh(true); }
   else if(t.dataset.lmore){ G.pMore = !G.pMore; refresh(true); } else if(t.dataset.lhp) lhPerson(t.dataset.lhp); });
+
+// ================= your things: what you own, where it is, what it weighs =================
+// Everything you own is a thing in a place: worn, in a pocket, in your bag, or at home (on your shelf, inside the mattress, under a loose
+// floorboard, on your corner of the kitchen shelf). Pockets come with the clothes you wear: issue trousers and a jacket hold about 1.5 L
+// between them; a canvas shoulder bag about 12 L. What you carry costs energy in proportion to the total mass moved (Pandolf's
+// load-carriage equation) and slows the pace once it passes about a sixth of body weight. Food keeps for a time that halves with every
+// 10 °C of warmth (spoilage organisms grow about twice as fast for each 10 °C: a Q10 of about 2). Clothes keep you warm by their
+// insulation in clo (ISO 9920 garment values; 1 clo = 0.155 m²·K/W); wet cotton loses most of it; worn, they get dirty, faster at dirty
+// work, and body lice live in their seams. Rations are handed out as things: eaten when you choose, kept, shared, or lost to a hungry
+// flatmate. Only the person you live as has things; everyone else keeps the city's simpler counts.
+const INV = {
+  pouch:{n:"Ration paste pouch", g:"food", kg:.32, L:.3, kc:600, keep:60, rat:1, wat:.12, min:8, x:"Grey nutrient paste in a foil pouch: the Combine ration. It tastes of almost nothing and keeps for weeks while sealed."},
+  bar:{n:"Sustenance bar", g:"food", kg:.1, L:.1, kc:400, keep:90, rat:1, wat:0, min:5, x:"A pressed bar in waxed paper from the ration pack: dense, faintly sweet, dry in the mouth."},
+  water:{n:"Breen's Private Reserve", g:"drink", kg:.38, L:.4, ml:355, keep:720, min:2, x:"A 12 fl oz can of city water with the Administrator's face on it. People say something is added to it."},
+  bread:{n:"Black bread", g:"food", kg:.25, L:.6, kc:600, keep:4, wat:.09, min:12, x:"A heel of real rye bread from the black market, dense and sour. It goes stale in a day or two and mouldy after."},
+  tin:{n:"Tin of beans", g:"food", kg:.45, L:.45, kc:380, keep:1500, wat:.25, min:10, tin:1, x:"A pre-war tin, the label long gone. You need a blade to open it cleanly."},
+  meat:{n:"Dried meat", g:"food", kg:.15, L:.2, kc:420, keep:25, risk:.05, wat:.02, min:12, x:"Strips of dried meat of no particular animal. Nobody asks."},
+  melon:{n:"Watermelon", g:"food", kg:2.8, L:4, kc:840, keep:10, cut:3, wat:2.5, min:25, x:"A whole watermelon from the canal plots, heavy and cool. Cut open, it keeps only a few days."},
+  piece:{n:"A share of ration", g:"food", kg:.08, L:.08, kc:200, keep:30, rat:1, wat:.02, min:4, x:"Part of someone else's ration, given to you."},
+  scraps:{n:"Scavenged food", g:"food", kg:.3, L:.4, kc:300, keep:2, risk:.12, wat:.08, min:8, x:"Whatever could be eaten from what you found: a crust, a few potatoes, something in a jar."},
+  moon:{n:"Moonshine", g:"contra", kg:.45, L:.4, u:4, un:"drinks", cs:.3, ad:1, x:"A bottle of clear spirit from a still in the canals."},
+  under:{n:"Underwear", g:"cloth", sl:"under", kg:.08, L:.15, clo:.04, x:"Cotton, grey from washing."},
+  bra:{n:"Bra", g:"cloth", sl:"bra", kg:.08, L:.2, clo:.01, x:"Plain cotton; the hooks bent back into shape more than once."},
+  vest:{n:"Undershirt", g:"cloth", sl:"vest", kg:.15, L:.4, clo:.09, x:"A thin cotton undershirt."},
+  shirt:{n:"Blue shirt", g:"cloth", sl:"shirt", kg:.3, L:.8, clo:.25, pk:.15, x:"The blue work shirt every citizen is issued, with one breast pocket."},
+  legs:{n:"Blue trousers", g:"cloth", sl:"legs", kg:.6, L:1.2, clo:.24, pk:.6, x:"Issue trousers of blue drill with two front pockets."},
+  jacket:{n:"Blue jacket", g:"cloth", sl:"jacket", kg:.9, L:2.2, clo:.35, pk:.9, x:"The citizen's blue jacket: two pockets and one inside."},
+  coat:{n:"Wool coat", g:"cloth", sl:"coat", kg:1.6, L:4, clo:.6, pk:1.2, x:"A pre-war wool overcoat, too big for you. In winter it is worth more than anything else you own."},
+  socks:{n:"Socks", g:"cloth", sl:"socks", kg:.06, L:.1, clo:.03, x:"Darned at the heel."},
+  shoes:{n:"Work shoes", g:"cloth", sl:"shoes", kg:.9, L:2.5, clo:.04, x:"Issue shoes with cracked soles."},
+  bag:{n:"Canvas bag", g:"cloth", sl:"bag", kg:.4, L:1, cap:12, x:"A patched canvas shoulder bag; it holds about 12 L (13 qt)."},
+  blanket:{n:"Blanket", g:"tool", kg:1.3, L:5, clo:.9, x:"A thin grey wool blanket, the issue. At night it is most of what keeps you warm."},
+  soap:{n:"Grey soap", g:"hyg", kg:.1, L:.1, u:24, un:"washes", x:"A cake of grey issue soap that barely lathers."},
+  tp:{n:"Toilet paper", g:"hyg", kg:.12, L:.5, u:40, un:"wipes", x:"A roll of rough grey paper, rarely issued."},
+  leaflet:{n:"Breencast leaflet", g:"hyg", kg:.005, L:.01, st:1, x:"Old notices from the Administrator. Soft enough, folded small: people use them for the toilet."},
+  rag:{n:"Rag", g:"hyg", kg:.05, L:.1, x:"A square of old shirt, for washing, wiping and binding. Washed, it does again."},
+  pad:{n:"Pad", g:"hyg", kg:.012, L:.05, st:1, x:"A rationed paper-pulp pad for your period. It never quite holds."},
+  cloth:{n:"Menstrual cloth", g:"hyg", kg:.03, L:.05, x:"Folded cotton for your period; rinsed and dried, it is used again."},
+  band:{n:"Bandage", g:"med", kg:.03, L:.05, st:1, x:"A roll of CMU gauze: one clean dressing."},
+  pills:{n:"Painkiller tablet", g:"med", kg:.001, L:.002, st:1, x:"CMU analgesic tablets (500 mg). One dulls pain for about four hours; more than eight in a day damages the liver."},
+  abx:{n:"Antibiotic tablet", g:"med", kg:.001, L:.002, st:1, x:"Black-market antibiotics. Two a day for a week clears most bacterial infections; stopping early does not."},
+  jelly:{n:"Petroleum jelly", g:"med", kg:.05, L:.05, u:4, un:"uses", x:"A small tub from the CMU, for chapped skin."},
+  condom:{n:"Condom", g:"intim", kg:.005, L:.01, st:1, ad:1, x:"From the CMU or the black market."},
+  lube:{n:"Lubricant", g:"intim", kg:.05, L:.05, u:3, un:"uses", ad:1, x:"A small tin from the black market."},
+  toy:{n:"Toy", g:"intim", kg:.15, L:.2, ad:1, cs:.1, x:"From the black market. Civil Protection would take it, and laugh."},
+  tok:{n:"Ration tokens", g:"val", kg:.004, L:.002, st:1, x:"Stamped tokens: pay for work, and the only money there is."},
+  id:{n:"Identity card", g:"val", kg:.01, L:.01, x:"Your CID card. Without it, every checkpoint is a problem."},
+  photo:{n:"Photograph", g:"val", kg:.005, L:.01, x:"A creased photograph from before."},
+  cup:{n:"Tin cup", g:"tool", kg:.15, L:.4, x:"Dented."}, spoon:{n:"Spoon", g:"tool", kg:.03, L:.03, x:"Bent from opening things it was not meant to open."},
+  // contraband: cs is how hard Civil Protection comes down on it (0 to 1)
+  lambda:{n:"Lambda leaflet", g:"contra", kg:.005, L:.01, st:1, cs:.9, x:"Resistance propaganda under the lambda sign. Possession is a detention offence."},
+  knife:{n:"Knife", g:"contra", kg:.12, L:.15, cs:.6, x:"A kitchen knife. To Civil Protection a blade is a weapon, whatever it is for."}
+};
+// the places a thing can be at home: how much fits, and how well it is hidden from a search or a thief (0 = in plain sight)
+const INVS = {open:{n:"On your shelf", h:1, cap:60, hide:0, x:"in the open: anyone who comes into your room can see it"}, mat:{n:"Inside the mattress", h:1, cap:8, hide:.55, x:"slit open and stitched shut again"},
+  board:{n:"Under the floorboard", h:1, cap:5, hide:.85, x:"a loose board under the bed"}, kit:{n:"The kitchen shelf", h:1, cap:8, hide:0, x:"shared: everyone in the flat goes past it"}};
+const INVSL = ["under", "bra", "vest", "shirt", "legs", "socks", "shoes", "jacket", "coat", "bag"];
+// how fast each garment soils per hour worn (dirt 0 to 100): next to the skin fastest
+const INVDR = {under:1.2, socks:1.3, bra:.6, vest:.8, shirt:.5, legs:.35, jacket:.2, coat:.15, shoes:.1, bag:.05};
+const INVR = ["condom", "lube", "jelly", "toy"];
+const INVG = {food:"Food", drink:"Drink", cloth:"Clothes", hyg:"Washing and the body", med:"Medicine", intim:"Intimate", val:"Papers and keepsakes", tool:"Things", contra:"Contraband"};
+const qt = L => `${(L*1.0567).toFixed(L < 1 ? 2 : 1)} qt`, invWt = kg => kg < .45 ? ozW(kg*1000) : lbs(kg);
+const invD = it => INV[it.k] || {}, invQ = it => it.q ?? 1;
+function invOf(c = playerOf()){ if(!c || !G || G.mode !== "life") return null; if(!G.inv || G.inv.cid !== c.cid) invKit(c); return G.inv; }
+const invIt = () => { const V = invOf(); return V ? V.it : []; };
+const invBagIt = () => invIt().find(i => i.k === "bag" && i.at !== "bag");
+// where a thing really is: what is in the bag is wherever the bag is
+const invWh = it => it.at === "bag" ? ((invBagIt() || {}).at || "gone") : it.at;
+const invOnMe = it => ["worn", "pk"].includes(invWh(it));
+const invAtHome = () => G.pLoc === "flat" && !(playerOf() || {}).det && !G.pGo;
+const invReach = it => invOnMe(it) || (invAtHome() && !!(INVS[invWh(it)] || {}).h);
+const invBagOn = () => { const b = invBagIt(); return !!b && b.at === "worn"; };
+const invVol = at => invIt().filter(i => i.at === at).reduce((s, i) => s + (invD(i).L || 0)*invQ(i), 0);
+function invCap(at){ if(at === "pk") return invIt().filter(i => i.at === "worn").reduce((s, i) => s + (invD(i).pk || 0), 0); if(at === "bag") return invBagIt() ? INV.bag.cap : 0; return (INVS[at] || {}).cap || 0; }
+// what you carry, in kg: pockets, and the bag and all in it when it is on you (clothes you wear are not counted as load)
+const invLoad = () => { const c = playerOf(); return invIt().filter(i => i.at === "pk" || (i.at === "bag" && invBagOn()) || (i.k === "bag" && i.at === "worn")).reduce((s, i) => s + (invD(i).kg || 0)*invQ(i), 0) + ((c && c.ag && c.ag.tok) || 0)*INV.tok.kg; };
+function invFits(it, to, n = invQ(it)){ const D = invD(it); if(to === "worn") return !!D.sl; if(to === "pk" && (D.L || 0) > .35) return false; if(to === "bag" && it.k === "bag") return false;
+  if(it.k === "bag" && !(INVS[to] || {}).h) return false; if(to === "kit" && !["food", "drink", "tool", "hyg"].includes(D.g)) return false;
+  return invVol(to) - (it.at === to ? (D.L || 0)*invQ(it) : 0) + (D.L || 0)*n <= invCap(to) + 1e-6; }
+// somewhere for a new thing: a pocket if it fits, else the bag, else your shelf if you are at home, else carried in your hands
+function invRoom(k, n = 1){ const f = {k, q:n, at:null}; for(const to of ["pk", ...(invBagOn() ? ["bag"] : []), ...(invAtHome() ? ["open"] : [])]) if(invFits(f, to, n)) return to; return invBagOn() ? "bag" : "pk"; }
+function invAdd(k, o = {}, at){ const V = invOf(); if(!V || !INV[k]) return null; const D = INV[k]; at = at || invRoom(k, o.q ?? 1);
+  if(D.st){ const m = V.it.find(i => i.k === k && i.at === at); if(m){ m.q = invQ(m) + (o.q ?? 1); return m; } }
+  const it = {id:++V.seq, k, at, t:G.t, ...o}; if(D.u && it.u == null) it.u = D.u; if(D.kc && it.kc == null) it.kc = D.kc; if(D.sl && it.d == null) it.d = 5; if(D.sl && it.cn == null) it.cn = 80; V.it.push(it); return it; }
+// gone: given, eaten, stolen, taken; a bag goes with all that is in it
+function invDel(it, n = invQ(it)){ const V = invOf(); if(!V) return; if(INV[it.k].st && n < invQ(it)){ it.q = invQ(it) - n; return; } V.it = V.it.filter(i => i !== it && !(it.k === "bag" && it.at !== "bag" && i.at === "bag")); }
+function invMove(it, to, n){ const D = invD(it); if(!invReach(it)) return "Out of reach."; if((INVS[to] || {}).h && !invAtHome()) return "You are not at home."; if(to === "bag" && !(invBagIt() && invReach(invBagIt()))) return "Your bag is not here.";
+  n = Math.min(n ?? invQ(it), invQ(it)); if(!invFits(it, to, n)) return to === "pk" ? ((D.L || 0) > .35 ? "Too big for a pocket." : "Your pockets are full.") : to === "bag" ? "The bag is full." : to === "kit" && !["food", "drink", "tool", "hyg"].includes(D.g) ? "That does not go on the kitchen shelf." : "No room there.";
+  if(D.st && n < invQ(it)){ it.q -= n; invAdd(it.k, {q:n}, to); return ""; }
+  it.at = to; if(D.st){ const m = invIt().find(i => i !== it && i.k === it.k && i.at === to); if(m){ m.q = invQ(m) + invQ(it); invDel(it); } } return ""; }
+function invWear(it){ const D = invD(it); if(!D.sl) return "You cannot wear that."; if(!invReach(it)) return "Out of reach."; if(it.at === "worn") return "";
+  const from = it.at, cur = invIt().find(i => i !== it && i.at === "worn" && invD(i).sl === D.sl); it.at = "worn"; if(cur){ const e = invOff(cur, from); if(e){ it.at = from; return e; } } return ""; }
+function invOff(it, pref){ for(const to of [pref, ...(invAtHome() ? ["open"] : []), ...(invBagOn() && it.k !== "bag" ? ["bag"] : []), "pk"]){ if(!to || to === "worn" || to === "bag" && !invBagOn()) continue; if((INVS[to] || {}).h && !invAtHome()) continue; if(invFits(it, to)){ it.at = to; return ""; } }
+  // nowhere it fits: you carry it over your arm (it counts as held, with what is in your pockets)
+  if(it.k === "bag" || !(INVS[pref] || {}).h){ it.at = "pk"; return ""; } return "No room there."; }
+// the intimacy screens count condoms, lubricant, jelly and a toy in G.pInv: what is in reach now. What they use up or are given is
+// taken from (or added to) the things themselves the next time the two are brought together.
+function invExpose(){ const E = {}; for(const i of invIt()) if(INVR.includes(i.k) && invReach(i)) E[i.k] = (E[i.k] || 0) + (INV[i.k].u ? (i.u || 0) : invQ(i)); return E; }
+function invSpend(k, n){ const D = INV[k], L = invIt().filter(i => i.k === k && invReach(i)).sort((a, b) => D.u ? a.u - b.u : invQ(a) - invQ(b));
+  for(const i of L){ if(n <= 0) break; if(D.u){ const d = Math.min(n, i.u || 0); i.u -= d; n -= d; if(i.u <= 0) invDel(i); } else { const d = Math.min(n, invQ(i)); invDel(i, d); n -= d; } } }
+function invSync(){ const c = playerOf(); if(!c || !invOf(c)) return; const P = G.pInv = G.pInv || {}, X = G.pInvX || {};
+  for(const k of INVR){ const d = (P[k] || 0) - (X[k] || 0); if(d < 0) invSpend(k, -d); else if(d > 0) invAdd(k, INV[k].u ? {u:d} : {q:d}); }
+  const E = invExpose(); for(const k of INVR) P[k] = E[k] || 0; G.pInvX = {...E}; }
+// what a citizen owns when a life begins: the issue clothes they stand in, a spare set of the smallest things, a blanket, a cup and a
+// spoon, whatever soap and paper they have scraped together, period things for a woman who still bleeds, a keepsake for many, and for
+// some, things they should not have. Seeded on the CID, so the same person always starts with the same things.
+function invKit(c){ const r = seeded(parseInt(c.cid, 10)*7919 + 31), R = (a, b) => a + Math.floor(r()*(b - a + 1)), F = isF(c), ad = c.age >= 18, I = G.pInv || {}, home = !G.pLoc || G.pLoc === "flat";
+  G.inv = {cid:c.cid, seq:0, it:[], eat:false, pend:[]}; const add = (k, at, o = {}) => invAdd(k, o, at);
+  for(const k of ["under", ...(F && c.age >= 13 && r() < .85 ? ["bra"] : []), ...(r() < .7 ? ["vest"] : []), "shirt", "legs", "socks", "shoes", "jacket"]) add(k, "worn", {d:R(4, 28), cn:R(35, 90)});
+  if(r() < .35) add("bag", "worn", {cn:R(40, 85)});
+  add("under", "open", {d:R(0, 12), cn:R(30, 85)}); add("socks", "open", {d:R(0, 20), cn:R(20, 80)}); if(r() < .4) add("shirt", "open", {d:R(0, 15), cn:R(30, 80)}); if(r() < .3) add("vest", "open", {d:R(0, 15), cn:R(30, 80)});
+  if(r() < .18 + (G.wx && G.wx.out < 8 ? .15 : 0)) add("coat", "open", {d:R(10, 40), cn:R(30, 75)});
+  add("blanket", "open", {d:R(10, 40), cn:R(30, 80)}); add("cup", "open"); add("spoon", "open"); add("soap", "open", {u:R(4, 24)}); add("rag", "open", {d:R(0, 30)}); add("rag", "open", {d:R(0, 30)});
+  add("leaflet", "open", {q:R(2, 12)}); if(r() < .15) add("tp", "open", {u:R(8, 40)});
+  if(F && c.age >= 11 && c.age < 53){ const M = c.rp && c.rp.mens, cl = M ? /cloth|rag/.test(M.prod) : r() < .4; if(cl){ for(let i = 0; i < 3; i++) add("cloth", "open", {d:R(0, 10)}); } else add("pad", "open", {q:R(2, 8)}); }
+  if(r() < .55) add("photo", "mat", {nt:`A creased photograph from before: ${["your mother, younger than you are now", "a house with a garden; nobody in the picture", "your brother at the seaside, squinting into the sun", "a dog, long gone", "a birthday table, everyone laughing at something you cannot remember", "a street you grew up on, with cars on it", "someone you were going to marry"][R(0, 6)]}.`});
+  const hid = home ? "mat" : "pk"; if(ad){ if(I.condom) add("condom", hid, {q:I.condom}); if(I.lube) add("lube", hid, {u:I.lube}); if(I.jelly) add("jelly", hid, {u:I.jelly}); if(I.toy) add("toy", hid); if(r() < .06) add("moon", "mat", {u:R(1, 4)}); }
+  if(c.res) add("lambda", "board", {q:R(2, 6)}); else if(r() < .04) add("lambda", "board", {q:1}); if(r() < .12) add("knife", r() < .5 ? "board" : "open");
+  if(r() < .25) add("pills", "open", {q:R(2, 6)}); if(r() < .15) add("band", "open", {q:R(1, 3)});
+  if(r() < .4) add("pouch", "kit", {kc:R(4, 6)*100, sp:r()*.3}); if(r() < .3) add("water", "kit");
+  add("id", "pk"); c.meal = G.t - R(60, 300); c.sat = 0; G.pInvX = invExpose(); const P = G.pInv = G.pInv || {}; for(const k of INVR) P[k] = G.pInvX[k] || 0; }
+// ---- describing things ----
+function invName(it){ const D = invD(it), q = invQ(it); return `${D.n}${D.st && q > 1 ? ` ×${q}` : ""}${D.u ? ` (${it.u} ${D.un || "uses"})` : ""}`; }
+const invDirtW = d => d < 15 ? "clean" : d < 40 ? "worn" : d < 70 ? "dirty" : "filthy";
+function invSpoilW(it){ const s = it.sp || 0, D = invD(it); if(it.k === "bread") return s < .3 ? "fresh" : s < 1 ? "stale" : s < 1.6 ? "mouldy" : "green with mould"; if(it.k === "melon" && !it.cut) return s < 1 ? "whole" : "soft and fermenting";
+  return s < .5 ? "fresh" : s < .85 ? (D.keep > 30 ? "sealed" : "keeps") : s < 1 ? "going off" : s < 1.6 ? "spoiled" : "rotten"; }
+function invState(it){ const D = invD(it), out = [];
+  if(D.kc) out.push(`${Math.round(it.kc ?? D.kc)} kcal`, invSpoilW(it)); else if(D.ml) out.push(`${Math.round(D.ml/29.57)} fl oz`);
+  if(D.sl){ out.push(invDirtW(it.d || 0)); if((it.w || 0) > .15) out.push(it.w > .6 ? "soaking" : "damp"); if((it.cn ?? 80) < 25) out.push("threadbare"); if((it.must || 0) > .3) out.push("musty"); if(D.clo) out.push(`${D.clo} clo`); }
+  if(it.k === "rag" || it.k === "cloth") out.push((it.d || 0) > 30 ? "used" : "clean"); if(it.k === "tok" && it.at !== "pk") out.push("hidden");
+  if(D.cs && D.cs >= .3) out.push("contraband"); return out.join(" · "); }
+const invWhere = it => { const w = invWh(it); return it.at === "bag" ? `In your bag${w !== "worn" && INVS[w] ? ` (${INVS[w].n.toLowerCase()})` : ""}` : w === "worn" ? "On you" : w === "pk" ? "In a pocket" : w === "gone" ? "Gone" : INVS[w] ? INVS[w].n : w; };
+// ---- warmth ----
+// clothing insulation worn, in clo, with wet cotton keeping about a third of its value and threadbare cloth less
+const invClo = c => invIt().filter(i => i.at === "worn" && invD(i).clo).reduce((s, i) => s + invD(i).clo*(1 - .65*(i.w || 0))*((i.cn ?? 80) < 25 ? .75 : 1), 0);
+// asleep at home, your blankets lie over you too
+const invBlk = c => (c.ag || {}).act === "sleep" && G.pLoc === "flat" ? invIt().filter(i => i.k === "blanket" && ["open", "mat"].includes(i.at)).slice(0, 2).reduce((s, i) => s + INV.blanket.clo*(1 - .65*(i.w || 0)), 0) : 0;
+// the insulation term in the body's heat balance (the city's citizens use 0.7 indoors and 0.9 out): still air on bare skin is worth about
+// 0.15; a full issue set of about 1 clo comes to about 0.9
+const invIns = c => .15 + .75*(invClo(c) + invBlk(c));
+const invWetOn = c => { const L = invIt().filter(i => i.at === "worn" && invD(i).clo), s = L.reduce((a, i) => a + invD(i).clo, 0); return s ? L.reduce((a, i) => a + invD(i).clo*(i.w || 0), 0)/s : 0; };
+// the clothing a body needs to feel no more than a little cool in still air, from the heat it makes: about 1 clo at 18 °C sitting (people
+// who live in cold rooms accept cooler air than the 21 to 22 °C of office comfort tables: the adaptive comfort model); a sleeping body
+// makes less heat and needs more cover, a walking or working one less
+const invNeed = (c, T, act) => Math.max(0, (27 - T)/(7.5*(act === "sleep" ? .8 : ["work", "scavenge", "wander", "street"].includes(act) ? 2 : 1.2)));
+const invTemp = c => { const P = LPL[G.pLoc] || {}; return !P.in && G.pLoc !== "cell" && G.wx ? G.wx.out : indoorTemp(c); };
+const invCold = c => invNeed(c, invTemp(c), (c.ag || {}).act) - invClo(c) - invBlk(c);
+// rain: an inland city like this has rain on about two days in five, more in autumn; on a rainy day it rains for a few hours of it
+function invRain(t){ const d = Math.floor(t/1440), h = Math.floor(t % 1440/60), r = seeded(d*7349 + 11), p = .38 + .08*Math.cos((d - 300)*2*Math.PI/365); if(r() > p) return false; const a = r()*24, len = 2 + r()*9; return ((h - a + 24) % 24) < len; }
+// ---- hunger, for the person you live as ----
+// the city's citizens feel yesterday's food; you feel a meal for the hours it is in you. The stomach empties at about 3 kcal a minute
+// (gastric emptying runs 2 to 4 kcal a minute for a mixed meal), and hunger comes back over the hours after; days of eating too little
+// sit underneath that as a hunger no meal quite reaches.
+function invHungerV(c){ const need = tdee(c), b = bmi(c), hrs = (G.t - (c.meal ?? G.t - 300))/60;
+  const deep = clamp((1 - Math.min(c.i3 || need, need)/need)*100, 0, 55) + (b < 17 ? 15 : 0) + (c.org && c.org.gut < 50 ? 10 : 0);
+  return clamp(deep + clamp(8 + hrs*6 - (c.sat || 0)/10, 0, 55), 0, 100); }
+// ---- eating, drinking, using things ----
+const invFood = () => invIt().filter(i => (invD(i).kc || invD(i).ml) && invReach(i));
+function invEat(it, half){ const c = playerOf(), D = invD(it), E = c.emo; if(!c || !invReach(it)) return; const kc = it.kc ?? D.kc, take = half ? Math.round(kc/2) : kc, frac = take/(D.kc || kc || 1);
+  const knife = invIt().some(i => i.k === "knife" && invReach(i)), spill = D.tin && !it.cut && !knife ? .15 : 0;
+  for(let i = 0; i < Math.round((D.min || 5)*(half ? .6 : 1)) && !G.over; i++) step();
+  const got = Math.round(take*(1 - spill)); c.ate = (c.ate || 0) + got; if(D.rat) c.ateR = (c.ateR || 0) + got; else c.ateO = (c.ateO || 0) + got; c.sat = (c.sat || 0) + got; c.meal = G.t;
+  const wat = (D.wat || 0)*frac; if(wat){ c.drank = (c.drank || 0) + wat; E.thirst = clamp((E.thirst ?? 0) - wat*60, 0, 100); bbOf(c).bol.push({t:G.t, ml:Math.round(wat*1000)}); }
+  // spoiled food: the longer past its time, the likelier it carries enough toxin or bacteria to make you ill (and some food is a gamble anyway)
+  const s = it.sp || 0, pr = clamp((s - .9)*.55, 0, .85) + (D.risk || 0); if(pr && chance(pr*clamp(frac*1.5, .3, 1))) invPoison(c, .3 + clamp(s - 1, 0, 1)*.5 + (D.risk || 0));
+  const w = invSpoilW(it); if(half && kc - take > 30){ it.kc = kc - take; if(D.cut && !it.cut) it.cut = G.t; } else invDel(it, 1);
+  E.hunger = invHungerV(c);
+  lpLog(`${D.rat ? pick(["You eat the ration. It fills the hole, more or less.", "Paste and a dry bar. Your stomach stops complaining.", "You eat slowly, to make it last."]) : it.k === "bread" ? (w === "stale" ? "You chew the stale bread for a long time." : /mould/.test(w) ? "You cut off what mould you can and eat the rest." : "Real bread. You eat every crumb.") : it.k === "melon" ? "Sweet and cold; the juice runs down your chin." : it.k === "tin" ? (spill ? "You bash the tin open on the floor; some of it ends up there." : "You open the tin and eat the beans cold.") : `You eat the ${D.n.toLowerCase()}.`}${half ? " You keep the rest." : ""} (${got} kcal)`); }
+function invDrink(it){ const c = playerOf(), D = invD(it), E = c.emo; if(!invReach(it)) return; if(it.k === "moon"){ if(c.age < 18) return; for(let i = 0; i < 5; i++) step(); useDrug(c, "moonshine", "a drink of moonshine"); it.u -= 1; if(it.u <= 0) invDel(it); lpLog(pick(["It burns all the way down, then the warmth spreads.", "You drink. The edges of things soften."])); return; }
+  for(let i = 0; i < (D.min || 2); i++) step(); const L = D.ml/1000; c.drank = (c.drank || 0) + L; c.hyd = Math.max(0, (c.hyd || 0) - L*.45); E.thirst = clamp((E.thirst ?? 0) - L*80, 0, 100); bbOf(c).bol.push({t:G.t, ml:D.ml}); invDel(it, 1);
+  lpLog(pick(["You drink the can. It tastes faintly of metal and of nothing.", "City water, flat and cold. You drink it all.", "Breen's face on the can watches you drink."])); }
+// food poisoning: toxins from bacteria that grew in the food (Staphylococcus, Bacillus cereus) make you ill within hours; the infections
+// (Salmonella, Campylobacter) take a day or more. Cramps, vomiting and diarrhoea for a day or three; the fluid lost is the danger.
+function invPoison(c, sev){ if(c.fp && c.fp.until > G.t){ c.fp.sev = clamp(c.fp.sev + sev*.4, 0, 1); return; } c.fp = {t:G.t + rnd(1, 10)*60, until:G.t + rnd(18, 60)*60, sev:clamp(sev, .2, 1)}; }
+function invPill(c){ const E = c.emo, P = c.pkl = (c.pkl || []).filter(t => G.t - t < 1440); P.push(G.t); const d = Math.min(35, (E.pain ?? 0)*.45); E.pain = clamp((E.pain ?? 0) - d, 0, 100); c.pk = {until:G.t + 240, d:(c.pk && c.pk.until > G.t ? c.pk.d : 0) + d};
+  // more than eight 500 mg tablets (4 g of paracetamol) in a day injures the liver: the dose behind most of the city's poisoning cases
+  if(P.length > 8){ c.org.liver = clamp(c.org.liver - 4*(P.length - 8), 0, 100); lpLog("Your stomach turns. That is too many tablets for one day.", "warn"); } else lpLog(d > 5 ? "You swallow a tablet. In half an hour the pain dulls." : "You swallow a tablet."); }
+// antibiotics: a course of two a day for a week; each dose pushes back a bacterial infection, and a full course clears it
+function invAbx(c){ const X = c.abx = c.abx && G.t - c.abx.last < 2*1440 ? c.abx : {n:0, t0:G.t}; X.n++; X.last = G.t; const R = c.rp;
+  for(const i of activeInj(c)) if(i.inf) i.inf *= .78;
+  if(R && R.dx.uti){ R.dx.uti.sev -= .15; if(R.dx.uti.sev <= .05) rset(c, "uti", 0); }
+  if(X.n >= 6 && c.sick && c.dis === "dys") c.treated = true;
+  if(X.n >= 10 && R) for(const k of ["chl", "gon", "syph"]) if(R.dx[k]) rset(c, k, 0);
+  lpLog(X.n >= 14 ? "The last tablet of the course." : `An antibiotic tablet (${X.n} of 14).`); if(X.n >= 14) c.abx = null; }
+// ---- clothes: changing, washing ----
+const invSkin = ["under", "bra", "vest", "socks", "shirt", "legs"];
+function invDressable(c){ if(!invAtHome()) return []; const L = invIt(), out = [];
+  for(const s of invSkin){ const cur = L.find(i => i.at === "worn" && invD(i).sl === s), alt = L.filter(i => i.at !== "worn" && invD(i).sl === s && invReach(i) && (i.w || 0) < .2).sort((a, b) => (a.d || 0) - (b.d || 0))[0];
+    if(alt && (!cur || (cur.d || 0) - (alt.d || 0) > 15 || (cur.w || 0) > .4)) out.push([cur, alt]); } return out; }
+function invDress(c){ const L = invDressable(c); if(!L.length){ lpLog("You have nothing cleaner to change into."); return; } const names = [];
+  for(const [cur, alt] of L){ if(cur) cur.at = "open"; alt.at = "worn"; names.push(invD(alt).n.toLowerCase()); }
+  // lice live in the seams of the clothes, not on the skin: a clean change leaves most of them behind in the old ones
+  const X = bodyX(c); if(X.lice && L.length >= 3) X.lice *= .7; c.hyg = clamp((c.hyg ?? 60) + L.length, 0, 100); if(c.rp && L.some(([, a]) => invD(a).sl === "under")) c.rp.uw = null;
+  lpLog(`You change into ${names.length > 2 ? "a cleaner set: " : ""}${names.join(", ").replace(/, ([^,]*)$/, " and $1")}, and leave the worn things on your shelf.`); }
+// the soap you have: a wash uses a little of a cake; without any, washing does about two thirds as much
+function invSoap(){ const s = invIt().find(i => i.k === "soap" && invReach(i)); if(!s) return false; s.u -= 1; if(s.u <= 0){ invDel(s); lpLog("That was the last of the soap.", "warn"); } return true; }
+function invLaundry(c){ const w = G.policy.water || "open", q = {open:.85, restricted:.6, shut:0}[w], L = invIt().filter(i => invReach(i) && i.at !== "worn" && ((invD(i).sl && invD(i).sl !== "bag" && invD(i).sl !== "shoes" && ((i.d || 0) > 15 || (i.must || 0) > .2)) || (["rag", "cloth", "blanket"].includes(i.k) && (i.d || 0) > 20)));
+  if(!q || !L.length) return L.length; let soap = 0; for(let i = 0; i < L.length; i += 2) if(invSoap()) soap++;
+  const f = 1 - q*(soap*2 >= L.length ? 1 : .65); for(const i of L){ i.d = Math.round((i.d || 0)*f); i.w = 1; i.must = 0; i.at = invAtHome() ? "open" : i.at; i.cn = Math.max(0, (i.cn ?? 80) - 1); } return L.length; }
+// ---- the hour, for your things ----
+function invHour(c, h){ const V = invOf(c); if(!V || !c.alive) return; const A = c.ag || {}, act = A.act, E = c.emo, P = LPL[G.pLoc] || {}, out = !P.in && G.pLoc !== "cell" && !c.det, T = invTemp(c), Th = G.wx ? G.wx.indoor : 18, rain = out && invRain(G.t);
+  const work = act === "work" ? ({factory:1.8, canal:2.6, sanit:2.2, ration:1.2, cmu:1.1}[c.job] || 1.3) : act === "scavenge" ? 2.4 : act === "sleep" ? .5 : 1, sweat = (c.ph && c.ph.temp > 37.6 ? 1.5 : 1)*(T > 24 ? 1.3 : 1);
+  const outer = V.it.some(i => i.at === "worn" && ["jacket", "coat"].includes(invD(i).sl)), canal = (act === "work" && c.job === "canal") || (act === "scavenge" && G.pLoc === "canals");
+  for(const i of V.it){ const D = invD(i), at = invWh(i), wl = canal && ["socks", "shoes", "legs"].includes(D.sl);
+    if(D.sl && at === "worn" && i.at === "worn"){ i.d = clamp((i.d || 0) + (INVDR[D.sl] || .3)*work*sweat, 0, 100); i.cn = Math.max(0, (i.cn ?? 80) - .01*work);
+      if(rain) i.w = clamp((i.w || 0) + (["jacket", "coat", "shoes", "bag"].includes(D.sl) || !outer ? .3 : .08)*(T < 0 ? .5 : 1), 0, 1); if(wl) i.w = clamp((i.w || 0) + .35, 0, 1);
+      // drying on the body: the skin's warmth dries a damp shirt in a few hours, slower out in the cold
+      if(i.w && !rain && !wl) i.w = Math.max(0, i.w - (out ? .06 : .12)*(T > 10 ? 1 : .6)); }
+    else if(i.w){ const air = at === "open" || at === "kit"; i.w = Math.max(0, i.w - (air ? .05*clamp(1 + (Th - 10)/10, .3, 2.2) : at === "worn" && rain ? -.1 : .015)); if(!air && at !== "worn" && at !== "pk") i.must = clamp((i.must || 0) + i.w*.03, 0, 1); }
+    if(D.kc || D.ml){ const keep = (i.cut && D.cut) || D.keep || 30, tt = at === "worn" || at === "pk" ? 27 : Th; i.sp = (i.sp || 0) + Math.pow(2, (tt - 20)/10)/(keep*24); } }
+  // a period with nothing changed for hours soaks through into the underwear
+  const M = lhMens(c); if(M && G.t - (M.chg ?? M.t) > 360){ const u = V.it.find(i => i.at === "worn" && i.k === "under"); if(u) u.d = clamp((u.d || 0) + 1.5, 0, 100); }
+  // the stomach empties
+  c.sat = Math.max(0, (c.sat || 0) - 180); E.hunger = invHungerV(c);
+  // dirty clothes against the skin: you smell, the skin itches
+  const sk = V.it.filter(i => i.at === "worn" && ["under", "vest", "socks", "bra"].includes(invD(i).sl)), dm = sk.length ? sk.reduce((s, i) => s + (i.d || 0), 0)/sk.length : 0;
+  if(dm > 50) c.hyg = clamp((c.hyg ?? 60) - .1*(dm - 50)/50, 0, 100);
+  // cold: not enough clothing for the air around you tires you, keeps you from sleep and makes you shiver (shivering burns energy)
+  const cold = invCold(c); if(cold > .5){ const k = Math.min(2, cold - .3); E.fatigue = clamp((E.fatigue ?? 0) + k*(act === "sleep" ? 2.5 : .8), 0, 100); E.despair = clamp((E.despair ?? 0) + k*.25, 0, 100); c._burn = (c._burn || 0) + bmr(c)/24*.12*k;
+    if(cold > 1 && (!c._coldT || G.t - c._coldT > 720)){ c._coldT = G.t; lpLog(act === "sleep" ? "You wake shivering and curl tighter under what covers you." : out ? "The cold goes straight through your clothes." : "You cannot get warm.", "cold"); } }
+  // food poisoning running its course
+  if(c.fp){ const F = c.fp; if(G.t >= F.until) delete c.fp; else if(G.t >= F.t){ bbOf(c).dia = {until:F.until}; E.pain = clamp((E.pain ?? 0) + 5*F.sev, 0, 100); E.fatigue = clamp((E.fatigue ?? 0) + 2*F.sev, 0, 100); c.hyd = (c.hyd || 0) + .03*F.sev;
+    if(!F.seen){ F.seen = 1; lpLog("Cramps low in your belly, a cold sweat, a wave of nausea: something you ate.", "warn"); } if(chance(.22*F.sev)){ c.ate = Math.max(0, (c.ate || 0) - 150); c.sat = 0; c.hyd += .05; lpLog(pick(["You vomit, and again, until nothing comes.", "You are sick into the bucket.", "You only just make it before you throw up."]), "warn"); } } }
+  if(c.pk && G.t >= c.pk.until){ E.pain = clamp((E.pain ?? 0) + c.pk.d*.5, 0, 100); c.pk = null; if((E.pain ?? 0) > 15) lpLog("The tablet is wearing off; the pain creeps back."); }
+  if(!c.det && G.flats){ invTheft(c, h); invInspectMaybe(c, h); } if(invAtHome() && act !== "sleep") invNotice(c); }
+// ---- flatmates help themselves ----
+// In a crowded flat food goes missing: from the shared kitchen shelf most of all, from a room when its owner is out or asleep (a door
+// that does not shut, or a stranger in the same room, makes it easier). Hunger drives it; a conforming, caring person resists it, and
+// people steal less from those they like. A hidden thing is rarely found.
+function invTheft(c, h){ const U = lhUnit(c); if(!U) return; const mine = "r" + c.froom, inRoom = G.pLoc === "flat" && G.pRoom === mine && (c.ag || {}).act !== "sleep", door = (U.rooms[c.froom] || {}).door;
+  for(const x of lhPeople(U)){ if(isPlayer(x) || !x.alive || x.det) continue; const S = lhAt(x); if(["away", "sleep", "sex", "solo"].includes(S.k)) continue; const T = x.traits || {}, a = lhAff(x, c);
+    const p = .0012*(.3 + foodInsecurity(x)*4 + (x.emo.hunger ?? 0)/100)*(1.3 - (T.conformity ?? .5)*.6)*(1.4 - (T.empathy ?? .5)*.8)*(a > 40 ? .3 : a < -20 ? 1.8 : 1); if(!chance(p)) continue;
+    const room = !inRoom ? (door === "none" ? 1.6 : door === "curtain" ? 1.3 : .8)*(x.froom === c.froom ? 2 : 1) : 0, C = [];
+    for(const i of invIt()){ const s = invWh(i), D = invD(i); if(!(INVS[s] || {}).h || (s !== "kit" && !room) || i.k === "id") continue; const kw = D.kc ? 3 : i.k === "tok" ? 2.5 : D.ml ? 1.5 : .3, sw = s === "kit" ? 1 : room*({open:1, mat:.12, board:.02}[s] || 0); if(kw*sw > 0) C.push([i, kw*sw]); }
+    if(!C.length) continue; let z = Math.random()*C.reduce((s, e) => s + e[1], 0), it = C[0][0]; for(const [i, w] of C){ z -= w; if(z <= 0){ it = i; break; } }
+    const D = invD(it), s = invWh(it); let what = invName(it);
+    if(it.k === "tok"){ const n = Math.ceil(invQ(it)/2); x.ag.tok = (x.ag.tok || 0) + n; what = `${n} of your hidden tokens`; invDel(it, n); }
+    else { if(D.kc) x.ate = (x.ate || 0) + (it.kc ?? D.kc); what = `your ${D.n.toLowerCase()}`; invDel(it); }
+    agLog(x, `Took ${what.replace(/^your /, "")} from #${c.cid}.`); invOf(c).pend.push({t:G.t, k:"theft", what, s, who:x.cid, clue:chance(.3)}); } }
+function invNotice(c){ const V = invOf(c); if(!V || !V.pend.length) return; const L = V.pend.splice(0);
+  for(const e of L){ if(e.k === "theft"){ const x = byCid(e.who); lpLog(`${INVS[e.s] ? INVS[e.s].n : "At home"}: ${e.what} ${/tokens/.test(e.what) ? "are" : "is"} gone.${e.clue && x ? ` You saw ${x.name.split(" ")[0]} near it earlier.` : ""}`, "warn");
+      if(e.clue && x){ const B = c.ag.aff = c.ag.aff || {}; B[x.cid] = clamp((B[x.cid] ?? 10) - 15, -100, 100); } }
+    else if(e.k === "insp") invEv(e.title, e.lines, e.said); } }
+// ---- Civil Protection: searches in the street and at the scanners, inspections of the flat ----
+const INVAL = {STABLE:1, MARGINAL:1.8, UNREST:3.5, JW:5, AJ:7};
+// what Civil Protection would take: contraband, black-market food (where did you get this?), and a pile of tokens (a fine, they call it)
+const invBad = i => invD(i).cs || (["bread", "meat", "melon", "tin"].includes(i.k) ? .12 : 0) || (i.k === "tok" && invQ(i) > 8 ? .08 : 0);
+function invEv(title, lines, said){ (G.pEv = G.pEv || []).push({title, lines, said}); if(G.pEv.length > 4) G.pEv.shift(); }
+// shown a moment later, and only if no other window has opened in between (a chain of choices reopens its own window at once)
+let INVEVT = 0;
+function invEvShow(){ if(INVEVT) return; INVEVT = 1; setTimeout(() => { INVEVT = 0; if(!G || !$("#modal").hidden || MS || PX || TW) return; const e = (G.pEv || []).shift(); if(!e) return; luEvent(e.title, "", e.said || null, [["ok", "Go on"]], () => { dirty = true; refresh(true); }, e.lines.join(" ")); }, 0); }
+// a stop: arms out, pockets turned out, the bag emptied on the ground. No card is the worst of it; then contraband by how bad it is.
+function invStop(c, where){ const L = invIt().filter(i => invOnMe(i) && i.at !== "worn"), hasId = L.some(i => i.k === "id"), al = G.alert || "STABLE", lines = [], took = [];
+  for(const i of L.slice()){ const b = invBad(i); if(b && chance(i.at === "bag" ? .97 : .85)){ took.push([invName(i), b]); if(i.k === "tok"){ const n = Math.ceil(invQ(i)/2); invDel(i, n); } else invDel(i); } }
+  if((c.ag.tok || 0) > 8 && chance(.3)){ const n = Math.ceil(c.ag.tok*.4); c.ag.tok -= n; took.push([`${n} ration tokens`, .05]); }
+  const worst = Math.max(0, ...took.map(t => t[1])); let det = false;
+  lines.push(`At ${where}, a Civil Protection pair steps in front of you. Arms out; they turn out your pockets${invBagOn() ? " and empty your bag onto the ground" : ""}.`);
+  if(!hasId){ lines.push("You have no identity card on you."); if(chance({STABLE:.15, MARGINAL:.3, UNREST:.5, JW:.7, AJ:.85}[al] || .2)) det = "no identification"; else { injure(c, rnd(6, 14), "stunstick", "Struck by Civil Protection at a stop"); lines.push("A baton across the back of your legs, and a warning."); } }
+  if(took.length) lines.push(`They take ${took.map(t => t[0].toLowerCase()).join(", ")}.`);
+  if(!det && worst >= .85) det = "possession of Resistance material"; else if(!det && worst >= .55 && chance(.5)) det = "carrying a weapon"; else if(!det && worst >= .25){ if(chance(.5)){ injure(c, rnd(4, 10), "stunstick", "Struck by Civil Protection at a stop"); lines.push("A jab of the stun baton, for the trouble."); } }
+  c.fear = clamp((c.fear || 0) + (took.length || !hasId ? 10 : 4), 0, 100);
+  if(det){ lines.push("“You're coming with us.”"); if(detain(c, det)){ G.pLoc = "cell"; G.pAct = null; } } else if(!took.length && hasId) lines.push("Nothing. They wave you on.");
+  lpLog(lines.slice(1).join(" "), det ? "warn" : "cold"); invEv("Civil Protection stops you", lines, ["Civil Protection", det ? "Citizen. Hands where I can see them." : "Citizen. Arms out. Identify."]); return det; }
+// how likely a stop is: at the scanners between districts, more as the alert rises, far more after curfew; anywhere in the street a patrol may
+function invStopMaybe(c, a0, a1, curfew){ if(c.det || G.pNoStop) return; const al = INVAL[G.alert] || 1, gate = a0 !== a1 && (["S1", "S2"].includes(a0) || ["S1", "S2"].includes(a1));
+  const p = (gate ? .05 : .012)*al*(curfew ? 2.5 : 1) + (G.pHunt ? .6 : 0); if(chance(Math.min(.9, p))){ const det = invStop(c, gate ? "the scanner gate" : "the corner"); if(G.pHunt && !det && detain(c, G.pHunt.why)){ G.pLoc = "cell"; G.pAct = null; lpLog("They check your number and keep hold of you: you are wanted.", "warn"); } if(c.det) G.pHunt = null; } }
+// the flat inspected: they go through every room. What lies in the open is found; a mattress slit open is searched half the time; a loose
+// board rarely. If you are home and they find something bad, they take you; if you are out, they come back for you.
+function invInspectMaybe(c, h){ const al = INVAL[G.alert] || 1, day = h >= 7 && h < 21; if(!chance(.0009*al*(day ? 1 : al >= 5 ? .8 : .1))) return; invInspect(c); }
+function invInspect(c){ const home = invAtHome() && !c.det, took = [], lines = []; let worst = 0;
+  for(const i of invIt().slice()){ const s = invWh(i), S = INVS[s]; if(!S || !S.h) continue; const b = invBad(i); if(!b || !chance(1 - (S.hide || 0))) continue; took.push(`${invName(i).toLowerCase()} (${S.n.toLowerCase()})`); worst = Math.max(worst, b); invDel(i); }
+  lines.push(home ? "Boots on the stairs, then the door. Everyone into the corridor, faces to the wall, while they go through the rooms." : "Civil Protection searched the flat while you were out. Your mattress has been turned over and your things thrown on the floor.");
+  if(took.length) lines.push(`They took ${took.join(", ")}.`); else lines.push(home ? "They find nothing of yours." : "As far as you can tell, nothing of yours is gone.");
+  const bad = worst >= .85 ? "Resistance material found in the home" : worst >= .55 && chance(.5) ? "a weapon found in the home" : null;
+  if(bad){ if(home){ lines.push("“This is yours?” They take you with them."); if(detain(c, bad)){ G.pLoc = "cell"; G.pAct = null; } } else { G.pHunt = {t:G.t, why:bad}; lines.push("A neighbour whispers that they asked when you would be back."); } }
+  c.fear = clamp((c.fear || 0) + (took.length ? 12 : 5), 0, 100);
+  if(home){ lpLog(lines.join(" "), "cold"); invEv("Civil Protection search the flat", lines, ["Civil Protection", "Inspection. Everybody out. Faces to the wall."]); } else invOf(c).pend.push({t:G.t, k:"insp", title:"The flat has been searched", lines}); }
+// ---- getting things: rations, the market, scavenging, the CMU ----
+function invRation(c, k){ const V = invOf(c); if(!V) return false; const w = G.policy.water || "open", a = Math.round(k*.6/10)*10, b = Math.round(k - a);
+  const L = [invAdd("pouch", {kc:a}), ...(b > 40 ? [invAdd("bar", {kc:b})] : []), invAdd("water"), ...(w === "shut" ? [invAdd("water")] : [])];
+  lpLog(`You are handed your ration: a paste pouch (${a} kcal)${b > 40 ? `, a sustenance bar (${b} kcal)` : ""} and ${w === "shut" ? "two cans" : "a can"} of water.${invLoad() > 0 && invVol("pk") > invCap("pk") && !invBagOn() ? " Your pockets are full: you carry it in your hands." : ""}`);
+  if(V.eat){ for(const i of L) if(i && V.it.includes(i)){ if(invD(i).kc) invEat(i); else if(invD(i).ml && (c.emo.thirst ?? 0) > 20) invDrink(i); } } return true; }
+// the black market, for now as it was: an hour there may bring a trade, food first when you are hungry, then what you lack
+function invTrade(c){ const A = c.ag, price = Math.max(1, Math.round(1 + (G.hunger || 0)*3 + (G.bm < 20 ? 2 : 0))), E = c.emo, have = k => invIt().some(i => i.k === k);
+  G.today.trades = (G.today.trades || 0) + 1; G.bm = clamp(G.bm + .04*(1 - G.bm/100), 0, 100); if(!chance(.06 + G.bm/100*.75)) return;
+  const want = [["bread", price, 3 + (E.hunger ?? 0)/20], ["meat", price + 1, 1.5 + (E.hunger ?? 0)/30], ["tin", price + 1, 1 + (E.hunger ?? 0)/40], ["melon", price + 2, .25], ["soap", 1, have("soap") ? .2 : 1.5], ["tp", 1, .4], ["pad", 1, isF(c) && c.age >= 11 && c.age < 53 && !have("pad") ? 1 : 0],
+    ["band", 1, activeInj(c).length ? 1.2 : .1], ["pills", 1, (E.pain ?? 0) > 25 ? 1.5 : .2], ["abx", 4, activeInj(c).some(i => (i.inf || 0) > .2) || (c.rp && c.rp.dx.uti) ? 1.2 : .05], ["coat", price*5, !have("coat") && G.wx && G.wx.out < 10 ? .4 : 0], ["bag", 3, have("bag") ? 0 : .3],
+    ...(c.age >= 18 ? [["condom", 1, .5], ["lube", 2, .1], ["toy", 4, have("toy") ? 0 : .05], ["moon", 2, .15]] : [])].filter(([, p, w]) => w > 0 && (A.tok || 0) >= p);
+  if(!want.length) return; let z = Math.random()*want.reduce((s, e) => s + e[2], 0), pickd = want[0]; for(const e of want){ z -= e[2]; if(z <= 0){ pickd = e; break; } }
+  const [k, p] = pickd, n = k === "pad" ? rnd(3, 6) : k === "pills" ? rnd(4, 8) : k === "abx" ? 14 : k === "condom" ? rnd(1, 3) : 1; A.tok -= p;
+  const it = invAdd(k, INV[k].st ? {q:n} : INV[k].kc ? {sp:Math.random()*(k === "bread" ? .4 : .2)} : {}); logLine("YOU", `Traded ${p} ration token${p > 1 ? "s" : ""} for ${INV[k].st && n > 1 ? `${n} × ` : ""}${INV[k].n.toLowerCase()}.`, ""); agLog(c, `Bought ${INV[k].n.toLowerCase()} on the black market.`); A.lock = 0; return it; }
+function invScav(c){ const A = c.ag; if(chance(.3)) invAdd("scraps", {kc:rnd(150, 500), sp:Math.random()*.6}); else if(chance(.2)) A.tok++;
+  if(chance(.18)){ const k = Object.entries({tin:3, rag:3, leaflet:3, soap:1, band:1, knife:.6, cup:.5, coat:.25, bag:.25, photo:.3, lambda:.2}).reduce((a, e) => (a.z -= e[1], a.z <= 0 && !a.k ? {z:a.z, k:e[0]} : a), {z:Math.random()*13.1, k:null}).k || "rag";
+    invAdd(k, k === "leaflet" ? {q:rnd(2, 6)} : k === "soap" ? {u:rnd(2, 8)} : k === "photo" ? {nt:"A stranger's photograph from a ruined flat: a family on a balcony, all of them smiling."} : INV[k].sl ? {d:rnd(30, 70), cn:rnd(15, 60)} : {}); lpLog(`Among the rubbish you find: ${INV[k].n.toLowerCase()}.`); } }
+function invClinic(c){ const E = c.emo; if(chance(.06)) invAdd("jelly", {u:4}); if(c.age >= 18 && chance(.12)) invAdd("condom", {q:2}); if(activeInj(c).length && chance(.2)) invAdd("band", {q:rnd(1, 3)}); if((E.pain ?? 0) > 30 && chance(.15)) invAdd("pills", {q:rnd(2, 4)});
+  if(isF(c) && c.age >= 11 && c.age < 53 && chance(.08)) invAdd("pad", {q:rnd(3, 6)}); }
+// ---- giving ----
+function invPeople(c){ if(G.pLoc === "flat"){ const U = lhUnit(c); return U ? lhPeople(U).filter(x => !isPlayer(x) && x.alive && lhAt(x).rm === G.pRoom && !["away", "sleep", "sex", "solo", "wc", "wash"].includes(lhAt(x).k)) : []; }
+  return lpWho(c, G.pLoc).L.filter(x => lpKnown(c, x)).slice(0, 4); }
+function invGive(it, x){ const c = playerOf(), D = invD(it), fn = x.name.split(" ")[0], A = x.ag.aff = x.ag.aff || {}, B = c.ag.aff = c.ag.aff || {}, hun = foodInsecurity(x); let v = 3, what = "", say = "";
+  if(D.kc){ const k = it.kc ?? D.kc; x.ate = (x.ate || 0) + k; x.emo.hunger = clamp((x.emo.hunger ?? 0) - k/20, 0, 100); v = 3 + k/60*(1 + hun*2); what = `your ${D.n.toLowerCase()} (${Math.round(k)} kcal)`; invDel(it, 1);
+    say = hun > .15 ? pick(["You'd do that? ...Thank you.", "I won't forget this.", "I haven't eaten since yesterday."]) : pick(["Thank you.", "That's kind.", "Are you sure?"]); }
+  else if(D.ml){ x.drank = (x.drank || 0) + D.ml/1000; v = 3; what = "a can of water"; invDel(it, 1); say = "Thanks."; }
+  else { what = D.st ? `a ${D.n.toLowerCase()}` : `your ${D.n.toLowerCase()}`; v = D.g === "cloth" ? 6 : D.g === "med" ? 5 : 3; invDel(it, 1); say = pick(["For me?", "Thank you.", "What do you want for it?"]); }
+  A[c.cid] = clamp((A[c.cid] ?? 10) + v, -100, 100); B[x.cid] = clamp((B[x.cid] ?? 10) + v*.3, -100, 100); lpLog(`You give ${fn} ${what}.`); lpLog(`«2|${fn}»${say}`); }
+// ---- the screens: what is on you (its own tab), and your room's storage at home ----
+function invRow(it, cls = ""){ const D = invD(it), bad = (D.kc && (it.sp || 0) > 1) || (D.sl && ((it.d || 0) > 70 || (it.w || 0) > .6)); return `<button class="lirow${cls}${bad ? " bad" : ""}${(D.cs || 0) >= .3 ? " hot" : ""}" data-inv="${it.id}"><b>${esc(invName(it))}</b><small>${esc(invState(it) || INVG[D.g] || "")}</small><em>${esc(invWt((D.kg || 0)*invQ(it)))}</em></button>`; }
+const invTokRow = c => `<button class="lirow" data-inv="tok"><b>Ration tokens ×${(c.ag || {}).tok || 0}</b><small>in your sock</small><em>${esc(invWt(((c.ag || {}).tok || 0)*INV.tok.kg))}</em></button>`;
+const invBar = (n, u, cap) => `<div class="twm${u > cap + 1e-6 ? " over" : ""}"><div><b>${esc(n)}</b><span>${cap ? `${qt(u)} of ${qt(cap)}${u > cap + 1e-6 ? " · too full" : ""}` : "none"}</span></div><i><s style="width:${Math.round(clamp(cap ? u/cap*100 : 0, 0, 100))}%"></s></i></div>`;
+function invWarmW(c){ const T = invTemp(c), have = invClo(c), cold = invCold(c), P = LPL[G.pLoc] || {};
+  return `${have.toFixed(2)} clo at ${degF0(T)}${!P.in && G.pLoc !== "cell" ? " outside" : ""}: ${cold > 1.2 ? "freezing" : cold > .5 ? "cold" : cold > .15 ? "a little cool" : cold < -1 ? "too warm" : "warm enough"}${invWetOn(c) > .3 ? "; your clothes are wet" : ""}${!P.in && invRain(G.t) ? "; it is raining" : ""}`; }
+function vInv(full){ const c = playerOf(); if(!c) return; invSync(); const V = invOf(c); let box = $("#linv"); if(full || !box){ $("#view").innerHTML = `<div id="linv" class="linv"></div>`; box = $("#linv"); }
+  const k = lpHere(c), P = LPL[k] || {}, home = invAtHome(), L = V.it, h = msHour(), ad = c.age >= 18, show = i => ad || !INV[i.k].ad;
+  const worn = INVSL.map(s => L.find(i => i.at === "worn" && invD(i).sl === s)).filter(Boolean), pk = L.filter(i => i.at === "pk" && show(i)), bg = invBagIt(), inBag = bg && bg.at === "worn" ? L.filter(i => i.at === "bag" && show(i)) : [];
+  const ld = invLoad(), lr = ld/Math.max(30, c.w), athome = L.filter(i => (INVS[invWh(i)] || {}).h && show(i)).length, food = invFood().filter(i => invOnMe(i));
+  const sub = `${k === "flat" ? "At home" : (k === "cell" ? "In a cell" : P.n || "")} · ${fmtT(G.t).replace(/^D\d+ /, "")}`;
+  setHTML(box, `<div class="lustrip">${luStrip(P.sc || "bed", {night:h >= 20 || h < 6, seed:(P.X || 160) + 7})}<div class="lut"><b>Your things</b><span>${esc(sub)}</span></div></div>
+    <div class="lsec"><span class="lbl">Carrying</span><div class="twms">${invBar("Pockets", invVol("pk"), invCap("pk"))}${invBar("Bag", bg && bg.at === "worn" ? invVol("bag") : 0, bg && bg.at === "worn" ? INV.bag.cap : 0)}</div>
+      <div class="lkv"><div><span>Load</span><span>${esc(lbs(ld))} on you${lr > .15 ? ` · <b>${lr > .3 ? "heavy: it slows you" : "it slows you a little"}</b>` : ""}</span></div><div><span>Warmth</span><span>${esc(invWarmW(c))}</span></div></div></div>
+    ${food.length && (c.emo.hunger ?? 0) > 40 ? `<p class="lsm">You are hungry, and you have food on you: tap it to eat.</p>` : ""}
+    <div class="lsec"><span class="lbl">Wearing</span><div class="lirows">${worn.map(i => invRow(i)).join("") || `<span class="dim">Nothing.</span>`}</div></div>
+    <div class="lsec"><span class="lbl">Pockets</span><div class="lirows">${invTokRow(c)}${pk.map(i => invRow(i)).join("")}</div></div>
+    ${bg && bg.at === "worn" ? `<div class="lsec"><span class="lbl">In your bag</span><div class="lirows">${inBag.map(i => invRow(i)).join("") || `<span class="dim">Empty.</span>`}</div></div>` : ""}
+    <div class="lsec"><span class="lbl">At home</span>${home ? `<div class="lacts"><button class="btn lact" data-lstore="1">Your room: what you keep<small>${athome} thing${athome === 1 ? "" : "s"} on your shelf, hidden away and in the kitchen</small></button></div>` : `<p class="lsm">${athome} thing${athome === 1 ? "" : "s"} at home. You can only get at them there.</p>`}</div>
+    <div class="lsec"><span class="lbl">Rations</span><div class="llens"><button class="${V.eat ? "" : "on"}" data-ieat="0">Keep them</button><button class="${V.eat ? "on" : ""}" data-ieat="1">Eat at once</button></div><p class="lsm">What you do with your ration when it is handed out.</p></div>`, "linv"); }
+// your room's storage: the places things are kept, and what is on you to put away
+function invStoreH(c){ const L = invIt(), ad = c.age >= 18, show = i => ad || !INV[i.k].ad, bg = invBagIt();
+  const spot = s => { const its = L.filter(i => i.at === s && show(i)), u = invVol(s), cap = INVS[s].cap; return `<div class="lispot"><div class="lish"><b>${esc(INVS[s].n)}</b><span>${esc(INVS[s].x)} · ${qt(u)} of ${qt(cap)}</span></div>${its.length ? `<div class="lirows">${its.map(i => invRow(i) + (i.k === "bag" ? L.filter(j => j.at === "bag" && show(j)).map(j => invRow(j, " in")).join("") : "")).join("")}</div>` : `<p class="lsm">Nothing.</p>`}</div>`; };
+  const on = L.filter(i => (i.at === "pk" || (i.at === "bag" && bg && bg.at === "worn")) && show(i)).sort((a, b) => (a.at === "bag") - (b.at === "bag")), d = invDressable(c);
+  return `<div class="lstore">${d.length ? `<button class="btn lact" data-lha="dress">Change your clothes<small>${d.length} cleaner thing${d.length > 1 ? "s" : ""} to change into</small></button>` : ""}${["open", "mat", "board", "kit"].map(spot).join("")}
+    <div class="lispot"><div class="lish"><b>On you</b><span>pockets ${qt(invVol("pk"))} of ${qt(invCap("pk"))}${bg && bg.at === "worn" ? ` · bag ${qt(invVol("bag"))} of ${qt(INV.bag.cap)}` : ""}</span></div><div class="lirows">${invTokRow(c)}${on.map(i => invRow(i, i.at === "bag" ? " in" : "")).join("")}</div></div></div>`; }
+// one thing: what it is, where, its state, and what you can do with it
+function invActs(c, it){ const D = invD(it), out = [], at = invWh(it), home = invAtHome(), ad = c.age >= 18;
+  if(D.kc){ out.push(["eat", "Eat it", `${Math.round(it.kc ?? D.kc)} kcal · ${D.min || 5} min`]); if((it.kc ?? D.kc) >= 300) out.push(["half", "Eat half", "keep the rest"]); }
+  if(D.ml) out.push(["drink", "Drink it", `${Math.round(D.ml/29.57)} fl oz`]); if(it.k === "moon" && ad) out.push(["drink", "Take a drink", "strong"]);
+  if(it.k === "pills") out.push(["pill", "Take a tablet", "dulls pain for about 4 hours"]); if(it.k === "abx") out.push(["abx", "Take a dose", "two a day for a week"]);
+  if(it.k === "band" && activeInj(c).some(i => !["fracture", "tbi", "amputation"].includes(i.k))) out.push(["band", "Dress a wound", "a clean dressing"]);
+  if(it.k === "photo") out.push(["look", "Look at it", ""]); if(it.k === "lambda") out.push(["read", "Read it", "carefully"]);
+  if(D.sl) out.push(it.at === "worn" ? ["off", "Take it off", home ? "onto your shelf" : invBagOn() && it.k !== "bag" ? "into your bag" : ""] : ["wear", "Put it on", (it.w || 0) > .3 ? "it is wet" : (it.d || 0) > 40 ? "it is dirty" : ""]);
+  const dest = [["pk", "Put it in a pocket"], ["bag", "Put it in your bag"], ...(home ? [["open", "Put it on your shelf"], ["mat", "Hide it in the mattress"], ["board", "Hide it under the floorboard"], ["kit", "Put it on the kitchen shelf"]] : [])]
+    .filter(([to]) => to !== it.at && !(it.at === "worn" && D.sl) && !(to === "bag" && !(bg => bg && invReach(bg) && bg !== it)(invBagIt())));
+  for(const [to, n] of dest){ const ok = invFits(it, to); out.push(["mv:" + to, n, ok ? "" : to === "pk" && (D.L || 0) > .35 ? "too big" : to === "kit" && !["food", "drink", "tool", "hyg"].includes(D.g) ? "not there" : "no room", !ok]); }
+  for(const x of invPeople(c)) if(it.k !== "id" && it.at !== "worn" && (!D.ad || x.age >= 18)) out.push(["give:" + x.cid, `Give it to ${x.name.split(" ")[0]}`, ""]);
+  if(it.at !== "worn") out.push(["drop", D.kc && (it.sp || 0) > 1 ? "Throw it away" : "Get rid of it", it.k === "id" ? "you will need it" : ""]);
+  return out; }
+function invSheet(id){ const c = playerOf(); if(!c) return; if(id === "tok") return invTokSheet(); const it = invIt().find(i => i.id === +id); if(!it){ if(!$("#modal").hidden) closeModal(); return; } const D = invD(it), ok = invReach(it);
+  const F = [["Where", invWhere(it)], ["Weight", invWt((D.kg || 0)*invQ(it))], ["Size", qt((D.L || 0)*invQ(it))], ...(invState(it) ? [["State", invState(it)]] : []), ...(D.sl && D.pk ? [["Pockets", qt(D.pk)]] : []), ...(D.kc && it.sp ? [["Keeps", (it.sp || 0) > 1 ? "past it" : `about ${Math.max(1, Math.round((1 - (it.sp || 0))*((it.cut && D.cut) || D.keep)))} day${Math.round((1 - (it.sp || 0))*((it.cut && D.cut) || D.keep)) > 1 ? "s" : ""} more here`]] : [])];
+  const A = ok ? invActs(c, it) : [];
+  openModal(invName(it), `<p class="lsm">${esc(it.nt || D.x || "")}</p><div class="lkv">${F.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}</div>
+    ${ok ? `<div class="lacts lpacts">${A.map(([k, n, s, off]) => `<button class="btn lact" data-ia="${esc(k)}"${off ? ' data-off="1"' : ""}>${esc(n)}${s ? `<small>${esc(s)}</small>` : ""}</button>`).join("")}</div>` : `<p class="lsm">Out of reach: it is at home.</p>`}`, box => { box.querySelectorAll("[data-ia]").forEach(b => b.onclick = () => { if(b.dataset.off){ toast(b.querySelector("small") ? b.querySelector("small").textContent : "Not now.", true); return; } invDo(it.id, b.dataset.ia); }); });
+  $(".sheet").classList.add("lifeui"); }
+function invDo(id, a){ const c = playerOf(), it = invIt().find(i => i.id === +id); if(!c || !it || MS || PX) return; let err = "", stay = true;
+  if(a === "eat" || a === "half"){ invEat(it, a === "half"); stay = false; } else if(a === "drink"){ invDrink(it); stay = invIt().includes(it); } else if(a === "pill"){ invPill(c); invDel(it, 1); } else if(a === "abx"){ invAbx(c); invDel(it, 1); }
+  else if(a === "band"){ lhWound(c, it); } else if(a === "look"){ const E = c.emo; for(let i = 0; i < 3; i++) step(); E.despair = clamp((E.despair ?? 0) - 3, 0, 100); E.grief = clamp((E.grief ?? 0) + 2, 0, 100); lpLog(`You look at the photograph for a long time. ${it.nt ? it.nt.replace(/^A creased photograph from before: /, "").replace(/^./, s => s.toUpperCase()) : ""}`, "th"); }
+  else if(a === "read"){ const E = c.emo; for(let i = 0; i < 4; i++) step(); E.hope = clamp((E.hope ?? 0) + 5, 0, 100); c.fear = clamp((c.fear || 0) + 3, 0, 100); lpLog(pick(["“They cannot watch all of us all the time.” You read it twice, then fold it very small.", "A drawing of the lambda, and a list of things Civil Protection has done in this city. Some of them you saw."]), "th"); }
+  else if(a === "wear"){ err = invWear(it); if(!err) lpLog(`You put on the ${invD(it).n.toLowerCase()}${(it.w || 0) > .3 ? "; it is cold and wet against you" : ""}.`); } else if(a === "off"){ err = invOff(it, invAtHome() ? "open" : null); if(!err) lpLog(`You take off the ${invD(it).n.toLowerCase()}.`); }
+  else if(a.startsWith("mv:")){ err = invMove(it, a.slice(3)); } else if(a.startsWith("give:")){ const x = byCid(a.slice(5)); if(x){ for(let i = 0; i < 2; i++) step(); invGive(it, x); } stay = false; }
+  else if(a === "drop"){ invDel(it); lpLog(`You get rid of the ${invD(it).n.toLowerCase()}.`); stay = false; }
+  if(err) toast(err, true); invSync(); dirty = true; if(stay && invIt().includes(it)) invSheet(it.id); else if(!$("#modal").hidden) closeModal(); refresh(true); }
+// tokens: in your sock, or put by at home
+function invTokSheet(){ const c = playerOf(), A = c.ag || {}, home = invAtHome(), st = invIt().filter(i => i.k === "tok"), n = A.tok || 0;
+  const hide = home && n ? ["mat", "board", "open"].map(s => `<button class="btn lact" data-it="hide:${s}">${esc(INVS[s].n.replace(/^On your shelf/, "Leave them on your shelf").replace(/^Inside the mattress/, "Hide them in the mattress").replace(/^Under the floorboard/, "Hide them under the floorboard"))}<small>${n > 1 ? `${Math.ceil(n/2)} of ${n}` : "the one you have"}</small></button>`).join("") : "";
+  const take = st.map(i => `<button class="btn lact" data-it="take:${i.id}"${home ? "" : ' data-off="1"'}>Take the ${invQ(i)} from ${esc(INVS[invWh(i)] ? INVS[invWh(i)].n.toLowerCase() : "home")}<small>${home ? "" : "you are not at home"}</small></button>`).join("");
+  const give = n ? invPeople(c).map(x => `<button class="btn lact" data-it="give:${x.cid}">Give ${esc(x.name.split(" ")[0])} a token</button>`).join("") : "";
+  openModal("Ration tokens", `<p class="lsm">${esc(INV.tok.x)}</p><div class="lkv"><div><span>On you</span><span>${n}, in your sock</span></div>${st.map(i => `<div><span>${esc(INVS[invWh(i)] ? INVS[invWh(i)].n : "")}</span><span>${invQ(i)}</span></div>`).join("")}</div><div class="lacts lpacts">${hide}${take}${give}</div>`, box => {
+    box.querySelectorAll("[data-it]").forEach(b => b.onclick = () => { if(b.dataset.off) return; const [a, v] = b.dataset.it.split(":"); if(a === "hide"){ const m = Math.ceil(n/2); A.tok -= m; invAdd("tok", {q:m}, v); lpLog(`You put ${m} token${m > 1 ? "s" : ""} by: ${INVS[v].n.toLowerCase()}.`); }
+      else if(a === "take"){ const i = invIt().find(j => j.id === +v); if(i){ A.tok = (A.tok || 0) + invQ(i); invDel(i); lpLog("You take your tokens back."); } } else if(a === "give"){ const x = byCid(v); if(x && A.tok > 0){ A.tok--; x.ag.tok = (x.ag.tok || 0) + 1; const F = x.ag.aff = x.ag.aff || {}; F[c.cid] = clamp((F[c.cid] ?? 10) + 4, -100, 100); lpLog(`You give ${x.name.split(" ")[0]} a ration token.`); } }
+      dirty = true; invTokSheet(); refresh(true); }); }); $(".sheet").classList.add("lifeui"); }
+function invEatPick(c){ const L = invFood(); if(!L.length){ lpLog("You have nothing to eat."); return; } openModal("Something to eat", `<div class="lirows">${L.map(i => invRow(i)).join("")}</div>`); $(".sheet").classList.add("lifeui"); }
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-inv],[data-ieat],[data-lstore]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
+  if(t.dataset.inv){ invSheet(t.dataset.inv); } else if(t.dataset.ieat){ invOf(c).eat = t.dataset.ieat === "1"; refresh(true); }
+  else if(t.dataset.lstore){ if(t.dataset.lstore === "1"){ G.pRoom = "r" + c.froom; G.pLens = "rooms"; G.pStore = true; if(VIEW !== "here") location.hash = "#here"; else refresh(true); } else { G.pStore = false; refresh(true); } } });
+RENDER.inv = vInv;
+// lice need the seams of clothes worn unwashed: for you, the dirt of what is against your skin counts as much as how often you wash
+const invLiceHy = c => (c.hyg ?? 60) - Math.max(0, invIt().filter(i => i.at === "worn" && invSkin.includes(invD(i).sl)).reduce((m, i) => Math.max(m, i.d || 0), 0) - 40)*.5;
+// an accident soaks what you are wearing
+function invSoil(c, k, amt){ for(const i of invIt()){ if(i.at !== "worn") continue; const s = invD(i).sl;
+  if(s === "under"){ i.d = 100; i.w = Math.max(i.w || 0, k === "urine" ? clamp(amt/250, .3, 1) : .3); }
+  else if(s === "legs" && (k !== "urine" || amt > 120)){ i.d = clamp((i.d || 0) + (k === "urine" ? 30 : 45), 0, 100); i.w = clamp((i.w || 0) + (k === "urine" ? amt/600 : .1), 0, 1); }
+  else if(s === "socks" && k === "urine" && amt > 250) i.w = clamp((i.w || 0) + .5, 0, 1); } }
+// paper at the toilet: the place's own (the factory's grey roll, the clinic's proper paper), else your own roll or a leaflet; at home only your own
+function twPaper(T){ if(!G.inv) return T.paper; if(T.paper && TW && TW.kind !== "wc") return T.paper; const tp = invIt().find(i => i.k === "tp" && invReach(i)), lf = invIt().find(i => i.k === "leaflet" && invReach(i)); return tp ? "your toilet paper" : lf ? "a Breencast leaflet" : null; }
+function twPaperUse(T){ if(!G.inv || (T.paper && TW && TW.kind !== "wc")) return; const tp = invIt().find(i => i.k === "tp" && invReach(i)); if(tp){ tp.u -= TW.poo ? 3 : 1; if(tp.u <= 0){ invDel(tp); TW.log.push("That was the end of the roll."); } return; } const lf = invIt().find(i => i.k === "leaflet" && invReach(i)); if(lf) invDel(lf, 1); }
+const twRag = () => !G.inv || invIt().some(i => i.k === "rag" && invReach(i) && (i.d || 0) < 40);
+function twRagUse(){ if(!G.inv) return; const r = invIt().filter(i => i.k === "rag" && invReach(i) && (i.d || 0) < 40).sort((a, b) => (a.d || 0) - (b.d || 0))[0]; if(r) r.d = 95; }
+// coming home: what happened while you were out; and if they came looking for you, they may be waiting
+function invHomeArrive(c){ if(!invOf(c)) return; if(G.pHunt && chance(.6)){ const why = G.pHunt.why; G.pHunt = null; invEv("They were waiting for you", ["Two Civil Protection officers are on the landing outside the flat.", "“Citizen. We have been waiting.”"], ["Civil Protection", "You. Come with us."]); if(detain(c, why)){ G.pLoc = "cell"; G.pAct = null; lpLog("Civil Protection were waiting at the flat. They take you.", "warn"); return; } } invNotice(c); }
+// what of yours is on the kitchen shelf, seen from the kitchen
+function invKitH(c){ const L = invIt().filter(i => i.at === "kit"); return `<div class="lispot"><div class="lish"><b>Your corner of the shelf</b><span>${esc(INVS.kit.x)} · ${qt(invVol("kit"))} of ${qt(INVS.kit.cap)}</span></div>${L.length ? `<div class="lirows">${L.map(i => invRow(i)).join("")}</div>` : `<p class="lsm">Nothing of yours.</p>`}</div>`; }
 
 // ---- life mode: intimacy as you choose it (masturbation, a partner, selling sex) ----
 // What you do with your own body and with another person is yours to choose, minute by minute; what they do is theirs. Every
