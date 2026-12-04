@@ -10366,12 +10366,12 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
   // through it to its far side; rivulets running down; and where it has dried, a dull glaze
   if(PFn){ const pfW = sv => Math.max(sv <= shE ? hwS(Math.max(0, sv)) : 0, sv > G0 - cz && sv <= Lp + 1 ? gwid(sv) : 0, covd && sv > s0 && sv <= tipS ? hull(Math.min(sv, sE)) : 0, 1), qp = seeded(parseInt(c.cid, 10)*6421 + 5), svOf = s2 => clamp(s2, 0, 1)*Lp;
     const band = (i, f0, f1, wf) => { const pts = []; for(let j = 0; j <= 3; j++){ const sv = svOf((i + f0 + (f1 - f0)*j/3)/12); pts.push(P(sv, -pfW(sv)*wf)); } for(let j = 3; j >= 0; j--){ const sv = svOf((i + f0 + (f1 - f0)*j/3)/12); pts.push(P(sv, pfW(sv)*wf)); } return "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L") + "Z"; };
-    { const a0 = P(0, 0), a1 = P(Lp, 0), gid = `${id}pfg`, all = [], Le = Lp + 1; for(let j = 0; j <= 24; j++){ const sv = Le*j/24; all.push(P(sv, -pfW(sv)*.94)); } for(let j = 24; j >= 0; j--){ const sv = Le*j/24; all.push(P(sv, pfW(sv)*.94)); }
+    { const a0 = P(0, 0), a1 = P(Lp, 0), gid = `${id}pfg`, all = [], Le = Lp + 1; for(let j = 0; j <= 24; j++){ const sv = Le*j/24; all.push(P(sv, -pfW(sv))); } for(let j = 24; j >= 0; j--){ const sv = Le*j/24; all.push(P(sv, pfW(sv))); }
       const ch = [a1[0] - a0[0], a1[1] - a0[1]], cL = ch[0]*ch[0] + ch[1]*ch[1] || 1; let pv = -1; const offs = PFn.rings.map((r2, i) => { const q2 = P(svOf((i + .5)/12), 0), t = ((q2[0] - a0[0])*ch[0] + (q2[1] - a0[1])*ch[1])/cL; pv = Math.max(pv + .01, clamp(t, 0, 1)); return Math.min(1, pv); });
       const outl = "M" + all.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L") + "Z", st = f => PFn.rings.map((r2, i) => { const v = f(r2, i); return `<stop offset="${f3(offs[i])}" stop-color="${v.c}" stop-opacity="${f3(v.o)}"/>`; }).join(""), lg = (k, f) => `<linearGradient id="${gid}${k}" gradientUnits="userSpaceOnUse" x1="${F1(a0[0])}" y1="${F1(a0[1])}" x2="${F1(a1[0])}" y2="${F1(a1[1])}">${st(f)}</linearGradient>`;
       const tOf = r2 => Math.pow(2, r2[1]) - 1, anyW = PFn.rings.some(r2 => r2[0] >= .1), anyD = PFn.rings.some(r2 => r2[4] > 0);
       const iG = Math.floor((PFn.sG || .8)*12);
-      if(anyW){ s += lg("w", (r2, i) => i >= iG ? {c:"#4a0614", o:.2*r2[0]} : {c:"#2a0a10", o:.16*r2[0]}) + `<path d="${outl}" style="fill:url(#${gid}w)"/>`;
+      if(anyW){ const wC = mixC(shC, "#3a1006", .4); s += lg("w", (r2, i) => i >= iG ? {c:"#4a0614", o:.2*r2[0]} : {c:wC, o:.3*r2[0]}) + `<path d="${outl}" style="fill:url(#${gid}w)" filter="url(#${id}f0)"/>`;
         if(X.lit) X.M.push(lg("m", r2 => ({c:`rgb(${Math.round(255*(1 - Math.exp(-tOf(r2)/12)))},0,${Math.round(Math.min(60, tOf(r2)*1.2))})`, o:Math.min(1, r2[0]*1.2)})) + `<path d="${outl}" style="fill:url(#${gid}m)"/>`); }
       if(anyD){ s += lg("d", r2 => ({c:"#ece8de", o:.05*r2[4]})) + `<path d="${outl}" style="fill:url(#${gid}d)"/>`; if(X.lit) X.M.push(lg("e", r2 => ({c:"rgb(70,0,25)", o:.15*r2[4]})) + `<path d="${outl}" style="fill:url(#${gid}e)"/>`); } }
     { const iG = Math.floor((PFn.sG || .8)*12); let a = -1; const runs = []; PFn.rings.forEach((r2, i) => { if(r2[0] > .5 && a < 0) a = i; if((r2[0] <= .5 || i === 11) && a >= 0){ runs.push([a, r2[0] > .5 ? i : i - 1]); a = -1; } });
@@ -10386,8 +10386,8 @@ function andPenisSvg(c, X){ const HP = (k, t) => { const H = X.H; if(!H) return;
     const [r0, r1] = PFn.reach || [0, 1], wetR = PFn.rings.filter((r2, i) => r2[0] > .3 && (i + .5)/12 >= r0 && (i + .5)/12 <= r1).length;
     if(wetR >= 2) for(let j = 0; j < 9; j++){ const tO = (qp() - .5)*1.5, a1 = svOf(r0 + (r1 - r0)*qp()*.4), b1 = svOf(r1 - (r1 - r0)*qp()*.3), pts = []; for(let k = 0; k <= 6; k++){ const sv = a1 + (b1 - a1)*k/6; pts.push(P(sv, (tO + (qp() - .5)*.08)*pfW(sv)*.85)); }
       const d = "M" + pts.map(p2 => `${F1(p2[0])} ${F1(p2[1])}`).join(" L"), w = .6 + qp()*1.6; if(X.lit) X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,${30 + (qp()*40 | 0)});stroke-width:${F1(w)};stroke-linecap:round"/>`); else s += `<path d="${d}" style="fill:none;stroke:#fff;stroke-width:${F1(w*.3)};opacity:.15;stroke-linecap:round"/>`; }
-    for(const re of r1 > r0 ? [r0, r1] : []){ const i = clamp(Math.floor(re*12), 0, 11), rg = PFn.rings[i]; if(!rg || rg[0] < .25 || re > .9) continue; const sv = svOf(re), w = pfW(sv)*.92, a1 = P(sv, -w), b1 = P(sv, w), m1 = P(sv + (re === r0 ? -1 : 1)*w*.15, 0), d = `M${F1(a1[0])} ${F1(a1[1])} Q${F1(m1[0])} ${F1(m1[1])} ${F1(b1[0])} ${F1(b1[1])}`;
-      if(X.lit) X.M.push(`<path d="${d}" style="fill:none;stroke:rgb(255,0,${150 + (qp()*70 | 0)});stroke-width:${F1(1.5 + qp()*1.5)};stroke-linecap:round"/>`);
+    for(const re of r1 > r0 ? [r0, r1] : []){ const i = clamp(Math.floor(re*12), 0, 11), rg = PFn.rings[i]; if(!rg || rg[0] < .25 || re > .9) continue; const sv = svOf(re), w = pfW(sv)*.92, a1 = P(sv, -w), b1 = P(sv, w), m1 = P(sv + (re === r0 ? -1 : 1)*w*.15, 0), d = `M${F1(a1[0])} ${F1(a1[1])} Q${F1(m1[0])} ${F1(m1[1])} ${F1(b1[0])} ${F1(b1[1])}`, tr = Math.pow(2, rg[1]) - 1;
+      if(X.lit && tr > 50){ const kk = clamp((tr - 50)/250, 0, 1); for(let j = 0; j < 4; j++){ const t0 = -1 + j*.32 + qp()*.08, t1 = t0 + .14 + qp()*.1, pa = P(sv + (re === r0 ? -1 : 1)*w*.08*Math.sin(Math.PI*(t0 + 1)/2), t0*w), pb = P(sv + (re === r0 ? -1 : 1)*w*.08*Math.sin(Math.PI*(t1 + 1)/2), t1*w); X.M.push(`<path d="M${F1(pa[0])} ${F1(pa[1])} L${F1(pb[0])} ${F1(pb[1])}" style="fill:none;stroke:rgb(255,0,${Math.round(90 + 110*kk)});stroke-width:${F1(.6 + 1.2*kk)};stroke-linecap:round"/>`); } }
       if(rg[3] >= .5){ s += `<path d="${d}" style="fill:none;stroke:#f4f4f0;stroke-width:${F1(1.2 + rg[3])};opacity:${F1(.08 + rg[3]*.1)};stroke-linecap:round" filter="url(#${id}f0)"/>`; if(X.lit) for(let j = 0; j < 12; j++){ const t2 = qp()*2 - 1, sp2 = P(sv + (qp() - .5)*2, t2*w); X.M.push(`<circle cx="${F1(sp2[0])}" cy="${F1(sp2[1])}" r="${F1(.25 + qp()*.4)}" style="fill:rgb(255,0,230)"/>`); } } }
     // the drop at the opening
     if(PFn.bead > 0 && !(unc && cov > .6)){ const r = 1.9*Math.cbrt(3*PFn.bead/(2*Math.PI)), o0 = tipP; s += `<circle cx="${F1(o0[0])}" cy="${F1(o0[1])}" r="${F1(r)}" style="fill:none;stroke:${mixC(glC, "#2a0814", .45)};stroke-width:.35;opacity:.5"><title>A clear drop of pre-ejaculate at the opening (about ${PFn.bead} µL)</title></circle><ellipse cx="${F1(o0[0] + r*.28)}" cy="${F1(o0[1] + r*.32)}" rx="${F1(r*.38)}" ry="${F1(r*.3)}" style="fill:${mixC(glC, "#ffffff", .4)};opacity:.2" filter="url(#${id}f0)"/>`;
@@ -11425,15 +11425,18 @@ function gynVulva(c, o = {}){
     // of the groins, where the root meets the scrotum, the navel
     const gv = Wt.g ? (() => { const l = Math.hypot(Wt.g.u, Wt.g.v) || 1; return [Wt.g.u/l, Wt.g.v/l]; })() : null;
     const basin = (u, v) => W0f ? (Math.abs(u) < .25 && v > .95 && v < 1.35) || (Math.abs(u) < .3 && v > 1.75 && v < 2.2) || (Math.abs(u) < .2 && v > 2.2) : (Math.abs(u) > 1 && Math.abs(u) < 1.4 && v > -.3 && v < .4) || (Math.abs(u) < .6 && v > -.1 && v < .2) || (Math.abs(u) < .2 && v < -3.4);
+    const cS = ["", "", ""], cM = {s:""}, WC = mixC(wetTone(skin), "#2a0e06", .25), csAdd = (sh, v) => { if(sh) cS[v < .35 ? 0 : v < .75 ? 1 : 2] += sh; };
+    let wfi = ""; const mI = () => wfi || (wfi = `${id}wfi`, defs += `<mask id="${wfi}" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1800" height="1800"><rect x="-600" y="-600" width="1800" height="1800" style="fill:#fff"/><g filter="url(#${id}h1)">${C.wfD.map(d2 => `<path d="${d2}" style="fill:#000"/>`).join("")}</g></mask>`, wfi);
     let wfm = ""; const pc = x2 => C.wfD && C.wfD.length ? (wfm || (wfm = `${id}wfm`, defs += `<mask id="${wfm}" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1800" height="1800"><g filter="url(#${id}h1)">${C.wfD.map(d2 => `<path d="${d2}" style="fill:#fff"/>`).join("")}</g></mask>`), `<g mask="url(#${wfm})">${x2}</g>`) : x2;
     // residue first, then the wet thin to thick, so a thicker film is never covered by a thinner one
     const L = Wt.P.slice().sort((a, b) => ((a.df > .85 ? 0 : 1) - (b.df > .85 ? 0 : 1)) || (a.t - b.t));
     for(const P of L){ const K = MSK[P.k] || MSK.own, q = seeded(P.sd || 7), x = C.X(P.u), y = C.Y(P.v), rc = Math.sqrt(P.A/Math.PI), ax = Math.max(.5, rc/Math.sqrt(P.el || 1)*U2), ay = Math.max(.5, rc*Math.sqrt(P.el || 1)*U2);
       const tw = P.tw ?? P.t, wv = 1 - Math.exp(-tw/25), dried = P.df > .85 && !K.oil, cl = P.col || K.col, glob = P.sh === "glob", clr = !!K.clear, gl2 = P.k === "spit" || P.k === "pre" || P.k === "own" || P.k === "lube", ang = P.ang || 0, left = P.left ?? 1;
       const liq = P.k === "semen" && (P.liq || 0) > .5, hairy = W0f ? (P.v < -.05 || Math.abs(P.u) > .7) : P.v < .1, ca = Math.cos(ang*Math.PI/180), sa = Math.sin(ang*Math.PI/180), loc = (lx, ly) => [x + lx*ax*ca - ly*ay*sa, y + lx*ax*sa + ly*ay*ca];
-      const pts = blobPts(q, glob ? 14 : 18, glob ? .07 : .13), DP = (k = 1) => blobAt(pts, x, y, ax*k, ay*k, ang), d = DP(), PT = (st, x2 = "") => `<path d="${d}" style="${st}"${x2}/>`;
+      const muS = P.muF ?? (P.mu ? 1 : 0), hasM = !!(C.wfD && C.wfD.length), sk = x2 => !x2 || muS <= 0 ? x2 : muS >= 1 ? "" : hasM ? `<g mask="url(#${mI()})">${x2}</g>` : muS < .5 ? x2 : "", ln = x2 => !x2 || muS >= 1 ? x2 : muS <= 0 ? "" : hasM ? pc(x2) : muS >= .5 ? x2 : "";
+      const pts = blobPts(q, glob ? 14 : 18, glob ? (P.k === "cream" || P.tk > .3 ? .2 : .07) : .13), DP = (k = 1) => blobAt(pts, x, y, ax*k, ay*k, ang), d = DP(), PT = (st, x2 = "") => `<path d="${d}" style="${st}"${x2}/>`;
       // where the session's fluid lies in pubic hair, the hair takes it (see the hair pass)
-      if(!P.mu && tw > 8){ const bx = Math.hypot(ax*ca, ay*sa), by = Math.hypot(ax*sa, ay*ca); msHZ.push([Math.round(x/2)*2, Math.round(y/2)*2, Math.round(bx*1.15/2)*2 || 2, Math.round(by*1.15/2)*2 || 2, Math.round(Math.min(1, wv*1.1)*(dried ? .4 : 1)*10)/10, P.k === "cream" ? (dried ? "dcream" : "cream") : P.k === "semen" ? (dried ? "dsemen" : "semen") : K.oil ? "grease" : "wet"]); }
+      if(muS < 1 && tw > 8){ const bx = Math.hypot(ax*ca, ay*sa), by = Math.hypot(ax*sa, ay*ca); msHZ.push([Math.round(x/2)*2, Math.round(y/2)*2, Math.round(bx*1.15/2)*2 || 2, Math.round(by*1.15/2)*2 || 2, Math.round(Math.min(1, wv*1.1)*(dried ? .4 : 1)*10)/10, P.k === "cream" ? (dried ? "dcream" : "cream") : P.k === "semen" ? (dried ? "dsemen" : "semen") : K.oil ? "grease" : "wet"]); }
       if(P.sh === "strand"){ // saliva pulled into a thread that has settled slack beside its drop: two gentle bends, thinning to the free end,
         // beaded along its length as it breaks up (beads on a string)
         const len = Math.max(2, (P.len || .5)*U2), a0 = (ang - 90)*Math.PI/180, ux = Math.cos(a0), uy = Math.sin(a0), nx = -uy, ny = ux, sg = q() < .5 ? -1 : 1, sag = len*(.15 + q()*.15), b2 = len*(.06 + q()*.08)*(q() < .5 ? -1 : 1);
@@ -11445,51 +11448,58 @@ function gynVulva(c, o = {}){
           top += `<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:#eef3f4;opacity:${f3(.22*wv)}"/>`; if(lit) mat(`<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${f3(bx - r*.35)}" cy="${f3(by - r*.35)}" r="${f3(r*.3)}" style="fill:#fff;opacity:${f3(.55*wv)}"/>`; } continue; }
       // colour: the skin deepened where it is wet, more the thicker the film and the darker the skin (not the lining, which is wet anyway:
       // there a film only deepens the red a little, less light being scattered back from its surface); a fluid with a body in its own colour
-      if(!P.mu && wv > .03 && !dried) colS += PT(`fill:#1a0804;opacity:${f3((.07 + .05*dkS)*wv*(1 + .6*Math.min(1, tw/300)*dkS))}`);
-      if(P.mu && clr && wv > .05 && !dried) colS += PT(`fill:#5a0610;opacity:${f3(.06*wv)}`);
-      if(P.k === "spit" && glob && !dried) col += PT(`fill:#e9eef0;opacity:${f3(.06*wv)}`);
-      else if(P.k === "jelly" && tw > 80){ const op = clamp(.12 + (tw - 80)/900, .12, .5)*(.4 + .6*left); col += `<path d="${d}" style="fill:${fgr(x, y, ax*1.05, ay*1.05, ang, cl)};opacity:${f3(op)}"/>`;
-        // dragged by the fingers: low ridges and furrows along the stroke
-        const ns = 3 + (q()*4 | 0); for(let j = 0; j < ns; j++){ const o2 = (q() - .5)*1.2, l2 = (.35 + q()*.45)*Math.sqrt(1 - o2*o2), A1 = loc(o2, -l2), A2 = loc(o2 + (q() - .5)*.15, l2), Cm = loc(o2 + (q() - .5)*.2, 0), dj = `M${f3(A1[0])} ${f3(A1[1])} Q${f3(Cm[0])} ${f3(Cm[1])} ${f3(A2[0])} ${f3(A2[1])}`;
-          top += `<path d="${dj}" style="fill:none;stroke:${mixC(cl, "#ffffff", .35)};stroke-width:.35;opacity:${f3(.3*op)};stroke-linecap:round"/>`; if(lit) mt += `<path d="${dj}" style="fill:none;stroke:rgb(255,0,140);stroke-width:.6;stroke-linecap:round"/>`; } }
+      if(muS < 1 && wv > .03 && !dried) csAdd(sk(PT(`fill:${WC}`)), wv*(1 + .6*Math.min(1, tw/300)));
+      if(muS > 0 && clr && wv > .05 && !dried) cM.s += ln(PT("fill:#5a0610"));
+      if(P.k === "spit" && glob && !dried && muS < .5) col += sk(PT(`fill:#e9eef0;opacity:${f3(.06*wv)}`));
+      else if(P.k === "jelly" && tw > 20){ const op = clamp(.1 + (tw - 20)/900, .1, .5)*(.4 + .6*left); col += `<path d="${d}" style="fill:${fgr(x, y, ax*1.05, ay*1.05, ang, cl)};opacity:${f3(op)}"/>`;
+        // dragged by the fingers: short, slightly curved ridges along the stroke, as many as the area calls for, each with a furrow beside it,
+        // and a few peaks where the fingers lifted off
+        if(tw > 60 && left > .3){ const ns = clamp(Math.round(P.A*1.5), 3, 14), sa2 = Math.sin(ang*Math.PI/180), ca2 = Math.cos(ang*Math.PI/180); for(let j = 0; j < ns; j++){ const [mx, my] = loc((q() - .5)*1.3, (q() - .5)*1.3), L3 = (5.7 + q()*17)/2, da = (q() - .5)*.7, ux = -sa2*Math.cos(da) - ca2*Math.sin(da), uy = ca2*Math.cos(da) - sa2*Math.sin(da), bend = (q() - .5)*L3*.3;
+            const A1 = [mx - ux*L3, my - uy*L3], A2 = [mx + ux*L3, my + uy*L3], Cm = [mx - uy*bend, my + ux*bend], dj = `M${f3(A1[0])} ${f3(A1[1])} Q${f3(Cm[0])} ${f3(Cm[1])} ${f3(A2[0])} ${f3(A2[1])}`, fo2 = (q() < .5 ? -1 : 1)*1.1, dk2 = `M${f3(A1[0] - uy*fo2)} ${f3(A1[1] + ux*fo2)} Q${f3(Cm[0] - uy*fo2)} ${f3(Cm[1] + ux*fo2)} ${f3(A2[0] - uy*fo2)} ${f3(A2[1] + ux*fo2)}`;
+            top += sk(`<path d="${dj}" style="fill:none;stroke:${mixC(cl, "#ffffff", .35)};stroke-width:.5;opacity:${f3(.45*op)};stroke-linecap:round"/>`); if(lit) mt += `<path d="${dj}" style="fill:none;stroke:rgb(255,0,190);stroke-width:.9;stroke-linecap:round"/><path d="${dk2}" style="fill:none;stroke:rgb(255,0,20);stroke-width:.7;stroke-linecap:round"/>`; }
+          if(lit) for(let j = 0; j < 2 + (q()*4 | 0); j++){ const [bx, by] = loc((q() - .5)*1.2, (q() - .5)*1.2); mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(.8 + q()*.7)}" style="fill:url(#${id}dm3)"/>`); } } }
       else if(P.k === "grease") col += `<path d="${d}" style="fill:${fgr(x, y, ax*1.05, ay*1.05, ang, cl)};opacity:${f3((.12 + .18*Math.min(1, tw/300))*(.4 + .6*left))}"/>`;
-      else if(P.k === "skene" || P.k === "semen"){ if(liq) top += PT(`fill:${mixC(cl, "#efe6a8", .35)};opacity:${f3(.12 + .08*Math.min(1, tw/400))}`);   // liquefied: thin, watery, faintly yellow
-        else top += PT(`fill:${cl};opacity:${f3((P.k === "semen" ? .28 : .22) + .3*Math.min(1, tw/400))}`) + (P.k === "semen" && tw > 200 ? `<path d="${DP(.55)}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:.3"/>` : "") + PT(`fill:none;stroke:${mixC(cl, "#6a6050", .4)};stroke-width:.4;opacity:.2`); }
+      else if(P.k === "skene" || P.k === "semen"){ if(liq) top += `<path d="${d}" style="fill:${fgr(x, y, ax*1.05, ay*1.05, ang, mixC(cl, "#efe3b0", .4))};opacity:${f3(.18 + .08*Math.min(1, tw/400))}"/>`;   // liquefied: thin, watery, faintly yellow
+        else top += PT(`fill:${cl};opacity:${f3((P.k === "semen" ? .28 : .22) + .3*Math.min(1, tw/400))}`) + (P.k === "semen" && tw > 200 ? `<path d="${DP(.55)}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:.3"/>` : "") + (muS < .5 ? PT(`fill:none;stroke:${mixC(cl, "#d8c8a0", .4)};stroke-width:.4;opacity:.15`) : ""); }
       // the material: a drop or puddle has the height profile of liquid (one highlight on a small drop, a flat sheen with a bright rim on a
       // puddle); a film is flat, its edge feathered (a film under a tenth of a millimetre has no edge to see, only a change in gloss), with
       // the streaks the hand left; tacky is dull; dried is a matte glaze
       if(lit){ if(dried){ mt += PT(`fill:rgb(${Math.round(70 + 60*(1 - P.df))},0,${Math.round(20 + Math.min(80, P.hs*.6))});opacity:.6`); }
-        else if(P.tk > .3){ mt += PT(`fill:rgb(${Math.round(120 + 80*(1 - P.tk))},0,25);opacity:.85`) + PT(`fill:url(#${id}wb1);opacity:.3`); }
+        else if(P.tk > .3){ if(glob){ const Req = rc*U2, fr = Req > 5 ? clamp(5/Req, .15, 1) : 1; mt2 += `<path d="${d}" style="fill:${lgr(x, y, ax, ay, ang, Math.round(255*wv*.3 + 40), Math.round(clamp(70 + 185*(fr >= 1 ? 2*tw : tw)/1800, 70, 220)), fr)}"/>`; }
+          else mt += PT(`fill:rgb(${Math.round(120 + 80*(1 - P.tk))},0,25);opacity:.85`) + PT(`fill:url(#${id}wb1);opacity:.3`); }
         else if(glob && hairy && clr){ // in hair a drop does not sit as one dome: it hangs as beads among the hairs and wets them
           mtF += PT(`fill:rgb(${Math.round(255*wv)},0,40);opacity:.6`); mt += PT(`fill:url(#${id}wb2);opacity:.8`);
           for(let j = 0; j < 3 + Math.min(6, Math.round(P.ml*20)); j++){ const [bx, by] = loc((q() - .5)*1.4, (q() - .5)*1.4), r = 1 + q()*1.6; mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(r)}" style="fill:url(#${id}dm3)"/>`); } }
-        else if(glob || P.k === "cream" && tw > 150){ const Req = rc*U2, fr = Req > 5 ? clamp(5/Req, .15, 1) : 1, hpk = fr >= 1 ? 2*tw : tw, pk = Math.round(clamp(70 + 185*hpk/1800, 70, 255)), R0 = Math.round(255*wv*(P.k === "cream" || liq ? .7 : 1));
+        else if(glob || P.k === "cream" && tw > 150){ const Req = rc*U2, fr = Req > 5 ? clamp(5/Req, .15, 1) : 1, hpk = fr >= 1 ? 2*tw : tw, pk = Math.round(clamp(70 + 185*hpk/1800, 70, 255)), R0 = Math.round(255*wv*(P.k === "cream" ? .35 : liq ? .7 : 1));
           mt2 += `<path d="${d}" style="fill:${lgr(x, y, ax, ay, ang, R0, pk, fr)}"/>`; }
-        else { mtF += PT(`fill:rgb(${Math.round(255*wv*(K.oil ? .45 + .55*left : 1))},0,${Math.round(18 + 110*clamp(tw/400, 0, 1))});opacity:.95`);
-          if(P.sh === "film" && !P.mu) mt += PT(`fill:url(#${id}sm${Math.round(ang/15)*15});opacity:${f3(clamp(.1 + wv*.2, 0, .3))}`);
-          if(!P.mu && (P.df > .6 && tw < 15 || hairy && gl2 || K.oil)) mt += PT(`fill:url(#${id}${K.oil ? "wb2" : "wb1"});opacity:${f3(clamp(.35 + wv*.4, 0, .8))}`);
+        else { mtF += PT(`fill:rgb(${Math.round(255*(K.oil ? Math.max(wv, .35*Math.min(1, left*5))*(.45 + .55*left) : wv))},0,${Math.round(18 + 110*clamp(tw/400, 0, 1))});opacity:.95`);
+          if(P.sh === "film") mt += sk(PT(`fill:url(#${id}sm${Math.round(ang/15)*15});opacity:${f3(clamp(.1 + wv*.2, 0, .3))}`));
+          if(tw > 120 && !K.oil && P.sh === "film") mt2 += `<path d="${DP(.97)}" style="fill:none;stroke:rgb(255,0,${Math.round(clamp(70 + tw/6, 70, 190))});stroke-width:.8"/>`;   // a thick coat: its meniscus
+          if(muS < 1 && (P.df > .6 && tw < 15 || hairy && gl2 || K.oil)) mt += sk(PT(`fill:url(#${id}${K.oil ? "wb2" : "wb1"});opacity:${f3(clamp(.35 + wv*.4, 0, .8))}`));
           // an oil wears off unevenly onto clothes and sheets: dull holes open in the coat as it goes
           if(K.oil && left < .85){ const nh = 2 + (q()*4 | 0); for(let j = 0; j < nh; j++){ const hp = blobPts(q, 10, .18), [hx2, hy2] = loc((q() - .5)*1.2, (q() - .5)*1.2); mt += `<path d="${blobAt(hp, hx2, hy2, ax*(.18 + q()*.25), ay*(.18 + q()*.25), q()*180)}" style="fill:rgb(80,0,18);opacity:${f3((1 - left)*.9)}"/>`; } } } }
       else if(wv > .1 && !dried) top += `<ellipse cx="${F1(x - ax*.25)}" cy="${F1(y - ay*.3)}" rx="${F1(ax*.35)}" ry="${F1(ay*.18)}" style="fill:#fff;opacity:${f3(.2*Math.min(wv, 1))}" filter="url(#${id}f0)"/>`;
       // the rim of a drying patch: what was dissolved collects there as a pale line (the coffee-ring effect)
-      if(P.df > .6 && P.hs > .3 && !P.mu && (K.flk || 0) > .3 && !K.hum){ top += PT(`fill:none;stroke:${P.k === "semen" ? mixC(K.dcol, "#8a8070", .35) : mixC(K.dcol, "#ffffff", .3)};stroke-width:${F1(.6 + Math.min(.6, P.hs/30))};opacity:${f3(clamp(P.hs/14, .06, .3)*(K.clear ? .5 : 1))}`);
-        if(dried) col += PT(`fill:${K.dcol};opacity:${f3(clamp(1 - Math.exp(-P.hs/8), 0, .8)*(P.k === "own" ? .3 : P.k === "spit" ? .08 : P.k === "lube" ? .25 : 1))}`); if(lit) mt += PT(`fill:none;stroke:rgb(110,0,70);stroke-width:.9`); }
+      if(P.df > .6 && P.hs > .3 && muS < 1 && (K.flk || 0) > .3 && !K.hum){ top += sk(PT(`fill:none;stroke:${P.k === "semen" ? mixC(K.dcol, "#f2e6c0", .3) : mixC(K.dcol, "#ffffff", .3)};stroke-width:${F1(.6 + Math.min(.6, P.hs/30))};opacity:${f3(clamp(P.hs/14, .06, .3)*(K.clear ? .5 : 1))}`));
+        if(dried){ col += sk(PT(`fill:${K.dcol};opacity:${f3(clamp(1 - Math.exp(-P.hs/8), 0, .8)*(P.k === "own" ? .3 : P.k === "spit" ? .08 : P.k === "lube" ? .25 : 1))}`));
+          if(!K.clear) top += sk(`<path d="${d}" style="fill:${fgr(x, y, ax*1.02, ay*1.02, ang, K.dcol)};opacity:${f3(clamp(P.hs/20, .3, 1)*.38)}"/>` + PT(`fill:none;stroke:${mixC(K.dcol, "#ffffff", .45)};stroke-width:.5;opacity:.3`)); }
+        if(lit) mt += sk(PT(`fill:none;stroke:rgb(110,0,70);stroke-width:.9`) + (dried && !K.clear ? PT("fill:rgb(95,0,70);opacity:.5") : "")); }
       // dried flakes: thin, irregular, translucent at their edges, lifting along the rim of the dried patch (0.3-1.5 mm)
-      if(P.fl > .05 && !P.mu){ const fc = mixC(mixC(K.dcol, skin, .3), "#ffffff", .1), nF = Math.min(16, Math.round(P.fl*P.A*3) + 1);
-        for(let j = 0; j < nF; j++){ if(q() < (P.sh2 || 0)) continue; const th = q()*6.283, rr = .85 + .2*q(), [fx, fy] = loc(Math.cos(th)*rr, Math.sin(th)*rr), r = .6 + q()*2.3, nv = 8 + (q()*5 | 0), a0 = q()*6.283, ptsF = [];
+      if(P.fl > .05 && muS < 1){ const fc = mixC(mixC(K.dcol, skin, .3), "#ffffff", .1), nF = Math.min(16, Math.round(P.fl*P.A*3) + 1);
+        for(let j = 0; j < nF; j++){ if(q() < (P.sh2 || 0)) continue; const th = q()*6.283, rr = .85 + .2*q(), [fx, fy] = loc(Math.cos(th)*rr, Math.sin(th)*rr), r = .3 + q()*1.1, nv = 8 + (q()*5 | 0), a0 = q()*6.283, ptsF = [];
           for(let i = 0; i < nv; i++){ const a = a0 + i/nv*6.283 + (q() - .5)*.4, rj = r*(.6 + q()*.5)*(i % 2 ? 1 : .82); ptsF.push([fx + Math.cos(a)*rj, fy + Math.sin(a)*rj*.7]); }
-          const dF = (dx, dy) => "M" + ptsF.map(p => `${f3(p[0] + dx)} ${f3(p[1] + dy)}`).join(" L") + "Z";
-          top += `<path d="${dF(.35, .5)}" style="fill:#2a140c;opacity:.08"/><path d="${dF(0, 0)}" style="fill:${fc};opacity:${f3(.3 + q()*.2)}"/>`; if(lit) mat(`<path d="${dF(0, 0)}" style="fill:rgb(40,0,${60 + (q()*30 | 0)})"/>`); } }
+          const dF = (dx, dy) => smoothC(ptsF.map(p => [p[0] + dx, p[1] + dy]));
+          top += sk(`<path d="${dF(.3, .4)}" style="fill:#2a140c;opacity:.06"/><path d="${dF(0, 0)}" style="fill:${fgr(fx, fy, r*1.1, r*.8, 0, fc)};opacity:${f3(.55 + q()*.2)}"/>`); if(lit) mat(sk(`<path d="${dF(0, 0)}" style="fill:rgb(40,0,${60 + (q()*30 | 0)})"/>`)); } }
       // fresh saliva: a raft of froth on the upper part of the drop, dense and white at its middle (bubbles 0.1-0.5 mm, popping within a minute or so)
       if(P.k === "spit" && P.fr > .08 && !dried){ const n = Math.min(40, Math.round(P.fr*48*Math.sqrt(Math.max(.05, P.ml)*4))), c0 = loc(0, -.3); col += `<ellipse cx="${F1(c0[0])}" cy="${F1(c0[1])}" rx="${F1(ax*.5)}" ry="${F1(ay*.3)}" style="fill:#f4f6f6;opacity:${f3(.06 + .14*P.fr)}"/>`;
         for(let j = 0; j < n; j++){ const a = q()*6.283, rr = Math.pow(q(), .8), [bx, by] = loc(Math.cos(a)*rr*.55, -.3 + Math.sin(a)*rr*.35), r = clamp(.4*Math.exp(gauss2(q)*.5)*(1 + rr*.4), .2, 1.1), core = rr < .45;
           top += `<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:#fff;fill-opacity:${core ? .5 : .12};stroke:#f2f6f6;stroke-width:.15;opacity:${core ? .7 : .4}"/>`; if(lit) mat(`<circle cx="${f3(bx)}" cy="${f3(by)}" r="${f3(r)}" style="fill:url(#${id}dm3)"/>`); else top += `<circle cx="${f3(bx - r*.35)}" cy="${f3(by - r*.35)}" r="${f3(r*.25)}" style="fill:#fff;opacity:.8"/>`; } }
       // a fresh clear drop shows its edge: a thin, slightly darker line where it meets the skin
-      if(glob && clr && !dried && P.df < .5 && !P.mu) top += PT(`fill:none;stroke:#2a0a06;stroke-width:.35;opacity:.07`);
+      if(glob && clr && !dried && P.df < .5 && muS < .5) top += PT(`fill:none;stroke:#2a0a06;stroke-width:.35;opacity:.07`);
       // cream: an opaque paste, whiter in its middle, with lumps, smeared along the way the fingers went, whipped fine where it was churned
       if(P.k === "cream" && !dried){ const a1 = clamp(tw/300, 0, 1.4); if(P.curd){ for(let j = 0; j < Math.min(10, 2 + P.ml*8); j++){ const [bx, by] = loc((q() - .5)*1.2, (q() - .5)), r0 = .6 + q()*1.1; top += `<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r0)}" ry="${F1(r0*.75)}" style="fill:#fbf8f0;opacity:.95"/>`; if(lit) mat(`<ellipse cx="${F1(bx)}" cy="${F1(by)}" rx="${F1(r0)}" ry="${F1(r0*.75)}" style="fill:url(#${id}dm3)"/>`); } }
-        else { const inV = P.mu, pw = x2 => inV ? pc(x2) : x2;
-          top += pw(PT(`fill:${cl};opacity:${f3(glob ? .16 + .26*Math.min(1, a1) : .08 + .16*Math.min(1, tw/500))}`) + (tw > 150 && glob ? `<path d="${DP(.62)}" style="fill:${mixC(cl, "#efe2b8", .15)};opacity:${f3(.35 + .3*Math.min(1, a1 - .5))}"/>` : "") + PT(`fill:none;stroke:${mixC(cl, "#7a6a50", .45)};stroke-width:.5;opacity:${f3(.18*Math.min(1, a1))}`));
+        else { const pw = x2 => muS >= 1 ? pc(x2) : x2;
+          top += pw(`<path d="${d}" style="fill:${fgr(x, y, ax*1.04, ay*1.04, ang, mixC(cl, "#ffffff", .1))};opacity:${f3(glob ? .3 + .35*Math.min(1, a1) : .14 + .22*Math.min(1, tw/500))}"/>` + (tw > 150 && glob ? `<path d="${DP(.62)}" style="fill:${fgr(x, y, ax*.66, ay*.66, ang, mixC(cl, "#ffffff", .25))};opacity:${f3(.3 + .25*Math.min(1, a1 - .5))}"/>` : ""));
           const nl = tw > 150 && P.ml > .04 && (glob || P.mu) ? Math.min(6, 1 + Math.round(P.ml*5)) : 0; for(let j = 0; j < nl; j++){ const [lx, ly] = loc((q() - .5)*1.1, (q() - .3)*1.1), lr = 1.1 + q()*1.4*Math.min(1.4, .5 + a1*.6), ld = blobAt(blobPts(q, 10, .12), lx, ly, lr*1.3, lr, q()*180);
             top += `<path d="${ld}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:${f3(.5 + q()*.25)}"/>`; if(lit) mat(`<path d="${ld}" style="fill:url(#${id}dm3)"/>`);
             // a smear drawn out of the lump along the fingers' way, thinning to nothing at both ends
@@ -11500,12 +11510,12 @@ function gynVulva(c, o = {}){
       // more than the skin holds: in a hollow it pools (a flattened drop, its height held by surface tension to about 2 mm), placed toward the
       // downhill side; elsewhere it gathers as a thicker, brighter edge along the downhill rim until it runs (see the runs)
       const thR = P.k === "lube" ? 400 : P.k === "cream" ? 800 : 250;
-      if(P.t > thR && K.run && !P.mu && !dried && !glob && P.k !== "cream" && !liq){ const V = (P.ml - .025*P.A)*1000;
+      if(P.t > thR && K.run && muS < .5 && !dried && !glob && P.k !== "cream" && !liq){ const V = (P.ml - .025*P.A)*1000;
         if(V > 2 && basin(P.u, P.v)){ const r = Math.cbrt(3*V/(2*Math.PI)), hgt = Math.min(r, 2.2), a = Math.sqrt(2*V/(Math.PI*hgt))*1.9, rx = Math.min(a, ax*1.1), ry = Math.min(a*.8, ay*.9), px2 = x + (gv ? gv[0]*ax*.5 : (q() - .5)*ax*.3), py2 = y + (gv ? gv[1]*ay*.5 : 0), pd = blobAt(blobPts(q, 14, .06), px2, py2, rx, ry, 0), tl = `<title>${esc(K.n[0].toUpperCase() + K.n.slice(1))}, pooling</title>`;
-          if(!clr) top += `<path d="${pd}" style="fill:${cl};opacity:.7">${tl}</path>`; else { colS += `<path d="${pd}" style="fill:#1a0804;opacity:${f3(.06 + .05*dkS)}"/>`; top += `<path d="${pd}" style="fill:#fff;fill-opacity:0">${tl}</path>`; }
+          if(!clr) top += `<path d="${pd}" style="fill:${cl};opacity:.7">${tl}</path>`; else { csAdd(`<path d="${pd}" style="fill:${WC}"/>`, .9); top += `<path d="${pd}" style="fill:#fff;fill-opacity:0">${tl}</path>`; }
           if(lit){ const Rq = Math.sqrt(rx*ry); mt2 += `<path d="${pd}" style="fill:${lgr(px2, py2, rx, ry, 0, 255, Math.round(clamp(70 + 185*hgt*1000/1800, 70, 255)), Rq > 5 ? clamp(5/Rq, .15, 1) : 1)}"/>`; }
           else top += `<ellipse cx="${F1(px2 - rx*.25)}" cy="${F1(py2 - ry*.3)}" rx="${F1(rx*.35)}" ry="${F1(ry*.2)}" style="fill:#fff;opacity:.35" filter="url(#${id}f0)"/>`; }
-        else if(V > 1 && gv){ const ed = edgeD(pts, x, y, ax, ay, ang, gv, .35); if(ed){ if(lit) mt += `<path d="${ed}" style="fill:none;stroke:rgb(255,0,200);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"/>`; else top += `<path d="${ed}" style="fill:none;stroke:#fff;stroke-width:.5;opacity:.25;stroke-linecap:round" filter="url(#${id}f0)"/>`; } } } }
+        else if(V > 1 && gv && P.t > thR*.5){ const ed = edgeD(pts, x, y, ax, ay, ang, gv, .35); if(ed){ if(lit) mt += `<path d="${ed}" style="fill:none;stroke:rgb(255,0,200);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round"/>`; else top += `<path d="${ed}" style="fill:none;stroke:#fff;stroke-width:.5;opacity:.25;stroke-linecap:round" filter="url(#${id}f0)"/>`; } } } }
     // runs: down the skin's low line from where the fluid left, narrow at the source and widest at its head, where a drop leads; the trail
     // behind it fading as it dries; a bright edge on the side the lamp is, a darker one on the other
     for(const Rn of Wt.R){ if(Rn.pts.length < 2) continue; const K = MSK[Rn.k] || MSK.own, cl = Rn.col || K.col, qn = seeded(Rn.sd || 5), raw = Rn.pts.map(q2 => [C.X(q2[0]), C.Y(q2[1]), q2[2] ?? 1]), W0 = U2*(.15 + .6*Math.sqrt(Math.max(.002, Rn.ml)))*(Rn.ml > .003 ? 1 : .6), cr = !K.clear;
@@ -11516,34 +11526,38 @@ function gynVulva(c, o = {}){
       const mk = `${id}rm${gN++}`; defs += `<mask id="${mk}" maskUnits="userSpaceOnUse" x="-600" y="-600" width="1800" height="1800"><rect x="-600" y="-600" width="1800" height="1800" style="fill:url(#${gk})"/></mask>`;
       // which side faces the lamp (upper left)
       let sgs = 0; for(let i = 1; i < pt.length; i++){ const dx = pt[i][0] - pt[i - 1][0], dy = pt[i][1] - pt[i - 1][1]; sgs += (-dy)*(-.3) + dx*(-.52); } const sg = sgs >= 0 ? 1 : -1;
-      col += `<g mask="url(#${mk})"><path d="${rb}" style="fill:${cr ? cl : skW};opacity:${f3(cr ? .7*Math.min(1, wet + .2) : .3*wet)}">${ttl}</path></g>`;
-      top += `<g mask="url(#${mk})"><path d="${sideL(pt, W0, -sg, .9)}" style="fill:none;stroke:#2a0a06;stroke-width:.3;opacity:${f3(.12*wet)};stroke-linecap:round"/>` + (lit ? "" : `<path d="${sideL(pt, W0, sg, .75)}" style="fill:none;stroke:#fff;stroke-width:${F1(Math.max(.3, W0*.06))};opacity:${f3(.35*wet)};stroke-linecap:round"/>`) + `</g>`;
-      if(lit){ mt += `<g mask="url(#${mk})"><path d="${rb}" style="fill:rgb(200,0,20);opacity:${f3(.5*wet)}"/></g>`;
-        if(Rn.ml > .003) mt2 += `<path d="${rb}" style="fill:rgb(255,0,${Math.round(T2*.35)})"/><path d="${sideL(pt, W0, sg, .6)}" style="fill:none;stroke:rgb(255,0,${T2});stroke-width:${F1(Math.max(.5, W0*.12))};stroke-linecap:round"/>`; }
-      // the drop at its head, sized from what is still running (about a third of it rides in the head)
-      if(Rn.ml > .003){ const rh = clamp(1.9*Math.cbrt(3*Rn.ml*1000*.3/(2*Math.PI)), W0*.4, W0*.9);
-        if(cr) top += `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh)}" style="fill:${cl};opacity:.85"/>`; else colS += `<circle cx="${F1(e[0])}" cy="${F1(e[1])}" r="${F1(rh)}" style="fill:#1a0804;opacity:${f3(.08 + .05*dkS)}"/>`;
-        if(lit) mt2 += `<path d="${blobAt(blobPts(qn, 12, .05), e[0], e[1], rh, rh*.92, 0)}" style="fill:${lgr(e[0], e[1], rh, rh*.92, 0, 255, Math.round(clamp(70 + 185*Math.min(2, rh/1.9)*1000/1800, 70, 255)), 1)}"/>`;
-        else top += `<circle cx="${F1(e[0] - rh*.3)}" cy="${F1(e[1] - rh*.35)}" r="${F1(rh*.28)}" style="fill:#fff;opacity:.5"/>`; } }
+      if(Rn.dry){ const dop = clamp((1 - K.wat)*6, .04, .2); if(dop > .05 || !K.clear) top += `<path d="M${pt.map(p2 => `${f3(p2[0])} ${f3(p2[1])}`).join(" L")}" style="fill:none;stroke:${K.dcol || cl};stroke-width:${F1(Math.max(.6, W0*.35))};opacity:${f3(dop)};stroke-dasharray:${F1(3 + qn()*4)} ${F1(1.5 + qn()*2)};stroke-linecap:round"/>`; if(lit && !K.clear) mt += `<path d="M${pt.map(p2 => `${f3(p2[0])} ${f3(p2[1])}`).join(" L")}" style="fill:none;stroke:rgb(90,0,40);stroke-width:${F1(Math.max(.6, W0*.35))};opacity:.5"/>`; continue; }
+      csAdd(`<g mask="url(#${mk})"><path d="${rb}" style="fill:${WC}"/></g>`, wet > .5 ? .6 : .3);
+      col += `<g mask="url(#${mk})"><path d="${rb}" style="fill:${cr ? cl : skW};opacity:${f3(cr ? .7*Math.min(1, wet + .35) : .2*wet)}">${ttl}</path></g>`;
+      if(!lit) top += `<g mask="url(#${mk})"><path d="${sideL(pt, W0, sg, .75)}" style="fill:none;stroke:#fff;stroke-width:${F1(Math.max(.3, W0*.06))};opacity:${f3(.35*wet)};stroke-linecap:round"/></g>`;
+      if(lit){ mt += `<g mask="url(#${mk})"><path d="${rb}" style="fill:rgb(230,0,${Math.round(T2*.3)})"/>` + (Rn.ml > .003 ? `<path d="${ribbon(pt, W0*.6)}" style="fill:rgb(255,0,${Math.round(T2*.55)})"/><path d="M${pt.map(p2 => `${f3(p2[0])} ${f3(p2[1])}`).join(" L")}" style="fill:none;stroke:rgb(255,0,${T2});stroke-width:${F1(Math.max(.4, W0*.22))};stroke-linecap:round"/>` : "") + `</g>`; }
+      // the drop at its head: a teardrop leading the run, its tail pointing back up the way it came, sized from what is still running (about a
+      // third of it rides in the head); shown while the run moves or holds enough to see
+      if(Rn.ml > .01 && (Rn.live || Rn.ml > .02)){ const rh = clamp(1.9*Math.cbrt(3*Rn.ml*1000*.3/(2*Math.PI)), W0*.4, W0*.9), bk = pt[Math.max(0, pt.length - 5)], ba = Math.atan2(bk[1] - e[1], bk[0] - e[0])*180/Math.PI;
+        const tp = Array.from({length:16}, (_, j) => { const t = j/16*6.283, rr = 1 + .9*Math.pow(Math.max(0, Math.cos(t)), 3); return [Math.cos(t)*rr, Math.sin(t)*(1 - .25*Math.max(0, Math.cos(t)))]; }), hd = blobAt(tp, e[0], e[1], rh, rh*.9, ba);
+        if(cr) top += `<path d="${hd}" style="fill:${fgr(e[0], e[1], rh*1.6, rh, ba, cl)};opacity:.85"/>`; else csAdd(`<path d="${hd}" style="fill:${WC}"/>`, .9);
+        if(lit) mt2 += `<path d="${hd}" style="fill:${lgr(e[0], e[1], rh*1.3, rh*.95, ba, 255, Math.round(clamp(60 + 120*Math.min(1, rh/2.9), 60, 180)), 1)}"/>`;
+        else top += `<circle cx="${F1(e[0] - rh*.3)}" cy="${F1(e[1] - rh*.35)}" r="${F1(rh*.28)}" style="fill:#fff;opacity:.45"/>`; } }
     // cream round the opening where the fingers went in and out: one uneven collar of whipped, matte paste, thickest along the lower rim and the
     // fourchette, a few ragged lumps and drawn-out ribbons there
-    const cream = Wt.P.find(P => P.k === "cream" && Math.hypot(P.u, P.v - 1) < .3);
-    if(C.ring && Wt.churn > 0 && cream){ const qr = seeded(cidN*389 + 11), cl = cream.col || MSK.cream.col, s0 = Math.min(1, Wt.churn*2), base = .9 + s0*1.6, Rg = C.ring, O1 = [], O2 = [], I1 = [];
-      for(let j = 0; j < 48; j++){ const th = j/48*6.283, t = base*(1 + .9*Math.max(0, Math.sin(th)))*(.6 + .4*qr()); O1.push([Rg.x + Math.cos(th)*(Rg.rx*1.05 + t), Rg.y + Math.sin(th)*(Rg.ry*1.02 + t*.8)]); O2.push([Rg.x + Math.cos(th)*(Rg.rx*1.05 + t*1.4 + .8), Rg.y + Math.sin(th)*(Rg.ry*1.02 + t*1.1 + .6)]); I1.push([Rg.x + Math.cos(th)*Rg.rx*.86, Rg.y + Math.sin(th)*Rg.ry*.9]); }
-      const inn = smoothC(I1.slice().reverse()), ad = smoothC(O1) + inn, ad2 = smoothC(O2) + inn;
-      top += `<path d="${ad2}" style="fill:${cl};fill-rule:evenodd;opacity:${f3(.25*s0)}" filter="url(#${id}h1)"/><path d="${ad}" style="fill:${mixC(cl, "#ffffff", .12)};fill-rule:evenodd;opacity:${f3(.6*s0)}"><title>Whipped white mucus round the opening</title></path>`;
-      if(lit) mat(`<path d="${ad}" style="fill:rgb(110,0,140);fill-rule:evenodd"/>`);
-      for(let j = 0; j < 2 + (qr()*3 | 0); j++){ const th = Math.PI*(.25 + qr()*.5), rr = 1 + qr()*.25, lx = Rg.x + Math.cos(th)*(Rg.rx*1.05 + base*rr), ly = Rg.y + Math.sin(th)*(Rg.ry*1.02 + base*rr*.8), lr = (.8 + qr()*1.1)*(.6 + s0*.6), ld = blobAt(blobPts(qr, 10, .14), lx, ly, lr*1.3, lr, qr()*180);
-        top += `<path d="${ld}" style="fill:${mixC(cl, "#ffffff", .2)};opacity:${f3(.55 + qr()*.25)}"/>`; if(lit) mat(`<path d="${ld}" style="fill:url(#${id}dm2)"/>`); }
-      for(let j = 0; j < 1 + (qr()*2 | 0); j++){ const th = Math.PI*(.35 + qr()*.3), sx0 = Rg.x + Math.cos(th)*(Rg.rx*1.05 + base), sy0 = Rg.y + Math.sin(th)*(Rg.ry*1.02 + base*.8), L2 = 4 + qr()*6*s0, w2 = .6 + qr()*.8, ma = (qr() - .5)*.6, sx = Math.sin(ma), sy = Math.cos(ma), pl = [], pr = [];
+    const cream = Wt.P.find(P => P.k === "cream" && Math.hypot(P.u, P.v - 1) < .3), cML = Wt.P.reduce((a, P) => a + (P.k === "cream" && Math.hypot(P.u, P.v - 1) < .35 ? P.ml : 0), 0);
+    if(C.ring && cream && Math.max(Wt.churn*2, cML*2.5) > .05){ const qr = seeded(cidN*389 + 11), cl = mixC(cream.col || MSK.cream.col, "#ffffff", .1 + .15*Math.min(1, Wt.churn*2)), s0 = Math.min(1, Math.max(Wt.churn*2, cML*2.5)), base = .9 + s0*1.6, Rg = C.ring, O1 = [], O2 = [], I1 = [], f1 = qr()*6.283, f2 = qr()*6.283;
+      for(let j = 0; j < 48; j++){ const th = j/48*6.283, t = base*(1 + .9*Math.max(0, Math.sin(th)))*(.7 + .3*Math.sin(3*th + f1))*(.75 + .25*Math.sin(7*th + f2))*(.75 + .25*qr()); O1.push([Rg.x + Math.cos(th)*(Rg.rx*1.05 + t), Rg.y + Math.sin(th)*(Rg.ry*1.02 + t*.8)]); O2.push([Rg.x + Math.cos(th)*(Rg.rx*1.05 + t*1.4 + .8), Rg.y + Math.sin(th)*(Rg.ry*1.02 + t*1.1 + .6)]); I1.push([Rg.x + Math.cos(th)*Rg.rx*.86, Rg.y + Math.sin(th)*Rg.ry*.9]); }
+      const inn = smoothC(I1.slice().reverse()), ad = smoothC(O1) + inn, ad2 = smoothC(O2) + inn, lowA = O1.map((p, j) => [p, I1[j], Math.sin(j/48*6.283)]).filter(z => z[2] > .15), ad3 = lowA.length > 3 ? "M" + lowA.map(z => `${f3(z[0][0])} ${f3(z[0][1])}`).join(" L") + " L" + lowA.slice().reverse().map(z => `${f3(z[1][0])} ${f3(z[1][1])}`).join(" L") + "Z" : "";
+      top += `<path d="${ad2}" style="fill:${cl};fill-rule:evenodd;opacity:${f3(.25*s0)}" filter="url(#${id}h1)"/><path d="${ad}" style="fill:${cl};fill-rule:evenodd;opacity:${f3(.42*s0)}"><title>Whipped white mucus round the opening</title></path>` + (ad3 ? `<path d="${ad3}" style="fill:${mixC(cl, "#ffffff", .1)};opacity:${f3(.45*s0)}" filter="url(#${id}h0)"/>` : "");
+      if(lit) mat(`<path d="${ad}" style="fill:rgb(60,0,72);fill-rule:evenodd"/>`);
+      for(let j = 0; j < 2 + (qr()*3 | 0); j++){ const th = Math.PI*(.25 + qr()*.5), rr = 1 + qr()*.25, lx = Rg.x + Math.cos(th)*(Rg.rx*1.05 + base*rr), ly = Rg.y + Math.sin(th)*(Rg.ry*1.02 + base*rr*.8), lr = (1.6 + qr()*1.2)*(.6 + s0*.5), ld = blobAt(blobPts(qr, 11, .22), lx, ly, lr*1.3, lr, qr()*180);
+        top += `<path d="${ld}" style="fill:${fgr(lx, ly, lr*1.35, lr*1.05, 0, mixC(cl, "#ffffff", .2))};opacity:${f3(.75 + qr()*.2)}"/>`; if(lit) mat(`<path d="${ld}" style="fill:url(#${id}dm1)"/>`); }
+      for(let j = 0; j < 1 + (qr()*2 | 0); j++){ const th = Math.PI*(.35 + qr()*.3), sx0 = Rg.x + Math.cos(th)*(Rg.rx*1.05 + base), sy0 = Rg.y + Math.sin(th)*(Rg.ry*1.02 + base*.8), L2 = 6 + qr()*9*s0, w2 = .6 + qr()*.8, ma = (qr() - .5)*.6, sx = Math.sin(ma), sy = Math.cos(ma), pl = [], pr = [];
         for(let i = 0; i <= 7; i++){ const t = i/7, w = w2*Math.sin(Math.PI*Math.max(.15, t))*(1 - .5*t), cxs = sx0 + sx*L2*t + Math.sin(t*4 + j)*.35, cys = sy0 + sy*L2*t; pl.push(`${F1(cxs - sy*w)} ${F1(cys + sx*w)}`); pr.unshift(`${F1(cxs + sy*w)} ${F1(cys - sx*w)}`); }
         const rd = `M${pl.join(" L")} L${pr.join(" L")}Z`; top += `<path d="${rd}" style="fill:${cl};opacity:${f3(.45*s0)}"/>`; if(lit) mat(`<path d="${rd}" style="fill:rgb(200,0,130)"/>`); }
-      if(lit) for(let j = 0; j < 14; j++){ const th = qr()*6.283, rr = 1 + qr()*.9*base/Math.max(1, Rg.rx); mat(`<circle cx="${F1(Rg.x + Math.cos(th)*Rg.rx*1.05*rr)}" cy="${F1(Rg.y + Math.sin(th)*Rg.ry*1.02*rr)}" r="${F1(.3 + qr()*.3)}" style="fill:url(#${id}dm3)"/>`); } }
+      if(lit) for(let j = 0; j < 22; j++){ const th = qr()*6.283, rr = 1 + qr()*.9*base/Math.max(1, Rg.rx); mat(`<circle cx="${F1(Rg.x + Math.cos(th)*Rg.rx*1.05*rr)}" cy="${F1(Rg.y + Math.sin(th)*Rg.ry*1.02*rr)}" r="${F1(.3 + qr()*.4)}" style="fill:url(#${id}dm1)"/>`); } }
     // strings across the vestibule when the lips are apart: clear and long about ovulation, white with cream
     if(C.ring && C.vh && (Wt.str || (Wt.churn > .15 && cream))){ const qs = seeded(cidN*397 + 5), white = !Wt.str, n = 1 + (qs()*3 | 0);
       for(let j = 0; j < n; j++){ const y0 = C.ring.y - C.ring.ry*(.4 + qs()*1.6), w = C.vh*(.35 + qs()*.15), sag = 2 + qs()*4, d2 = `M${F1(C.ring.x - w)} ${F1(y0)} Q${F1(C.ring.x + (qs() - .5)*2)} ${F1(y0 + sag*2)} ${F1(C.ring.x + w)} ${F1(y0 + (qs() - .5))}`, sw = .3 + qs()*.4;
         top += `<path d="${d2}" style="fill:none;stroke:${white ? (cream.col || MSK.cream.col) : "#f4f8fa"};stroke-width:${F1(sw)};opacity:${white ? .75 : .45};stroke-linecap:round"/>`; if(lit) mat(`<path d="${d2}" style="fill:none;stroke:rgb(255,0,${white ? 200 : 90});stroke-width:${F1(sw + .2)};stroke-linecap:round"/>`);
         for(let b = 1; b <= 2; b++){ const t = b/3, bx = (1 - t)*(1 - t)*(C.ring.x - w) + 2*t*(1 - t)*C.ring.x + t*t*(C.ring.x + w), by = (1 - t)*(1 - t)*y0 + 2*t*(1 - t)*(y0 + sag*2) + t*t*y0; if(lit) mat(`<circle cx="${F1(bx)}" cy="${F1(by)}" r="${F1(sw*1.4)}" style="fill:url(#${id}dm3)"/>`); } } }
+    colS = cS.map((x2, i) => x2 ? `<g style="opacity:${f3([.25, .42, .6][i]*(.75 + .45*dkS))}">${x2}</g>` : "").join("") + (cM.s ? `<g style="opacity:.08">${cM.s}</g>` : "");
     if(lit && (mt || mt2 || mtF)) mat((mtF ? `<g filter="url(#${id}h2)">${mtF}</g>` : "") + (mt ? `<g filter="url(#${id}h0)">${mt}</g>` : "") + mt2);
     return defs + (colS ? `<g filter="url(#${id}h4)">${colS}</g>` : "") + (col ? `<g filter="url(#${id}h1)">${col}</g>` : "") + top; };
   const W0f = !MALE, gauss2 = q => { let u = 0, v = 0; while(!u) u = q(); while(!v) v = q(); return Math.sqrt(-2*Math.log(u))*Math.cos(6.283*v); };
@@ -12391,6 +12405,7 @@ const hfBlur2 = (s, W, H, r) => { const a = hfBlur(s, W, H, r), b = hfBlur(a, W,
 async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && opt.exam);
   let tY = performance.now(); const brk = async () => { if(performance.now() - tY < 12) return; await new Promise(r => setTimeout(r, 0)); tY = performance.now(); if(live && !live()) throw HFSKIP; };
   const N = W*H, a = dH.data, b = dM ? dM.data : null, A = dA.data, h = hfBuf(N), T = HFN || (HFN = (() => { const t = new Float32Array(65536), r = seeded(9173); for(let i = 0; i < 65536; i++) t[i] = r() - .5; return t; })());
+  const HF = b && !EX ? hfBuf(N) : null; let anyF = false;
   const nz = (x, y, sc) => { const fx = x/sc, fy = y/sc, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, xa = x0 & 255, xb = (x0 + 1) & 255, ya = (y0 & 255) << 8, yb = ((y0 + 1) & 255) << 8; return (T[xa + ya]*(1 - tx) + T[xb + ya]*tx)*(1 - ty) + (T[xa + yb]*(1 - tx) + T[xb + yb]*tx)*ty; };
   // the fine relief of skin: a mesh of shallow lines, a pore in most of its fields, and a soft unevenness; fluid lying on the skin adds its own depth
   const SC = px*.95, SL = px*.7;
@@ -12399,12 +12414,13 @@ async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && op
       m = t*(.04*nz(x, y, px*1.3) + .03*nz(x + 31, y + 17, px*.5) - .03*l1*l1*l1 - .022*l2*l2*l2 - (d < .2 ? .05*(1 - d/.2) : 0)); }
     if(EX && b && b[o + 1] > 8) m += Math.min(1, b[o + 1]/60)*(b[o]/255)*(.011*nz(x + 11, y + 5, px*.8) + .007*nz(x + 57, y + 13, px*.34));
     // a fluid film fills the pores and fine lines of the skin under it, and has a faint unevenness of its own
-    if(b && b[o + 2] && !EX){ const fb = b[o + 2]; m *= 1 - .8*Math.min(1, fb/90); m += fb/255*.012*nz(x + 211, y + 97, px*1.8); }
-    h[k] = a[o]/255 + m + (b && !EX ? Math.max(0, b[o + 2] - 60)/195*.07 : 0); } }
+    let fv = 0; if(b && b[o + 2] && !EX){ const fb = b[o + 2]; m *= 1 - .8*Math.min(1, fb/90); m += fb/255*.012*nz(x + 211, y + 97, px*1.8); fv = Math.max(0, fb - 60)/195*.07 + Math.min(1, fb/90)*.008*nz(x + 57, y + 173, px*.9); anyF = true; }
+    h[k] = a[o]/255 + m; if(HF) HF[k] = fv; } }
   const r0 = Math.max(1, Math.round(px*.2)); await brk(); const h1 = hfBlur2(h, W, H, r0); await brk(); const hb = hfBlur2(h, W, H, Math.round(px*1.6)); hfFree(h); await brk(); const hc = hfBlur2(hb, W, H, Math.round(px*5)); await brk(); const hd = hfBlur2(hc, W, H, Math.round(px*13)); await brk();
+  let F1b = null, FBb = null; if(HF){ if(anyF){ F1b = hfBlur2(HF, W, H, r0); await brk(); FBb = hfBlur2(HF, W, H, Math.round(px*1.6)); await brk(); } hfFree(HF); }
   // two lamps and the room: a key light from the upper left in front, a weak cool fill from the lower right, and light from everywhere that hollows see less of
   const Lx = EX ? -.12 : -.30, Ly = EX ? -.20 : -.52, Lz = EX ? .972 : .80, Ll = Math.hypot(Lx, Ly), ux = Lx/Ll, uy = Ly/Ll, rise = Lz/Ll, HS = px*13, F = (() => { const l = Math.hypot(.5, .3, .81); return [.5/l, .3/l, .81/l]; })(), Hh = (() => { const x = Lx, y = Ly, z = Lz + 1, l = Math.hypot(x, y, z); return [x/l, y/l, z/l]; })();
-  const K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px, steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20, 27].map(t => t*px/4), KD = EX ? .68 : .6, KF = EX ? .07 : .14, KA = EX ? .2 : .26, AOM = EX ? .7 : .55, AOK = EX ? 1.9 : 1.45, SPE = EX ? 150 : 90, SPK = EX ? 1.3 : 1;
+  const K1 = 2.1*px, K2 = 6.5*px, K3 = 22*px, K4 = 60*px, steps = [1.2, 2.4, 3.8, 5.6, 8, 11, 15, 20, 27].map(t => t*px/4), KD = EX ? .68 : .6, KF = EX ? .07 : .14, KA = EX ? .2 : .26, AOM = EX ? .7 : .55, AOK = EX ? 1.9 : 1.45, SPE = EX ? 150 : 90, SPK = EX ? 1.3 : 1, HA0 = Math.asin(Hh[0]), HA1 = Math.asin(Hh[1]);
   const LT = hfBuf(N), SP = hfBuf(N), BN = hfBuf(N), DR = hfBuf(N);
   for(let y = 0, k = 0; y < H; y++){ if(!(y & 7)) await brk(); const ym = y > 0 ? -W : 0, yp = y < H - 1 ? W : 0;
     for(let x = 0; x < W; x++, k++){ const xm = x > 0 ? -1 : 0, xp = x < W - 1 ? 1 : 0, o = k*4;
@@ -12414,12 +12430,21 @@ async function hfShade(dH, dM, dA, W, H, px, live, opt){ const EX = !!(opt && op
       // shadow cast by what stands between here and the key light; it softens with distance from what casts it
       let sh = 0; const h0 = h1[k]*HS; for(let j = 0; j < 9; j++){ const t = steps[j], sx = Math.round(x + ux*t), sy = Math.round(y + uy*t); if(sx < 0 || sy < 0 || sx >= W || sy >= H) break; const dd = (h1[sy*W + sx]*HS - (h0 + t*rise))/(px*(.55 + t*.05)); if(dd > sh) sh = dd; } if(sh > 1) sh = 1;
       const occ = 1 - .8*(1 - a[o + 1]/255), dK = Math.max(0, nx*Lx + ny*Ly + nzc*Lz)/Lz*(1 - .62*sh), dF = Math.max(0, nx*F[0] + ny*F[1] + nzc*F[2])/F[2];
-      LT[k] = (KD*dK + KF*dF + KA*ao)*occ; DR[k] = dK*occ; BN[k] = Math.min(1, cav*2.2)*occ;
-      const w = b ? Math.max(b[o], b[o + 2])/255 : 0, nh = Math.max(0, nx*Hh[0] + ny*Hh[1] + nzc*Hh[2]), fr = .55 + 2.2*(1 - nzc)*(1 - nzc);
-      const fl = b && !EX ? Math.min(1, b[o + 2]/60) : 0;
-      SP[k] = (Math.pow(nh, (EX ? 20 : 12) + w*(SPE + 40*fl))*(.035 + w*.75)*fr*(1 - sh) + (fl > 0 ? fl*w*Math.pow(nh, 40 + 40*w)*.05*(1 - .6*sh) : 0))*SPK*ao*occ; } }
+      const w = b ? Math.max(b[o], b[o + 2])/255 : 0, fl = b && !EX ? Math.min(1, b[o + 2]/60) : 0;
+      // the liquid's own surface for the highlights; light bent through a drop gathers on its far side (a faint caustic)
+      let sxn = nx, syn = ny, szn = nzc, cau = 0;
+      if(F1b){ const fgx = (K1*(F1b[k + xp] - F1b[k + xm]) + K2*(FBb[k + xp] - FBb[k + xm]))*.5, fgy = (K1*(F1b[k + yp] - F1b[k + ym]) + K2*(FBb[k + yp] - FBb[k + ym]))*.5;
+        if(fgx || fgy){ const gX = gx + fgx, gY = gy + fgy, i2 = 1/Math.sqrt(gX*gX + gY*gY + 1); sxn = -gX*i2; syn = -gY*i2; szn = i2; cau = Math.min(.12, Math.max(0, fgx*ux + fgy*uy)*.35)*fl; } }
+      LT[k] = (KD*dK + KF*dF + KA*ao)*occ + cau; DR[k] = dK*occ; BN[k] = Math.min(1, cav*2.2)*occ;
+      const nh = Math.max(0, sxn*Hh[0] + syn*Hh[1] + szn*Hh[2]), fr = .55 + 2.2*(1 - szn)*(1 - szn);
+      let spv = (Math.pow(nh, (EX ? 20 : 12) + w*(SPE + 40*fl))*(.035 + w*.75)*fr*(1 - sh) + (fl > 0 ? fl*w*Math.pow(nh, 40 + 40*w)*.05*(1 - .6*sh) : 0))*SPK*ao*occ;
+      // over liquid the lamp is not a point: taller than it is wide, so a wet cylinder (the shaft, a fold) carries a streak along its lit side;
+      // at a grazing angle the wet surface brightens (Fresnel); a soft knee keeps the brightest glints from clipping to flat white
+      if(fl > 0){ const ax2 = Math.asin(Math.max(-1, Math.min(1, sxn))) - HA0, ay2 = Math.asin(Math.max(-1, Math.min(1, syn))) - HA1, strip = Math.exp(-ax2*ax2/.011 - ay2*ay2/.1225);
+        spv += fl*w*(strip*.22*(1 - .5*sh) + (1 - szn)*(1 - szn)*(1 - szn)*.08)*SPK*ao*occ; if(spv > .6) spv = .6 + (spv - .6)/(1 + (spv - .6)*2); }
+      SP[k] = spv; } }
   // light spreads under the skin before it comes back out, red furthest: shadows get soft, warm edges
-  hfFree(h1, hb, hc, hd); await brk(); const Tr = hfBlur2(LT, W, H, Math.max(1, Math.round(px*1.3))); await brk(); const Tg = hfBlur2(LT, W, H, Math.max(1, Math.round(px*.5))); await brk();
+  hfFree(h1, hb, hc, hd); if(F1b) hfFree(F1b, FBb); await brk(); const Tr = hfBlur2(LT, W, H, Math.max(1, Math.round(px*1.3))); await brk(); const Tg = hfBlur2(LT, W, H, Math.max(1, Math.round(px*.5))); await brk();
   // the finished picture is written over the colour it was made from
   const out = dA, p = A, cxv = W/2, cyv = H*.46, rv = 1/(W*W*.25 + H*H*.25);
   const tone = v => v <= .82 ? v : .82 + (v - .82)/(1 + (v - .82)*3.2);
@@ -12499,8 +12524,8 @@ function hairText(c, groomTxt){ if(!isF(c)){ const HP = hairPat(c), HG = hairGen
 function hfHair(ctx, hs, R, px){ const S = hs.S, X = x => (x - R[0])*px, Y = y => (y - R[1])*px, path = (P, ox, oy, a, b) => { ctx.beginPath(); ctx.moveTo(X(P[a*2]) + ox, Y(P[a*2 + 1]) + oy); for(let j = a + 1; j < b; j++) ctx.quadraticCurveTo(X(P[j*2]) + ox, Y(P[j*2 + 1]) + oy, (X(P[j*2]) + X(P[j*2 + 2]))/2 + ox, (Y(P[j*2 + 1]) + Y(P[j*2 + 3]))/2 + oy); ctx.lineTo(X(P[b*2]) + ox, Y(P[b*2 + 1]) + oy); ctx.stroke(); };
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.globalCompositeOperation = "multiply"; ctx.strokeStyle = "rgba(96,58,46,.15)";
   for(const st of S){ const m = st.p.length/2 - 1; ctx.lineWidth = Math.max(1, st.w*px*2.1); path(st.p, px*.3, px*.55, 0, m); }
-  ctx.globalCompositeOperation = "source-over"; const KT = {blood:[120, 20, 20], dblood:[70, 26, 20], ddisc:[214, 204, 160], dsemen:[220, 214, 196], semen:[236, 232, 220], cream:[244, 239, 226], dcream:[226, 220, 204]};
-  for(const layer of [1, 0]) for(const st of S){ if(st.b !== layer) continue; const P = st.p, m = P.length/2 - 1, dk = layer ? .7 : 1, wk = 1 - st.wet*.3, t = KT[st.k], tk = t ? st.wet*.55 : 0, c = st.c.map((v, i) => (v*(1 - tk) + (t ? t[i] : 0)*tk)*dk*wk), w = st.w*px;
+  ctx.globalCompositeOperation = "source-over"; const KT = {blood:[120, 20, 20], dblood:[70, 26, 20], ddisc:[214, 204, 160], dsemen:[206, 192, 150], semen:[236, 232, 220], cream:[244, 239, 226], dcream:[226, 218, 196]};
+  for(const layer of [1, 0]) for(const st of S){ if(st.b !== layer) continue; const P = st.p, m = P.length/2 - 1, dk = layer ? .7 : 1, wk = 1 - st.wet*.3, t = KT[st.k], tk = t ? st.wet*(st.k[0] === "d" && st.k !== "dblood" ? .32 : .55) : 0, c = st.c.map((v, i) => (v*(1 - tk) + (t ? t[i] : 0)*tk)*dk*wk), w = st.w*px;
     if(m < 3){ ctx.strokeStyle = `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},.85)`; ctx.lineWidth = Math.max(.7, w); path(P, 0, 0, 0, m); continue; }
     const a1 = Math.round(m*.38), a2 = Math.round(m*.72), sh = 1 + hs.shine*.3 + .12 + st.wet*.3;
     ctx.strokeStyle = `rgb(${c[0]*.8 | 0},${c[1]*.8 | 0},${c[2]*.8 | 0})`; ctx.lineWidth = Math.max(.7, w); path(P, 0, 0, 0, a1);
@@ -18588,8 +18613,9 @@ function msWet(M, dt){ const W = M.wf, p = M.p, f = M.f, T = M.tec, prone = M.po
       if(nv > 1.1 && nv < 1.9) nu -= nu*Math.min(1, .25*dt);
       { const ra = .3, dv = nv - 2; if(Math.hypot(nu, dv) < ra){ const sg = nu < -1e-3 ? -1 : nu > 1e-3 ? 1 : R.sd % 2 ? 1 : -1; nu = sg*Math.sqrt(Math.max(0, ra*ra - dv*dv)); } }
       const a = R.pts.length > 1 ? R.pts[R.pts.length - 2] : null; if(!a || Math.hypot(nu - a[0], nv - a[1]) > .04){ R.pts.push([nu, nv, 1]); if(R.pts.length >= 28) R.live = false; } else { h[0] = nu; h[1] = nv; }
-      const lay = Math.min(R.ml, R.ml*.06*dt); R.ml -= lay; if(lay > 1e-5){ const tp = R.pts[Math.max(0, R.pts.length - 3)]; msAdd(W, tp[0], tp[1], R.k, lay*K.wat, lay*(1 - K.wat), {sh:"film", foot:1.2, el:2.2, ang:0}); } }
+      const lay = Math.min(R.ml, R.ml*.06*dt); R.ml -= lay; if(lay > 1e-5){ const tp = R.pts[Math.max(0, R.pts.length - 3)], Fl = msAdd(W, tp[0], tp[1], R.k, lay*K.wat, lay*(1 - K.wat), {sh:"film", foot:1.2, el:2.2, ang:0}); if(Fl && !Fl.run) Fl.run = R.id; } }
     for(const q of R.pts) q[2] *= Math.pow(K.oil ? 1 : .85, dt); if(R.ml > 0 && !K.oil) R.ml = Math.max(0, R.ml - Math.min(R.ml*K.wat, 5*.3*R.pts.length*1e-4*dt)); }
+  for(let i = 0; i < W.R.length; i++){ const A = W.R[i]; if(!A.live) continue; const ha = A.pts[A.pts.length - 1]; for(let j = i + 1; j < W.R.length; j++){ const B = W.R[j]; if(!B.live || B.k !== A.k) continue; const hb = B.pts[B.pts.length - 1]; if(Math.hypot(ha[0] - hb[0], ha[1] - hb[1]) < .08){ A.ml += B.ml; B.ml = 0; B.live = false; } } }
   W.R = W.R.filter(R => R.ml > .003 || R.pts.some(q => q[2] > .05)).slice(-10);
   // gone: no liquid and no residue worth seeing
   W.P = W.P.filter(P => msMl(P) > .002 || P.nv*1e4/P.A > .5);
@@ -18623,8 +18649,8 @@ function msWetCome(M, inten){ const W = M.wf, p = M.p, m = M.m, mc = W.mc || msM
   if(m.skene && chance(.6)){ const v = .2 + Math.random()*.6*inten; msAdd(W, 0, .62, "skene", v*.92, v*.08); msLog("A little thick, milky fluid comes from beside the urethra."); W.skene = (W.skene || 0) + 1; } }
 // what the renderer is handed: patches with their extent in body units, thickness (µm), how dry, how tacky, the residue left
 function msWetOut(M){ const W = M.wf; return msWetPack(W, W.P, W.R, {churn:W.churn || 0, mot:msMot(M), mc:W.mc, g:M.pos === "prone" ? null : M.pos === "side" ? {u:W.side || 0, v:.35} : {u:0, v:1}, str:W.mc && W.mc.str && M.ar > .5 && (msLook(M).open || 0) >= .85}); }
-function msWetPack(W, PL, RL, x = {}){ return {sc:msSc(W), P:PL.map(P => { const e = msExt(W, P), ml = msMl(P), K = MSK[P.k]; const df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0; return {id:P.id, sd:P.sd, u:P.u, v:P.v, ru:e.ru, rv:e.rv, ang:P.ang || 0, el:P.el || 1, k:P.k, ml, A:P.A, t:ml*1e4/P.A, tw:(P.w + P.nv*(K.oil ? 1 : K.hum ? Math.max(.5, 1 - df) : 1 - df))*1e4/P.A, df, tk:P.tk || 0, hs:P.nv*1e4/P.A, fr:P.fr || 0, sh:P.sh, len:P.len || 0, mu:msMuco(W, P.u, P.v), fl:P.fl || 0, sh2:P.sh2 || 0, liq:P.liq || 0, left:P.left ?? 1, col:P.k === "cream" && x.mc ? x.mc.col : null, curd:P.k === "cream" && x.mc && x.mc.curd}; }),
-  R:RL.map(R => ({id:R.id, sd:R.sd, k:R.k, ml:R.ml, pts:R.pts.map(q => q.slice()), col:R.k === "cream" && x.mc ? x.mc.col : null})), churn:x.churn || 0, mot:x.mot || 0, g:x.g || null, str:!!x.str}; }
+function msWetPack(W, PL, RL, x = {}){ return {sc:msSc(W), P:PL.map(P => { const e = msExt(W, P), ml = msMl(P), K = MSK[P.k]; const df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0; return {id:P.id, sd:P.sd, u:P.u, v:P.v, ru:e.ru, rv:e.rv, ang:P.ang || 0, el:P.el || 1, k:P.k, ml, A:P.A, t:ml*1e4/P.A, tw:(P.w + P.nv*(K.oil ? 1 : K.hum ? Math.max(.5, 1 - df) : 1 - df))*1e4/P.A, df, tk:P.tk || 0, hs:P.nv*1e4/P.A, fr:P.fr || 0, sh:P.sh, len:P.len || 0, mu:msMuco(W, P.u, P.v), muF:[[0, 0], [.8, 0], [-.8, 0], [0, .8], [0, -.8]].reduce((a, [du, dv]) => a + (msMuco(W, P.u + du*e.ru, P.v + dv*e.rv) ? .2 : 0), 0), fl:P.fl || 0, sh2:P.sh2 || 0, liq:P.liq || 0, left:P.left ?? 1, col:P.k === "cream" && x.mc ? x.mc.col : null, curd:P.k === "cream" && x.mc && x.mc.curd}; }),
+  R:RL.map(R => ({id:R.id, sd:R.sd, k:R.k, ml:R.ml, live:!!R.live, pts:R.pts.map(q => q.slice()), col:R.k === "cream" && x.mc ? x.mc.col : null})), churn:x.churn || 0, mot:x.mot || 0, g:x.g || null, str:!!x.str}; }
 // ---- what is left after a session, and how it dries ----
 // Not cleaned off, each fluid dries where it lies, at its own pace (in still indoor air wet skin loses about 5 µm of water a minute;
 // under clothes or a blanket much less; in hair faster): saliva leaves almost nothing (about 0.5% solids) and is gone within the hour;
@@ -18682,12 +18708,12 @@ function msResMS(c){ const g = c.gh && c.gh.msr; if(!g || !msResAt(c)) return nu
   const pk = msWetPack(r.W, r.P, r.R, {}); pk.R.forEach((R, i) => { R.dry = r.R[i].dry; }); return {wet:pk}; }
 // his penis rings, aged the same way (under a foreskin hardly drying, but mixing with smegma)
 function msResPen(c){ const g = c.gh && c.gh.msr; if(!g || !g.pf || c.age < 18 || excised(c) || msLiveFor(c) || !msResAt(c)) return null; const m = MSRB.filter(x => x <= G.t - g.t).pop() || 0, pf = g.pf, rings = [];
-  for(let i = 0; i < 12; i++){ let ml = 0, best = "pre", bm = 0, hs = pf.hs[i] || 0; for(const k in pf.f){ const K = MSK[k]; let v = pf.f[k][i]; if(!K.oil){ const cv = pf.cov && i >= 9 ? .05 : .6, l = Math.min(v*K.wat, 5*cv*pf.A[i]*1e-4*m); v -= l; hs += l*(1 - K.wat)/Math.max(.01, K.wat)*1e4/pf.A[i]; } else v *= Math.pow(.5, m/480); ml += v; if(v > bm){ bm = v; best = k; } }
+  for(let i = 0; i < 12; i++){ if(pf.cov && i >= 9){ rings.push([0, 0, "pre", 0, 0]); continue; } let ml = 0, best = "pre", bm = 0, hs = pf.hs[i] || 0; for(const k in pf.f){ const K = MSK[k]; let v = pf.f[k][i]; if(!K.oil){ const cv = pf.cov && i >= 9 ? .05 : .6, l = Math.min(v*K.wat, 5*cv*pf.A[i]*1e-4*m); v -= l; hs += l*(1 - K.wat)/Math.max(.01, K.wat)*1e4/pf.A[i]; } else v *= Math.pow(.5, m/480); ml += v; if(v > bm){ bm = v; best = k; } }
     const t = ml*1e4/pf.A[i]; rings.push([Math.round(clamp(1 - Math.exp(-t/12), 0, 1)*8)/8, Math.min(9, Math.round(Math.log2(1 + t))), best, 0, Math.min(4, Math.round(hs/5))]); }
   return rings.some(r => r[0] > 0 || r[4] > 0) ? {sG:pf.sG, rings, bead:0, sac:0, unc:pf.unc ? 1 : 0, reach:[0, 0], riv:[], res:1} : null; }
 // in words, for the file
 function msResText(c){ const r = msResAt(c); if(!r) return ""; const g = c.gh.msr, h = Math.round((G.t - g.t)/60), when = h < 1 ? "within the hour" : h === 1 ? "about an hour ago" : `about ${h} hours ago`, by = {};
-  for(const P of r.P){ const K = MSK[P.k], df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0, st = K.oil ? ((P.left ?? 1) > .5 ? "greasy" : "a thin greasy film") : df < .5 ? (P.k === "semen" ? (P.liq > .5 ? "liquefied, watery" : "still a gel") : "still wet") : df < .9 ? "tacky" : P.fl > .2 ? "dried and flaking" : "dried"; (by[P.k] = by[P.k] || new Set()).add(st); }
+  for(const P of r.P){ const K = MSK[P.k], df = K.wat ? 1 - P.w/Math.max(1e-9, P.w0) : 0, st = K.oil ? ((P.left ?? 1) > .5 ? "greasy" : (P.left ?? 1) > .15 ? "a thin greasy film" : "almost worn off") : df < .5 ? (P.k === "semen" ? (P.liq > .5 ? "liquefied, watery" : "still a gel") : "still wet") : df < .9 ? "tacky" : P.fl > .2 ? "dried and flaking" : "dried"; (by[P.k] = by[P.k] || new Set()).add(st); }
   const L = Object.entries(by).filter(([k]) => k !== "own" || by[k].has("still wet")).map(([k, s2]) => `${{spit:"saliva", lube:"lubricant", jelly:"petroleum jelly", grease:"fat", own:"her own fluid", cream:"white mucus", skene:"milky fluid", pre:"pre-ejaculate", semen:"semen"}[k]} ${[...s2].join(", ")}`);
   return L.length ? `left from masturbation ${when}, ${g.wq ? `washed${g.wq < .5 ? " with little water" : ""} but not all off` : "not washed"}: ${L.join("; ")}` : ""; }
 // ---- life mode: masturbation, simulated ----
