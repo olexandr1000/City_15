@@ -11469,7 +11469,7 @@ function gynVulva(c, o = {}){
       // puddle); a film is flat, its edge feathered (a film under a tenth of a millimetre has no edge to see, only a change in gloss), with
       // the streaks the hand left; tacky is dull; dried is a matte glaze
       if(lit){ if(dried){ mt += PT(`fill:rgb(${Math.round(70 + 60*(1 - P.df))},0,${Math.round(20 + Math.min(80, P.hs*.6))});opacity:.6`); }
-        else if(P.tk > .3){ if(glob){ const Req = rc*U2, fr = Req > 5 ? clamp(5/Req, .15, 1) : 1; mt2 += `<path d="${d}" style="fill:${lgr(x, y, ax, ay, ang, Math.round(255*wv*.3 + 40), Math.round(clamp(70 + 185*(fr >= 1 ? 2*tw : tw)/1800, 70, 220)), fr)}"/>`; }
+        else if(P.tk > .3){ if(glob){ const Req = rc*U2, fr = Req > 5 ? clamp(5/Req, .15, 1) : 1; mt2 += `<path d="${d}" style="fill:${lgr(x, y, ax, ay, ang, Math.round((255*wv*.15 + 30)*(1 - .5*P.tk)), Math.round(clamp(62 + 100*(fr >= 1 ? 2*tw : tw)/1800, 62, 140)*(1 - .3*P.tk)), fr)}"/>`; }   // tacky: its shape still there, the gloss going as it dries
           else mt += PT(`fill:rgb(${Math.round(40 + 60*(1 - P.tk))},0,6);opacity:.85`) + PT(`fill:url(#${id}wb1);opacity:.2`); }
         else if(glob && hairy && clr){ // in hair a drop does not sit as one dome: it hangs as beads among the hairs and wets them
           mtF += PT(`fill:rgb(${Math.round(255*wv)},0,40);opacity:.6`); mt += PT(`fill:url(#${id}wb2);opacity:.8`);
