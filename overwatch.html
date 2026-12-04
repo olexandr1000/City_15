@@ -423,7 +423,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .ybar i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.ybar s{display:block;height:100%;text-decoration:none}.ybar b{font-weight:500;text-align:right}
 .pacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}.pact{text-align:left;white-space:normal}.pact.on{outline:2px solid var(--accent)}.pact[data-off]{opacity:.62}
 .ytl{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:10px;height:10px}.ytl i{display:block;border-radius:2px;outline:1px solid rgba(255,255,255,.06)}
-#msbox .msv{margin:0 auto;width:100%}#msbox .msv .gyv{width:100%;height:auto;max-width:none;display:block}#msbox .msg{position:sticky;top:0;z-index:3;background:var(--panel);padding:6px 0 8px;margin-top:-6px;border-bottom:1px solid var(--line2);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}@media (max-width:600px){#msbox .msg{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}#msbox .msg .ybar{grid-template-columns:62px 1fr 26px;font-size:12px}}#msbox .lbl{margin-top:6px}#msbox .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#msbox .btn:disabled{opacity:.45}.pxhd{font-size:13px;color:var(--accent);margin-bottom:8px}.pxg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}@media (max-width:600px){.pxg{grid-template-columns:1fr}}.pxlog{margin-top:10px;font-size:12.5px;max-height:220px;overflow:auto;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.pxlog div{padding:2px 0}
+#msbox .msv{margin:0 auto;width:100%;position:relative}#msbox .msv .rpvt,#msbox .msv canvas[data-ejc],#msbox .msv p.dim:not([data-ejt]){display:none}#msbox .msv [data-ejt]{font-size:11.5px!important;min-height:0!important}#msbox .msq{transition:opacity .12s}#msbox .msev{border:1px solid var(--accent);padding:8px;border-radius:var(--r);margin-top:6px;background:var(--panel2);font-size:13px}#msbox .msv .gyv{width:100%;height:auto;max-width:none;display:block}#msbox .msg{position:sticky;top:0;z-index:3;background:var(--panel);padding:6px 0 8px;margin-top:-6px;border-bottom:1px solid var(--line2);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}@media (max-width:600px){#msbox .msg{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}#msbox .msg .ybar{grid-template-columns:62px 1fr 26px;font-size:12px}}#msbox .lbl{margin-top:6px}#msbox .btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#msbox .btn:disabled{opacity:.45}.pxhd{font-size:13px;color:var(--accent);margin-bottom:8px}.pxg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}@media (max-width:600px){.pxg{grid-template-columns:1fr}}.pxlog{margin-top:10px;font-size:12.5px;max-height:220px;overflow:auto;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.pxlog div{padding:2px 0}
 .crbody .bodyzoom,.youfig .bodyzoom{display:none}.crgen .gyv,.crgen svg{width:100%;height:auto;max-height:none}.crbody,.youfig{position:relative}.mcard .brief{border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}.mcard details summary{cursor:pointer;color:var(--accent);font-size:13px;margin:4px 0 8px}
 body.life #vitals,body.life #autopause,body.life #alertpill{display:none}
 </style>
@@ -9446,6 +9446,7 @@ function andPenisGeo(c, tum, fatHide = 0){
   const unc = !Gn.circ && !A.circd, phim = D.phim ? D.phim.sev : 0, cov0 = unc ? clamp((MG.fsk - .5)/.5 + A.crem*.3, 0, 1.45) : 0, elong = L/(Lf*(1 - fatHide*.28)) - 1;
   let cov = unc ? cov0 - elong*2.8*(1 - MG.ring*.75) : 0; if(phim > .3) cov = Math.max(cov, Math.min(cov0, 1.1) - (1 - phim)*.25);
   const para = unc && A.para && G.t - A.para < 36*60; if(para) cov = -1;
+  if(unc && !para && EXTV && EXTV.cid === c.cid && EXTV.fsk) cov = cov*(1 - EXTV.fsk) - .3*EXTV.fsk;   // drawn back by the hand
   return {L, dia, glL, gD, unc, cov:clamp(cov, -1, 1.45), cov0, fill, rig, phim, Le, Lf, para};
 }
 const cmIn = cm => `${(cm/2.54).toFixed(1)} in (${r1(cm)} cm)`;
@@ -9540,7 +9541,7 @@ if(typeof document !== "undefined" && typeof setInterval === "function") setInte
 function ejStart(cid, slow){ if(typeof document === "undefined") return; const c = sxWho(cid), geo = EJGEO, R0 = EJRUN; ejStop(); ejDrop(R0); if(!c || !geo || geo.cid !== c.cid) return; let plan = ejPlan(c, (Math.random()*2147483646) | 0); if(!plan) return; plan = ejAdjust(c, plan);
   const R = EJRUN = {cid:c.cid, plan, geo, look:ejLook(plan.P, plan), mobT:1, real:EJK, rn:seeded(plan.seed + 7), parts:[], t:0, last:0, ts:slow ? .25 : 1, pi:0, sub:0, done:false, miss:0, raf:0, tm:0, w:0, cvF:null, arcs:[], land:[], hcm:c.h || 175, txt:"", TS:32};
   if(EJV) EJV.txt = ""; R.raf = requestAnimationFrame(ejFrame); }
-function ejDom(R){ const w = [...document.querySelectorAll(".rpview")].find(x => x.dataset.cid === String(R.cid)), pane = w && w.querySelector('[data-gyp="ext"]'); if(!pane || pane.hidden) return null;
+function ejDom(R){ const ps = ejPanes(R.cid), pane = ps.find(p => !p.hidden && p.querySelector("canvas[data-ejf]")) || ps[0]; if(!pane || pane.hidden) return null;
   const svg = pane.querySelector("svg.gyv"), f = pane.querySelector("canvas[data-ejf]"), a = pane.querySelector("canvas[data-eja]"); if(!svg || !f || !a || !svg.getClientRects().length) return null; return {svg, f, a, fm:pane.querySelector("canvas[data-ejm]"), w:pane.querySelector("canvas[data-ejw]"), ch:pane.querySelector("canvas[data-ejc]"), tx:pane.querySelector("[data-ejt]")}; }
 // the fields the fluid lives in: how thick it lies at each point (settled, and still moving) and how much blood is in it
 // What the fluid lies on, as heights (view units) over the field. Lying on his back a lean man's belly sinks between his hip bones:
@@ -9942,7 +9943,7 @@ function ejAfter(cid, T){ const R = EJRUN; if(!R || R.cid !== String(cid) && R.c
     { const x = vc.getContext("2d"); if(R.wOn && D.w && D.w.width) x.drawImage(D.w, 0, 0, Z.cw, Z.ch); else { x.drawImage(R.img, Z.u0, Z.v0, Z.cw, Z.ch, 0, 0, Z.cw, Z.ch); if(R.ov) for(const o of R.ov) if(o.im){ x.globalAlpha = o.op; x.globalCompositeOperation = o.bm; x.drawImage(o.im, 0, 0, Z.cw, Z.ch); } x.globalAlpha = 1; if(D.fm){ x.globalCompositeOperation = "multiply"; x.drawImage(D.fm, 0, 0, Z.cw, Z.ch); } x.globalCompositeOperation = "source-over"; x.drawImage(D.f, 0, 0, Z.cw, Z.ch); } }
     ejAdvance(R, T0, T); R.tA = T;
     EJV.st = {cid:c.cid, ar:st.ar, tum:st.tum, post:true}; EJV.wz = ejZonesAt(R, T); EJV.txt = "";
-    const w = [...document.querySelectorAll(".rpview")].find(x => x.dataset.cid === String(c.cid)), pane = w && w.querySelector('[data-gyp="ext"]'); if(!pane){ R.busy = false; return; }
+    const ps = ejPanes(c.cid), pane = ps.find(p => !p.hidden && p.querySelector("canvas[data-ejf]")) || ps[0]; if(!pane){ R.busy = false; return; }
     const oldC = [...pane.querySelectorAll("canvas")]; pane.innerHTML = rpSvg(c, "ext"); ejFree(...oldC); const G1 = EJGEO; if(G1 && G1.cid === c.cid){ G1.z0 = Math.max(4, (G1.Lcm || 5)*19*Math.sin(P.elev*(.3 + .7*st.tum))*.45*st.tum + 4); ejRemap(R, G0, G1); R.geo = G1; ejGround0(R);
       // what lay against the penis settles to a rounded shape once it has moved away, more readily the more liquid it is
       { const ml = .25 + .6*ejLiq(P, T); R.mobT = ml; R.stK = .55; for(let k = 0; k < 40; k++){ if(!(k % 10)) for(let ti = 0; ti < R.rlx.length; ti++) if(R.occ[ti]) R.rlx[ti] = Math.max(R.rlx[ti], 4); const b = R.rlxBudget; R.rlxBudget = 1e9; ejRelax(R); R.rlxBudget = b; } R.mobT = .05; R.stK = 0; for(let ti = 0; ti < R.rlx.length; ti++) R.rlx[ti] = 0; R.dirty.fill(1); } }
@@ -11291,10 +11292,11 @@ function gynVulva(c, o = {}){
   const at = (V.epi ?? .7) < .38, ga = S.ga, preg = p && !p.ect, pp = S.ppd < 60, par = Math.min(R.p || 0, 4), X2 = bodyX(c), O = c.org || {}, va = visAge(c);
   const fatP = c.fat && c.w ? c.fat/c.w : .25, bmiV = bmi(c), starve = clamp((18 - bmiV)/4, 0, 1), fatF = clamp(.75 + (fatP - .18)*1.6, .6, 1.4)*(1 - starve*.2)*(at ? .85 : 1);
   const pig = clamp(.12 + v.pig*.35 + par*.06 + (preg && ga > 14 ? .18 : 0) - (at ? .08 : 0), 0, .8), skinD = mixC(skin, "#2a1410", pig*.55), skinDD = mixC(skin, "#1e0e0a", .25 + pig*.5);
-  const FS = fluidState(c), arV = shut ? 0 : clamp((FS.ar - .35)/.5, 0, 1), wet = shut ? 0 : FS.wet;
+  const MSo = o.ms || {}, FS = fluidState(c), arV = shut ? 0 : clamp((FS.ar - .35)/.5, 0, 1), wet = shut ? 0 : clamp(FS.wet + (MSo.wetX || 0)*FS.cap*.9, 0, 1);
   // where she is in her cycle: 1 about ovulation (fuller, pinker, wetter), 2 the days before a period (congested, a little swollen, duskier)
   const cyc = !MALE && R.cycling && !p && !S.men && !shut ? (Math.abs(S.x) <= 1.5 ? 1 : S.x > 9 ? 2 : 0) : 0;
-  const opn = POSE === "rest" ? clamp(arV*.3 + (S.pf < .6 ? .12 : 0), 0, .4) : 1, INNER = opn > .5, dropE = S.drop > .05 ? S.drop + (STR ? .3 : 0) : 0;
+  // held apart by her own fingers (stroking the lips, fingers inside, an object) the lips open as far as the hand holds them
+  const opn = POSE === "rest" ? Math.max(clamp(arV*.3 + (S.pf < .6 ? .12 : 0), 0, .4), shut ? 0 : clamp(MSo.open || 0, 0, 1)) : 1, INNER = opn > .5, dropE = S.drop > .05 ? S.drop + (STR ? .3 : 0) : 0;
   const band = Lk.skin >= 4 ? 2 : Lk.skin >= 2 ? 1 : 0, hueB = v.hue ? VV_HUE[v.hue][band] : ["#d88c8c", "#c47878", "#a8605e"][band], pigT = v.hue ? VV_PIG[v.hue] : "#4e2426";
   const minC0 = v.hue ? mixC(mixC(hueB, v.huJ > 0 ? "#ffffff" : "#4a2428", Math.abs(v.huJ)*.2), "#c8404a", v.flush*.12) : hueB, vest0 = mixC(minC0, "#f8d6d0", .52);
   const majC = mixC(skin, (v.majWarm ?? 0) > .5 ? "#7a3a30" : "#3a2018", clamp((v.majPig ?? 0)*.3 + pig*.36, 0, .62)), majCD = mixC(majC, "#1e0e0a", .28 + pig*.4), minCb = at ? mixC(minC0, "#ead8d4", .45) : preg && ga > 16 ? mixC(minC0, "#7a6a9a", .3) : V.infl > .4 || D.thrush ? mixC(minC0, "#e03a3a", .3) : minC0, anK = clamp((c.dx && c.dx.anaemia ? c.dx.anaemia.sev : 0) + ((c.bloodVol ?? 100) < 80 ? (80 - c.bloodVol)/60 : 0), 0, 1), cyK = clamp(((c.core ?? 37) < 35.5 ? (35.5 - c.core)/3 : 0) + (c.dx && c.dx.hypothermia ? c.dx.hypothermia.sev*.6 : 0) + (c.dx && c.dx.sepsis ? c.dx.sepsis.sev*.4 : 0), 0, 1), LS = !MALE && D.ls ? D.ls.sev : 0;
@@ -11496,7 +11498,7 @@ function gynVulva(c, o = {}){
   // At rest the hood shows only as far as it stands out of the cleft (a large hood, flat outer lips, lips that part above); the opening is
   // not seen, and whatever comes from it appears at the lower end of the cleft
   const hv = MALE ? 1 : opn + (1 - opn)*clamp((v.hood*v.hoodL - .75)/.6 + ((v.gapSh === "top" ? 4 + v.gap*5 : 0))*.12 + (1 - fatF*v.majF*({full:1.25, flat:.72, avg:1, long:.95}[v.majSh] || 1))*.7, 0, 1);
-  const vTop = majTop + 36, vBot = majBot - 26, hw = 9*v.hood*(.5 + .5*hv)*(CG.cah ? 1.6 : CG.ncah ? 1.18 : 1), hy = majTop + 18, hl = 26*v.hood*v.hoodL*(.62 + .38*hv), oy = vBot - (INNER ? 26 : 19), intro0 = (8 + par*1.6 + (pp ? 6 : 0))*(1 + (1 - S.pf)*.6)*(INNER ? (STR ? 1.2 : WIDE ? 1.18 : 1) : .45)*(1 - ((c.rp.dx || {}).ls ? c.rp.dx.ls.sev*.35 : 0));
+  const vTop = majTop + 36, vBot = majBot - 26, hw = 9*v.hood*(.5 + .5*hv)*(CG.cah ? 1.6 : CG.ncah ? 1.18 : 1), hy = majTop + 18, hl = 26*v.hood*v.hoodL*(.62 + .38*hv)*(1 - .3*(MSo.hoodB || 0)), oy = vBot - (INNER ? 26 : 19), intro0 = (8 + par*1.6 + (pp ? 6 : 0))*(1 + (1 - S.pf)*.6)*(INNER ? (STR ? 1.2 : WIDE ? 1.18 : 1) : .45)*(1 - ((c.rp.dx || {}).ls ? c.rp.dx.ls.sev*.35 : 0))*(1 - .3*(MSo.sq || 0));
   if(!shut && !MALE){
     // the vestibule, between the inner labia: wider when the outer labia part
     const vh = Math.max(.9, (6 + v.gap*9 + v.lm*5 + par)*(.1 + .9*opn)*(WIDE ? 1.5 : 1) + (1 - opn)*(gT + gB)*.22);
@@ -11689,8 +11691,8 @@ function gynVulva(c, o = {}){
     s += `<path d="${d}" style="fill:none;stroke:${mixC(minC, skinD, .2)};stroke-width:2.2;opacity:.4;stroke-linecap:round" filter="url(#${id}h1)"><title>The fold of the hood running on into the ${sd < 0 ? "right" : "left"} inner labium</title></path>`; hV5 += G4("h1", `<path d="${d}" style="fill:none;stroke:${rl(128 + 40*hH)};stroke-width:2.8;opacity:.8;stroke-linecap:round"/>`); }
   if(v.dbl){ const m0 = s.length; s += `<path d="M${F1(cx - hw*1.4)} ${F1(hy + hl*.7)} Q${cx} ${hy - 2} ${F1(cx + hw*1.4)} ${F1(hy + hl*.7)}" style="fill:none;stroke:${minE};stroke-width:.6;stroke-opacity:.5"><title>A second fold of the hood</title></path>`; hV5 += G4("h0", reliefOf(s.slice(m0), 192).replace("stroke-width:.6;stroke-opacity:.5", "stroke-width:2.2;stroke-linecap:round")); }
   }
-  { const andro = (D.pcos ? D.pcos.sev : 0) + (CG.cah ? 1.6 : CG.ncah ? .55 : 0), gl = v.glans*(1 + andro*.5)*(1 + arV*.25);
-    if((v.hood*v.hoodL < 1.1 || arV > .5 || andro > .55) && !shut && hv >= .15 && LS < .5 && (INNER || arV > .5 || gl > 1.3) || (WIDE && !shut && LS < .5)){ s += `<circle cx="${cx}" cy="${F1(hy + hl - 2)}" r="${F1(2.6*gl)}" style="fill:${mixC(minC, arV > .3 ? "#d06a7a" : "#f2c8c8", .38)};stroke:${minE};stroke-width:.4;stroke-opacity:.6"><title>Glans of the clitoris${andro > .55 ? ": enlarged by excess androgen" : ""}${arV > .3 ? ", swollen with arousal" : ""}</title></circle><circle cx="${F1(cx - .8*gl)}" cy="${F1(hy + hl - 2.8)}" r="${F1(.6*gl)}" style="fill:#fff;opacity:.32"/>`; hV5 += G4("h0", `<circle cx="${cx}" cy="${F1(hy + hl - 2)}" r="${F1(2.6*gl)}" style="fill:${rl(186)}"/><circle cx="${cx}" cy="${F1(hy + hl - 2.3)}" r="${F1(1.4*gl)}" style="fill:${rl(218)}"/>`); }
+  { const andro = (D.pcos ? D.pcos.sev : 0) + (CG.cah ? 1.6 : CG.ncah ? .55 : 0), gl = v.glans*(1 + andro*.5)*(1 + arV*.25)*(1 + (MSo.hoodB || 0)*.12)*(1 - (MSo.ret || 0)*.4);
+    if((v.hood*v.hoodL < 1.1 || arV > .5 || andro > .55) && !shut && hv >= .15 && LS < .5 && (INNER || arV > .5 || gl > 1.3) || (WIDE && !shut && LS < .5) || ((MSo.hoodB || 0) > .5 && !shut && LS < .5)){ s += `<circle cx="${cx}" cy="${F1(hy + hl - 2)}" r="${F1(2.6*gl)}" style="fill:${mixC(minC, arV > .3 ? "#d06a7a" : "#f2c8c8", .38)};stroke:${minE};stroke-width:.4;stroke-opacity:.6"><title>Glans of the clitoris${andro > .55 ? ": enlarged by excess androgen" : ""}${arV > .3 ? ", swollen with arousal" : ""}</title></circle><circle cx="${F1(cx - .8*gl)}" cy="${F1(hy + hl - 2.8)}" r="${F1(.6*gl)}" style="fill:#fff;opacity:.32"/>`; hV5 += G4("h0", `<circle cx="${cx}" cy="${F1(hy + hl - 2)}" r="${F1(2.6*gl)}" style="fill:${rl(186)}"/><circle cx="${cx}" cy="${F1(hy + hl - 2.3)}" r="${F1(1.4*gl)}" style="fill:${rl(218)}"/>`); }
     if(v.fren && !shut && INNER){ const m0 = s.length; s += `<path d="M${F1(cx - 1)} ${F1(hy + hl + 1)} q-2.4 3 -${F1(hw*.9)} 7 M${F1(cx + 1)} ${F1(hy + hl + 1)} q2.4 3 ${F1(hw*.9)} 7" style="fill:none;stroke:${minE};stroke-width:.7;opacity:.7"><title>Frenulum: the inner labia meet under the glans as a separate fold</title></path>`; hV5 += G4("h0", reliefOf(s.slice(m0), 188).replace("stroke-width:.7;opacity:.7", "stroke-width:1.6;opacity:.45;stroke-linecap:round")); }
     if(v.ang && c.age > 45){ const q = seeded(cidN*97 + 9); for(let j = 0; j < Math.min(7, Math.floor((c.age - 40)/7)); j++){ const sd = q() < .5 ? -1 : 1; s += `<circle cx="${F1(cx + sd*(cleft + 6 + q()*majW*.8))}" cy="${F1(majTop + 30 + q()*(majBot - majTop - 50))}" r="${F1(.9 + q()*.8)}" style="fill:#6a2a4a;opacity:.85">${j ? "" : "<title>Angiokeratomas: small harmless blood-vessel spots that come with age</title>"}</circle>`; } } }
   }
@@ -17814,6 +17816,9 @@ function playerHour(c, h){ const A = c.ag, bed = c.mob === "bedbound" || (c.ph &
   if(A.act === "trade" && (A.tok || 0) >= 1 && chance(.2)){ A.tok--; G.pInv.condom++; logLine("YOU", "Traded a ration token for a condom.", ""); }
   // lubricant is a black-market luxury: a small tin now and then, for two tokens, enough for a few times
   if(A.act === "trade" && (A.tok || 0) >= 2 && chance(.03)){ A.tok -= 2; G.pInv.lube = (G.pInv.lube || 0) + 3; logLine("YOU", "Traded two ration tokens for a small tin of lubricant.", ""); }
+  // a toy from the black market (four tokens, now and then); petroleum jelly from the CMU, given for chapped skin
+  if(A.act === "trade" && (A.tok || 0) >= 4 && !G.pInv.toy && chance(.02)){ A.tok -= 4; G.pInv.toy = 1; logLine("YOU", "Traded four ration tokens for a black-market toy.", ""); }
+  if(A.act === "cmu" && chance(.06)){ G.pInv.jelly = (G.pInv.jelly || 0) + 4; logLine("YOU", "The CMU gave you a small tub of petroleum jelly.", ""); }
   if(A.act === "cmu" && chance(.12)){ G.pInv.condom += 2; logLine("YOU", "The CMU gave you two condoms.", ""); }
   if(A.act === "street" && !PX) pxClientHour(c, h);
   else if(!PX && !PX_OFFER && !PX_ASKER && h >= 19 && h <= 23 && ["home", "sleep"].includes(A.act)){ const [o] = pxPartnerHere(c); if(o && chance(.035*desire(o)*(sxQ(o, c)/60))){ if(G.speed) setSpeed(0); pxBeAsked(o); } } }
@@ -17915,7 +17920,7 @@ function lcRender(){ const c = LC.c; if(!c) return; const v = LC.view, z = BODYZ
 const litSig = () => LITC.size + ":" + [...LITC.values()].map(e => e.key.slice(-5)).join("");
 function lcBegin(){ const S = LC, c = S.c; if(!c) return;
   if(!G.citizens.includes(c)){ const i = G.citizens.findIndex(x => x.alive && !x.cp && x.block === c.block && !(x.rel || []).length && !G.inc.some(n => n.cid === x.cid)); if(i >= 0) G.citizens.splice(i, 1, c); else G.citizens.push(c); c.arrived = G.t - rnd(30, 2000)*1440; }
-  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pInv = {condom:rnd(0, 2), lube:LC && LC.mode === "sandbox" ? 3 : 0}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
+  G.mode = "life"; G.player = c.cid; G.pAct = "home"; G.pAl = {}; G.pInv = {condom:rnd(0, 2), lube:LC && LC.mode === "sandbox" ? 3 : 0, jelly:LC && LC.mode === "sandbox" ? 3 : 0, toy:LC && LC.mode === "sandbox" ? 1 : 0}; G.pT0 = G.t; G.pW0 = c.w; CSEL = c.cid; CTAB = "overview"; LC = null; $("#create").hidden = true;
   logLine("YOU", `You are ${c.name}, ${c.age}, ${JOBS[c.job].n.toLowerCase()}, Block ${c.block}.`, "ow"); location.hash = "#you"; enter(); save(); }
 document.addEventListener("change", e => { const el = e.target.closest && e.target.closest("[data-lc]"); if(!el || !LC) return; const k = el.dataset.lc, f = LC.f, v = el.value;
   if(k === "sex"){ f.sex = v; f.h = undefined; if(LC.mode === "sandbox") f.h = v === "M" ? 176 : 163; } else if(k === "eth"){ f.eth = v; delete f.hairC; delete f.eye; delete f.curl; } else if(k === "name") f.name = v.trim() || undefined;
@@ -17954,7 +17959,7 @@ function youAct(c){ const A = c.ag || {}, h = Math.floor(G.t % 1440/60), tl = A.
   setHTML($("#youact"), `<p style="margin:0 0 8px">Now: <b>${esc((LACT[A.act] || {n:"At home"}).n)}</b>${A.act !== G.pAct && G.pAct ? ` <span class="dim">(you chose ${esc(PACTS.find(p => p[0] === G.pAct)[1].toLowerCase())}: ${esc(lifeCan(c, G.pAct, h) || "from the next hour")})</span>` : ""}</p>
     <div class="pacts">${PACTS.map(([k, n, t]) => { const why = lifeCan(c, k, h); return `<button class="btn sm pact${G.pAct === k ? " on" : ""}" data-pact="${k}" title="${esc(t)}${why ? `: ${esc(why)}` : ""}"${why ? ' data-off="1"' : ""}>${n}${why ? `<small>${esc(why)}</small>` : ""}</button>`; }).join("")}</div>
     <div class="lbl" style="margin-top:10px">Intimacy</div><div class="pacts">${(() => { const [o, why] = pxPartnerHere(c), home = ["home", "sleep", "bed"].includes(A.act), sw = c.sw ? ` · ${c.sw.n} client${c.sw.n === 1 ? "" : "s"} so far` : "";
-      return `<button class="btn sm pact" data-pxa="solo"${home || c.det ? "" : ' data-off="1"'}>Masturbate${home || c.det ? (c.det ? "<small>in the cell: a guard may look in</small>" : "") : "<small>only in private, at home</small>"}</button><button class="btn sm pact" data-pxa="ask"${o ? "" : ' data-off="1"'}>${o ? `Ask ${esc(o.name.split(" ")[0])}` : "Your partner"}${o ? "" : `<small>${esc(why)}</small>`}</button><span class="dim" style="align-self:center;font-size:12px">Condoms: ${(G.pInv || {}).condom || 0}${sw}</span>`; })()}</div>
+      return `<button class="btn sm pact" data-pxa="solo">Masturbate${c.det ? "<small>in the cell: a guard may look in</small>" : home ? "" : "<small>somewhere out of sight, or not</small>"}</button><button class="btn sm pact" data-pxa="ask"${o ? "" : ' data-off="1"'}>${o ? `Ask ${esc(o.name.split(" ")[0])}` : "Your partner"}${o ? "" : `<small>${esc(why)}</small>`}</button><span class="dim" style="align-self:center;font-size:12px">Condoms: ${(G.pInv || {}).condom || 0}${sw}</span>`; })()}</div>
     <div class="ytl" title="Today, hour by hour">${Array.from({length:24}, (_, i) => `<i style="background:${tl[i] && LACT[tl[i]] ? LACT[tl[i]].col : "transparent"}" title="${pad(i)}:00 ${tl[i] && LACT[tl[i]] ? esc(LACT[tl[i]].n) : ""}"></i>`).join("")}</div>`, `ya${c.cid}`); }
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-pact],[data-yv],[data-yexam],[data-pxa]"); if(!t || !G || G.mode !== "life") return; const c = playerOf(); if(!c) return;
   if(t.dataset.pact){ G.pAct = t.dataset.pact; const h = Math.floor(G.t % 1440/60); if(c.ag && !lifeCan(c, G.pAct, h)) setAct(c, G.pAct, {terms:[["your choice", 10]], sec:G.pAct === "queue" ? "S2" : G.pAct === "cmu" ? "S1" : "S3"}); dirty = true; youAct(c); }
@@ -18131,179 +18136,324 @@ document.addEventListener("click", e => { const t = e.target.closest && e.target
   if(PX && O.condom && O.his && !((G.pInv || {}).condom > 0)){ PX.condom = true; PX.cond = "his"; } });
 
 // ---- life mode: masturbation, simulated ----
-// Done by hand, step by step: where and how, how hard and how fast, with what, thinking of what. Each body answers differently: a seeded
-// map of what works for this person (the spot, the pressure, the speed, the motion) that the player only finds by trying, and that gets
-// easier to read the more often it is done. Arousal climbs through a plateau to the edge; too much on the most sensitive places turns into
-// discomfort; dry friction chafes; the mind wanders (despair, fear, noise) and has to be brought back. Coming close and backing off (edging)
-// makes a stronger orgasm. Women can go on to more; men ejaculate from their real stores (dry with retrograde ejaculation), quickly or
-// slowly as their nature is, and then have a refractory period. Privacy matters: a partner or family at home can walk in, neighbours can
-// hear through the walls, and in a cell a guard may watch. Afterwards: relief, sleep, eased cramps, a lighter mood, or for some guilt and
-// loneliness; and there is cleaning up.
+// Done by hand, step by step: where (at home, somewhere hidden, or in the open), how, how hard and how fast, with what, thinking of whom.
+// Each body answers differently: a seeded map of what works for this person (the spot, the pressure, the speed, the motion) that the
+// player finds by trying, that shifts as arousal builds, after an orgasm and with the cycle, drifts slowly over weeks, and gets easier to
+// read the more often it is done. Arousal climbs through a plateau to the edge; too much on the most sensitive places turns into
+// discomfort; dry friction chafes, and soreness lasts into the next days; the mind wanders (despair, fear, noise, unwanted memories) and
+// has to be brought back. Edging makes a stronger orgasm. Women can go on to more; men ejaculate from their real stores and then have a
+// refractory period. Drink, opioids, stimulants, tiredness, hunger and cold all act on it. Privacy matters: a partner or family can knock
+// or walk in, neighbours hear what is not kept quiet, a guard watches the cells, and outside anyone may pass, and Civil Protection
+// arrests for public indecency. Interruptions are the player's to answer. Afterwards: relief, sleep, eased cramps, or for some shame and
+// loneliness; and there is cleaning up. The lit view follows the hands and the body: the lips held apart or not, the hood drawn back,
+// the clitoris drawing in at the plateau, contractions at orgasm; his foreskin where the hand has it, pre-ejaculate, the testes drawing
+// up, and the ejaculation itself played by the ejaculation simulation.
 let MS = null;
 // each person's own map, seeded once and kept
-function msMap(c){ const R = c.rp; if(R.msm) return R.msm; const r = seeded(parseInt(c.cid, 10)*5113 + 41), f = isF(c), pk = a => a[Math.floor(r()*a.length)];
-  return R.msm = f ? {spot:pk(["clitH", "clitH", "clitD", "clitH", "clitH", "clitD", "labia", "clitH", "inside", "wall"]), motion:pk(["circle", "circle", "side", "tap"]), press:pk([1, 1, 2, 0, 1]), speed:pk([1, 1, 2, 0]), second:pk(["nipples", "inside", "none", "nipples"]), sens:.4 + r()*.5, n:0, xp:{}}
-    : {focus:pk(["shaft", "glans", "frenulum", "shaft"]), grip:pk([1, 1, 2, 0]), stroke:pk(["full", "full", "short"]), speed:pk([1, 2, 1, 0]), second:pk(["testes", "none", "nipples", "prostate"]), sens:.4 + r()*.5, n:0, xp:{}}; }
-const MSL = {pos:{lying:"Lying on your back", side:"On your side", sitting:"Sitting up", standing:"Standing (by the basin)"}, lube:{none:"Nothing", spit:"Spit", grease:"Grease from a ration bar", lube:"Lubricant"},
-  fant:{none:"Nothing in particular", partner:"Your partner", memory:"A memory from before", stranger:"Someone you have seen"},
+function msMap(c){ const R = c.rp; if(R.msm){ if(R.msm.build === undefined) R.msm.build = seeded(parseInt(c.cid, 10)*5119 + 3)() < .6; return R.msm; } const r = seeded(parseInt(c.cid, 10)*5113 + 41), f = isF(c), pk = a => a[Math.floor(r()*a.length)];
+  return R.msm = f ? {spot:pk(["clitH", "clitH", "clitD", "clitH", "clitH", "clitD", "labia", "clitH", "inside", "wall"]), motion:pk(["circle", "circle", "side", "tap"]), press:pk([1, 1, 2, 0, 1]), speed:pk([1, 1, 2, 0]), second:pk(["nipples", "inside", "none", "nipples"]), sens:.4 + r()*.5, n:0, xp:{}, build:r() < .6}
+    : {focus:pk(["shaft", "glans", "frenulum", "shaft"]), grip:pk([1, 1, 2, 0]), stroke:pk(["full", "full", "short"]), speed:pk([1, 2, 1, 0]), second:pk(["testes", "none", "nipples", "prostate"]), sens:.4 + r()*.5, n:0, xp:{}, build:r() < .6}; }
+const MSL = {pos:{lying:"Lying on your back", side:"On your side", sitting:"Sitting", standing:"Standing", prone:"Face down, against the bed"}, lube:{none:"Nothing", spit:"Spit", grease:"Grease from a ration bar", lube:"Lubricant (water-based)", jelly:"Petroleum jelly"},
   spot:{clitH:"Clitoris, through the hood", clitD:"Clitoris, directly", labia:"The lips", inside:"Fingers inside", wall:"Inside, the front wall"}, motion:{circle:"Circling", side:"Side to side", tap:"Tapping"},
   focus:{shaft:"The shaft", glans:"The glans", frenulum:"The frenulum"}, stroke:{full:"Full strokes", short:"Short strokes"},
   second:{none:"Nothing else", nipples:"Nipples", inside:"Fingers inside", testes:"The testes", prostate:"The prostate (a finger inside)", anal:"The anus"}, press:["Light", "Medium", "Firm"], speed:["Slow", "Steady", "Fast"], grip:["Loose", "Firm", "Tight"]};
-function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) return; const f = isF(p), home = !p.det, o = home ? pxPartnerHere(p)[0] : null, kin = home ? (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act)) : [];
-  MS = {p, f, t0:G.t, min:0, stage:"setup", place:p.det ? "a holding cell" : "your apartment", pos:"lying", lube:"none", lubeAmt:0, washed:false, fant:"none", tec:f ? {spot:"clitH", motion:"circle", press:1, speed:1, second:"none", obj:null, site:null} : {focus:"shaft", grip:1, stroke:"full", speed:1, second:"none", obj:null, site:null},
-    ar:clamp(.05 + desire(p)*.1 + ((p.rp || {}).arous || 0)*.2, 0, .4), sens:0, fric:0, foc:clamp(.75 - (p.emo.despair ?? 0)/250 - (p.fear || 0)/300 - stressOf(p)*.25, .15, .95), or:[], edges:0, edgeOn:false, ej:null, ref:0, log:[], segs:[], pe:[], partner:o, kin, keep:0, caught:null, view:false, vStage:-1, m:msMap(p), eid:G.seq++, objIn:0};
+// how each lubricant behaves: how much a dose gives and how much of it is left a minute later (spit dries in a few minutes, a water-based
+// lubricant in ten or so, fat and petroleum jelly hardly at all; oils left inside the vagina are linked with bacterial vaginosis, Brown 2013)
+const MSLU = {none:[0, 0], spit:[.3, .8], grease:[.5, .94], lube:[.75, .9], jelly:[.7, .97]};
+// where: private (home), hidden (a place others pass, out of sight), public (in the open). pass: someone comes near, per minute; see: they
+// notice; hear: how far sound carries; cp: Civil Protection passes, per minute; cold: outdoors; walk: minutes to get there; pos: positions
+const MSPL = {
+  bed:{n:"Your bed", k:"private", home:1, hear:1, pos:["lying", "side", "sitting", "prone"]},
+  blanket:{n:"Under the blanket", k:"hidden", home:1, hear:.8, hide:.65, pos:["lying", "side", "prone"]},
+  wash:{n:"The washroom, door shut", k:"private", home:1, door:1, hear:1.2, pos:["standing", "sitting"]},
+  stair:{n:"The stairwell landing", k:"hidden", walk:2, pass:.03, see:.55, hear:1.6, cp:.002, pos:["standing", "sitting"]},
+  roof:{n:"The roof of the block", k:"hidden", walk:4, pass:.006, see:.6, hear:.5, cp:.003, cold:1, pos:["standing", "sitting", "lying"]},
+  alley:{n:"A back alley, behind the bins", k:"hidden", walk:8, out:1, pass:.02, see:.5, hear:.8, cp:.01, cold:1, pos:["standing"]},
+  train:{n:"On the train, under a coat", k:"hidden", walk:15, out:1, pass:.15, see:.15, hear:.7, cp:.02, pos:["sitting"], day:1},
+  plaza:{n:"The plaza, in the open", k:"public", walk:10, out:1, pass:.25, see:.95, hear:.6, cp:.05, cold:.6, pos:["standing", "sitting"], day:1},
+  stall:{n:"A toilet stall at work", k:"hidden", work:1, walk:1, pass:.05, see:.08, hear:2, cp:.001, pos:["sitting", "standing"]},
+  cell:{n:"A holding cell", k:"cell", hear:1.5, pos:["lying", "sitting", "side", "standing"]}};
+const msHour = () => Math.floor(G.t % 1440/60);
+// the places open to the player now: home and the block from home; at work the stall; out in the city the outdoor places; a cell in custody
+function msPlaces(p){ if(p.det) return ["cell"]; const A = p.ag || {}, act = A.act || "home", out = !!(LACT[act] || {}).out, h = msHour(), cur = curfewH(h);
+  const L = act === "work" ? ["stall"] : out ? ["alley", "stair"] : ["bed", "blanket", "wash", "stair", "roof", "alley"];
+  L.push("train", "plaza"); return L.filter(k => !(cur && MSPL[k].day)); }
+// the people in the fantasy: a partner, people one has been with, someone seen, a memory; never anyone under 18, never an attacker
+function msFants(p){ const R = p.rp || {}, o = partnerOf(p), L = [["none", "Nothing in particular"]], seen = new Set();
+  if(o && o.age >= 18){ L.push(["c" + o.cid, `${o.name.split(" ")[0]}, your partner`]); seen.add(o.cid); }
+  const bad = new Set((R.sx || []).filter(e => e.kind === "assault" && e.w).map(e => e.w));
+  for(const e of R.sx || []){ if(!e.w || seen.has(e.w) || bad.has(e.w) || !["partner", "paid", "citizen", "canal", "slum", "group"].includes(e.kind)) continue; const x = byCid(e.w); if(!x || x.age < 18) continue; seen.add(x.cid); L.push(["c" + x.cid, `${x.name.split(" ")[0]}, from before`]); if(L.length > 4) break; }
+  const r = seeded(parseInt(p.cid, 10)*31 + Math.floor(G.t/1440)), pool = G.citizens.filter(x => x.alive && !x.gone && x.age >= 18 && x.age < p.age + 20 && x !== p && !isPlayer(x) && x.block === p.block && !seen.has(x.cid) && !bad.has(x.cid) && !(p.rel || []).some(q => q.cid === x.cid));
+  if(pool.length){ const x = pool[Math.floor(r()*pool.length)]; L.push(["c" + x.cid, `Someone in the block (${x.name.split(" ")[0]})`]); }
+  if(p.age > 24) L.push(["memory", "A memory from before the war"]); return L; }
+const msAssaulted = p => ((p.rp || {}).sx || []).some(e => e.kind === "assault" && e.why === "Sexually assaulted");
+function msStart(){ const p = playerOf(); if(!p || MS || PX || p.age < 18) return; const f = isF(p), PL = msPlaces(p), o = !p.det ? pxPartnerHere(p)[0] : null;
+  const kin = !p.det ? (p.rel || []).map(r => byCid(r.cid)).filter(x => x && x.alive && !x.gone && x.block === p.block && x !== o && x.ag && ["home", "sleep", "bed", "care"].includes(x.ag.act)) : [], R = p.rp;
+  const sore = R.msSore ? R.msSore.v*Math.exp(-(G.t - R.msSore.t)/1440/1.2) : 0;
+  MS = {p, f, t0:G.t, min:0, stage:"setup", pl:PL[0], pos:MSPL[PL[0]].pos[0], lube:"none", lubeAmt:0, washed:false, fant:"none", tec:f ? {spot:"clitH", motion:"circle", press:1, speed:1, second:"none", obj:null, site:null} : {focus:"shaft", grip:1, stroke:"full", speed:1, second:"none", obj:null, site:null},
+    ar:clamp(.05 + desire(p)*.1 + ((R || {}).arous || 0)*.2, 0, .4), sens:0, fric:clamp(sore, 0, 60), sore, foc:clamp(.75 - (p.emo.despair ?? 0)/250 - (p.fear || 0)/300 - stressOf(p)*.25, .15, .95), or:[], edges:0, edgeOn:false, ej:null, ref:0, log:[], segs:[], pe:[], partner:o, kin, keep:0, caught:null, view:false, vStage:-1, m:msMap(p), eid:G.seq++, objIn:0, noise:0, quiet:false, auto:false, ev:null, evs:[], seenBy:[], intr:0};
   if(G.speed) setSpeed(0); $(".sheet").classList.add("wide"); openModal("Alone", `<div id="msbox"></div>`); msRender(); }
 function msLog(t){ const mn = Math.floor(MS.min + 1e-9); MS.log.unshift(`${mn ? `${mn} min · ` : ""}${t}`); if(MS.log.length > 50) MS.log.pop(); }
 // how well a choice fits this body: 1 right, less the further off
 const msFit = (v, w) => v === w ? 1 : typeof v === "number" ? (Math.abs(v - w) === 1 ? .62 : .3) : .45;
+// what the body wants now: for most, lighter and slower early and firmer and faster near the edge; straight after an orgasm the
+// clitoris is too sensitive to touch directly, and lighter is better
+function msTgt(M, k){ const m = M.m, v = m[k]; if(typeof v === "number" && m.build && M.ar > .7 && (k === "press" || k === "grip" || k === "speed")) return Math.min(2, v + 1);
+  if(M.f && M.or.length && M.ar < .8){ if(k === "spot" && v === "clitD") return "clitH"; if(k === "press") return Math.max(0, v - 1); } return v; }
+const msKeys = M => M.f ? ["spot", "motion", "press", "speed"] : ["focus", "grip", "stroke", "speed"];
+const msOpts = (M, k) => k === "press" || k === "grip" || k === "speed" ? [0, 1, 2] : Object.keys(MSL[k]);
+// letting the body lead: the hand moves by feel toward what works, surely for someone who knows their body, by trial for someone who does not
+function msAuto(M){ const T = M.tec, ks = msKeys(M), xp = Object.values(M.m.xp), know = clamp(.25 + M.m.n*.04 + (xp.length ? xp.reduce((a, b) => a + b, 0)/xp.length : 0)*.3, .25, .85);
+  if(M.sens > 55){ const k = M.f ? "press" : "grip"; if(T[k] > 0){ T[k]--; msLog("Too much: your hand eases off."); return; } }
+  if(M.fric > 30 && M.lubeAmt < .2){ M.lubeAmt = Math.min(.8, M.lubeAmt + .25); if(M.lube === "none") M.lube = "spit"; msLog("You wet your fingers again."); return; }
+  if(M.pos === "prone") return; const off = ks.filter(k => String(T[k]) !== String(msTgt(M, k))); if(!off.length || !chance(.6)) return; const k = pick(off);
+  const v = chance(know) ? msTgt(M, k) : pick(msOpts(M, k).filter(x => String(x) !== String(T[k]))); T[k] = v;
+  msLog(`Your hand finds ${k === "spot" || k === "focus" ? MSL[k][v].toLowerCase() : k === "motion" || k === "stroke" ? MSL[k][v].toLowerCase() : `${MSL[k === "grip" ? "grip" : k === "press" ? "press" : "speed"][v].toLowerCase()} ${k === "speed" ? "pace" : k === "grip" ? "grip" : "pressure"}`}.`); }
+// an interruption: the clock stops until the player answers
+function msEv(k, txt, opts, x){ const M = MS; M.ev = {k, txt, opts, x}; M.evs.push(k); clearTimeout(M.keepT); M.keepWas = M.keep; M.keep = 0; msLog(txt); }
+// an adult who happens by (never a child: anyone in the open is chosen from the adults about)
+function msPasser(p, block){ const L = G.citizens.filter(x => x.alive && !x.gone && !x.det && x.age >= 18 && x !== p && !isPlayer(x) && (!block || x.block === p.block)); return L.length ? pick(L) : null; }
 // one slice of time: dt in game minutes (1 for a step or "keep going", a fraction in real time); the city's clock moves on a whole minute
-function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on") return; const p = M.p, E = p.emo, SD = sdOf(p) || {}, m = M.m, T = M.tec, f = M.f, m0 = Math.floor(M.min + 1e-9);
+function msMinute(dt = 1, live = false){ const M = MS; if(!M || M.stage !== "on" || M.ev) return; const p = M.p, E = p.emo, SD = sdOf(p) || {}, m = M.m, T = M.tec, f = M.f, P = MSPL[M.pl], m0 = Math.floor(M.min + 1e-9);
   M.min = Math.round((M.min + dt)*1000)/1000; const whole = Math.floor(M.min + 1e-9) > m0; if(whole && !live) step();
-  // the mind: intrusions from despair, fear and noise; the fantasy holds it
-  const fz = {none:0, partner:M.partner || partnerOf(p) ? .05 + (sxQ(p, partnerOf(p) || p) - 50)/800 : -.02, memory:(E.hope ?? 30) > 40 ? .04 : -.04, stranger:.03}[M.fant] || 0;
-  M.foc = clamp(M.foc + (.03 + fz)*dt - (chance((((E.despair ?? 0) + (p.fear || 0))/600 + (M.kin.length ? .05 : 0))*dt) ? .2 : 0), 0, 1);
+  if(M.auto && whole) msAuto(M);
+  const R = p.rp || {}, h = msHour(), night = h >= 21 || h < 6, fx = p.drugFx && p.drugFx.until > G.t ? p.drugFx.k || [] : [];
+  // drink and drugs: alcohol blunts sensation and delays orgasm (and erection), opioids much more, stimulants race the heart and weaken erection
+  const alc = clamp(Math.max((p.bac || 0)/.15, fx.includes("moonshine") ? .5 : 0), 0, 1), opi = fx.includes("morphium") ? 1 : 0, stim = fx.includes("redline") ? 1 : 0;
+  // her cycle: around ovulation desire, wetness and sensitivity are at their highest; in the days before a period, a little lower
+  const cx = f && R.cycling && !R.preg ? (R.cd || 0) - (R.fol || 14) : 99, ovu = Math.abs(cx) <= 1.5, pms = cx > 9 && cx < 99;
+  const cold = (P.cold || 0)*(night ? 1 : .5);
+  // the mind: intrusions from despair, fear and noise; the fantasy holds it; unwanted memories for someone carrying trauma
+  const fp = M.fant[0] === "c" ? byCid(M.fant.slice(1)) : null, fz = M.fant === "none" ? 0 : M.fant === "memory" ? ((E.hope ?? 30) > 40 ? .04 : -.04) : fp ? (fp === partnerOf(p) ? .05 + (sxQ(p, fp) - 50)/800 : .035 + (sxQ(p, fp) - 50)/1000) : 0;
+  M.foc = clamp(M.foc + (.03 + fz - (M.quiet ? .015 : 0))*dt - (chance((((E.despair ?? 0) + (p.fear || 0))/600 + (M.kin.length ? .05 : 0) + (P.k !== "private" ? .04 : 0))*dt) ? .2 : 0), 0, 1);
   if(M.foc < .3 && !M.wander){ M.wander = 1; msLog(pick(["Your mind goes to the ration line.", "You think of the Combine; it goes.", "A door bangs somewhere and you lose it.", "You cannot stop thinking about tomorrow."])); } else if(M.foc > .5) M.wander = 0;
+  if(chance(((p.trauma || 0)/100*.03 + (msAssaulted(p) ? .025 : 0))*(.5 + M.ar)*dt) && M.intr < 3){ M.intr++; M.foc = clamp(M.foc - .3, 0, 1); M.ar = Math.max(0, M.ar - .1); p.fear = clamp((p.fear || 0) + 3, 0, 100);
+    msEv("intr", "A memory you do not want pushes in.", [["think", "Think of something else"], ["breathe", "Breathe through it"], ["stop", "Stop"]]); return; }
   // lubrication: what was put on, and (for her) what arousal brings
-  M.lubeAmt = Math.max(0, M.lubeAmt*Math.pow({spit:.8, grease:.94, lube:.96}[M.lube] || 0, dt));
-  const R = p.rp || {}, natL = f ? M.ar*.8*(R.dx && R.dx.meno ? .5 : 1)*((R.E2 ?? 80) < 30 ? .6 : 1) : (T.focus === "glans" || T.focus === "frenulum" ? 0 : (maleGenes(p).fsk > 0 ? .35 : 0)) + M.ar*.08, wet = clamp(natL + M.lubeAmt, 0, 1);
-  // the stimulation, by fit to this body
-  let st, fr = 0, ov = 0, fq;
+  M.lubeAmt = Math.max(0, M.lubeAmt*Math.pow(MSLU[M.lube][1] || 0, dt));
+  const natL = f ? M.ar*.8*(R.dx && R.dx.meno ? .5 : 1)*((R.E2 ?? 80) < 30 ? .6 : 1)*(ovu ? 1.2 : 1)*(1 - alc*.3) : (T.focus === "glans" || T.focus === "frenulum" ? 0 : (maleGenes(p).fsk > 0 ? .35 : 0)) + M.ar*.08, wet = clamp(natL + M.lubeAmt, 0, 1);
+  const prone = M.pos === "prone";
+  // the stimulation, by fit to what this body wants now
+  let st, fr = 0, ov = 0, fq; const sensM = m.sens*(ovu ? 1.1 : 1);
   if(f){ // most women need the clitoris touched to come; the few whose own way is inside (about one in five can come from penetration alone,
-    // Herbenick 2017) get as much from it as others from the clitoris
-    const base = T.spot === m.spot ? Math.max(.11, {clitH:.11, clitD:.13}[T.spot] || 0) : {clitH:.11, clitD:.13, labia:.05, inside:.045, wall:.06}[T.spot]; fq = msFit(T.spot, m.spot)*msFit(T.motion, m.motion)*msFit(T.press, m.press)*msFit(T.speed, m.speed); st = base*fq;
+    // Herbenick 2017) get as much from it as others from the clitoris. Face down, the bed presses broadly on the mons and the clitoris
+    const spot = prone ? "clitH" : T.spot, press = prone ? Math.min(2, T.press + 1) : T.press, tS = msTgt(M, "spot");
+    const base = spot === tS ? Math.max(.11, {clitH:.11, clitD:.13}[spot] || 0) : {clitH:.11, clitD:.13, labia:.05, inside:.045, wall:.06}[spot]; fq = msFit(spot, tS)*(prone ? .8 : msFit(T.motion, m.motion))*msFit(press, msTgt(M, "press"))*msFit(T.speed, msTgt(M, "speed")); st = base*fq;
     // the clitoral glans has about as many nerve endings as the penile glans in a fraction of the area: touched directly, hard or fast, it
-    // soon becomes too much, the more so before arousal has built (which is why most women touch it through the hood, or around it)
-    if(T.spot === "clitD") ov = (T.press + T.speed)*.6*m.sens*(M.ar < .5 ? 1.6 : 1)*(T.spot === m.spot ? .5 : 1)*(1.4 - wet*.6); if(T.spot === "clitH" && T.press === 2) ov = .5*m.sens*(m.press === 2 ? .3 : 1);
-    fr = Math.max(0, (T.spot.startsWith("clit") || T.spot === "labia" ? .3 : .42) - wet)*(1 + T.press*.5 + T.speed*.4)*4; }
-  else { const A = andOf(p) || {ef:.9}, erect = clamp((M.ar - .15)*1.6, 0, 1)*clamp((A.ef ?? .9)*1.05 - (E.pain ?? 0)/200, .1, 1)*(M.ref > 0 ? .3 : 1);
-    if(M.lastErect !== undefined && erect < .3 && M.lastErect >= .3) msLog("Your erection fades."); M.lastErect = erect;
-    const base = {shaft:.13, glans:.15, frenulum:.16}[T.focus]; fq = msFit(T.focus, m.focus)*msFit(T.grip, m.grip)*msFit(T.stroke, m.stroke)*msFit(T.speed, m.speed); st = base*fq*(.35 + .65*erect);
+    // soon becomes too much, the more so before arousal has built, and more again straight after an orgasm
+    if(spot === "clitD") ov = (press + T.speed)*.6*sensM*(M.ar < .5 ? 1.6 : 1)*(spot === m.spot ? .5 : 1)*(1.4 - wet*.6)*(M.or.length ? 1.6 : 1); if(spot === "clitH" && press === 2) ov = .5*sensM*(m.press === 2 ? .3 : 1);
+    fr = Math.max(0, (spot.startsWith("clit") || spot === "labia" ? .3 : .42) - wet)*(1 + press*.5 + T.speed*.4)*4*(prone ? .5 : 1); }
+  else { const A = andOf(p) || {ef:.9}, erect = clamp((M.ar - .15)*1.6, 0, 1)*clamp((A.ef ?? .9)*1.05 - (E.pain ?? 0)/200 - alc*.35 - stim*.15 - cold*.15, .1, 1)*(M.ref > 0 ? .3 : 1);
+    if(M.lastErect !== undefined && erect < .3 && M.lastErect >= .3) msLog(alc > .5 ? "The drink: your erection fades." : "Your erection fades."); M.lastErect = erect;
+    // face down the mattress does what the hand would: firm, short, on the shaft (a habit that can make coming any other way hard:
+    // idiosyncratic or "prone" masturbation is a recognised cause of delayed ejaculation with a partner, Perelman 2014)
+    const focus = prone ? "shaft" : T.focus, grip = prone ? 2 : T.grip, stroke = prone ? "short" : T.stroke, base = {shaft:.13, glans:.15, frenulum:.16}[focus];
+    fq = msFit(focus, msTgt(M, "focus"))*msFit(grip, msTgt(M, "grip"))*msFit(stroke, msTgt(M, "stroke"))*msFit(T.speed, msTgt(M, "speed")); if(prone) fq = Math.max(fq, .55); st = base*fq*(.35 + .65*erect);
     // the glans and frenulum carry the densest nerve endings: worked hard and dry they get too much quickly, less for a man who likes it
     // there, and a glans kept under a foreskin is more sensitive than one long exposed. On the shaft a foreskin glides over itself, so dry
     // strokes rarely chafe; on a circumcised shaft the hand slides on skin, which a long, fast, tight session can rub raw
-    const fsk = maleGenes(p).fsk > 0; if(T.focus !== "shaft") ov = (T.grip + T.speed)*.35*m.sens*(fsk ? 1.2 : .8)*(1.5 - wet)*(T.focus === m.focus ? .4 : 1);
-    fr = T.focus === "shaft" ? (fsk ? 0 : Math.max(0, .3 - wet)*(1 + T.grip*.6 + T.speed*.5)*2.2) : Math.max(0, .45 - wet)*(1 + T.grip*.6 + T.speed*.5)*3;
+    const fsk = maleGenes(p).fsk > 0; if(focus !== "shaft") ov = (grip + T.speed)*.35*sensM*(fsk ? 1.2 : .8)*(1.5 - wet)*(focus === m.focus ? .4 : 1);
+    fr = focus === "shaft" ? (fsk ? 0 : Math.max(0, .3 - wet)*(1 + grip*.6 + T.speed*.5)*2.2) : Math.max(0, .45 - wet)*(1 + grip*.6 + T.speed*.5)*3; if(prone) fr *= .5;
     st *= (1 + (SD.pe || 0)*1.4)*(1 - (SD.de || 0)*.55); }
+  if(f && M.or.length) st *= Math.pow(.8, M.or.length);
   // the other hand
-  const s2 = {none:0, nipples:.025, inside:f ? .03 : 0, testes:.02, prostate:.05, anal:.02}[T.second] || 0; st += s2*(T.second === m.second ? 1.6 : 1);
+  const s2 = prone ? 0 : {none:0, nipples:.025, inside:f ? .03 : 0, testes:.02, prostate:.05, anal:.02}[T.second] || 0; st += s2*(T.second === m.second ? 1.6 : 1);
   // the anus makes no lubrication of its own: only what was put on counts there
   const wetA = M.lubeAmt, wetO = T.site === "anal" ? wetA : wet;
-  if((T.second === "prostate" || T.second === "anal" || (T.obj && T.site === "anal")) && wetA < .5){ fr += (.6 - wetA)*5; }
-  if(T.obj){ st += .05; M.objIn += dt; fr += Math.max(0, .5 - wetO)*(T.obj.rough + .3)*6; }
+  if(!prone && (T.second === "prostate" || T.second === "anal" || (T.obj && T.site === "anal")) && wetA < .5){ fr += (.6 - wetA)*5; }
+  if(T.obj && !prone){ st += /toy/.test(T.obj.n) ? .07 : .05; M.objIn += dt; fr += Math.max(0, .5 - wetO)*(T.obj.rough + .3)*6; }
   // body and mind together (alone, the timing is fastest when it is done the way that suits the body: most adults come in about 4 to 10
   // minutes, women a little longer on average than men, per Kinsey's figures and later surveys; arousal climbs fast, then slower on the plateau)
-  const k = clamp(.55 + desire(p)*.45, .5, 1.3)*(1 - stressOf(p)*.35)*(.4 + .6*M.foc)*(1 - (SD.hsdd || 0)*.45)*({lying:1, side:1, sitting:.95, standing:.9}[M.pos])*(1 - M.sens/220);
+  const k = clamp(.55 + desire(p)*.45, .5, 1.3)*(1 - stressOf(p)*.35)*(.4 + .6*M.foc)*(1 - (SD.hsdd || 0)*.45)*({lying:1, side:1, sitting:.95, standing:.9, prone:1}[M.pos] || 1)*(1 - M.sens/220)
+    *(1 - alc*.35)*(1 - opi*.45)*(1 - Math.max(0, (E.fatigue ?? 0) - 40)/200)*(1 - Math.max(0, (E.hunger ?? 0) - 50)/250)*(1 - cold*.12)*(ovu ? 1.12 : pms ? .95 : 1)*(M.quiet ? .85 : 1);
   M.sens = clamp(M.sens + (ov*6 - 3 + (M.or.length ? 4 : 0))*dt, 0, 100); M.fric = clamp(M.fric + (fr - 2)*dt, 0, 100);
   if(M.sens > 70){ st *= .4; if(!M.sensSaid){ M.sensSaid = 1; msLog("Too much: it has gone from good to sore."); } } else if(M.sens < 45) M.sensSaid = 0;
-  if(M.fric > 40 && !M.fricSaid){ M.fricSaid = 1; msLog("It is starting to chafe."); M.pe.push({w:p.cid, at:Math.floor(M.min), v:Math.round(M.fric), d:3}); }
+  if(M.fric > 40 && !M.fricSaid){ M.fricSaid = 1; msLog(M.sore > 15 ? "Still sore from before, and now it chafes." : "It is starting to chafe."); M.pe.push({w:p.cid, at:Math.floor(M.min), v:Math.round(M.fric), d:3}); }
   // easing off at the edge: the touch almost stops and arousal sinks back a little; held there and built again, the build-up is longer and
   // the orgasm stronger (each time counts, up to a point). Ease off too late, past the point of no return, and it comes anyway
   const late = M.edgeOn && M.ar > .97 && chance(1 - Math.pow(.4, dt)), pace = M.edgeOn && !late ? -.07 : 0; if(M.edgeOn && !late) st *= .15;
   M.ar = clamp(M.ar + (st*k*2.4*(M.ar > .6 ? .75 : 1)*(.85 + Math.random()*.3) + pace - (st < .02 ? .03 : 0) - M.fric/1600)*dt, 0, 1.05);
   if(M.edgeOn && M.ar < .8){ M.edges++; M.edgeOn = false; msLog(`You hold it off${M.edges > 1 ? ` (${M.edges} times now)` : ""}, then build again.`); }
+  // breathing and sounds rise with arousal; kept quiet they are a third as loud, at a cost
+  M.noise = clamp((Math.pow(M.ar, 2)*70 + (T.speed === 2 ? 8 : 0) + (M.or.length && M.min - M.or[M.or.length - 1].at < 1 ? 30 : 0))*(M.quiet ? .35 : 1), 0, 100);
   // what the player can feel: cues, and learning the map
-  const fitAll = fq;
-  const cue = M.sens > 70 ? null : fitAll > .8 ? "That is exactly right." : fitAll > .5 ? "Good, but not quite." : fitAll > .25 ? "Something is off: the pressure, the speed or the place." : "Hardly anything.";
-  if(cue && whole && Math.floor(M.min) % 2 === 0) msLog(cue);
-  for(const key of f ? ["spot", "motion", "press", "speed"] : ["focus", "grip", "stroke", "speed"]){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06*dt); }
+  const cue = M.sens > 70 ? null : fq > .8 ? "That is exactly right." : fq > .5 ? "Good, but not quite." : fq > .25 ? "Something is off: the pressure, the speed or the place." : "Hardly anything.";
+  if(cue && whole && Math.floor(M.min) % 2 === 0 && !M.auto) msLog(cue);
+  if(!prone) for(const key of msKeys(M)){ const id = key + ":" + T[key]; m.xp[id] = Math.min(1, (m.xp[id] || 0) + .06*dt); }
   // climax
-  if(M.ar >= 1 && M.ref <= 0){ const can = f ? chance(1 - (SD.an || 0)*.8) : true; if(!can){ M.ar = .94; if(!M.anSaid){ M.anSaid = 1; msLog("You are right at the edge and it will not come."); } }
-    else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fitAll > .8 ? .1 : 0), 0, 1); M.or.push({at:Math.max(1, Math.round(M.min)), i:inten}); M.edges = 0;
-      if(f){ M.ar = .62; msLog(`You come${inten > .75 ? ", hard" : inten < .55 ? ", faintly" : ""}.`); }
-      else { const Lv = andLive(p), dry = !!(R.dx && R.dx.retro && (R.dx.retro.sev ?? 1) > .5), vol = dry ? 0 : rd2(Lv.vol || 2.5); M.ej = {vol, dry}; M.ar = .12; M.ref = 12 + Math.round(Math.max(0, p.age - 25)*.6); const A = andOf(p); if(A) A.lastEj = G.t; R.ejT = G.t;
-        msLog(dry ? "You come, but almost nothing comes out." : `You come: about ${vol} mL.`); M.stage = "after"; } } }
+  if(M.ar >= 1 && M.ref <= 0){ const can = f ? chance(1 - (SD.an || 0)*.8 - opi*.3) : !chance(opi*.4); if(!can){ M.ar = .94; if(!M.anSaid){ M.anSaid = 1; msLog(opi ? "The morphium: you are at the edge and it will not come." : "You are right at the edge and it will not come."); } }
+    else { const inten = clamp(.45 + M.edges*.12 + M.foc*.2 + (fq > .8 ? .1 : 0) - (M.quiet ? .1 : 0) - alc*.15, 0, 1); M.or.push({at:Math.max(1, Math.round(M.min)), i:inten}); M.edges = 0; M.noise = M.quiet ? 25 : 90;
+      // only some women go on to more (in surveys roughly four in ten to half report multiple orgasms); for the others the clitoris is
+      // too sensitive to touch afterwards. For those who can, each one after the first takes a little longer
+      if(f){ if(m.multi === undefined) m.multi = seeded(parseInt(p.cid, 10)*7121 + 5)() < .45; if(m.multi) M.ar = .55; else { M.ar = .3; M.sens = Math.max(M.sens, 78); } const n = Math.round(3 + inten*9); msLog(`You come${inten > .75 ? ", hard" : inten < .55 ? ", faintly" : ""}: ${n} contractions.${m.multi ? "" : " Afterwards it is too sensitive to touch."}`); if(M.view) msPulse(n); }
+      else { const Lv = andLive(p), dry = !!(R.dx && R.dx.retro && (R.dx.retro.sev ?? 1) > .5), vol = dry ? 0 : rd2(Lv.vol || 2.5); M.ej = {vol, dry}; M.ar = .12; M.ref = 12 + Math.round(Math.max(0, p.age - 25)*.6);
+        if(M.view && !dry) msEjView(p); const A = andOf(p); if(A) A.lastEj = G.t; R.ejT = G.t;
+        msLog(dry ? "You come, but almost nothing comes out." : `You come: about ${vol} mL.`); M.stage = "after"; }
+      // after an orgasm at night, in bed and tired, sleep comes easily (prolactin and the relaxation that follows)
+      if(night && MSPL[M.pl].home && (E.fatigue ?? 0) > 40 && chance(.25 + (E.fatigue ?? 0)/250)){ M.slept = true; msLog("You drift off to sleep."); M.stage = "after"; } } }
   if(M.ref > 0) M.ref = Math.max(0, M.ref - dt);
-  // privacy: walked in on, overheard, watched
-  const loud = (M.ar > .7 ? 1.5 : 1)*(M.tec.speed === 2 ? 1.3 : 1);
-  if(!M.caught){ if(p.det && chance(.03*dt)){ M.caught = "guard"; msLog("A guard is watching through the slot."); }
-    else if(M.partner && chance(.007*loud*dt)){ M.caught = "partner"; msLog(`${M.partner.name.split(" ")[0]} walks in.`); }
-    else if(M.kin.length && chance(.007*loud*dt)){ M.caught = "kin"; msLog(`${M.kin[0].name.split(" ")[0]} walks in.`); }
-    else if(chance(.002*loud*dt)){ M.caught = "heard"; msLog(p.det ? "The next cell has gone quiet. They heard." : "Someone on the other side of the wall has gone quiet. They heard."); } }
-  if(M.caught && M.caught !== "heard" && !M.caughtStop){ M.caughtStop = 1; M.stage = "after"; msLog("You stop."); }
+  // privacy: who is about, and what they notice
+  const loud = M.noise/50, hearN = P.hear || 1;
+  if(!M.caught && M.stage === "on"){
+    if(P.k === "cell"){ if(chance(.03*dt)){ M.caught = "guard"; msEv("guard", "A guard is watching through the slot.", [["stop", "Stop"], ["keep", "Keep going"]]); return; } }
+    else if(P.home){ const hide = P.hide || 0;
+      if(M.partner && chance(.007*(.5 + loud)*dt)){ if(P.door){ msEv("knock", `${M.partner.name.split(" ")[0]} knocks on the washroom door.`, [["wait", "\"Just a minute\""], ["ignore", "Ignore it"], ["invite", "Let them in"]], M.partner); return; }
+        if(chance(hide)){ msLog(`${M.partner.name.split(" ")[0]} comes in, and does not seem to notice.`); }
+        else { M.caught = "partner"; msEv("walkin", `${M.partner.name.split(" ")[0]} walks in.`, [["explain", "Explain"], ["leave", "Ask them to leave"], ["invite", "Invite them to join you"]], M.partner); return; } }
+      else if(M.kin.length && chance(.007*(.5 + loud)*dt)){ const x = M.kin[0]; if(P.door){ msEv("knock", `${x.name.split(" ")[0]} knocks on the washroom door.`, [["wait", "\"Just a minute\""], ["ignore", "Ignore it"]], x); return; }
+        if(!chance(hide)){ M.caught = "kin"; msEv("walkin", `${x.name.split(" ")[0]} walks in.`, [["leave", "Ask them to leave"], ["nothing", "Say nothing"]], x); return; } }
+      else if(chance(.002*loud*hearN*dt)){ M.caught = "heard"; msLog("Someone on the other side of the wall has gone quiet. They heard."); } }
+    else { const busy = night ? .3 : 1;
+      if(chance((P.cp || 0)*(curfewH(h) && P.out ? 3 : 1)*dt)){ M.caught = "cp"; msEv("cp", "Civil Protection: a unit has seen you.", [["stop", "Stop"]]); return; }
+      if(chance((P.pass || 0)*busy*dt)){ const w = msPasser(p, M.pl === "stair"); if(w) msEv("steps", `Footsteps: someone is coming${M.pl === "stall" ? " into the washroom" : ""}.`, [["stop", "Stop"], ["cover", "Cover up and wait"], ["keep", "Keep going, quietly"]], w); return; }
+      if(chance(.002*loud*hearN*dt)) msLog("Someone nearby has heard something."); } }
   // a weak heart feels it
-  const hr = (p.ph ? p.ph.hr : 72) + M.ar*55; if(p.chronic && p.chronic.cad && hr > 120 && chance(.04*dt)){ msLog("A tight pain across your chest. It passes, slowly."); p.emo.pain = clamp((p.emo.pain ?? 0) + 20, 0, 100); }
+  const hr = (p.ph ? p.ph.hr : 72) + M.ar*55 + stim*25; if(p.chronic && p.chronic.cad && hr > 120 && chance(.04*dt)){ msLog("A tight pain across your chest. It passes, slowly."); p.emo.pain = clamp((p.emo.pain ?? 0) + 20, 0, 100); }
   M.hr = Math.round(hr); if(whole) M.segs.push(f ? `${T.spot}/${T.motion}` : T.focus); }
-function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stage = "done"; const p = M.p, E = p.emo, R = p.rp, out = [], f = M.f, came = M.or.length > 0;
+// seen in a hidden or public place: what the passer-by does (most look away; some shout; the loyal report)
+function msSeen(w){ const M = MS, p = M.p, P = MSPL[M.pl], pub = P.k === "public"; M.seenBy.push(w.cid); p.fear = clamp((p.fear || 0) + 6, 0, 100); p.emo.despair = clamp(p.emo.despair + 3, 0, 100);
+  const rep = chance(clamp(.12 + Math.max(0, (w.loyalty || 0))/250 + (pub ? .25 : 0), 0, .8)), r = rep ? "reports" : chance(.3) ? "shouts" : "away";
+  msLog(r === "away" ? `${w.sex === "F" ? "A woman" : "A man"} sees you, and looks quickly away.` : r === "shouts" ? `${w.sex === "F" ? "A woman" : "A man"} sees you and shouts at you to get out.` : `${w.sex === "F" ? "A woman" : "A man"} sees you, and hurries off toward the Nexus.`);
+  if(rep){ M.reported = true; if(chance(.5)){ M.caught = "cp"; msEv("cp", "Civil Protection arrives: you were reported.", [["stop", "Stop"]]); } } }
+function msAnswer(a){ const M = MS, p = M.p, ev = M.ev, x = ev ? ev.x : null; if(!ev) return; M.ev = null; const nm = x && x.name ? x.name.split(" ")[0] : "";
+  const resume = () => { if(M.keepWas){ M.keep = M.keepWas; M.keepAt = performance.now(); M.keepT = setTimeout(msTick, M.keep === 2 ? 2000 : 4000); } };
+  if(ev.k === "intr"){ if(a === "stop"){ msLog("You stop."); M.stage = "after"; return; } if(a === "think"){ M.fant = "none"; M.foc = clamp(M.foc + .1, 0, 1); msLog("You think of nothing, of the ceiling."); } else { M.foc = clamp(M.foc + .2, 0, 1); msLog("You breathe until it passes."); } resume(); return; }
+  if(ev.k === "guard"){ if(a === "stop"){ msLog("You stop."); M.stage = "after"; return; } p.fear = clamp((p.fear || 0) + 8, 0, 100); msLog(chance(.4) ? "The guard bangs on the door and shouts. You keep going." : "The guard watches, says nothing."); resume(); return; }
+  if(ev.k === "cp"){ msLog("You stop. The unit takes you in."); M.arrest = true; M.stage = "after"; return; }
+  if(ev.k === "steps"){ const P = MSPL[M.pl];
+    if(a === "stop"){ msLog("You stop and straighten up."); if(chance((P.see || .5)*.15)) msSeen(x); if(!M.ev) M.stage = "after"; return; }
+    if(a === "cover"){ M.ar = Math.max(0, M.ar - .12); M.foc = clamp(M.foc - .2, 0, 1); for(let i = 0; i < 2; i++) step(); M.min += 2; if(chance((P.see || .5)*.2)) msSeen(x); else msLog("They pass. You wait, then go on."); if(!M.ev) resume(); return; }
+    M.quiet = true; if(chance((P.see || .5)*(.35 + M.noise/150))) msSeen(x); else msLog("They pass without seeing."); if(!M.ev) resume(); return; }
+  if(ev.k === "knock"){ if(a === "wait"){ M.ar = Math.max(0, M.ar - .15); msLog(`"Just a minute." ${nm} waits, then goes.`); resume(); return; }
+    if(a === "ignore"){ if(chance(.4)){ M.caught = x === M.partner ? "partner" : "kin"; msEv("walkin", `${nm} opens the door.`, x === M.partner ? [["explain", "Explain"], ["leave", "Ask them to leave"], ["invite", "Invite them to join you"]] : [["leave", "Ask them to leave"], ["nothing", "Say nothing"]], x); return; } msLog(`${nm} gives up and goes.`); resume(); return; }
+    a = "invite"; }
+  if(ev.k === "walkin" || a === "invite"){
+    if(a === "invite" && x === M.partner){ const E = x.emo || {}, yes = chance(clamp(.25 + desire(x)*.4 + (sxQ(x, p) - 50)/120 - (E.fatigue ?? 0)/250 - (E.pain ?? 0)/150 + .1, .05, .9));
+      if(yes){ msLog(`${nm} smiles and comes to you.`); M.joined = x; M.wiOut = `${nm} ${ev.k === "knock" ? "knocked" : "walked in"}; you asked them to join you, and they did`; M.stage = "after"; return; }
+      msLog(`${nm} would rather not, not now.`); sxQAdd(p, x, -.3); M.wiOut = `${nm} ${ev.k === "knock" ? "knocked" : "walked in"}; you asked them to join you; not now, they said`; M.stage = "after"; return; }
+    if(a === "explain"){ const ok = sxQ(p, x) > 55 && chance(.6); sxQAdd(p, x, ok ? .5 : -1.5); M.wiOut = ok ? `${nm} walked in and laughed it off` : `${nm} walked in; an awkward evening`; msLog(ok ? `${nm} laughs, and leaves you to it.` : `${nm} does not know where to look, and goes.`); M.stage = "after"; return; }
+    if(a === "leave"){ if(x === M.partner) sxQAdd(p, x, -.4); M.wiOut = `${nm} walked in; you asked them to leave`; msLog(`${nm} goes, and shuts the door.`); M.stage = "after"; return; }
+    M.wiOut = `${nm} walked in; neither of you will mention it`; msLog(`${nm} backs out without a word.`); M.stage = "after"; } }
+function msEnd(clean){ const M = MS; if(!M || M.stage === "done") return; M.stage = "done"; clearTimeout(M.keepT); clearInterval(M.pulseT); const p = M.p, E = p.emo, R = p.rp, out = [], f = M.f, came = M.or.length > 0, P = MSPL[M.pl];
   M.min = Math.max(M.or.length ? 1 : 0, Math.round(M.min)); M.objIn = Math.round(M.objIn); M.m.n++; out.push(came ? (M.or.length > 1 ? `Came ${M.or.length} times` : "Came") : "Did not come");
-  // what the hands and objects did
+  // what the hands and objects did, and what stays sore (healing over a few days)
   if(M.fric > 55){ out.push("Chafed raw"); E.pain = clamp((E.pain ?? 0) + M.fric/8, 0, 100); }
+  const soreNow = M.sore*Math.exp(-M.min/1440/1.2); R.msSore = {v:Math.max(soreNow, M.fric > 35 ? M.fric*.6 : 0), t:G.t};
   const sim = {solo:1, fore:0, ph:[{k:"selfstim", min:M.min, t0:0}], inj:[], or:{[p.cid]:came ? M.or[0].at : 0}, or2:{[p.cid]:M.or.slice(1).map(o => o.at)}, nm:{[p.cid]:p.name.split(" ")[0]}, prot:"—", br:0, ej:M.ej ? (M.ej.dry ? "dry (retrograde)" : `${M.ej.vol} mL`) : "", ex:[], tot:M.min, pe:M.pe, tr:[], fe:[], why:{},
-    st:{[p.cid]:{d:Math.round(desire(p)*100)/100, lib:Math.round(R.lib ?? 50), hope:Math.round(E.hope ?? 0), desp:Math.round(E.despair ?? 0), fat:Math.round(E.fatigue ?? 0), pain:Math.round(E.pain ?? 0), fear:Math.round(p.fear || 0), intox:[], hr0:p.ph ? Math.round(p.ph.hr) : 72, age:p.age, f:f ? 1 : 0, a0:.2, a1:.5}}};
+    st:{[p.cid]:{d:Math.round(desire(p)*100)/100, lib:Math.round(R.lib ?? 50), hope:Math.round(E.hope ?? 0), desp:Math.round(E.despair ?? 0), fat:Math.round(E.fatigue ?? 0), pain:Math.round(E.pain ?? 0), fear:Math.round(p.fear || 0), intox:(p.drugFx && p.drugFx.until > G.t ? p.drugFx.k || [] : []).slice(0, 3), hr0:p.ph ? Math.round(p.ph.hr) : 72, age:p.age, f:f ? 1 : 0, a0:.2, a1:.5}}};
+  const inV = f && (["inside", "wall"].includes(M.tec.spot) || M.tec.second === "inside" || (M.tec.obj && M.tec.site === "vaginal")) && M.pos !== "prone";
   if(M.tec.obj && M.objIn > 0){ const intox = p.drugFx && p.drugFx.until > G.t ? 1 : 0; try { out.push(...objHarm(p, M.tec.obj, M.tec.site, clamp(M.lubeAmt + (f && M.tec.site === "vaginal" ? M.ar*.6 : 0), 0, 1), intox, sim, p)); } catch(e){} sim.ph.push({k:"object", min:M.objIn, t0:Math.max(0, M.min - M.objIn), x:`${M.tec.obj.n}, ${M.tec.site === "anal" ? "anally" : "vaginally"}`}); }
+  // unwashed hands inside: bowel bacteria carried to the urethra (cystitis); oils inside: bacterial vaginosis
+  if(inV && !M.washed && (p.hyg ?? 60) < 55 && !R.dx.uti && chance(.04)){ rset(p, "uti", .3, true); out.push("Cystitis a day or two later (unwashed hands)"); }
+  if(inV && (M.lube === "grease" || M.lube === "jelly") && !R.dx.bv && chance(.03)){ rset(p, "bv", .3, true); out.push("Bacterial vaginosis after the oil"); }
+  // a man who mostly comes face down learns to need that pressure
+  if(!f && M.pos === "prone"){ R.msPr = (R.msPr || 0) + 1; const sd = sdOf(p); if(sd && R.msPr > 8){ const de0 = sd.de || 0; sd.de = rd2(Math.max(de0, Math.min(.45, (R.msPr - 8)*.02))); if(sd.de > .15 && de0 <= .15) out.push("Coming any other way is getting harder"); } }
   // being seen
-  if(M.caught){ const who = M.caught; E.despair = clamp(E.despair + (who === "guard" ? 8 : 5), 0, 100); p.fear = clamp((p.fear || 0) + (who === "guard" ? 8 : 2), 0, 100);
-    if(who === "partner" && M.partner){ const ok = sxQ(p, M.partner) > 55 && chance(.6); sxQAdd(p, M.partner, ok ? .5 : -1.5); out.push(ok ? `${M.partner.name.split(" ")[0]} walked in and laughed it off` : `${M.partner.name.split(" ")[0]} walked in; an awkward evening`); }
-    else if(who === "kin") out.push(`${M.kin[0].name.split(" ")[0]} walked in; neither of you will mention it`); else if(who === "heard") out.push(p.det ? "Heard from the next cell" : "A neighbour heard"); else { out.push("Watched by a guard"); hist(p, "Watched by a guard while alone in the cell."); } }
+  if(M.caught || M.seenBy.length){ const who = M.caught || "seen"; E.despair = clamp(E.despair + (who === "guard" || who === "cp" ? 8 : 5), 0, 100); p.fear = clamp((p.fear || 0) + (who === "guard" || who === "cp" ? 8 : 2), 0, 100);
+    if(M.wiOut) out.push(M.wiOut); else if(who === "partner" && M.partner) out.push(`${M.partner.name.split(" ")[0]} walked in`); else if(who === "kin" && M.kin[0]) out.push(`${M.kin[0].name.split(" ")[0]} walked in`); else if(who === "cp" && !M.arrest) out.push("Seen by Civil Protection"); else if(who === "heard") out.push(p.det ? "Heard from the next cell" : "A neighbour heard"); else if(who === "guard"){ out.push("Watched by a guard"); hist(p, "Watched by a guard while alone in the cell."); }
+    if(M.seenBy.length) out.push(`Seen by ${M.seenBy.length > 1 ? `${M.seenBy.length} people` : "someone"}`); }
+  if(M.arrest){ out.push("Arrested for public indecency"); hist(p, "Arrested for public indecency."); try { detain(p, "Public indecency"); } catch(e){} }
+  else if(M.reported){ violation(p, "Public indecency", "Reported by a citizen"); out.push("Reported to Civil Protection"); }
   // afterwards: the body, the mood, the mess
-  if(came){ E.despair = clamp(E.despair - 4, 0, 100); E.hope = clamp(E.hope + 2, 0, 100); E.fatigue = clamp(E.fatigue - (curfewH(Math.floor(G.t % 1440/60)) ? 6 : 2), 0, 100); if(f && R.cycling && (R.cd || 99) <= (R.bleed || 0)){ E.pain = Math.max(0, (E.pain ?? 0) - 12); out.push("Eased the cramps"); } }
+  if(came){ E.despair = clamp(E.despair - 4, 0, 100); E.hope = clamp(E.hope + 2, 0, 100); E.fatigue = clamp(E.fatigue - (curfewH(msHour()) ? 6 : 2), 0, 100); if(f && R.cycling && (R.cd || 99) <= (R.bleed || 0)){ E.pain = Math.max(0, (E.pain ?? 0) - 12); out.push("Eased the cramps"); } }
   else E.despair = clamp(E.despair + 1, 0, 100);
-  const T2 = p.traits || {}, guilt = chance(clamp((T2.conformity ?? .5)*.35 + (p.loyalty > 40 ? .1 : 0) + (M.caught ? .3 : 0) - .1, 0, .7)), lonely = !partnerOf(p) && (E.despair ?? 0) > 55 && chance(.4);
-  if(guilt){ out.push("Felt ashamed afterwards"); E.despair = clamp(E.despair + 3, 0, 100); } if(lonely){ out.push("Felt lonelier afterwards"); if(p.ag) p.ag.soc = Math.min(100, (p.ag.soc || 0) + 8); }
-  if(M.ej && !M.ej.dry){ const g = ghOf(p); if(clean === "sheets"){ g.sw = clamp((g.sw || 0) + .15, 0, 1); p.hyg = clamp((p.hyg ?? 60) - 4, 0, 100); out.push("Left on the sheets"); } else if(clean === "hand"){ p.hyg = clamp((p.hyg ?? 60) - 2, 0, 100); out.push("Wiped on your hand"); } else out.push(clean === "cloth" ? "Cleaned up with a rag" : "Cleaned up"); }
+  const T2 = p.traits || {}, other = M.fant[0] === "c" && partnerOf(p) && M.fant.slice(1) !== partnerOf(p).cid, guilt = chance(clamp((T2.conformity ?? .5)*.35 + (p.loyalty > 40 ? .1 : 0) + (M.caught ? .3 : 0) + (other ? .1 : 0) + (P.k === "public" ? .15 : 0) - .1, 0, .75)), lonely = !partnerOf(p) && (E.despair ?? 0) > 55 && chance(.4);
+  if(guilt){ out.push(other ? "Felt guilty for thinking of someone else" : "Felt ashamed afterwards"); E.despair = clamp(E.despair + 3, 0, 100); } if(lonely){ out.push("Felt lonelier afterwards"); if(p.ag) p.ag.soc = Math.min(100, (p.ag.soc || 0) + 8); }
+  if(M.slept) out.push("Fell asleep afterwards");
+  if(M.ej && !M.ej.dry){ const g = ghOf(p); if(clean === "sheets" || M.slept){ g.sw = clamp((g.sw || 0) + .15, 0, 1); p.hyg = clamp((p.hyg ?? 60) - 4, 0, 100); out.push(P.home ? "Left on the sheets" : "Left where it fell"); } else if(clean === "hand"){ p.hyg = clamp((p.hyg ?? 60) - 2, 0, 100); out.push("Wiped on your hand"); } else out.push(clean === "cloth" ? "Cleaned up with a rag" : "Cleaned up"); }
   if(M.washed) p.hyg = clamp((p.hyg ?? 60) + 3, 0, 100); R.arous = 0;
-  R.sx = R.sx || []; R.sx.unshift({id:M.eid, t:M.t0, w:null, n:"Alone", kind:"solo", dur:M.min, why:M.fant === "none" ? "Your choice" : `Thinking of ${MSL.fant[M.fant].toLowerCase()}`, prot:"—", where:M.place, out, acts:M.tec.obj ? [`object (${M.tec.site})`] : [], sim});
-  if(R.sx.length > 60) R.sx.pop(); sxTrim(R); R.sxS = (R.sxS || 0) + 1; R.sxSoloT = G.t; M.out = out; msRender(); }
+  const fl = msFants(p).find(x => x[0] === M.fant);
+  R.sx = R.sx || []; R.sx.unshift({id:M.eid, t:M.t0, w:null, n:"Alone", kind:"solo", dur:M.min, why:M.fant === "none" || !fl ? "Your choice" : `Thinking of ${fl[1].replace(/,.*$/, "").replace(/^A memory/, "a memory").replace(/^Someone/, "someone")}`, prot:"—", where:P.n.replace(/, door shut$/, "").toLowerCase(), out, acts:M.tec.obj ? [`object (${M.tec.site})`] : [], sim});
+  if(R.sx.length > 60) R.sx.pop(); sxTrim(R); R.sxS = (R.sxS || 0) + 1; R.sxSoloT = G.t; M.out = out;
+  // over weeks, what works drifts a little
+  if(M.m.n > 3 && chance(.12)){ const k = pick(msKeys(M)), o = msOpts(M, k), i = o.indexOf(M.m[k]); if(i >= 0){ const j = clamp(i + (chance(.5) ? 1 : -1), 0, o.length - 1); M.m[k] = o[j]; } }
+  if(EJV && EJV.cid === p.cid) ejPurge(); if(EXTV && EXTV.cid === p.cid) EXTV = null;
+  if(M.joined){ const o = M.joined, ar = M.ar; MS = null; try { pxStart("partner", o, {init:"you", where:"at home"}); if(PX && PX.S && PX.S[p.cid]) PX.S[p.cid].ar = Math.max(PX.S[p.cid].ar || 0, ar*.9); } catch(e){} return; }
+  msRender(); }
+// her orgasm in the picture: the opening and the floor of the pelvis contract, about every 0.8 seconds (Masters and Johnson)
+function msPulse(n){ const M = MS; if(!M || !M.vEl) return; const q = M.vEl.querySelector(".msq"); if(!q) return; let i = 0; clearInterval(M.pulseT);
+  M.pulseT = setInterval(() => { if(!MS || i++ >= n){ clearInterval(M.pulseT); if(q) q.style.opacity = 0; return; } q.style.opacity = 1; setTimeout(() => { q.style.opacity = 0; }, 260); }, 800); }
+// his orgasm in the picture: the ejaculation simulation plays it (as a demonstration: the session itself counts his stores)
+function msEjView(p){ const M = MS; if(!M || !M.vEl) return; try { ejPurge(); EJK = false; EJV = {cid:p.cid, slow:false, txt:""}; EXTV = {cid:p.cid, ar:1}; M.vEl.innerHTML = `<div class="gyp" data-gyp="ext">${rpSvg(p, "ext")}</div>`; M.vKey = "ej"; ejStart(p.cid, false); } catch(e){ M.vKey = ""; } }
 const msStg = M => M.ar < .3 ? 0 : M.ar < .6 ? 1 : M.ar < .9 ? 2 : 3;
-function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, stg = msStg(M), ref = M.ref > 0 ? 1 : 0, key = stg + "/" + ref; if(M.vEl && M.vKey === key) return M.vEl;
-  // the picture shows the stage, not each minute: at rest, waking, aroused, at the edge (the same arousal each time, so a stage once lit is reused)
-  const ar = [.12, .45, .75, .97][stg]; M.vKey = key; M.vStage = stg; let s = ""; R.arous = ar;
-  if(!M.f) EXTV = {cid:p.cid, ar:clamp(ar*1.1, 0, 1), tum:clamp((ar - .15)*1.6, 0, 1)*(ref ? .3 : 1)};
-  // aroused, the labia fill and swell and the inner lips open by themselves; at rest they lie closed
-  try { s = gynVulva(p, M.f ? {close:true, pose:stg >= 2 ? "part" : "rest"} : {close:true}); } catch(e){ s = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { EXTV = keep; R.arous = a0; }
+// what the hands do to the picture: lips held apart (stroking the lips, fingers inside, an object), the hood drawn back (touching the
+// clitoris directly), spit or lubricant shining; for him the foreskin drawn back for the glans, half way on full strokes
+function msLook(M){ const T = M.tec, stg = msStg(M), prone = M.pos === "prone", wl = M.lubeAmt > .45 ? 1 : M.lubeAmt > .15 ? .5 : 0;
+  if(M.f){ const open = prone ? 0 : Math.max({labia:.55, inside:.9, wall:.9, clitD:.35, clitH:0}[T.spot] || 0, T.second === "inside" ? .9 : 0, T.obj && T.site === "vaginal" ? .95 : 0);
+    return {open, hoodB:!prone && T.spot === "clitD" ? 1 : 0, ret:stg === 3 ? (T.spot === "clitD" ? .6 : 1) : 0, wetX:wl}; }
+  return {fsk:prone ? 0 : T.focus !== "shaft" ? 1 : T.stroke === "full" ? .5 : .2, tum:Math.round(clamp(M.lastErect ?? clamp((M.ar - .15)*1.6, 0, 1), 0, 1)*4)/4}; }
+function msView(){ const M = MS, p = M.p, keep = EXTV, R = p.rp, a0 = R.arous, stg = msStg(M), ref = M.ref > 0 ? 1 : 0, L = msLook(M), key = [stg, ref, ...Object.values(L)].join("/");
+  if(M.vKey === "ej" || (M.vEl && M.vKey === key)) return M.vEl;
+  // the picture shows the stage, not each minute: at rest, waking, aroused, at the edge (the same arousal each time, so a picture once lit is reused)
+  const ar = [.12, .45, .75, .97][stg]; M.vKey = key; M.vStage = stg; let s = "", s2 = ""; R.arous = ar;
+  if(!M.f) EXTV = {cid:p.cid, ar:clamp(ar*1.1, 0, 1), tum:L.tum*(ref ? .3 : 1), fsk:L.fsk};
+  const pose = L.open >= .85 ? "part" : "rest";
+  try { s = gynVulva(p, M.f ? {close:true, pose, ms:L} : {close:true}); if(M.f && stg === 3) s2 = gynVulva(p, {close:true, pose, ms:{...L, sq:1}}); } catch(e){ s = `<p class="dim">${esc(String(e.message || e))}</p>`; } finally { EXTV = keep; R.arous = a0; }
   if(!M.vEl){ M.vEl = document.createElement("div"); M.vEl.className = "rpview msv"; M.vEl.dataset.cid = p.cid; }
   // sized like the file's own views (the picture fills the width, its height follows), with the width limited so the height stays within
   // about a third of the screen: an inline SVG left to size itself from the viewBox is drawn differently by Safari and Chrome
   const vb = (s.match(/viewBox="([^"]+)"/) || [])[1], q = vb ? vb.trim().split(/[\s,]+/).map(Number) : null, ratio = q && q[3] > 0 ? q[2]/q[3] : .5;
-  M.vEl.style.maxWidth = `min(100%, calc(32vh * ${ratio.toFixed(4)}))`; M.vEl.innerHTML = `<div class="gyp" data-gyp="ms">${s}</div>`; return M.vEl; }
-function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; const p = M.p, f = M.f, T = M.tec, m = M.m;
+  M.vEl.style.maxWidth = `min(100%, calc(32vh * ${ratio.toFixed(4)}))`; M.vEl.innerHTML = `<div class="gyp" data-gyp="ms">${s}</div>${s2 ? `<div class="gyp msq" data-gyp="ms2" style="position:absolute;left:0;top:0;right:0;opacity:0;pointer-events:none">${s2}</div>` : ""}`; return M.vEl; }
+function msRender(){ const M = MS, box = $("#msbox"); if(!M || !box) return; const p = M.p, f = M.f, T = M.tec, m = M.m, P = MSPL[M.pl], prone = M.pos === "prone";
   const bar = (n, v, c2, extra = "") => `<div class="ybar"><span>${n}</span><i style="position:relative"><s style="width:${Math.round(clamp(v, 0, 100))}%;background:${c2}"></s>${extra}</i><b>${Math.round(v)}</b></div>`;
-  const B = (grp, k, v, n, kn) => `<button class="btn sm${String(T[k] ?? M[k]) === String(v) ? " on" : ""}" data-ms="${grp}" data-k="${k}" data-v="${v}">${esc(n)}${kn ? " ✓" : ""}</button>`, known = (k, v) => (m.xp[k + ":" + v] || 0) > .5 && String(m[k]) === String(v);
-  if(M.stage === "setup"){ const o = M.partner, hasL = (G.pInv || {}).lube > 0, ate = (p.ate || 0) > 300;
-    setHTML(box, `<p>${p.det ? "A holding cell: a guard may look in at any time." : `Your apartment.${o ? ` ${esc(o.name.split(" ")[0])} is home.` : ""}${M.kin.length ? ` ${esc(M.kin.map(x => x.name.split(" ")[0]).join(", "))} ${M.kin.length > 1 ? "are" : "is"} home.` : ""}${!o && !M.kin.length ? " You are alone; the walls are thin." : ""}`}</p>
-      <div class="lbl">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.pos).map(([k, n]) => B("set", "pos", k, n)).join("")}</div>
-      <div class="lbl" style="margin-top:8px">Lubrication</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.lube).filter(([k]) => k !== "grease" || ate).filter(([k]) => k !== "lube" || hasL).map(([k, n]) => B("set", "lube", k, n)).join("")}</div>
-      <div class="lbl" style="margin-top:8px">Thinking of</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.fant).filter(([k]) => k !== "partner" || partnerOf(p)).map(([k, n]) => B("set", "fant", k, n)).join("")}</div>
-      <div class="row" style="gap:6px;margin-top:12px"><button class="btn" data-ms="wash"${M.washed || p.det ? " disabled" : ""}>${M.washed ? "Washed" : "Wash first (5 min)"}</button><button class="btn pri" data-ms="begin">Begin</button><button class="btn" data-ms="cancel">Not now</button></div>`, "ms-setup"); return; }
+  const B = (grp, k, v, n, kn, dis) => `<button class="btn sm${String(T[k] ?? M[k]) === String(v) ? " on" : ""}" data-ms="${grp}" data-k="${k}" data-v="${v}"${dis ? " disabled" : ""}>${esc(n)}${kn ? " ✓" : ""}</button>`, known = (k, v) => (m.xp[k + ":" + v] || 0) > .5 && String(m[k]) === String(v);
+  const view = `<div>${M.view ? `<div id="msvh" data-mon="1"></div>` : `<button class="btn sm" data-ms="view">Show yourself</button><div class="dim" style="font-size:12px;margin-top:4px">Your own lit view, as your hands and body change it (takes a moment to light)</div>`}</div>`;
+  const attach = () => { const h = $("#msvh"); if(h && M.view){ const v = msView(); if(v.parentNode !== h) h.appendChild(v); } };
+  if(M.stage === "setup"){ const o = M.partner, inv = G.pInv || {}, ate = (p.ate || 0) > 300, PL = msPlaces(p), A = andOf(p), dd = A && A.lastEj ? (G.t - A.lastEj)/1440 : null;
+    const who = P.home ? `${o ? ` ${esc(o.name.split(" ")[0])} is home.` : ""}${M.kin.length ? ` ${esc(M.kin.map(x => x.name.split(" ")[0]).join(", "))} ${M.kin.length > 1 ? "are" : "is"} home.` : ""}${!o && !M.kin.length ? " You are alone; the walls are thin." : ""}` : P.k === "cell" ? " A guard may look in at any time." : P.k === "public" ? " People pass all the time, and Civil Protection patrols: this is public indecency." : ` Out of sight, but people pass${P.cp ? ", and Civil Protection patrols" : ""}.${P.walk ? ` ${P.walk} minutes to get there.` : ""}`;
+    setHTML(box, `<div class="lbl">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${PL.map(k => `<button class="btn sm${M.pl === k ? " on" : ""}" data-ms="pl" data-v="${k}">${esc(MSPL[k].n)}<small style="display:block;font-size:10px;opacity:.7">${{private:"private", hidden:"hidden", public:"public", cell:"in custody"}[MSPL[k].k]}</small></button>`).join("")}</div>
+      <p style="margin:8px 0">${esc(P.n)}.${who}${curfewH(msHour()) && P.out ? " It is curfew: being out at all is an offence." : ""}</p>
+      <div class="lbl">Position</div><div class="row" style="gap:4px;flex-wrap:wrap">${P.pos.map(k => B("set", "pos", k, MSL.pos[k])).join("")}</div>
+      <div class="lbl" style="margin-top:8px">Lubrication</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.lube).filter(([k]) => (k !== "grease" || ate) && (k !== "lube" || inv.lube > 0) && (k !== "jelly" || inv.jelly > 0)).map(([k, n]) => B("set", "lube", k, n)).join("")}</div>
+      <div class="lbl" style="margin-top:8px">Thinking of</div><div class="row" style="gap:4px;flex-wrap:wrap">${msFants(p).map(([k, n]) => B("set", "fant", k, n)).join("")}</div>
+      <p class="dim" style="font-size:12px;margin:8px 0 0">${[M.sore > 15 ? "Still sore from last time." : "", dd !== null && !f ? `Last ejaculated ${dd < 1 ? `${Math.round(dd*24)} hours` : `${r1(dd)} days`} ago.` : "", inv.toy ? "You have a black-market toy." : ""].filter(Boolean).join(" ")}</p>
+      <div class="row" style="gap:6px;margin-top:10px"><button class="btn" data-ms="wash"${M.washed || !P.home ? " disabled" : ""}>${M.washed ? "Washed" : "Wash first (5 min)"}</button><button class="btn pri" data-ms="begin">${P.walk ? `Go (${P.walk} min) and begin` : "Begin"}</button><button class="btn" data-ms="cancel">Not now</button></div>`, "ms-setup"); return; }
   if(M.stage === "done"){ setHTML(box, `<div class="pxlog">${M.log.slice(0, 14).map(t => `<div>${esc(t)}</div>`).join("")}</div><p>${M.min} minutes. ${esc(M.out.join("; "))}.</p><p class="dim">The record is in your file, under Reproductive, Sexual activity.</p><div class="row"><button class="btn pri" data-ms="close">Close</button></div>`, "ms-done"); return; }
-  if(M.stage === "after"){ setHTML(box, `<div class="pxlog">${M.log.slice(0, 8).map(t => `<div>${esc(t)}</div>`).join("")}</div>${M.ej && !M.ej.dry ? `<div class="lbl" style="margin-top:8px">Clean up</div><div class="row" style="gap:4px;flex-wrap:wrap"><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button><button class="btn sm" data-ms="end" data-v="hand">Wipe your hand</button><button class="btn sm" data-ms="end" data-v="sheets">Leave it on the sheets</button></div>` : `<div class="row" style="margin-top:8px"><button class="btn pri" data-ms="end" data-v="">Done</button></div>`}`, "ms-after"); return; }
+  if(M.stage === "after"){ setHTML(box, `<div class="pxg msg"><div><div class="pxlog" style="margin-top:0;border-top:0">${M.log.slice(0, 8).map(t => `<div>${esc(t)}</div>`).join("")}</div></div>${view}</div>${M.ej && !M.ej.dry && !M.slept && !M.arrest ? `<div class="lbl" style="margin-top:8px">Clean up</div><div class="row" style="gap:4px;flex-wrap:wrap"><button class="btn sm" data-ms="end" data-v="cloth">With a rag</button><button class="btn sm" data-ms="end" data-v="hand">Wipe your hand</button><button class="btn sm" data-ms="end" data-v="sheets">${P.home ? "Leave it on the sheets" : "Leave it"}</button></div>` : `<div class="row" style="margin-top:8px"><button class="btn pri" data-ms="end" data-v="">${M.joined ? `Go to ${esc(M.joined.name.split(" ")[0])}` : "Done"}</button></div>`}`, "ms-after"); attach(); return; }
   const edge = `<em style="position:absolute;left:80%;top:-2px;bottom:-2px;border-left:1px dashed rgba(255,255,255,.5)"></em><em style="position:absolute;left:95%;top:-2px;bottom:-2px;border-left:1px solid rgba(255,255,255,.7)"></em>`;
-  const objs = [null, ...SXOBJ], sites = f ? ["vaginal", "anal"] : ["anal"];
-  setHTML(box, `<div class="pxhd">${esc(M.place)} · ${Math.floor(M.min + 1e-9)} min · ${esc(MSL.pos[M.pos].toLowerCase())}${M.lube !== "none" ? ` · ${esc(MSL.lube[M.lube].toLowerCase())} (${Math.round(M.lubeAmt*100)})` : ""}</div>
-    <div class="pxg msg"><div>${bar("Arousal", M.ar*100, "var(--accent)", edge)}${bar("Too much", M.sens, "#d07050")}${bar("Chafing", M.fric, "#e05050")}${bar("Focus", M.foc*100, "#7fc8a9")}<div class="dim" style="font-size:12px">Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)} bpm${M.edges ? ` · edged ${M.edges}×` : ""}${M.or.length ? ` · came ${M.or.length}×` : ""}${M.ref > 0 ? " · refractory" : ""}${M.keep === 2 ? " · real time" : M.keep === 1 ? " · keeping going" : ""}</div>${M.log[0] ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.35">${esc(M.log[0])}</div>` : ""}</div>
-      <div>${M.view ? `<div id="msvh" data-mon="1"></div>` : `<button class="btn sm" data-ms="view">Show yourself</button><div class="dim" style="font-size:12px;margin-top:4px">Your own lit view, at each stage (takes a moment to light)</div>`}</div></div>
-    ${f ? `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.spot).map(([k, n]) => B("tec", "spot", k, n, known("spot", k))).join("")}</div>
-      <div class="lbl">Motion</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.motion).map(([k, n]) => B("tec", "motion", k, n, known("motion", k))).join("")}</div>
-      <div class="lbl">Pressure</div><div class="row" style="gap:4px">${MSL.press.map((n, i) => B("tec", "press", i, n, known("press", i))).join("")}</div>`
+  const inv = G.pInv || {}, objs = [null, ...SXOBJ.filter(o => !/toy/.test(o.n) || inv.toy)], sites = f ? ["vaginal", "anal"] : ["anal"], E2 = M.ev, dis = !!E2;
+  const evb = E2 ? `<div class="msev"><b>${esc(E2.txt)}</b><div class="row" style="gap:4px;flex-wrap:wrap;margin-top:6px">${E2.opts.map(([k, n]) => `<button class="btn sm${k === E2.opts[0][0] ? " pri" : ""}" data-ms="ev" data-v="${k}">${esc(n)}</button>`).join("")}</div></div>` : "";
+  setHTML(box, `<div class="pxhd">${esc(P.n)} · ${Math.floor(M.min + 1e-9)} min · ${esc(MSL.pos[M.pos].toLowerCase())}${M.lube !== "none" ? ` · ${esc(MSL.lube[M.lube].toLowerCase())} (${Math.round(M.lubeAmt*100)})` : ""}</div>
+    <div class="pxg msg"><div>${bar("Arousal", M.ar*100, "var(--accent)", edge)}${bar("Too much", M.sens, "#d07050")}${bar("Chafing", M.fric, "#e05050")}${bar("Focus", M.foc*100, "#7fc8a9")}${bar("Noise", M.noise, "#c9a227")}<div class="dim" style="font-size:12px">Heart ${M.hr || (p.ph ? Math.round(p.ph.hr) : 72)} bpm${M.edges ? ` · edged ${M.edges}×` : ""}${M.or.length ? ` · came ${M.or.length}×` : ""}${M.ref > 0 ? " · refractory" : ""}${M.keep === 2 ? " · real time" : M.keep === 1 ? " · keeping going" : ""}${M.quiet ? " · quiet" : ""}</div>${evb || (M.log[0] ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.35">${esc(M.log[0])}</div>` : "")}</div>${view}</div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm${M.auto ? " on" : ""}" data-ms="auto">Let your body lead</button><button class="btn sm${M.quiet ? " on" : ""}" data-ms="quiet">Stay quiet</button></div>
+    ${prone ? `<p class="dim" style="font-size:12.5px;margin:8px 0 0">Face down: ${f ? "the bed presses on the mons and the clitoris; you move against it" : "the mattress does what a hand would; you move against it"}.</p>` : f ? `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.spot).map(([k, n]) => B("tec", "spot", k, n, known("spot", k))).join("")}</div>
+      <div class="lbl">Motion</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.motion).map(([k, n]) => B("tec", "motion", k, n, known("motion", k))).join("")}</div>`
     : `<div class="lbl" style="margin-top:8px">Where</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.focus).map(([k, n]) => B("tec", "focus", k, n, known("focus", k))).join("")}</div>
       <div class="lbl">Grip</div><div class="row" style="gap:4px">${MSL.grip.map((n, i) => B("tec", "grip", i, n, known("grip", i))).join("")}</div>
       <div class="lbl">Strokes</div><div class="row" style="gap:4px">${Object.entries(MSL.stroke).map(([k, n]) => B("tec", "stroke", k, n, known("stroke", k))).join("")}</div>`}
+    ${f ? `<div class="lbl">Pressure</div><div class="row" style="gap:4px">${MSL.press.map((n, i) => B("tec", "press", i, n, known("press", i))).join("")}</div>` : ""}
     <div class="lbl">Speed</div><div class="row" style="gap:4px">${MSL.speed.map((n, i) => B("tec", "speed", i, n, known("speed", i))).join("")}</div>
-    <div class="lbl">The other hand</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.second).filter(([k]) => f ? ["none", "nipples", "inside", "anal"].includes(k) : ["none", "testes", "nipples", "prostate"].includes(k)).map(([k, n]) => B("tec", "second", k, n)).join("")}</div>
-    <div class="lbl">An object</div><div class="row" style="gap:4px;flex-wrap:wrap">${objs.map((o, i) => `<button class="btn sm${(T.obj ? T.obj.n : null) === (o ? o.n : null) ? " on" : ""}" data-ms="obj" data-v="${i}">${o ? esc(o.n) : "None"}</button>`).join("")}${T.obj ? sites.map(s2 => `<button class="btn sm${T.site === s2 ? " on" : ""}" data-ms="site" data-v="${s2}">${s2 === "anal" ? "Anally" : "Vaginally"}</button>`).join("") : ""}</div>
-    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go">1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1">${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2">${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 ? "" : " disabled"}>Ease off at the edge</button><button class="btn" data-ms="spit">More ${M.lube === "none" ? "spit" : esc(MSL.lube[M.lube].toLowerCase())}</button><button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
+    ${prone ? "" : `<div class="lbl">The other hand</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.entries(MSL.second).filter(([k]) => f ? ["none", "nipples", "inside", "anal"].includes(k) : ["none", "testes", "nipples", "prostate"].includes(k)).map(([k, n]) => B("tec", "second", k, n)).join("")}</div>
+    <div class="lbl">An object</div><div class="row" style="gap:4px;flex-wrap:wrap">${objs.map(o => `<button class="btn sm${(T.obj ? T.obj.n : null) === (o ? o.n : null) ? " on" : ""}" data-ms="obj" data-v="${o ? SXOBJ.indexOf(o) + 1 : 0}">${o ? esc(o.n) : "None"}</button>`).join("")}${T.obj ? sites.map(s2 => `<button class="btn sm${T.site === s2 ? " on" : ""}" data-ms="site" data-v="${s2}">${s2 === "anal" ? "Anally" : "Vaginally"}</button>`).join("") : ""}</div>`}
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" data-ms="go"${dis ? " disabled" : ""}>1 minute</button><button class="btn${M.keep === 1 ? " on" : ""}" data-ms="keep" data-v="1"${dis ? " disabled" : ""}>${M.keep === 1 ? "Pause" : "Keep going"}</button><button class="btn${M.keep === 2 ? " on" : ""}" data-ms="keep" data-v="2"${dis ? " disabled" : ""}>${M.keep === 2 ? "Pause" : "Real time"}</button><button class="btn" data-ms="edge"${M.ar > .7 && !dis ? "" : " disabled"}>Ease off at the edge</button><button class="btn" data-ms="spit">More ${M.lube === "none" ? "spit" : esc(MSL.lube[M.lube].toLowerCase())}</button><button class="btn" data-ms="refocus">Breathe, refocus</button><button class="btn" data-ms="stop">Stop</button></div>
     <div class="pxlog">${M.log.slice(0, 10).map(t => `<div>${esc(t)}</div>`).join("")}</div>`, "ms-on");
-  const h = $("#msvh"); if(h && M.view){ const v = msView(); if(v.parentNode !== h) h.appendChild(v); } }
-function msTick(){ const M = MS; if(!M || M.stage !== "on"){ if(M) M.keep = 0; return; } const now = performance.now();
+  attach(); }
+function msTick(){ const M = MS; if(!M || M.stage !== "on" || M.ev){ if(M && !M.ev) M.keep = 0; if(M) msRender(); return; } const now = performance.now();
   if(M.keep === 2){ const dt = clamp((now - (M.keepAt || now - 2000))/60000, 0, .1); msMinute(dt, true); } else msMinute(1); M.keepAt = now;
-  msRender(); if(MS && MS.keep && MS.stage === "on") MS.keepT = setTimeout(msTick, MS.keep === 2 ? 2000 : 4000); else if(MS){ MS.keep = 0; msRender(); } }
+  msRender(); if(MS && MS.keep && MS.stage === "on" && !MS.ev) MS.keepT = setTimeout(msTick, MS.keep === 2 ? 2000 : 4000); else if(MS && !MS.ev){ MS.keep = 0; msRender(); } }
 document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-ms]"); if(!t || !MS) return; const M = MS, a = t.dataset.ms, k = t.dataset.k, v = t.dataset.v;
-  if(a === "close"){ clearTimeout(M.keepT); M.vEl = null; MS = null; closeModal(); dirty = true; return; }
+  if(a === "close"){ clearTimeout(M.keepT); clearInterval(M.pulseT); M.vEl = null; MS = null; closeModal(); dirty = true; return; }
   if(a === "cancel"){ MS = null; closeModal(); return; }
-  if(a === "set"){ M[k] = v; if(k === "lube") M.lubeAmt = {none:0, spit:.3, grease:.5, lube:.75}[v] || 0; }
+  if(a === "pl"){ M.pl = v; const P = MSPL[v]; if(!P.pos.includes(M.pos)) M.pos = P.pos[0]; if(!P.home) M.washed = false; }
+  else if(a === "set"){ M[k] = v; if(k === "lube") M.lubeAmt = MSLU[v][0] || 0; if(k === "pos" && v === "prone"){ M.tec.obj = null; M.tec.second = "none"; } }
   else if(a === "wash"){ M.washed = true; for(let i = 0; i < 5; i++) step(); const g = ghOf(M.p); for(const x of ["sm", "dc", "ur", "sw", "fa"]) g[x] = (g[x] || 0)*.4; g.w = G.t; }
-  else if(a === "begin"){ M.stage = "on"; if(M.lube === "lube") G.pInv.lube--; msLog(`${MSL.pos[M.pos]}${M.lube !== "none" ? `, with ${MSL.lube[M.lube].toLowerCase()}` : ""}.`); }
+  else if(a === "begin"){ const P = MSPL[M.pl]; for(let i = 0; i < (P.walk || 0); i++) step(); M.stage = "on"; if(M.lube === "lube") G.pInv.lube--; if(M.lube === "jelly") G.pInv.jelly--; M.lubeAmt = MSLU[M.lube][0] || 0;
+    if(!P.home){ M.partner = null; M.kin = []; } if(P.out && curfewH(msHour())) violation(M.p, "Curfew violation", "Out after curfew");
+    msLog(`${P.n}. ${MSL.pos[M.pos]}${M.lube !== "none" ? `, with ${MSL.lube[M.lube].toLowerCase()}` : ""}.`); }
   else if(a === "tec"){ M.tec[k] = /^\d$/.test(v) ? +v : v; }
   else if(a === "obj"){ M.tec.obj = +v ? SXOBJ[+v - 1] : null; M.tec.site = M.tec.obj ? (M.f ? "vaginal" : "anal") : null; } else if(a === "site") M.tec.site = v;
+  else if(a === "auto"){ M.auto = !M.auto; msLog(M.auto ? "You stop thinking about it and let your body lead." : "You take over again."); }
+  else if(a === "quiet"){ M.quiet = !M.quiet; msLog(M.quiet ? "You keep your breathing down and bite back the sounds." : "You stop holding it in."); }
+  else if(a === "ev"){ msAnswer(v); }
   else if(a === "go"){ msMinute(); } else if(a === "keep"){ clearTimeout(M.keepT); M.keep = M.keep === +v ? 0 : +v; M.keepAt = performance.now(); if(M.keep){ if(M.keep === 2 && G.speed) setSpeed(0); M.keepT = setTimeout(msTick, M.keep === 2 ? 2000 : 4000); } msRender(); return; }
   else if(a === "edge"){ M.edgeOn = true; msLog("You slow right down, almost stop."); } else if(a === "spit"){ M.lubeAmt = Math.min(.8, M.lubeAmt + (M.lube === "none" || M.lube === "spit" ? .25 : .35)); if(M.lube === "none") M.lube = "spit"; }
   else if(a === "refocus"){ M.foc = clamp(M.foc + .2, 0, 1); msLog("You breathe and let the thought go."); }
   else if(a === "view"){ M.view = true; }
-  else if(a === "stop"){ clearTimeout(M.keepT); M.keep = 0; msLog("You stop."); M.stage = "after"; }
+  else if(a === "stop"){ clearTimeout(M.keepT); M.keep = 0; if(M.ev && M.ev.k === "cp"){ M.arrest = true; msLog("The unit takes you in."); } M.ev = null; msLog("You stop."); M.stage = "after"; }
   else if(a === "end"){ msEnd(v); return; }
   msRender(); });
 // closing the window mid-way is stopping: the session is written up as it stood
-{ const cm2 = closeModal; closeModal = function(){ if(MS && MS.stage !== "done" && MS.stage !== "setup"){ clearTimeout(MS.keepT); MS.keep = 0; msEnd("cloth"); MS = null; cm2(); dirty = true; return; } if(MS){ clearTimeout(MS.keepT); MS = null; } cm2(); }; $("#mclose").onclick = closeModal; }
-
+{ const cm2 = closeModal; closeModal = function(){ if(MS && MS.stage !== "done" && MS.stage !== "setup"){ clearTimeout(MS.keepT); MS.keep = 0; MS.ev = null; MS.joined = null; msEnd("cloth"); MS = null; cm2(); dirty = true; return; } if(MS){ clearTimeout(MS.keepT); clearInterval(MS.pulseT); if(EJV && EJV.cid === MS.p.cid) ejPurge(); MS = null; } cm2(); }; $("#mclose").onclick = closeModal; }
 /* ---------------- end states ---------------- */
 function summary(){
   const dead = G.citizens.filter(c => !c.alive).length, gone = G.citizens.filter(c => c.gone && c.alive).length;
