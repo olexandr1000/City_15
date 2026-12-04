@@ -166,6 +166,8 @@ Some `const`s are defined later in the file than functions that use them (for ex
 
 Each renderer, the examination views and the ejaculation simulation are described in detail in `docs/SYSTEMS.md`, part E.
 
+- **Life-mode styling.** The intimacy windows (solo `#msbox`, encounters `#pxbox`) carry their own theme: `.sheet.lifeui` with `--l*` variables, set by their renderers and cleared by `closeModal`. Shared component classes (`.msnow`, `.mssnd`, `.mstab`, …) are styled for both boxes through `:is(#msbox,#pxbox)`. Keep dispatch styling out of these windows and life-mode styling out of the rest.
+
 ## 9. Memory rules (phones)
 
 iOS Safari kills the page when canvas and decoded-image memory run out; JS heap is rarely the problem.

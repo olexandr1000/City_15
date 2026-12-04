@@ -36,7 +36,7 @@ console.log('his record', await p.evaluate(()=>{ const c=playerOf(), r=c.rp.sx[0
 // 2b. the lit view stays lit while the clock runs: real time (a game minute per real minute) and "1 minute" pressed quickly
 s=await setup('F',false); await p.waitForTimeout(500); await p.evaluate(()=>msStart()); await click('[data-ms="begin"]'); await click('[data-ms="view"]'); await click('[data-ms="keep"][data-v="2"]');
 for(let i=0;i<5;i++){ await click('[data-ms="go"]'); await p.waitForTimeout(250); } await p.waitForTimeout(7000);
-console.log('real time', await p.evaluate(()=>{ const h=document.querySelector('#msvh'); const blob=h?[...h.querySelectorAll('image')].filter(i=>(i.getAttribute('href')||'').startsWith('blob:')).length:0; return JSON.stringify({min:MS.min, keep:MS.keep, lit:blob, pinned:getComputedStyle(document.querySelector('#msbox .msg')).position}); }));
+console.log('real time', await p.evaluate(()=>{ const h=document.querySelector('#msvh'); const blob=h?[...h.querySelectorAll('image')].filter(i=>(i.getAttribute('href')||'').startsWith('blob:')).length:0; return JSON.stringify({min:MS.min, keep:MS.keep, lit:blob, pinned:getComputedStyle(document.querySelector('#msbox .luhero')).position}); }));
 await click('[data-ms="keep"][data-v="2"]'); await click('[data-ms="stop"]'); await click('[data-ms="end"]'); await click('[data-ms="close"]');
 // 3. a man with a sanded handle anally, dry: chafing and the object's risks
 s=await setup('M',false); await p.waitForTimeout(600); await p.evaluate(()=>msStart()); await click('[data-ms="begin"]');

@@ -18,12 +18,12 @@ const r=await p.evaluate(()=>{ newGame('sandbox'); const out={}; const ad=G.citi
     if(PX.S[o.cid].th) thO++; if(!PX.ended) pxEnd('done'); PX=null; }
   out.said=said; out.vols=[...vols].sort().join(''); out.qs=qs; out.ans=ans; out.reqs=reqs; out.did=did; out.replies=replies; out.th=th; out.partnerThoughtsKept=thO; 
   // the window: two pictures, sounds of both and of the act, tabs, wants; no partner thought shown
-  PX=null; pxStart('partner', o, {init:'you', where:'at home'}); PX.act='hands'; for(let i=0;i<4;i++) pxMinute(); pxRender(); const h=document.querySelector('#pxbox'); out.views=h.querySelectorAll('.msv').length; out.snd=[...new Set((PX.snd||[]).map(x=>x.who))].join(','); out.tabs=h.querySelectorAll('.mstb').length;
+  PX=null; pxStart('partner', o, {init:'you', where:'at home'}); PX.act='hands'; PX.view=true; for(let i=0;i<4;i++) pxMinute(); pxRender(); const h=document.querySelector('#pxbox'); out.views=h.querySelectorAll('.msv').length; out.snd=[...new Set((PX.snd||[]).map(x=>x.who))].join(','); out.tabs=h.querySelectorAll('.mstb').length;
   out.partnerThoughtShown=PX.S[o.cid].th ? h.innerHTML.includes(PX.S[o.cid].th.replace(/&/g,'&amp;').replace(/</g,'&lt;')) && !(PX.S[c.cid].th===PX.S[o.cid].th) : false; out.sayOpts=pxSayOpts(PX).length; pxEnd('done'); PX=null; closeModal();
   // a minor is never shown: the picture refuses
   const kid=G.citizens.find(x=>x.alive&&x.age<18&&x.age>=10); out.minorView=kid ? sxViewEl({S:{[kid.cid]:{ar:.5}}, act:null, p:c}, kid) : null;
   // a paid encounter runs on the same window
-  const cl=ad.find(x=>x.sex==='M'&&x!==o); PX=null; pxStart('client', cl, {agreed:['hands','oralG'], price:3, where:'in the alley'}); PX.act='oralG'; for(let i=0;i<8&&!PX.ended;i++) pxMinute(); pxRender(); out.client=!!document.querySelector('#pxbox .msnow'); if(!PX.ended) pxEnd('done'); PX=null; closeModal();
+  const cl=ad.find(x=>x.sex==='M'&&x!==o); PX=null; pxStart('client', cl, {agreed:['hands','oralG'], price:3, where:'in the alley'}); PX.act='oralG'; for(let i=0;i<8&&!PX.ended;i++) pxMinute(); pxRender(); out.client=!!document.querySelector('#pxbox .luyou'); if(!PX.ended) pxEnd('done'); PX=null; closeModal();
   return out; });
 console.log(JSON.stringify(r));
 const ok=r.said.me>0&&r.said.them>3&&r.vols.length>=2&&r.qs>0&&r.ans>0&&r.reqs>0&&r.did>0&&r.replies>0&&r.th>5&&r.partnerThoughtsKept>0&&r.views===2&&/You/.test(r.snd)&&/Both/.test(r.snd)&&r.tabs===3&&!r.partnerThoughtShown&&r.sayOpts>=4&&r.minorView===null&&r.client&&!errs.length;
