@@ -1,0 +1,119 @@
+<title>Vulva 3D Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a clinical model to study, quiet and exact
+   IDEA an examination lamp over a dark couch: the model lit, everything else falls away
+   PICTURE the live 3D model filling the screen, turned by touch
+   COLOUR near-black warm ground, bone-white ink, one lamp-amber accent for the active control
+   TYPE Schibsted Grotesk 700 for the name, 500 for controls
+   LAYOUT laptop: model full-bleed, name top-left, controls in one row at the bottom; phone: same, controls wrap into two rows */
+:root{color-scheme:dark;--bg:#0b0a09;--ink:#efe8de;--dim:#a39888;--line:#2c2620;--acc:#e8a65a;--panel:rgba(20,17,14,.72)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px));pointer-events:none;background:linear-gradient(rgba(11,10,9,.9),rgba(11,10,9,.6) 60%,rgba(11,10,9,0))}
+.top h1{margin:0;font-weight:700;font-size:clamp(20px,4vw,28px);line-height:1.05;letter-spacing:-.02em}
+.top p{margin:4px 0 0;color:var(--dim);font-size:13px;max-width:34em}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.grp{display:flex;border:1px solid var(--line);border-radius:999px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow:hidden}
+.grp button{appearance:none;border:0;background:none;color:var(--dim);font:500 14px/1 "Schibsted Grotesk",system-ui,sans-serif;padding:0 14px;min-height:44px;cursor:pointer}
+.grp button[aria-pressed=true]{color:var(--acc);background:rgba(232,166,90,.13)}
+.grp button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+#load div{width:min(260px,70vw)}#load span{display:block;color:var(--dim);font-size:13px;margin-bottom:8px}
+#load i{display:block;height:4px;border-radius:2px;background:var(--line);overflow:hidden}#load s{display:block;height:100%;width:0;background:var(--acc)}
+#err{position:fixed;inset:auto 16px 90px;color:#f0a090;font-size:13px;text-align:center}
+</style>
+<canvas id="c"></canvas>
+<div class="top"><h1>Zofia Weber, 37</h1><p>Built in 3D from her own parameters in City 15: small, ruffled inner labia, a double hood, flat parted outer labia, two births. Aroused, with her own lubrication. Drag to turn, pinch to zoom.</p></div>
+<div id="load"><div><span id="lt">Loading the model…</span><i><s id="lb"></s></i></div></div>
+<div id="err" hidden></div>
+<div class="bar">
+  <div class="grp" role="group" aria-label="View"><button data-v="front" aria-pressed="true">Front</button><button data-v="side" aria-pressed="false">Side</button><button data-v="low" aria-pressed="false">Below</button><button data-v="close" aria-pressed="false">Close</button></div>
+  <div class="grp" role="group" aria-label="Show"><button id="th" aria-pressed="true">Hair</button><button id="tf" aria-pressed="true">Fluids</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), cv = $("#c");
+const R = new THREE.WebGLRenderer({canvas:cv, antialias:true, powerPreference:"high-performance"});
+R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+R.shadowMap.enabled = false; R.shadowMap.type = THREE.PCFSoftShadowMap; R.physicallyCorrectLights = true;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x0b0a09);
+const cam = new THREE.PerspectiveCamera(24, 1, .004, 3);
+const ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = .08; ctl.minDistance = .05; ctl.maxDistance = .6; ctl.rotateSpeed = .7; ctl.zoomSpeed = .8;
+// a studio of soft panels, for reflections on what is wet
+{ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(), box = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 6), new THREE.MeshBasicMaterial({color:0x1a1714, side:THREE.BackSide})); es.add(box);
+  const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k), side:THREE.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+  panel(2.4, 1.6, -1.8, 1.6, 1.9, 0xfff1e0, 3.2); panel(2.6, 1.8, 2.2, -.4, 1.8, 0xe8f0ff, 1.3); panel(1.2, .8, .2, 2.5, .9, 0xffffff, 4); panel(3, 1, 0, 2.6, -1.5, 0xffe8d0, .6);
+  S.environment = pm.fromScene(es, .02).texture; pm.dispose(); }
+const key = new THREE.DirectionalLight(0xfff0e2, 2.2); key.position.set(-.24, .22, .30); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = key.shadow.camera.bottom = -.09; key.shadow.camera.right = key.shadow.camera.top = .09; key.shadow.camera.near = .05; key.shadow.camera.far = 1; key.shadow.bias = -.0004; key.shadow.normalBias = .0006; key.shadow.radius = 5; S.add(key);
+const fill = new THREE.DirectionalLight(0xe6eeff, .55); fill.position.set(.3, -.08, .28); S.add(fill);
+let meta, groups = {};
+const lb = $("#lb"), lt = $("#lt");
+async function get(url, wantJSON){ const r = await fetch(url); if(!r.ok) throw new Error(url + " " + r.status); const n = +r.headers.get("Content-Length") || 0, rd = r.body.getReader(), parts = []; let got = 0;
+  for(;;){ const {done, value} = await rd.read(); if(done) break; parts.push(value); got += value.length; got0 += value.length; lb.style.width = Math.min(100, got0/TOTAL*100) + "%"; lt.textContent = `Loading the model… ${(got0/1e6).toFixed(1)} MB`; }
+  const b = new Uint8Array(got); let o = 0; for(const p of parts){ b.set(p, o); o += p.length; } if(wantJSON) return JSON.parse(new TextDecoder().decode(b));
+  // the model's files travel as base64 text
+  const t = atob(new TextDecoder().decode(b)), out = new Uint8Array(t.length); for(let i = 0; i < t.length; i++) out[i] = t.charCodeAt(i); return out.buffer; }
+let got0 = 0, TOTAL = 8e6;
+function decode(buf, M, extra){ const nv = M.nv, nt = M.nt, lo = meta.lo, hi = meta.hi; let o = 0;
+  const q = new Uint16Array(buf, o, nv*3); o += nv*6; const nn = new Int8Array(buf, o, nv*3); o += nv*3;
+  const pos = new Float32Array(nv*3), nor = new Float32Array(nv*3);
+  for(let i = 0; i < nv*3; i++){ const a = i % 3; pos[i] = lo[a] + q[i]/65535*(hi[a] - lo[a]); nor[i] = nn[i]/127; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  if(extra){ const c = new Uint8Array(buf, o, nv*3); o += nv*3; const mu = new Uint8Array(buf, o, nv); o += nv; const we = new Uint8Array(buf, o, nv); o += nv;
+    const col = new Float32Array(nv*3); for(let i = 0; i < nv*3; i++){ const s = c[i]/255; col[i] = s <= .04045 ? s/12.92 : Math.pow((s + .055)/1.055, 2.4); }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("aMuc", new THREE.BufferAttribute(Float32Array.from(mu, v => v/255), 1)); g.setAttribute("aWet", new THREE.BufferAttribute(Float32Array.from(we, v => v/255), 1)); }
+  o += M.pad; g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o, nt*3), 1)); return g; }
+// skin: soft and warm where light enters (a stand-in for the scattering under the skin), smooth and slick where it is mucosa and wet
+function skinMat(){ const m = new THREE.MeshPhysicalMaterial({side:THREE.DoubleSide, vertexColors:true, roughness:.45, sheen:.35, sheenRoughness:.55, sheenColor:new THREE.Color(0xff9a80), clearcoat:1, clearcoatRoughness:.04, envMapIntensity:.55});
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aMuc; attribute float aWet; varying float vMuc; varying float vWet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMuc = aMuc; vWet = aWet;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vMuc; varying float vWet;")
+      .replace("float roughnessFactor = roughness;", "float roughnessFactor = mix(mix(0.47, 0.17, vMuc), 0.07, vWet);")
+      .replace("material.clearcoat = clearcoat;", "material.clearcoat = clearcoat * vWet * 0.75;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.09, 0.025, 0.018) * (0.7 + 0.6 * vMuc);"); };
+  return m; }
+function tube(pts){ const n = pts.length, seg = 10, P = pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), pos = [], idx = [];
+  for(let i = 0; i < n; i++){ const t = P[Math.min(n - 1, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize(), a = new THREE.Vector3(0, 0, 1).cross(t).normalize(), b = t.clone().cross(a), r = pts[i][3];
+    for(let j = 0; j < seg; j++){ const th = j/seg*Math.PI*2, v = P[i].clone().addScaledVector(a, Math.cos(th)*r).addScaledVector(b, Math.sin(th)*r); pos.push(v.x, v.y, v.z); } }
+  for(let i = 0; i < n - 1; i++) for(let j = 0; j < seg; j++){ const a = i*seg + j, b = i*seg + (j + 1)%seg, c = a + seg, d = b + seg; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+const VIEWS = {front:[[0, -.045, .34], [0, -.012, 0]], side:[[-.15, -.055, .26], [0, -.006, -.002]], low:[[.02, -.24, .17], null], close:[[-.03, -.045, .17], null]};
+function go(v, now){ const [p, t0] = VIEWS[v], L = meta.land, t = t0 || [0, (L[3] + L[1])/2 - (v === "close" ? .002 : 0), -.004];
+  if(now){ cam.position.set(...p); ctl.target.set(...t); ctl.update(); return; }
+  const a = cam.position.clone(), b = new THREE.Vector3(...p), ta = ctl.target.clone(), tb = new THREE.Vector3(...t), t1 = performance.now();
+  const step = () => { const k = Math.min(1, (performance.now() - t1)/650), e = k < .5 ? 2*k*k : 1 - (-2*k + 2)**2/2; cam.position.lerpVectors(a, b, e); ctl.target.lerpVectors(ta, tb, e); ctl.update(); if(k < 1) requestAnimationFrame(step); };
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? (cam.position.copy(b), ctl.target.copy(tb), ctl.update()) : step(); }
+async function boot(){
+  meta = await get("meta.json", true); TOTAL = 4/3*(meta.body.nv*11 + meta.body.nt*12) + (meta.own ? meta.own.nv*9 + meta.own.nt*12 : 0) + (meta.cream ? meta.cream.nv*9 + meta.cream.nt*12 : 0) + (meta.hair ? meta.hair.n*meta.hair.k*6 : 0);
+  const body = new THREE.Mesh(decode(await get("body.txt"), meta.body, true), skinMat()); body.castShadow = body.receiveShadow = true; S.add(body);
+  const fl = groups.fluid = new THREE.Group(); S.add(fl);
+  // her own fluid: clear and water-thin; "cream": white and thick; a strand of mucus between the lips
+  if(meta.own) fl.add(new THREE.Mesh(decode(await get("own.txt"), meta.own), new THREE.MeshPhysicalMaterial({color:0xf2f7f8, roughness:.02, transmission:1, ior:1.335, thickness:.0012, envMapIntensity:1.4, specularIntensity:1})));
+  if(meta.cream) fl.add(new THREE.Mesh(decode(await get("cream.txt"), meta.cream), new THREE.MeshPhysicalMaterial({color:0xf4efe2, roughness:.25, clearcoat:.6, clearcoatRoughness:.05, transmission:.15, thickness:.001})));
+  for(const st of meta.strands || []) fl.add(new THREE.Mesh(tube(st), new THREE.MeshPhysicalMaterial({color:0xf2f7f8, roughness:.02, transmission:1, ior:1.335, thickness:.0004, envMapIntensity:1.4})));
+  if(meta.hair){ const q = new Uint16Array(await get("hair.txt")), n = meta.hair.n, k = meta.hair.k, lo = meta.lo, hi = meta.hi, pos = new Float32Array(6);
+    // each hair is a smooth curve through its points (Catmull-Rom, three steps a span), not a zigzag of straight pieces
+    const SUB = 3, pos2 = new Float32Array(n*(k - 1)*SUB*6), P = i => [0, 1, 2].map(a => lo[a] + q[i*3 + a]/65535*(hi[a] - lo[a])); let o = 0;
+    for(let c = 0; c < n; c++){ const pts = []; for(let j = 0; j < k; j++) pts.push(P(c*k + j)); let prev = pts[0];
+      for(let j = 0; j < k - 1; j++){ const p0 = pts[Math.max(0, j - 1)], p1 = pts[j], p2 = pts[j + 1], p3 = pts[Math.min(k - 1, j + 2)];
+        for(let s = 1; s <= SUB; s++){ const t = s/SUB, t2 = t*t, t3 = t2*t, cur = [0, 1, 2].map(a => .5*((2*p1[a]) + (-p0[a] + p2[a])*t + (2*p0[a] - 5*p1[a] + 4*p2[a] - p3[a])*t2 + (-p0[a] + 3*p1[a] - 3*p2[a] + p3[a])*t3));
+          pos2[o++] = prev[0]; pos2[o++] = prev[1]; pos2[o++] = prev[2]; pos2[o++] = cur[0]; pos2[o++] = cur[1]; pos2[o++] = cur[2]; prev = cur; } } }
+    pos.set(pos2.subarray(0, pos.length)); const posF = pos2;
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(posF, 3)); const hc = meta.hairc;
+    const lines = groups.hair = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:new THREE.Color(hc[0]*.8, hc[1]*.8, hc[2]*.8), transparent:true, opacity:.85})); S.add(lines); }
+  $("#load").hidden = true; go("front", true); }
+function size(){ const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w/h; cam.fov = w < h ? 27 : 22; cam.updateProjectionMatrix(); }
+addEventListener("resize", size); size();
+(function loop(){ requestAnimationFrame(loop); ctl.update(); R.render(S, cam); })();
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-v]").forEach(x => x.setAttribute("aria-pressed", x === b)); if(meta) go(b.dataset.v); });
+for(const [id, g] of [["#th", "hair"], ["#tf", "fluid"]]) $(id).onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); if(groups[g]) groups[g].visible = on; };
+boot().catch(e => { $("#load").hidden = true; const er = $("#err"); er.hidden = false; er.textContent = "The model could not be loaded: " + e.message; });
+}
+</script>
