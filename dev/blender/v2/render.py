@@ -11,6 +11,13 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 me = bpy.data.meshes.new("m"); me.vertices.add(len(P)); me.vertices.foreach_set("co", P.ravel()); me.loops.add(I.size); me.loops.foreach_set("vertex_index", I.ravel().astype(np.int32))
 me.polygons.add(len(I)); me.polygons.foreach_set("loop_start", (np.arange(len(I))*3).astype(np.int32)); me.polygons.foreach_set("loop_total", np.full(len(I), 3, np.int32)); me.update(calc_edges=True)
 me.polygons.foreach_set("use_smooth", np.ones(len(I), bool))
+# vertex normals weighted by face area (as three.js does in the viewer): a sliver triangle then has no say in the shading (weighted by
+# angle, as Blender does by default, a nearly flat triangle swings the normal at its wide corner and shows as a glint)
+_fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]).astype(np.float64); _vn = np.zeros((len(P), 3))
+for _k in range(3): np.add.at(_vn, I[:, _k], _fn)
+_vn /= np.maximum(np.linalg.norm(_vn, axis=1, keepdims=True), 1e-20)
+try: me.normals_split_custom_set_from_vertices([tuple(v) for v in _vn])
+except Exception as _e: print('custom normals not set:', _e)
 ob = bpy.data.objects.new("m", me); sc.collection.objects.link(ob); m = bpy.data.materials.new("s"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
 b.inputs["Roughness"].default_value = .5; b.inputs["Subsurface Weight"].default_value = .25; b.inputs["Subsurface Radius"].default_value = (1.0, .35, .2); b.inputs["Subsurface Scale"].default_value = .002
 if C is not None:
