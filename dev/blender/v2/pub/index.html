@@ -1,0 +1,77 @@
+<meta charset="utf-8">
+<title>Lower Body Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a review viewer for one model
+   IDEA a turntable in a dim studio, the model lit from above like the Blender stills
+   PICTURE the model itself, full screen
+   COLOUR graphite ground, warm skin, one pale accent for the active view
+   TYPE system sans, small
+   LAYOUT canvas fills the screen; title top-left, view buttons along the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#2a2d31,#1b1d20);--ink:#eef0f2;--soft:#aeb4bb;--btn:rgba(255,255,255,.1);--on:#f3d9c9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em}
+.top p{margin:2px 0 0;color:var(--soft);font-size:13px;max-width:34em}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(16px,env(safe-area-inset-right,0px))}
+.bar button{font:inherit;font-size:14px;color:var(--ink);background:var(--btn);border:1px solid rgba(255,255,255,.18);border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--on);color:#2a1d16;border-color:var(--on)}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--soft);font-size:14px;pointer-events:none}
+#load[hidden]{display:none}
+</style>
+<canvas id="c"></canvas>
+<div class="top"><h1>Lower body, version 50</h1><p>Legs together after the soft-tissue solve. Drag to turn, pinch or scroll to zoom, two fingers to move.</p></div>
+<div id="load">Loading model…</div>
+<div class="bar" id="bar"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+  const cv = document.getElementById('c'), load = document.getElementById('load'), bar = document.getElementById('bar');
+  const renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .9;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#25282c');
+  const cam = new THREE.PerspectiveCamera(30, 1, 5, 5000);
+  const ctl = new THREE.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.dampingFactor = .08; ctl.minDistance = 60; ctl.maxDistance = 2500;
+  scene.add(new THREE.HemisphereLight(0xfff4ee, 0x2a2420, .3));
+  const key = new THREE.DirectionalLight(0xffffff, 1.25); key.position.set(-250, 350, 300); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffeedd, .3); fill.position.set(300, 50, 250); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, .25); rim.position.set(0, -150, -300); scene.add(rim);
+  // model frame (mm): x across, y front, z up -> three: (-x, z, y), a rotation, so the faces keep their winding
+  const toV = (x, y, z) => new THREE.Vector3(-x, z, y);
+  const views = [
+    ['Front', toV(0, 900, 20), toV(0, 10, 0)],
+    ['Close', toV(0, 420, 25), toV(0, 15, 25)],
+    ['Three-quarter', toV(520, 650, 60), toV(10, 10, 10)],
+    ['Side', toV(850, 20, 40), toV(0, 0, 0)],
+    ['Below', toV(0, 450, -380), toV(0, 0, 10)],
+    ['Whole', toV(0, 1700, 0), toV(0, 0, -15)]
+  ];
+  let active = 0;
+  const go = i => { active = i; cam.position.copy(views[i][1]); ctl.target.copy(views[i][2]); ctl.update(); [...bar.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); };
+  bar.innerHTML = views.map(v => '<button type="button" aria-pressed="false">' + v[0] + '</button>').join('');
+  [...bar.children].forEach((b, i) => b.addEventListener('click', () => go(i)));
+  const size = () => { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); cam.aspect = w/h; cam.fov = w < h ? 42 : 30; cam.updateProjectionMatrix(); };
+  window.addEventListener('resize', size); size(); go(0);
+  const b64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  (async () => {
+    try {
+      const res = await fetch('mesh.json'); const reader = res.body.getReader(); const parts = []; let got = 0;
+      for(;;){ const {done, value} = await reader.read(); if(done) break; parts.push(value); got += value.length; load.textContent = 'Loading model… ' + (got/1048576).toFixed(1) + ' MB'; }
+      const all = new Uint8Array(got); let o = 0; for(const p of parts){ all.set(p, o); o += p.length; }
+      const M = JSON.parse(new TextDecoder().decode(all)); load.textContent = 'Building…';
+      const q = new Uint16Array(b64(M.pos)), idx = new Uint32Array(b64(M.idx)), pos = new Float32Array(q.length);
+      for(let i = 0; i < M.n; i++){ const x = M.lo[0] + q[3*i]/65535*(M.hi[0] - M.lo[0]), y = M.lo[1] + q[3*i + 1]/65535*(M.hi[1] - M.lo[1]), z = M.lo[2] + q[3*i + 2]/65535*(M.hi[2] - M.lo[2]); pos[3*i] = -x; pos[3*i + 1] = z; pos[3*i + 2] = y; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({color: new THREE.Color('#c99c86').convertSRGBToLinear(), roughness: .55, metalness: 0});
+      scene.add(new THREE.Mesh(g, mat)); load.hidden = true;
+    } catch(e){ load.textContent = 'The model could not be loaded.'; }
+  })();
+  const tick = () => { ctl.update(); renderer.render(scene, cam); requestAnimationFrame(tick); }; tick();
+}
+</script>

@@ -149,3 +149,7 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   shaved to fully grown and razor / bad razor / wax effects, textures, and the viewer.
 - `run.js` + `render.py`: build a woman in a pose and render it with Blender (`node run.js out/t '{"legs":1}' ref 1`, then
   `<python with bpy> render.py out/t "front=0 0 260:0 5 0" 480 10`).
+
+## Publishing a static review viewer (`pub/`)
+
+`pub/decim.py` (run in Blender: `blender -b -P pub/decim.py -- <prefix> <out.json> <ratio>`) reads a bound mesh's `<prefix>_pos.bin`/`_idx.bin`, decimates it and writes `mesh.json` (positions quantised to 16 bits over the bounding box, base64; triangle indices base64). `pub/index.html` is a one-screen three.js page that loads `mesh.json` from beside it, with preset views. Publish the page with `mesh.json` as a supporting file. Version 50 went out this way at a ratio giving about 270k triangles (5.4 MB).
