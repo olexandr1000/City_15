@@ -108,6 +108,41 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   about 20 mm above the cleft top (the side profile's slope still peaks there by about 0.1, a 1.7 mm excess over 12 mm) with fine
   lines across it after the solve; the lower labia stand 5-9 mm forward of the scans 21-27 mm below the cleft top (the tuck); a few
   specks; the outer lower belly 4-10 mm forward 35-55 mm out (the scans' coverage thins there).
+- Thighs and the groin crease against individual scans (Dec 5; user: the actual thighs may be the issue; the scans show a distinct but
+  smooth V where the thighs meet the groin). Two scans can be put in the model's frame at true scale (`thighs`: 865997's lower-body scan,
+  2.91 mm per unit, and 426060's torso scan, 9.46 mm per unit, each through its own vulva patch's fit and that patch's upright
+  transform). Findings: (1) the creases: both scans show one continuous V, 9-12 mm deep 40 mm below the top of the cleft about 20-29 mm
+  out (beside the labium), 7-9 mm deep 20 mm below about 38-48 mm out, 2-5 mm level with it, 1-3 mm higher up, about 20 mm across;
+  ours was faint and never turned in toward the crotch, and the five-scan average had blurred it (each woman's crease sits a little
+  apart), so the fill beside the labia (`lcf`) fitted to the average had filled the bottom of the V. (2) The thigh's front at its root
+  stood 10-30 mm forward of both scans 0-40 mm below the top of the cleft (the front-of-root mass `femD` brought it up flush with the
+  belly; at mid-thigh the fronts agree). (3) Sizes: ANSUR II (1,986 US Army women, `../research/ansur2/`, supplied by the user):
+  hip breadth 354 +- 27 mm, buttock depth 233 +- 24, thigh circumference at the gluteal furrow 616 +- 56; for our reference woman's body
+  fat (27%, about BMI 21.7) about 332 / 210 / 563. Ours: 361 / 242 / 585 -- hips and buttocks about 1 SD large, thighs close; the scan
+  women are slimmer still (and stand with their feet apart, so their thigh gap is no guide to the legs-together stance; research B:
+  most women of normal or higher BMI touch below the vulva with the legs together). Changes: a visible crease line (`VC`, its depth by
+  height `VD`, width `vcW`; `vcGroove` carves it into the body and the outer labium alike, so the labium curves down into it instead of
+  standing over it as a shelf; `P.vcrease = 0` turns it off), the outer labia's foot no further out than that line, the front-of-root
+  mass shallower (`fem.ry` 52), the thigh's own front starting further back at the root (`thFr0` 58, full by a third of the way down,
+  `thUp1`), the fill beside the labia 10 mm back. Tools: `vcmp.py` (a front height map against each scan's profiles and creases),
+  `scans/placebig.py` (a lower-body or torso scan into the model's frame at true scale, through its vulva patch), `scans/sections.py`
+  (horizontal sections and an overlay picture). Then: (4) the groove carved into the body alone
+  left the outer labium's lower outer edge standing over it as a shelf (a horizontal step across both labia): `vcGroove` now carves the
+  pad too; (5) the strip's edge, where it ran along the groove's wall, was stitched to the trunk in a row of teeth: wherever the crease
+  is within reach the edge now runs 15 mm past it (`edgePastCrease`), so the whole V lies inside the fine strip (from about 89 mm out
+  at the top of the mons down to the labia); (6) the outer labia are 30% lower toward their back end (`majPost`, from s 60 to 25): the
+  lower vulva tucks back -- tried and left off (`majPost` 0): lowering the pads at their back end let the cleft gape at the bottom,
+  the inner labia showing, and the user wants the vulva closed at rest; (7) the strip's edge runs past the crease all the way up the
+  mons (fading it back partway up made it cross the body's own groin crease on a diagonal, and that seam tore after the solve), but not
+  below about 15 mm up, where its corner came down onto the thigh patch's top and the three pieces tore where they met; (8) the line
+  where the thigh's patch starts (`junction()`) is taken with the thigh's front as it was before the root was set back (`thighS(s,
+  legacy)`; `P.junctionNew` uses the new one): with the new front the line dropped onto the inner thigh and folded at its crotch end
+  into a Y-shaped tear. Version 50 (now the defaults): the creases match both scans at every height, against the scans 6.7 mm
+  rms (v41: 11.3), five-scan mean 2.1 weighted near the vulva (v41: 2.7), no tears on the creases or the inner thighs. Open: the tuck (the lower labia still 3-12 mm forward of the scans 20-40 mm below the top
+  of the cleft, about 4 mm of it from the legs' closing squeezing the crotch forward); two small dark dots on the mons where the strip's top
+  is stitched to the trunk; a faint line down the front-outer thigh where the thigh patch's ring closes; a small fold where the trunk is stitched to the thigh patch beside the crotch (about 55-65 mm out,
+  20 mm below the vulva; old, the dark specks there since v41); ANSUR says the hips and buttocks are about 1 SD large for 27% body fat
+  (left as they are: they went through the user's rounds of feedback).
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

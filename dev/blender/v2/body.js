@@ -100,7 +100,22 @@ function make(P){ const UBM = 54;
   // and its lower half is 1.18 times its upper, so it tapers into the outer labia; the belly 24 mm back. Against the scans the solved mesh
   // went from 6.8 to 4.8 mm rms, within about 1 mm along the midline above the cleft)
   // (the fullness beside the outer labia, P.lcf, below: in sdfSide)
-  const LCF0 = {c:[48, 22, 12], r:[24, 22, 38], k:26};
+  // (set 10 mm back from where the five-scan average put it: averaging blurred each woman's crease beside the labium, and this mass had
+  // filled the bottom of the V)
+  const LCF0 = {c:[48, 12, 12], r:[24, 22, 38], k:26};
+  // the visible groin crease (VC: points (out, up) in mm, the top of the cleft about 47 up) and its depth by height (VD)
+  const VC = P.vc || [[14, -14], [24, 7], [43, 27], [55, 47], [64, 67], [75, 87], [86, 107], [100, 130], [118, 146]];
+  const VD = P.vcD || [[-14, 4], [7, 6.5], [27, 4], [47, 1.5], [67, .4], [87, 0]];
+  const vcDepth = z => { if(z <= VD[0][0]) return VD[0][1]*ss(VD[0][0] - 20, VD[0][0], z); if(z >= VD[VD.length - 1][0]) return VD[VD.length - 1][1];
+    let i = 1; while(VD[i][0] < z) i++; const a = VD[i - 1], c = VD[i], t = (z - a[0])/(c[0] - a[0]); return mix(a[1], c[1], t*t*(3 - 2*t)); };
+  const vcDist = (x, z) => { let best = 1e9; for(let i = 0; i + 1 < VC.length; i++){ const [ax, az] = VC[i], [bx, bz] = VC[i + 1], ex = bx - ax, ez = bz - az;
+      const t = clamp(((x - ax)*ex + (z - az)*ez)/(ex*ex + ez*ez), 0, 1), qx = ax + t*ex - x, qz = az + t*ez - z, dd = qx*qx + qz*qz; if(dd < best) best = dd; } return Math.sqrt(best); };
+  // (the groove's depth at a point: added to the body's distance here, and to the outer labium's in vulva.js, so the labium's side curves
+  // down into the fold instead of standing over it as a shelf)
+  const vcGroove = (p, s) => { if(P.vcrease === 0 || p[1] <= -10) return 0; const ax = s*p[0]; if(ax <= 0) return 0; const D = vcDepth(p[2])*(1 + .03*dF); if(D <= .01) return 0;
+    const dist = vcDist(ax, p[2]), w = (P.vcW ?? 10)*(1 + .015*dF); return D*Math.exp(-(dist*dist)/(w*w))*ss(-10, 20, p[1]); };
+  const vcreaseX = z => { if(z <= VC[0][1]) return VC[0][0]; if(z >= VC[VC.length - 1][1]) return VC[VC.length - 1][0]; let i = 1; while(VC[i][1] < z) i++;
+    const a = VC[i - 1], c = VC[i]; return mix(a[0], c[0], (z - a[1])/(c[1] - a[1])); };
   const mons = {c:[0, 38 + tM*.45 + (P.monsDy ?? -12), 92 + (P.monsDz ?? 5.6)], r:[(64 + .7*tM)*(P.monsW || 1), 24 + .45*tM, (38 + .3*tM)*(P.monsRz || 1)]};
   // the side of the hip: a long, gentle fullness from the iliac crest over the trochanter into the outer thigh (gluteus medius above,
   // the trochanteric fat and the outer thigh below), blended wide so the contour runs on without a step; with more fat the outer
@@ -135,16 +150,18 @@ function make(P){ const UBM = 54;
   // (P.thA moves its root for trials; the section's profile keeps its heights below the vulva, laid out from the reference root. The
   // front of the root under the groin crease is its own mass, femD, below.)
   const TA = P.thA || [100, -44, 46], TA0 = [100, -44, 46], dTA = TA[2] - TA0[2];
-  const thighS = s => ({A:swing([s*TA[0], TA[1], TA[2]], s), B:swing([s*80, -22, -430], s), flat:P.abd ? 0 : 1, sec:t0 => { const t = (t0*(476 + dTA) - dTA)/476;
+  const thighS = (s, legacy) => ({A:swing([s*TA[0], TA[1], TA[2]], s), B:swing([s*80, -22, -430], s), flat:P.abd ? 0 : 1, sec:t0 => { const t = (t0*(476 + dTA) - dTA)/476;
     // (the inner thigh reaches its full fat and adductor bulk within a few centimetres below the vulva, so with the legs together the
     // two thighs meet just under it in most women: only lean women keep a small gap there)
     const top = ss(.05, .15, t), knee = ss(.15, 1, t), up = ss(-.05, .2, t);
-    return {med:mix(38, 87 + .7*tT, top)*(1 - .32*knee), lat:mix(62, 74 + .35*tT, up)*(1 - .28*knee), front:mix(78, 88 + .45*tT, up)*(1 - .34*knee), back:mix(88, 90 + .45*tT, top)*(1 - .38*knee), cap:70}; }});
+    return {med:mix(38, 87 + .7*tT, top)*(1 - .32*knee), lat:mix(62, 74 + .35*tT, up)*(1 - .28*knee), front:(legacy ? mix(78, 88 + .45*tT, up) : mix(P.thFr0 ?? 58, 88 + .45*tT, ss(-.05, P.thUp1 ?? .35, t)))*(1 - .34*knee), back:mix(88, 90 + .45*tT, top)*(1 - .38*knee), cap:70}; }});
   // the front of the upper thigh under the groin crease (the femoral triangle: iliopsoas, pectineus and sartorius over the front of the
-  // hip joint, the femoral vessels, and the fat over them): it brings the thigh's front up to the crease, nearly flush with the lower
-  // belly above it, so the crease is a shallow fold running from the hip bone down to the side of the mons; an oval mass laid along the
-  // crease, below and outside it, swung with the thigh
-  const FM = Object.assign({c:[96, -6, 76], a:92, b:66, ry:64, ang:.42}, P.fem || {});
+  // hip joint, the femoral vessels, and the fat over them): an oval mass laid along the crease, below and outside it, swung with the
+  // thigh. It stands a little lower than the lower belly above the crease: two true-scale standing scans show the thigh's front there
+  // 10-25 mm behind where this mass first put it (nearly flush with the belly), the lower front rounding back toward the hips; at
+  // mid-thigh their fronts and ours agree. (Its depth out to the front, ry, 64 -> 52 mm; and the thigh's own front starts 58 mm from
+  // its axis at the root, not 78, reaching full fullness by a third of the way to the knee.)
+  const FM = Object.assign({c:[96, -6, 76], a:92, b:66, ry:52, ang:.42}, P.fem || {});
   function femD(p, s){ const c = swing([s*FM.c[0], FM.c[1], FM.c[2]], s), dx = s*(p[0] - c[0]), dz = p[2] - c[2], ca = Math.cos(FM.ang), sa = Math.sin(FM.ang);
     const ang = FM.ang - (abd || 0), cu = Math.cos(ang), su = Math.sin(ang);
     // (the long axis tilted out at the top, along the crease)
@@ -214,6 +231,13 @@ function make(P){ const UBM = 54;
     if(noThigh) return d;
     d = smin(d, dT, mix(24, 3.5, fold));
     d = smin(d, ell(p, sd.c, sd.r), 40);
+    // the groin crease as the skin shows it: one line from beside the outer labium (the genitocrural fold) up and out to the front of
+    // the hip (the inguinal crease), a soft groove along it. The skin there is held to the deep fascia (Colles' fascia on the
+    // ischiopubic ramus below, the inguinal ligament above), so it folds in while the fat on either side stands out. Two true-scale
+    // standing scans: 9-12 mm deep 40 mm below the top of the cleft, about 20 mm out, 5-8 mm deep and about 40 mm out 20 mm below it,
+    // 2-5 mm level with it, 1-3 mm higher up, about 20 mm across at half depth (research B: a V-shaped crease 5-15 mm deep that
+    // deepens with body fat)
+    d += vcGroove(p, s);
     // above the waist cut nothing more is needed; below the thighs' cut nothing either
     return d; }
   function parts(p, s){ const ub = ubS(s); return {waist:ell(p, waist.c, waist.r), pelvis:smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), sac:ell(p, sac.c, sac.r), ubS:ubD(p, s, ub), hip:ell(p, hipS(s).c, hipS(s).r), butt:buttD(p, s), sad:ell(p, sadS(s).c, sadS(s).r), thigh:thighOwn(p, s, thighS(s))}; }
@@ -241,12 +265,15 @@ function make(P){ const UBM = 54;
     return out; }
   // where the thigh meets the trunk: negative on the thigh's side of the junction (the groin crease in front, the fold under the
   // buttock behind, the inner thigh beside the vulva), positive on the trunk's
-  function junction(p, s){ const th = thighS(s); return thighOwn(p, s, th) - sdfSide(p, s, true); }
+  // (the line where the thigh's patch starts is taken with the thigh's front as it was before its root was set back (legacy): the line
+  // stays where it ran cleanly, while the skin takes the new shape; with the new front it dropped onto the inner thigh and folded at
+  // the crotch end)
+  function junction(p, s){ const th = thighS(s, P.junctionNew ? false : true); return thighOwn(p, s, th) - sdfSide(p, s, true); }
   // the thigh alone (its distance), for where other parts press against it
   // (noAdd: without the inner thigh's adductor mass, for the outer labium's blend: the mass lies against the labium's side in the open pose
   // and a crisp join there made a sharp V that crumpled when the legs closed)
   function thighD(p, s, noAdd){ const th = thighS(s); return thighOwn(p, s, th, noAdd); }
-  return {P, parts, sdfSide, junction, thighD, grad, project, ray, measure, tB, tT, tM, groinZ, groinX};
+  return {P, parts, sdfSide, junction, thighD, grad, project, ray, measure, tB, tT, tM, groinZ, groinX, vcreaseX, vcGroove};
 }
 return {make};
 })();

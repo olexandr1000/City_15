@@ -169,13 +169,16 @@ function make(P, pose){ pose = pose || {};
     // a broad pad lying on the floor between the thighs: its lip at the midline (where the two meet, the closed cleft), its crest a
     // little out from there (about 13 mm, research A/B), then a long slope down toward the groin crease; wider and lower in front
     // (width about 4 times the height), rounder behind (about 2). Its inner side is cut by the boundary above.
-    const H = (majH0*Math.pow(env, mix(.7, 1.3, sst(L.sAC - 10, L.sAC + 20, c.s))) + .6*env)*(1 - (P.majFront ?? .46)*sst(L.sAC - (P.majFront0 || 34), L.sAC + 4, c.s))*(1 - (P.majAnt || 0)*sst(L.sF, L.sAC - 10, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 24, c.s));
+    // (lower toward their back end (majPost: 30% less by the opening's level): standing, the lower vulva tucks back between the thighs;
+    // two true-scale scans have the outer labia 40 mm below the top of the cleft 3-20 mm behind where full pads put them)
+    const H = (majH0*Math.pow(env, mix(.7, 1.3, sst(L.sAC - 10, L.sAC + 20, c.s))) + .6*env)*(1 - (P.majFront ?? .46)*sst(L.sAC - (P.majFront0 || 34), L.sAC + 4, c.s))*(1 - (P.majAnt || 0)*sst(L.sF, L.sAC - 10, c.s))*(1 - (P.majPost ?? 0)*(1 - sst(P.majPost0 ?? 25, P.majPost1 ?? 60, c.s))), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 24, c.s));
     // (heights from the floor, which curves back into the body away from the midline: about 0.004 x x, as the body's floor table)
     const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = floorH(c.s, c.u), fl1 = floorH(c.s, c.u + .5);
     // (its outer side slopes all the way down to the groin crease, about 40 mm out (research B; P.padToCrease = 0 stops it at its own
     // width): averaged over five standing scans the front 9 mm below the top of the cleft is level from the midline to 50 mm out, with
     // no groove beside the labia, where a narrow pad left one 5-9 mm deep and the labia stood out like two tubes)
-    const uF = P.padToCrease === 0 ? W : clamp(B0.groinX(path.frame(c.s).M[2]) - (P.padFoot || 3), W, 60), t1 = tc + (uF/W - tc)/.56;
+    // (and no further than the visible crease: below the vulva's middle it turns in to run beside the labium)
+    const zF = path.frame(c.s).M[2], uF = P.padToCrease === 0 ? W : clamp(Math.min(B0.groinX(zF), P.vcrease === 0 ? 1e9 : B0.vcreaseX(zF)) - (P.padFoot || 3), W, 60), t1 = tc + (uF/W - tc)/.56;
     // (where the cleft is open the two lips dip to meet in it; where they have joined, one rounded top)
     // (the lips: a bolster rounds over into the cleft, its surface turning down to meet its pair (about a 4 mm radius), so the closed cleft
     // shows as a line between two rounded pads, not two flat faces butted together)
@@ -195,7 +198,7 @@ function make(P, pose){ pose = pose || {};
   // the commissures where they melt into the mons and the perineum
   // (one: her one side alone, for a mesh of that side; each outer labium then ends at the midline, where it touches its pair)
   function field(p, sd, one){ if(Math.abs(p[0]) > 70 || p[2] > 110 || p[2] < -80) return B0.sdfSide(p, sd);
-    let dm = majField(p, sd); if(one) dm = Math.max(dm, .4 - sd*p[0]); if(dm > 40) return B0.sdfSide(p, sd); const c = path.coords(p), e = c ? padEnv(c.s) : 0;
+    let dm = majField(p, sd); if(one) dm = Math.max(dm, .4 - sd*p[0]); if(dm > 40) return B0.sdfSide(p, sd); dm += B0.vcGroove(p, sd); const c = path.coords(p), e = c ? padEnv(c.s) : 0;
     // with the legs together the soft inner thigh yields round the outer labium (it keeps its shape; the two meet in a crease)
     const d0 = B0.sdfSide(p, sd, false, P.abd ? undefined : .4 - dm), dT = B0.thighD(p, sd, P.abd && P.addSoft !== 0);
     // (on their inner side always crisp: a soft join there would bridge the narrow space over the inner labia and the vestibule)
@@ -254,7 +257,15 @@ function chain(V, st, sd, uCap){ const fr = V.path.frame(st.s), s = st.s, kind =
   // (beside the vulva, the perineum and the anus one rule, so the edge runs on smoothly where the vulva ends: 16 mm down the thigh's
   // inner face, or a set distance across, narrowing from the vulva to the perineum)
   const crotchK = kind === "perin" || kind === "anus" || kind === "vulva", Hend = crotchK ? 16 : 1e9;
-  const Uend = kind === "mons" ? 30 : kind === "cleft" ? 16 : crotchK ? mix(28, 34, sst(V.L.sPC - 8, V.L.sF + 6, s)) : 34;
+  let Uend = kind === "mons" ? 30 : kind === "cleft" ? 16 : crotchK ? mix(28, 34, sst(V.L.sPC - 8, V.L.sF + 6, s)) : 34;
+  // (where the groin crease's groove (body.js vcGroove) comes near the edge, the edge runs on past it onto the thigh, so the fold lies
+  // inside the fine strip: a seam stitched along the groove's wall showed as a row of teeth)
+  const UendC = (V.P.vcrease !== 0 && V.B0.vcreaseX && kind !== "cleft") ? V.B0.vcreaseX(fr.M[2]) + (V.P.edgePastCrease ?? 15) : 0;
+  // (all the way up the mons: fading the edge back in partway up made it cross the body's own groin crease on a diagonal, and that seam
+  // tore when the legs closed; P.edgeCreaseZ0/Z1 fade it out between those heights if wanted)
+  // (and not at the bottom of the vulva, below about 15 mm up: there the strip's outer corner, run out past the crease, came down onto the
+  // top of the thigh's patch, and where the three pieces met the mesh tore)
+  if(UendC && UendC < (V.P.edgeCreaseMax ?? 100)) Uend = Math.max(Uend, mix(Uend, V.P.edgeCreaseZ0 === undefined ? UendC : mix(Uend, UendC, sst(V.P.edgeCreaseZ1, V.P.edgeCreaseZ0, fr.M[2])), sst(V.P.edgeCreaseLo0 ?? 10, V.P.edgeCreaseLo1 ?? 22, fr.M[2])));
   // (and where the skin, having come out from the midline, turns back into a contact: the inner thigh against the other thigh below
   // the perineum, the buttock against the thigh: the strip ends at that crease, the patches beyond carry the contact face)
   const contactK = crotchK || kind === "cleft";
@@ -279,7 +290,7 @@ function chain(V, st, sd, uCap){ const fr = V.path.frame(st.s), s = st.s, kind =
       if(C[C.length - 1].h > C[ig].h + 5){ rising = true; ab = arcAtU(C[ig].u + 10, ig); ac = arcAtU(C[ig].u + 24, ig); }
       else { ab = ag + 3; ac = ag + 7; } }
     if(ac - ab < 3) ac = ab + 3;
-    let ae = Math.min(C[C.length - 1].a - .5, rising ? Math.max(ac + 6, arcAtU(V.P.vulvaEdgeMax || 36, ig)) : Math.max(ac + 6, edgeArc(ac)));
+    let ae = Math.min(C[C.length - 1].a - .5, rising ? Math.max(ac + 6, arcAtU(Math.max(V.P.vulvaEdgeMax || 36, Uend), ig)) : Math.max(ac + 6, edgeArc(ac)));
     // (and no further out than P.vulvaEdgeMax across: where the fullness beside the labia (body.js P.lcf) fills the groove, the first dip
     // past the labium is found far out at some stations and not at all at others, and the edge jumped between them; the standing mesh tore
     // along the step)
