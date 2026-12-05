@@ -63,7 +63,7 @@ function make(P, pose){ pose = pose || {};
   const BF = P.fat, fatK = clamp((BF - 16)/24, 0, 1.3);
   // ---- the body's own floor under the outer labia: its height along each station's normal, by arc length s and distance across u
   // (a table, every 0.5 mm of s and 1 mm across; held from climbing the thigh's side, where the pads end) ----
-  const fS0 = L.sPC - 24, fS1 = L.sAC + 26, fNS = Math.round((fS1 - fS0)*2) + 1, fNU = 66, fT = new Float32Array(fNS*fNU);
+  const fS0 = L.sPC - 24, fS1 = L.sAC + 32, fNS = Math.round((fS1 - fS0)*2) + 1, fNU = 66, fT = new Float32Array(fNS*fNU);
   // (the trunk's own floor, without the thighs: where the thighs close under it they would read as floor far below; the first way out
   // of the body going outward along the normal)
   for(let i = 0; i < fNS; i++){ const fr = path.frame(fS0 + i/2); let prev = 0;
@@ -83,7 +83,8 @@ function make(P, pose){ pose = pose || {};
   const majEnv = s => Math.pow(Math.max(0, Math.sin(Math.PI*clamp((s - L.sPC)/(L.sAC - L.sPC), 0, 1))), .55);
   // the fat of the outer labia runs on past the commissures (into the mons in front, thinning over the perineum behind); only the
   // cleft between them ends there, where the two pads join across the midline
-  const padEnv = s => Math.pow(sst(L.sPC - 14, L.sPC + 10, s), .6)*(1 - sst(L.sAC - 8, L.sAC + 14, s));
+  // (in front the fat thins out over about 3.5 cm as the labia run into the mons, so they merge without a step)
+  const padEnv = s => Math.pow(sst(L.sPC - 14, L.sPC + 10, s), .6)*(1 - sst(L.sAC - 10, L.sAC + 26, s));
   // how deep the cleft between them is (1 = down to the floor): it shallows toward both commissures, the pads joining from the
   // bottom up, so each end of the cleft is a rounded notch
   const slit = s => sst(L.sPC, L.sF, s)*(1 - sst(L.sAC - 6, L.sAC, s));
@@ -115,7 +116,9 @@ function make(P, pose){ pose = pose || {};
   // the inner structures of a station (u across, h out of the floor): its own nine chain points (midline to the groove between the
   // labia) and its outline from that groove upward, which the outer labium's inner face lies against
   // (the vestibule ends behind the fourchette and the hood in the anterior commissure: there the outer labia meet down to the floor)
-  const wIn = s => sst(L.sPC, L.sF + .5, s)*(1 - sst(L.sAC - 7, L.sAC, s));
+  // (they are gone by the point where the cleft starts to close from the bottom (slit below 1): the stations past it are the closed
+  // cleft's own skin, so the vestibule and the hood must have shrunk to the midline by then, or the rows between fold)
+  const wIn = s => sst(L.sF - .2, L.sF + 4.5, s)*(1 - sst(L.sAC - 15, L.sAC - 6.3, s));
   function innerAt(s, sd){ const I = innerRaw(s, sd), w = wIn(s); if(w > .999) return I;
     const sc = q => [q[0]*mix(.04, 1, w), q[1]*w];
     return {pts:I.pts.map((q, k) => { const r = sc(q); r[0] += .05*k*(1 - w); return r; }), outline:I.outline.map(sc), top:I.top*w, b:I.b}; }
@@ -141,13 +144,14 @@ function make(P, pose){ pose = pose || {};
     // a broad pad lying on the floor between the thighs: its lip at the midline (where the two meet, the closed cleft), its crest a
     // little out from there (about 13 mm, research A/B), then a long slope down toward the groin crease; wider and lower in front
     // (width about 4 times the height), rounder behind (about 2). Its inner side is cut by the boundary above.
-    const H = (majH0*Math.pow(env, .7) + .6)*(1 - .4*sst(L.sAC - 34, L.sAC + 4, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 14, c.s));
+    const H = (majH0*Math.pow(env, mix(.7, 1.3, sst(L.sAC - 10, L.sAC + 20, c.s))) + .6*env)*(1 - .4*sst(L.sAC - 34, L.sAC + 4, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 24, c.s));
     // (heights from the floor, which curves back into the body away from the midline: about 0.004 x x, as the body's floor table)
     const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = floorH(c.s, c.u), fl1 = floorH(c.s, c.u + .5);
     // (where the cleft is open the two lips dip to meet in it; where they have joined, one rounded top)
-    const hp = fl + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.25*sst(tc, 1.45, t)));
-    const dh = (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.25*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
-    const d = Math.max((c.h - hp)/Math.sqrt(1 + dh*dh), c.u - 1.55*W);
+    const hp = fl + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.7*sst(tc, 1.45, t)));
+    const dh = (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.7*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
+    // (its outer edge, beyond where the slope has gone under the floor, a soft wall: a hard one would cut the blend with the body short)
+    const d = -smin(-(c.h - hp)/Math.sqrt(1 + dh*dh), -(c.u - 1.55*W), 3);
     if(sl <= 0) return d; const hCl = fl + .8*H*(1 - sl);
     // the cleft is the space inside the inner boundary and out past its bottom (hCl, where the pads are still one); the pad is what is
     // left (a distance to the cleft's walls and bottom both ways, so points just under its bottom find the bottom, not the far lips)
@@ -161,7 +165,9 @@ function make(P, pose){ pose = pose || {};
     const d0 = B0.sdfSide(p, sd, false, P.abd ? undefined : .4 - dm), dT = B0.thighD(p, sd);
     // (on their inner side always crisp: a soft join there would bridge the narrow space over the inner labia and the vestibule)
     // (no soft join where the thigh lies against it: that would fill the crease)
-    return smin(d0, dm, mix(1.2, mix(8, 3.5, sst(.15, .6, e)), sst(8, 18, c ? c.u : 99))*sst(.6, 6, dT)); }
+    // (where the pad's fat runs out, at both ends, its blend runs out with it: a blend left on with nothing to blend leaves a step
+    // where the pad stops)
+    return smin(d0, dm, mix(1.2, 5, sst(8, 18, c ? c.u : 99))*sst(.6, 6, dT)*sst(0, .35, e)); }
   // the anal opening's half-width across at a station: a closed pucker at rest (its rim a few millimetres round), wider when bearing down
   const anusRim = s => .9 + (1.2 + push*2.5)*Math.sqrt(Math.max(0, 1 - Math.pow((s - L.sA)/2.2, 2)));
   return {P, pose, B0, path, L, lmEnv, majEnv, padEnv, slit, blade, field, majField, majInner, innerAt, floorH, gw, hM, anusRim}; }
@@ -170,10 +176,10 @@ function make(P, pose){ pose = pose || {};
 // the natal cleft to the sacrum (s falling) ----
 function stationList(L){ const S = [], add = (s, kind, name) => S.push({s, kind, name: name || kind});
   [108, 92, 80, 71].forEach(s => add(s, "mons")); add(L.sAC + 6, "mons"); add(L.sAC + 2.5, "mons");
-  add(L.sAC, "hood", "comm"); add(L.sAC - 2.5, "hood"); add(L.sAC - 5.5, "hood"); add((L.sAC + L.sMg)/2, "hood"); add(L.sMg + 3.5, "hood"); add(L.sMg + 1.2, "hood");
+  add(L.sAC, "hood", "comm"); add(L.sAC - 2.5, "hood"); add(L.sAC - 5.5, "hood"); add(L.sAC - 8, "hood"); add(L.sAC - 10.5, "hood"); add(L.sAC - 13, "hood"); add((L.sAC + L.sMg)/2, "hood"); add(L.sMg + 3.5, "hood"); add(L.sMg + 1.2, "hood");
   add(L.sMg, "margin", "margin"); add(L.sFr, "vulva", "fren");
   for(let k = 1; k <= 5; k++) add(mix(L.sFr, L.sU, k/6), "vulva");
-  add(L.sU, "vulva", "meat"); add((L.sU + L.sIt)/2, "vulva"); add(L.sIt, "vulva", "introT"); add(L.sIt/2, "vulva"); add(0, "vulva", "introM"); add(L.sIb/2, "vulva"); add(L.sIb, "vulva", "introB");
+  add(L.sU, "vulva", "meat"); add((L.sU + L.sIt)/2, "vulva"); add(L.sIt, "vulva", "introT"); add(L.sIt/2, "vulva"); add(0, "vulva", "introM"); add(L.sIb/2, "vulva"); add(L.sIb, "vulva", "introB"); add(mix(L.sIb, L.sF, .5), "vulva");
   add(L.sF, "vulva", "fourch"); add(mix(L.sF, L.sPC, .35), "vulva"); add(mix(L.sF, L.sPC, .7), "vulva"); add(L.sPC, "vulva", "pcomm");
   add(L.sPC - 2.5, "perin"); add(L.sPC - 6, "perin"); add(mix(L.sPC, L.sAV, .55), "perin"); add(mix(L.sPC, L.sAV, .8), "perin");
   add(L.sAV, "anus", "avF"); add(L.sA + 4, "anus"); add(L.sA + 1.6, "anus", "anT"); add(L.sA, "anus", "anM"); add(L.sA - 1.6, "anus", "anB"); add(L.sA - 4, "anus"); add(L.sAVB, "anus", "avB");

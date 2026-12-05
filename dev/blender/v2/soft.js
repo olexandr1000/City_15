@@ -46,7 +46,7 @@ function make(M, opt){ opt = opt || {};
       const ux = X0[3*b] - X0[3*a], uy = X0[3*b + 1] - X0[3*a + 1], uz = X0[3*b + 2] - X0[3*a + 2], vx = X0[3*c] - X0[3*a], vy = X0[3*c + 1] - X0[3*a + 1], vz = X0[3*c + 2] - X0[3*a + 2];
       const nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx, l = Math.hypot(nx, ny, nz) || 1; for(const i of [a, b, c]) fnx[i] += nx/l; }
     for(const i of BV) if(Math.abs(X0[3*i]) < 1.6 && Math.abs(fnx[i]) > 1.2) cf[i] = X0[3*i] > 0 ? 1 : -1; }
-  const tau = opt.thick || .35, Rex = opt.rex || 7, maxPen = opt.maxPen || 4, muF = opt.friction === undefined ? .5 : opt.friction;
+  const foldGap = opt.foldGap || .9, tau = opt.thick || .35, Rex = opt.rex || 7, maxPen = opt.maxPen || 4, muF = opt.friction === undefined ? .5 : opt.friction;
   // ---- the bones: targets for held nodes (the femur on each side turned about its hip joint by an angle about the front-back axis) ----
   const H = M.hip, side = M.side, wF = M.wF; let ang = 0;
   function target(i, out){ const x0 = X0[3*i], y0 = X0[3*i + 1], z0 = X0[3*i + 2], s = side[i] >= 0 ? 1 : -1, wf = wF[i];
@@ -90,7 +90,11 @@ function make(M, opt){ opt = opt || {};
         // not neighbours at rest (unless the two sides of a closed cleft)
         if(!(cf[i] && cf[a] && cf[i] === -cf[a])){ closest(X0, X0[3*i], X0[3*i + 1], X0[3*i + 2], a, b, d, bc0);
           const rx = X0[3*i] - (bc0[0]*X0[3*a] + bc0[1]*X0[3*b] + bc0[2]*X0[3*d]), ry = X0[3*i + 1] - (bc0[0]*X0[3*a + 1] + bc0[1]*X0[3*b + 1] + bc0[2]*X0[3*d + 1]), rz = X0[3*i + 2] - (bc0[0]*X0[3*a + 2] + bc0[1]*X0[3*b + 2] + bc0[2]*X0[3*d + 2]);
-          if(rx*rx + ry*ry + rz*rz < Rex*Rex) continue; }
+          // (near at rest: only if the point then stood in front of that face with a gap, as the two walls of a fold do; on the same stretch
+          // of skin it lies in the face's plane or behind it)
+          if(rx*rx + ry*ry + rz*rz < Rex*Rex){ const ux = X0[3*b] - X0[3*a], uy = X0[3*b + 1] - X0[3*a + 1], uz = X0[3*b + 2] - X0[3*a + 2], vx = X0[3*d] - X0[3*a], vy = X0[3*d + 1] - X0[3*a + 1], vz = X0[3*d + 2] - X0[3*a + 2];
+            const mx = uy*vz - uz*vy, my = uz*vx - ux*vz, mz = ux*vy - uy*vx, ml = Math.hypot(mx, my, mz) || 1, rsd = (rx*mx + ry*my + rz*mz)/ml, rl2 = rx*rx + ry*ry + rz*rz - rsd*rsd;
+            if(!(rsd > foldGap && rl2 < .04)) continue; } }
         // push apart along the normal, shared by inverse mass
         const C = tau - sd, wi = w[i], wa = w[a]*bc[0]*bc[0], wb = w[b]*bc[1]*bc[1], wd = w[d]*bc[2]*bc[2], ws = wi + wa + wb + wd; if(ws <= 0) continue;
         const l = C/ws; contacts++;

@@ -39,12 +39,18 @@ def closest_tri(p, a, b, c):
     put((d1 <= 0) & (d2 <= 0), np.stack([one, z, z], -1)); put((d3 >= 0) & (d4 <= d3), np.stack([z, one, z], -1)); put((d6 >= 0) & (d5 <= d6), np.stack([z, z, one], -1))
     return W
 Fc = X0[Bf].mean(1); ft = cKDTree(Fc); t1, t2, nn = frames(X0); u1, u2, mm = frames(X1)
+# the skin's own normals (by face area): in a narrow fold the nearest face of the tissue can be on the opposite wall, which faces the
+# other way; a vertex takes a face that faces its way
+_fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); VN = np.zeros_like(P)
+for _k in range(3): np.add.at(VN, I[:, _k], _fn)
+VN /= np.maximum(np.linalg.norm(VN, axis=1, keepdims=True), 1e-12)
 Uf = np.zeros_like(P); dist = np.zeros(len(P))
 for s0 in range(0, len(P), 20000):
-    p = P[s0:s0 + 20000]; _, cand = ft.query(p, k=16); a, b, c = X0[Bf[cand, 0]], X0[Bf[cand, 1]], X0[Bf[cand, 2]]
+    p = P[s0:s0 + 20000]; _, cand = ft.query(p, k=32); a, b, c = X0[Bf[cand, 0]], X0[Bf[cand, 1]], X0[Bf[cand, 2]]
     W = closest_tri(p[:, None, :], a, b, c); q = W[..., 0:1]*a + W[..., 1:2]*b + W[..., 2:3]*c; d = np.linalg.norm(p[:, None, :] - q, axis=2)
     # (by the midline, a face of her own side: the two sides of a closed cleft move apart)
     xs = X0[Bf[cand]][..., 0]; other = (np.abs(p[:, 0]) < 3)[:, None] & ((xs*np.sign(p[:, 0])[:, None, None]) < -.05).all(2); d = d + 20*other
+    facing = np.einsum('nkj,nj->nk', nn[cand], VN[s0:s0 + 20000]); d = d + 30*((facing < .2) & (np.abs(p[:, 0]) > 4)[:, None])
     k = d.argmin(1); r = np.arange(len(p)); f = cand[r, k]; Wk = W[r, k]; qk = q[r, k]; o = p - qk
     lo = np.stack([(o*t1[f]).sum(1), (o*t2[f]).sum(1), (o*nn[f]).sum(1)], 1)
     q1 = (Wk[:, :, None]*X1[Bf[f]]).sum(1); p1 = q1 + lo[:, 0:1]*u1[f] + lo[:, 1:2]*u2[f] + lo[:, 2:3]*mm[f]
