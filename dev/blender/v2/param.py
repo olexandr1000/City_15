@@ -307,6 +307,12 @@ for it in range(30):
     for k, v in enumerate(zone):
         avg = np.mean([BP2[w] for w in nbrT[v]], axis=0); dl = avg - BP2[v]; nn = vn0[v]; dl -= nn*(dl @ nn); newp[k] = BP2[v] + .6*dl
     BP2[zone] = newp
+# and back onto the true skin (the relaxation works in each point's tangent plane, which drifts off a curved surface: a ridge along the seam)
+if len(sys.argv) > 7:
+    import subprocess, os
+    zp = np.array(list(H) + list(zone)); tmpf = out + '_zq.bin'; BP2[zp].astype(np.float32).tofile(tmpf)
+    r = subprocess.run(['node', 'proj.js', tmpf, tmpf + 'o', '27', sys.argv[7]], capture_output=True, text=True); print(r.stdout.strip(), r.stderr.strip()[:300])
+    BP2[zp] = np.fromfile(tmpf + 'o', np.float32).reshape(-1, 3); os.remove(tmpf); os.remove(tmpf + 'o')
 dpar = np.diff(np.unwrap(par/tot*2*np.pi))
 if dpar.sum() < 0: H = H[::-1]; par = par[::-1]
 k0 = np.argmin(par); H = np.roll(H, -k0); par = np.maximum.accumulate(np.roll(par, -k0))

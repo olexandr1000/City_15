@@ -100,7 +100,9 @@ function make(P, pose){ pose = pose || {};
     const tipIn = Math.max(lt*.35 + .25, base*(1 - .92*lean)), upH = Math.min(lw, contact);
     const C = f => { const h = lw*f; if(h <= upH){ const k = h/Math.max(upH, .01); return [mix(base, tipIn, Math.pow(k, .8)), .4 + h*(1 - .25*part)]; }
       const e = h - upH; return [tipIn + e*Math.sin(droop), .4 + upH*(1 - .25*part) + e*Math.cos(droop)]; };
-    const thick = f => lt*(1 - .55*f)*(1 - .25*Math.max(0, f - .85)/.15);
+    // (where the inner labium stands out past the outer labia's lips, those close on it and press it to a thin ribbon: a soft fold of
+    // skin with no fat in it, it flattens)
+    const thick = f => lt*(1 - .55*f)*(1 - .25*Math.max(0, f - .85)/.15)*(1 - .45*sst(contact - 1, contact + 3, lw*f)*(1 - part));
     const Cn = f => { const a = C(Math.max(0, f - .02)), b = C(Math.min(1, f + .02)), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dz/l, -dx/l]; };
     const face = (f, side) => { const c = C(f), n = Cn(f), t = thick(f)*.5*side; return [c[0] + n[0]*t, c[1] + n[1]*t]; };
     const edge = (() => { const c = C(1), a = C(.96), dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz) || 1; return [c[0] + dx/l*thick(1)*.45, c[1] + dz/l*thick(1)*.45]; })();
@@ -137,7 +139,7 @@ function make(P, pose){ pose = pose || {};
   // the outer labium's inner boundary at height h: the inner labium's outer face plus a skin gap where the blade stands between,
   // else the midline (the two outer labia touch)
   function majInner(s, sd, h){ const o = outerFace(s, sd); if(h > o.top + 1.5) return .4; const P2 = o.pts; let u = .4;
-    for(let i = 0; i < P2.length - 1; i++){ const a = P2[i], b = P2[i + 1], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]); if(h >= lo && h <= hi){ const t = (h - a[1])/((b[1] - a[1]) || 1); u = Math.max(u, mix(a[0], b[0], t) + .45); } }
+    for(let i = 0; i < P2.length - 1; i++){ const a = P2[i], b = P2[i + 1], lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]); if(h >= lo && h <= hi){ const t = (h - a[1])/((b[1] - a[1]) || 1); u = Math.max(u, mix(a[0], b[0], t) + .3); } }
     if(h < P2[0][1]) u = Math.max(u, P2[0][0]); return u; }
   // the outer labia as a field: a bolster across (u, h) swept along s, its inner side bounded as above
   function majField(p, sd){ if(Math.abs(p[0]) > 60) return 1e3; const c = path.coords(p); if(!c) return 1e3; const env = padEnv(c.s); if(env <= .001) return 1e3;
@@ -148,8 +150,12 @@ function make(P, pose){ pose = pose || {};
     // (heights from the floor, which curves back into the body away from the midline: about 0.004 x x, as the body's floor table)
     const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = floorH(c.s, c.u), fl1 = floorH(c.s, c.u + .5);
     // (where the cleft is open the two lips dip to meet in it; where they have joined, one rounded top)
-    const hp = fl + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.7*sst(tc, 1.45, t)));
-    const dh = (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.7*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
+    // (the lips: a bolster rounds over into the cleft, its surface turning down to meet its pair (about a 4 mm radius), so the closed cleft
+    // shows as a line between two rounded pads, not two flat faces butted together)
+    const R = 2.5 + .1*H, w = Math.max(0, c.u - .4), lip = w < R ? sl*(R - Math.sqrt(Math.max(0, R*R - (R - w)*(R - w)))) : 0;
+    const lipD = w < R ? sl*Math.min(20, (R - w)/Math.sqrt(Math.max(1e-6, R*R - (R - w)*(R - w)))) : 0;
+    const hp = fl - lip + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.7*sst(tc, 1.45, t)));
+    const dh = lipD + (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.7*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
     // (its outer edge, beyond where the slope has gone under the floor, a soft wall: a hard one would cut the blend with the body short)
     const d = -smin(-(c.h - hp)/Math.sqrt(1 + dh*dh), -(c.u - 1.55*W), 3);
     if(sl <= 0) return d; const hCl = fl + .8*H*(1 - sl);
