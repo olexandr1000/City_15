@@ -47,17 +47,17 @@ function egg(p, A, B, sec, s, flat){ const ax = [B[0] - A[0], B[1] - A[1], B[2] 
   if(h > L) dist = Math.max(dist, h - L);
   return dist; }
 function make(P){ const UBM = 54;
-  const BF = P.fat, dF = clamp(BF - 27, -11, 19), tB = 8 + .9*(BF - 15), tT = 5 + .75*(BF - 15), tM = (6 + .65*(BF - 15))*(P.monsF || 1);
+  const BF = P.fat, dF = clamp(BF - 27, -11, 19), tB = 8 + .9*(BF - 15), tT = 5 + .75*(BF - 15), tM = (6 + .65*(BF - 15))*(P.monsF || 1)*(P.monsK0 || .4);
   const g = 1 + dF*.012;                                               // overall girth with fat
   // ---- the masses (reference woman; grown with fat where fat collects) ----
   const waist = {c:[0, -22, 262], r:[128*g, 92*(1 + dF*.018), 95]};               // the waist and lower ribs' region
-  const belly = {c:[0, 6, 170], r:[118*g, 66*(1 + dF*.03), 86]};                   // the lower belly (in front of the pelvis)
+  // (the lower belly and the mons sit back: five standing scans, turned upright by fitting each into the same woman's lower-body or
+  // full-body scan, show the front 4-6 cm above the top of the cleft only about 13 mm in front of it; ours stood 11-23 mm further forward)
+  const belly = {c:[0, 6 + (P.bellyDy === undefined ? -12 : P.bellyDy), 170], r:[118*g, 66*(1 + dF*.03)*(P.bellyF || 1), 86]};                   // the lower belly (in front of the pelvis)
   // the pelvic mass: from the iliac crests (where the waist widens into the hips) down to the trochanters, closed below by the floor
   // between the legs (the strip's midline from the reference rig: mons, vulva, perineum, anus, natal cleft)
   const pelvis = {c:[0, -26, 62], r:[170*g, 88*g, 205]};
-  const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 38, 16, 0, -1, 3, 6, 18, 40, 90, 300];
-  // (in front of the opening the floor rises more steeply (16 and 38 mm up at 16 and 33 mm forward, from 12 and 33): averaged over four
-  // standing scans the vulva below the top of the cleft tucks back under between the thighs more than it did)
+  const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 33, 12, 0, -1, 3, 6, 18, 40, 90, 300];
   if(P.floorF) P.floorF.forEach(([y, z]) => { const i = FY.indexOf(y); if(i >= 0) FZ[i] = z; });   // (trials)
   const floorT = pchip(FY.slice().reverse(), FZ.slice().reverse());
   const floorZ = (x, y) => floorT(clamp(y, FY[FY.length - 1], FY[0])) - .004*x*x;

@@ -7,7 +7,7 @@ P = np.fromfile(pre + '_pos.bin', np.float32).reshape(-1, 3).astype(float); W = 
 def fr(h, a):
     m = (np.abs(P[:, 2] - h) < W) & (np.abs(P[:, 0] - a) < W); return P[m, 1].max() if m.any() else np.nan
 best = None
-for h0 in np.arange(30, 55.1, 1.0):
+for h0 in np.arange(float(__import__("os").environ.get("H0A", 30)), float(__import__("os").environ.get("H0B", 55)) + .1, 1.0):
     M = np.array([[fr(h0 + d, a) for a in cols] for d in rows]); D = M - mean; off = np.nanmean(D); r = np.sqrt(np.nanmean((D - off)**2))
     if best is None or r < best[0]: best = (r, h0, off, D - off)
 r, h0, off, D = best; c = np.abs(np.array(cols)) <= 30
