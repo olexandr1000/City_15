@@ -85,8 +85,19 @@ function make(P, pose){ pose = pose || {};
       if(hi === null){ fT[i*fNU + u] = prev; continue; }
       for(let k = 0; k < 24; k++){ const m = (lo + hi)/2; if(F(m) < 0) lo = m; else hi = m; } let h = (lo + hi)/2;
       if(u > 0) h = Math.min(h, prev + .6); fT[i*fNU + u] = prev = h; } }
-  function floorH(s, u){ const x = clamp((s - fS0)*2, 0, fNS - 1.001), y = clamp(u, 0, fNU - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, T = (ii, jj) => fT[ii*fNU + jj];
-    return (T(i, j)*(1 - b) + T(i, j + 1)*b)*(1 - a) + (T(i + 1, j)*(1 - b) + T(i + 1, j + 1)*b)*a; }
+  // the floor is a smooth surface, so the table is smoothed (about 1.5 mm across, 1 mm along) and read with a cubic B-spline, smooth in
+  // value, slope and bend: read straight-line between samples its slope jumped at each millimetre (by up to 1 mm per mm where the floor
+  // turns down into the groin crease), the pad's height above it jumped with it, and its blend into the thigh showed a lumpy line down the
+  // outer side of each labium
+  { const blur = (n, m, get, put, sg) => { if(sg <= 0) return; const R = Math.ceil(3*sg), w = []; let ws = 0; for(let k = -R; k <= R; k++){ w.push(Math.exp(-k*k/(2*sg*sg))); ws += w[w.length - 1]; }
+      const row = new Float32Array(m); for(let a = 0; a < n; a++){ for(let b = 0; b < m; b++){ let v = 0; for(let k = -R; k <= R; k++) v += w[k + R]*get(a, b + k); row[b] = v/ws; } for(let b = 0; b < m; b++) put(a, b, row[b]); } };
+    const su = P.floorSmU ?? 1.5, ss2 = (P.floorSmS ?? 1)*2;
+    // (across: mirrored at the midline, where the floor is symmetric; along: held at the ends)
+    blur(fNS, fNU, (i, u) => fT[i*fNU + Math.min(fNU - 1, Math.abs(u))], (i, u, v) => { fT[i*fNU + u] = v; }, su);
+    blur(fNU, fNS, (u, i) => fT[clamp(i, 0, fNS - 1)*fNU + u], (u, i, v) => { fT[i*fNU + u] = v; }, ss2); }
+  const bsw = t => { const t2 = t*t, t3 = t2*t; return [(1 - 3*t + 3*t2 - t3)/6, (4 - 6*t2 + 3*t3)/6, (1 + 3*t + 3*t2 - 3*t3)/6, t3/6]; };
+  function floorH(s, u){ const x = clamp((s - fS0)*2, 0, fNS - 1.001), y = clamp(Math.abs(u), 0, fNU - 1.001), i = Math.floor(x), j = Math.floor(y), A = bsw(x - i), B = bsw(y - j);
+    let v = 0; for(let a = 0; a < 4; a++){ const ii = clamp(i - 1 + a, 0, fNS - 1); for(let b = 0; b < 4; b++){ const jj = Math.min(fNU - 1, Math.abs(j - 1 + b)); v += A[a]*B[b]*fT[ii*fNU + jj]; } } return v; }
   // ---- the inner labia: a blade per side from Hart's line, standing up and leaning in to meet its pair at rest ----
   const lmEnv = s => { const t = clamp((L.lmTop - s)/(L.lmTop - L.lmBot), 0, 1), pk = {ant:.3, mid:.5, post:.72, even:.5}[P.lmShape], u = t < pk ? t/(2*pk) : .5 + (t - pk)/(2*(1 - pk));
     return Math.pow(Math.max(0, Math.sin(Math.PI*u)), P.lmShape === "even" ? .4 : .8); };
@@ -173,6 +184,8 @@ function make(P, pose){ pose = pose || {};
     const dh = lipD + (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.7*6*Math.max(0, (t - tc)/(t1 - tc))*(1 - Math.min(1, (t - tc)/(t1 - tc)))/(t1 - tc)/W);
     // (its outer edge, beyond where the slope has gone under the floor, a soft wall: a hard one would cut the blend with the body short)
     const d = -smin(-(c.h - hp)/Math.sqrt(1 + dh*dh), -(c.u - Math.max(1.55*W, t1*W + 2)), 3);
+    // (a probe hook: padprobe.js sets globalThis.__dbg to read the pad's terms at a point)
+    if(globalThis.__dbg) globalThis.__dbg = {H, W, t, tc, t1, fl, hp, dh, d, a:(c.h - hp)/Math.sqrt(1 + dh*dh), b:c.u - Math.max(1.55*W, t1*W + 2), uF, sl};
     if(sl <= 0) return d; const hCl = fl + .8*H*(1 - sl);
     // the cleft is the space inside the inner boundary and out past its bottom (hCl, where the pads are still one); the pad is what is
     // left (a distance to the cleft's walls and bottom both ways, so points just under its bottom find the bottom, not the far lips)
@@ -188,7 +201,12 @@ function make(P, pose){ pose = pose || {};
     // (no soft join where the thigh lies against it: that would fill the crease)
     // (where the pad's fat runs out, at both ends, its blend runs out with it: a blend left on with nothing to blend leaves a step
     // where the pad stops)
-    return smin(d0, dm, mix(1.2, 5, sst(8, 18, c ? c.u : 99))*sst(.6, 6, dT)*sst(0, .35, e)); }
+    // (and it fades by mixing toward the bare body, not by shrinking the blend: a shrinking blend switches its bulge off within a couple
+    // of millimetres where the blend becomes narrower than the gap to the pad, which left a small ledge across the lower mons where the
+    // pads end at the top)
+    const k = mix(1.2, 5, sst(8, 18, c ? c.u : 99))*sst(.6, 6, dT);
+    if(P.padFadeOld) return smin(d0, dm, k*sst(0, .35, e));
+    const w = sst(0, P.padFadeE ?? .5, e); return w >= 1 ? smin(d0, dm, k) : w <= 0 ? d0 : mix(d0, smin(d0, dm, k), w); }
   // the anal opening's half-width across at a station: a closed pucker at rest (its rim a few millimetres round), wider when bearing down
   const anusRim = s => .9 + (1.2 + push*2.5)*Math.sqrt(Math.max(0, 1 - Math.pow((s - L.sA)/2.2, 2)));
   return {P, pose, B0, path, L, lmEnv, majEnv, padEnv, slit, blade, field, majField, majInner, innerAt, floorH, gw, hM, anusRim}; }
@@ -253,7 +271,10 @@ function chain(V, st, sd, uCap){ const fr = V.path.frame(st.s), s = st.s, kind =
     if(kind !== "vulva"){ ae = Math.min(C[C.length - 1].a - .5, Math.max(ab + 10, edgeArc(ab))); ac = ab + (ae - ab)*.4; }
     // (a cap on how far out the edge runs, from the neighbouring stations: see build)
     if(uCap){ const aC = arcAtU(uCap, ig); if(aC < ae){ ae = Math.max(ab + 6, aC); if(ac > ab + (ae - ab)*.5) ac = ab + (ae - ab)*.5; } }
-    const outer = [ag + (ab - ag)*.12, ag + (ab - ag)*.45, ag + (ab - ag)*.78, ab, ab + (ac - ab)*.35, ab + (ac - ab)*.7, ac, ac + (ae - ac)*.15, ac + (ae - ac)*.45, ae].map(at);
+    // (the outer points evenly along the skin from the labium's inner face to the strip's edge: pinned to the crest and the crease their
+    // spacing jumped (2 to 7 mm) and the columns' density with it, which showed as a line along each labium in the shading)
+    const outer = (V.P.outerLandmarks ? [ag + (ab - ag)*.12, ag + (ab - ag)*.45, ag + (ab - ag)*.78, ab, ab + (ac - ab)*.35, ab + (ac - ab)*.7, ac, ac + (ae - ac)*.15, ac + (ae - ac)*.45, ae]
+      : Array.from({length:10}, (_, k) => ag + (ae - ag)*Math.pow((k + 1)/10, 1.1))).map(at);
     return inner.concat(outer); }
   // elsewhere the skin is the body's own: points spread along the section, close together near the midline
   const ae = edgeArc(0);

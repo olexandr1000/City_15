@@ -72,11 +72,30 @@ function make(P){ const UBM = 54;
   const groinSlab = (x, y, z) => { if(P.groin === 0) return -1e9; const fr = ss(-12, 28, y)*(1 - ss(95, 150, Math.abs(x))), g = groinZ(Math.abs(x)), D = P.slabD || 90;
     // (its upper face measured as a true distance from the crease line: beside the outer labia the line climbs steeply, about 5 mm up for
     // each 1 mm out, and a height difference there is about five times the distance, which made the cut a cliff instead of a fold)
-    const ax = Math.abs(x), gp = P.slabTrue === 0 ? 0 : (groinZ(ax + .5) - groinZ(ax - .5));
-    return fr <= 0 ? -1e9 : Math.min(z - (g - D), (g - z)/Math.sqrt(1 + gp*gp)) - 40*(1 - fr); };
+    // (that local slope stopped where the crease's table starts, 36 mm out: inside it the line read as flat and far below, outside as
+    // steep and close, so the distance jumped there and cut a narrow notch down the side of each outer labium. Now the distance to the
+    // crease line itself, from a table worked out once: the line runs flat at the bottom of the cut under the vulva, then up the crease)
+    const ax = Math.abs(x); if(fr <= 0) return -1e9;
+    if(P.slabTrue === 0 || P.slabTrue === 1){ const gp = P.slabTrue === 0 ? 0 : (groinZ(ax + .5) - groinZ(ax - .5)); return Math.min(z - (g - D), (g - z)/Math.sqrt(1 + gp*gp)) - 40*(1 - fr); }
+    return Math.min(z - (g - D), creaseD(ax, z)) - 40*(1 - fr); };
+  // the signed distance to the crease line (positive below it), on a 1 mm table read with a cubic B-spline (smooth in value and slope)
+  const cdX = 200, cdZ0 = -240, cdZ1 = 280, cdNZ = cdZ1 - cdZ0 + 1, cdT = new Float32Array((cdX + 1)*cdNZ), cdM = 60;
+  { const pts = []; for(let x = 0; x < GX[0]; x += .5) pts.push([x, GZ[0]]);
+    for(let z = GZ[0]; z <= GZ[GZ.length - 1]; z += .5) pts.push([groinX(z), z]);
+    for(let x = GX[0]; x <= GX[GX.length - 1]; x += .5) pts.push([x, groinZ(x)]);
+    for(let x = GX[GX.length - 1]; x <= cdX + 70; x += .5) pts.push([x, GZ[GZ.length - 1]]);
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const seg = []; for(let i = 0; i + 1 < pts.length; i++){ const [ax0, az0] = pts[i], [bx0, bz0] = pts[i + 1]; if(Math.hypot(bx0 - ax0, bz0 - az0) < 1e-6) continue; seg.push([ax0, az0, bx0, bz0, Math.min(ax0, bx0), Math.max(ax0, bx0), Math.min(az0, bz0), Math.max(az0, bz0)]); }
+    for(let i = 0; i <= cdX; i++) for(let j = 0; j < cdNZ; j++){ const px = i, pz = cdZ0 + j; let best = cdM*cdM;
+      for(const S of seg){ const dx = px < S[4] ? S[4] - px : px > S[5] ? px - S[5] : 0, dz = pz < S[6] ? S[6] - pz : pz > S[7] ? pz - S[7] : 0; if(dx*dx + dz*dz >= best) continue;
+        const ex = S[2] - S[0], ez = S[3] - S[1], t = clamp(((px - S[0])*ex + (pz - S[1])*ez)/(ex*ex + ez*ez), 0, 1), qx = S[0] + t*ex - px, qz = S[1] + t*ez - pz, d2 = qx*qx + qz*qz; if(d2 < best) best = d2; }
+      const d = Math.sqrt(best); cdT[i*cdNZ + j] = pz < groinZ(px) ? d : -d; } }
+  const cbw = t => { const t2 = t*t, t3 = t2*t; return [(1 - 3*t + 3*t2 - t3)/6, (4 - 6*t2 + 3*t3)/6, (1 + 3*t + 3*t2 - 3*t3)/6, t3/6]; };
+  const creaseD = (ax, z) => { const x = clamp(ax, 0, cdX - 1.001), y = clamp(z - cdZ0, 0, cdNZ - 1.001), i = Math.floor(x), j = Math.floor(y), A = cbw(x - i), B = cbw(y - j); let v = 0;
+    for(let a = 0; a < 4; a++){ const ii = Math.min(cdX, Math.abs(i - 1 + a)); for(let b = 0; b < 4; b++) v += A[a]*B[b]*cdT[ii*cdNZ + clamp(j - 1 + b, 0, cdNZ - 1)]; } return v; };
   // the fat pad over the symphysis: a dome whose lower edge stops at the top of the vulva (it does not curl back under itself; the
   // floor rises steeply from the urethral opening past the glans to the anterior commissure just under the dome, rig: (33,33), (45,58))
-  const mons = {c:[0, 38 + tM*.45, 92], r:[64 + .7*tM, 24 + .45*tM, 38 + .3*tM]};
+  const mons = {c:[0, 38 + tM*.45 + (P.monsDy || 0), 92 + (P.monsDz || 0)], r:[(64 + .7*tM)*(P.monsW || 1), 24 + .45*tM, 38 + .3*tM]};
   // the side of the hip: a long, gentle fullness from the iliac crest over the trochanter into the outer thigh (gluteus medius above,
   // the trochanteric fat and the outer thigh below), blended wide so the contour runs on without a step; with more fat the outer
   // thigh fills out lower down (the gynoid depot)

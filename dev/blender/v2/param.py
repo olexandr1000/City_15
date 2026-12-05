@@ -423,7 +423,45 @@ def drop_overlap(II, nS):
     print('overlapping triangles dropped', len(drop))
     return II[[k for k in range(len(II)) if k not in drop]]
 II = drop_overlap(II, nS2)
+# the seams between the strip, the thigh patches and the trunk were stitched with fans (one vertex joined to a run of the other side's),
+# long thin triangles that shade unevenly (a zipper down the side of each labium): edges in the seam band are flipped while that makes
+# the pair of triangles better shaped (Delaunay: the two angles facing the edge sum to more than 180 degrees), without moving a vertex
+def seam_flips(PP, II, part, rounds=12):
+    II = II.copy()
+    pf = part[II]; band = (pf[:, 0] != pf[:, 1]) | (pf[:, 1] != pf[:, 2])
+    vb = np.zeros(len(PP), bool); vb[II[band].ravel()] = True
+    for _ in range(2): band = vb[II].any(1); vb[II[band].ravel()] = True
+    def ang(a, b, c):   # the angle at a
+        u, v = PP[b] - PP[a], PP[c] - PP[a]; return np.arccos(np.clip((u @ v)/max(np.linalg.norm(u)*np.linalg.norm(v), 1e-12), -1, 1))
+    def nrm(t): n = np.cross(PP[t[1]] - PP[t[0]], PP[t[2]] - PP[t[0]]); l = np.linalg.norm(n); return n/l if l > 1e-12 else n
+    und = set()
+    for t in II: und.update({(min(t[j], t[(j + 1) % 3]), max(t[j], t[(j + 1) % 3])) for j in range(3)})
+    total = 0
+    for r in range(rounds):
+        he = {}
+        for k in np.where(band)[0]:
+            t = II[k]
+            for j in range(3): he[(int(t[j]), int(t[(j + 1) % 3]))] = k
+        flips = 0; done = set()
+        for (a, b), k1 in list(he.items()):
+            if (b, a) not in he or k1 in done: continue
+            k2 = he[(b, a)]
+            if k2 in done: continue
+            t1, t2 = II[k1], II[k2]; c = [v for v in t1 if v != a and v != b][0]; d = [v for v in t2 if v != a and v != b][0]
+            if c == d or (min(c, d), max(c, d)) in und: continue
+            if ang(c, a, b) + ang(d, b, a) <= np.pi + 1e-3: continue
+            # t1 runs a, b, c and t2 runs b, a, d; the flipped pair keeps that winding and must face the way the old pair did, not fold
+            na, nb = [c, a, d], [d, b, c]; n0 = nrm(t1) + nrm(t2); l0 = np.linalg.norm(n0)
+            if nrm(na) @ n0 < .5*l0 or nrm(nb) @ n0 < .5*l0: continue
+            II[k1], II[k2] = na, nb; done.update([k1, k2]); flips += 1
+            und.discard((min(a, b), max(a, b))); und.add((min(c, d), max(c, d)))
+        total += flips
+        if not flips: break
+    print('seam flips', total)
+    return II
 II = fill_small(PP, II)
+_part = np.where(col[:, 0] > .8, np.where(col[:, 1] < .5, 0, 3), np.where(col[:, 2] > col[:, 1], 1, 2)) if len(col) == len(PP) else np.zeros(len(PP), int)
+II = seam_flips(PP, II, _part)
 fn = np.cross(PP[II[:, 1]] - PP[II[:, 0]], PP[II[:, 2]] - PP[II[:, 0]])
 vn = np.zeros_like(PP)
 for k in range(3): np.add.at(vn, II[:, k], fn)
