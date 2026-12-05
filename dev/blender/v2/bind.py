@@ -58,6 +58,8 @@ for s0 in range(0, len(P), 20000):
 deep = (score > -.02) & (dist > 3)
 print('bound to the surface', int((~deep).sum()), 'inside (deep)', int(deep.sum()), 'furthest from the surface %.1f mm' % dist[~deep].max())
 U = np.where(deep[:, None], U, Uf)
+# (above the solved region the body is carried by the pelvis, which stays still)
+ZT = X0[:, 2].max(); up = np.clip((P[:, 2] - (ZT - 30))/30, 0, 1); U = U*(1 - up*up*(3 - 2*up))[:, None]
 # smooth the movement over the mesh (its neighbours), a few passes
 nb = [[] for _ in range(len(P))]
 E = np.vstack([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); E = np.unique(np.sort(E, 1), axis=0)

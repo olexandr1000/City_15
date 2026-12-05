@@ -99,8 +99,12 @@ subprocess.run(['node', 'ptq.js', tmp + 'in', tmp, str(fat), extra], check=True)
 R = np.fromfile(tmp, np.float32).reshape(-1, 4); os.remove(tmp); os.remove(tmp + 'in'); Rn, Rt = R[:len(P)], R[len(P):]
 dN = skinT.query(P)[0]; dT_ = skinT.query(cc)[0]
 side = np.sign(P[:, 0]); jN = np.where(P[:, 0] >= 0, Rn[:, 0], Rn[:, 1])
-# bone weights: the pelvis, or the femur on that side (blended over 2 cm about the junction line, deep in the groin)
-wF = np.clip(.5 - jN/20, 0, 1); wF = wF*wF*(3 - 2*wF)
+# bone weights: the pelvis, or the femur on that side (blended over 4 cm about the junction line, so the bend at the groin is shared by
+# the tissue there and no tetrahedron is caught between the two bones)
+wF = np.clip(.5 - jN/40, 0, 1); wF = wF*wF*(3 - 2*wF)
+# (above the hip joint the tissue rides on the pelvis, whatever the junction says near the front of the hip bone, where the front of the
+# thigh's root reaches up under the groin crease)
+up = np.clip((P[:, 2] - 95)/40, 0, 1); wF = wF*(1 - up*up*(3 - 2*up))
 # held by the bones: deeper than the fat and a layer of muscle (thigh: its fat + 22 mm; trunk 28 mm), and at the region's cut
 dpin = np.where(wF > .5, tT + 22, 28.0)
 pin = (dN > dpin) | (P[:, 2] > ZT - 6) | (P[:, 2] < ZB + 6)
@@ -116,4 +120,4 @@ print('tissues (fat, muscle, labium pad, perineal body)', np.bincount(tis, minle
 P.astype(np.float32).tofile(out + '_tn.bin'); T.astype(np.int32).tofile(out + '_tt.bin'); B.astype(np.int32).tofile(out + '_tb.bin')
 np.stack([pin.astype(np.float32), wF.astype(np.float32), side.astype(np.float32), dN.astype(np.float32)], 1).tofile(out + '_tw.bin')
 tis.astype(np.uint8).tofile(out + '_ts.bin')
-json.dump({'nodes': len(P), 'tets': len(T), 'faces': len(B), 'abd': X.get('abd', 0), 'hip': [85, -15, 55], 'fat': fat}, open(out + '_tet.json', 'w'))
+json.dump({'nodes': len(P), 'tets': len(T), 'faces': len(B), 'abd': X.get('abd', 0), 'hip': [85, -18, 82], 'fat': fat}, open(out + '_tet.json', 'w'))
