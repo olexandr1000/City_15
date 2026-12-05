@@ -142,10 +142,11 @@ function make(P){ const UBM = 54;
   // pad, part of the gluteofemoral fat): it comes forward and in just below the groin, so that standing with the legs together the outer
   // labia sit back between the two thighs, whose fronts stand level with them or a little in front (a standing 3D scan, We Are Beautiful
   // 224629: at the level of the opening the thighs 40-55 mm out are 1-11 mm in front of the labia, and they meet about 2 cm below the
-  // top of the cleft); an oval mass along the thigh, swung with it
+  // top of the cleft); an oval mass along the thigh, swung with it. Off by default (P.add): averaged over four standing scans the
+  // thighs at that level are 1-7 mm behind the labia, and the plain thigh fits within a few millimetres; the first scan was the exception
   const AD = Object.assign({c:[50, 30, 30], r:[30, 24, 62], k:40}, P.add || {});   // (broad and flat, blended wide: a narrower mass stood out as an egg)
   function addD(p, s){ const c = swing([s*AD.c[0], AD.c[1], AD.c[2]], s); return ell(p, c, AD.r); }
-  const thighOwn = (p, s, th) => { let e = egg(p, th.A, th.B, th.sec, s, th.flat); if(P.fem !== 0) e = smin(e, femD(p, s), 30); return P.add === 0 ? e : smin(e, addD(p, s), AD.k); };
+  const thighOwn = (p, s, th) => { let e = egg(p, th.A, th.B, th.sec, s, th.flat); if(P.fem !== 0) e = smin(e, femD(p, s), 30); return !P.add ? e : smin(e, addD(p, s), AD.k); };
   function sdfSide(p, s, noThigh, carve){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
