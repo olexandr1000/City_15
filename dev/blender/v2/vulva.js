@@ -64,10 +64,14 @@ function make(P, pose){ pose = pose || {};
   // ---- the body's own floor under the outer labia: its height along each station's normal, by arc length s and distance across u
   // (a table, every 0.5 mm of s and 1 mm across; held from climbing the thigh's side, where the pads end) ----
   const fS0 = L.sPC - 24, fS1 = L.sAC + 26, fNS = Math.round((fS1 - fS0)*2) + 1, fNU = 66, fT = new Float32Array(fNS*fNU);
+  // (the trunk's own floor, without the thighs: where the thighs close under it they would read as floor far below; the first way out
+  // of the body going outward along the normal)
   for(let i = 0; i < fNS; i++){ const fr = path.frame(fS0 + i/2); let prev = 0;
-    for(let u = 0; u < fNU; u++){ const F = h => B0.sdfSide([u + .05, fr.M[1] + fr.n[1]*h, fr.M[2] + fr.n[2]*h], 1);
-      let lo = -30, hi = 30; if(F(lo) > 0 || F(hi) < 0){ fT[i*fNU + u] = prev; continue; }
-      for(let k = 0; k < 30; k++){ const m = (lo + hi)/2; if(F(m) < 0) lo = m; else hi = m; } let h = (lo + hi)/2;
+    for(let u = 0; u < fNU; u++){ const F = h => B0.sdfSide([u + .05, fr.M[1] + fr.n[1]*h, fr.M[2] + fr.n[2]*h], 1, true);
+      let lo = -30, hi = null; if(F(lo) > 0){ fT[i*fNU + u] = prev; continue; }
+      for(let h = -29; h <= 30; h += 1) if(F(h) > 0){ hi = h; break; } else lo = h;
+      if(hi === null){ fT[i*fNU + u] = prev; continue; }
+      for(let k = 0; k < 24; k++){ const m = (lo + hi)/2; if(F(m) < 0) lo = m; else hi = m; } let h = (lo + hi)/2;
       if(u > 0) h = Math.min(h, prev + .6); fT[i*fNU + u] = prev = h; } }
   function floorH(s, u){ const x = clamp((s - fS0)*2, 0, fNS - 1.001), y = clamp(u, 0, fNU - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, T = (ii, jj) => fT[ii*fNU + jj];
     return (T(i, j)*(1 - b) + T(i, j + 1)*b)*(1 - a) + (T(i + 1, j)*(1 - b) + T(i + 1, j + 1)*b)*a; }
@@ -145,16 +149,22 @@ function make(P, pose){ pose = pose || {};
     const dh = (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.25*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
     const d = Math.max((c.h - hp)/Math.sqrt(1 + dh*dh), c.u - 1.55*W);
     if(sl <= 0) return d; const hCl = fl + .8*H*(1 - sl);
-    return -smin(-d, -(majInner(c.s, sd, c.h) - c.u - 40*sst(hCl + .8, hCl - .8, c.h)), 2.2); }
+    // the cleft is the space inside the inner boundary and out past its bottom (hCl, where the pads are still one); the pad is what is
+    // left (a distance to the cleft's walls and bottom both ways, so points just under its bottom find the bottom, not the far lips)
+    return -smin(-d, -Math.min(majInner(c.s, sd, c.h) - c.u, c.h - hCl), 2.2); }
   // the body with the outer labia: a crisp join in their middle (the interlabial groove and the groin creases stay folds), softer toward
   // the commissures where they melt into the mons and the perineum
-  function field(p, sd){ const d0 = B0.sdfSide(p, sd); if(Math.abs(p[0]) > 70 || p[2] > 110 || p[2] < -80) return d0;
-    const dm = majField(p, sd); if(dm > 40) return d0; const c = path.coords(p), e = c ? padEnv(c.s) : 0;
+  // (one: her one side alone, for a mesh of that side; each outer labium then ends at the midline, where it touches its pair)
+  function field(p, sd, one){ if(Math.abs(p[0]) > 70 || p[2] > 110 || p[2] < -80) return B0.sdfSide(p, sd);
+    let dm = majField(p, sd); if(one) dm = Math.max(dm, .4 - sd*p[0]); if(dm > 40) return B0.sdfSide(p, sd); const c = path.coords(p), e = c ? padEnv(c.s) : 0;
+    // with the legs together the soft inner thigh yields round the outer labium (it keeps its shape; the two meet in a crease)
+    const d0 = B0.sdfSide(p, sd, false, P.abd ? undefined : .4 - dm), dT = B0.thighD(p, sd);
     // (on their inner side always crisp: a soft join there would bridge the narrow space over the inner labia and the vestibule)
-    return smin(d0, dm, mix(1.2, mix(8, 3.5, sst(.15, .6, e)), sst(8, 18, c ? c.u : 99))); }
+    // (no soft join where the thigh lies against it: that would fill the crease)
+    return smin(d0, dm, mix(1.2, mix(8, 3.5, sst(.15, .6, e)), sst(8, 18, c ? c.u : 99))*sst(.6, 6, dT)); }
   // the anal opening's half-width across at a station: a closed pucker at rest (its rim a few millimetres round), wider when bearing down
   const anusRim = s => .9 + (1.2 + push*2.5)*Math.sqrt(Math.max(0, 1 - Math.pow((s - L.sA)/2.2, 2)));
-  return {P, pose, B0, path, L, lmEnv, majEnv, padEnv, slit, blade, field, majInner, innerAt, gw, hM, anusRim}; }
+  return {P, pose, B0, path, L, lmEnv, majEnv, padEnv, slit, blade, field, majField, majInner, innerAt, floorH, gw, hM, anusRim}; }
 
 // ---- the stations: from the lower belly over the mons, the hood, the vestibule and the opening, the perineum, round the anus and up
 // the natal cleft to the sacrum (s falling) ----
@@ -193,7 +203,11 @@ function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.ki
   // inner face, or a set distance across, narrowing from the vulva to the perineum)
   const crotchK = kind === "perin" || kind === "anus" || kind === "vulva", Hend = crotchK ? 16 : 1e9;
   const Uend = kind === "mons" ? 30 : kind === "cleft" ? 16 : crotchK ? mix(28, 34, sst(V.L.sPC - 8, V.L.sF + 6, s)) : 34;
-  const edgeArc = from => { for(let i = 0; i < C.length; i++) if(C[i].a >= from && (C[i].u >= Uend || C[i].h >= Hend)) return C[i].a; return C[C.length - 1].a - .5; };
+  // (and where the skin, having come out from the midline, turns back into a contact: the inner thigh against the other thigh below
+  // the perineum, the buttock against the thigh: the strip ends at that crease, the patches beyond carry the contact face)
+  const contactK = crotchK || kind === "cleft";
+  const edgeArc = from => { let open = false; for(let i = 0; i < C.length; i++){ if(C[i].a < from) continue; if(C[i].u > 3) open = true;
+    if(C[i].u >= Uend || C[i].h >= Hend || (contactK && open && C[i].u < 1.2)) return C[i].a; } return C[C.length - 1].a - .5; };
   // the floor's height at u (the start of the traced section, before it leaves the floor)
   const floorH = u => { let i = 1; while(i < C.length - 1 && C[i].u < u && Math.abs(C[i].h) < 4) i++; const A = C[i - 1], B = C[i]; return A.h + (B.h - A.h)*clamp((u - A.u)/((B.u - A.u) || 1), 0, 1); };
   const arcAtU = (U, from) => { for(let i = from || 0; i < C.length; i++) if(C[i].u >= U) return C[i].a; return C[C.length - 1].a; };

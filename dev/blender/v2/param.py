@@ -56,7 +56,7 @@ def LABELS(BP, BI, G):
     # (only alongside the vulva and the front of the perineum: behind that the buttocks meet the strip)
     rowS = np.array(info['rowS']); Lm = info['L']; eAll = np.concatenate([ePos, eNeg]); eRowS = np.concatenate([rowS, rowS])
     eT = cKDTree(SP[eAll]); dE, jE = eT.query(BP); sNear = eRowS[jE]
-    crotch = (sNear > Lm['sAV'] + 6) & (sNear < Lm['sAC'] - 8)
+    crotch = (sNear > Lm['sAVB'] - 10) & (sNear < Lm['sAC'] - 8)   # (from behind the anus, where the buttock crack opens, to the front of the vulva)
     # (and next to the strip anywhere else, behind the perineum or in front of the vulva, the skin is the trunk's even where the inner
     # thighs press close: the buttocks there, the mons in front)
     trunkSide = (dE < 18) & ~crotch

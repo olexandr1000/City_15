@@ -27,15 +27,18 @@ function pchip(X, Y){ const n = X.length, h = [], d = [], m = new Array(n);
 // an ellipsoid's (approximate) signed distance
 const ell = (p, c, r) => { const q0 = (p[0] - c[0])/r[0], q1 = (p[1] - c[1])/r[1], q2 = (p[2] - c[2])/r[2], k0 = Math.hypot(q0, q1, q2), k1 = Math.hypot(q0/r[0], q1/r[1], q2/r[2]); return k0 < 1e-9 ? -Math.min(...r) : k0*(k0 - 1)/k1; };
 // an egg-shaped section swept along a line, with separate medial / lateral / front / back half-widths that change along it
-function egg(p, A, B, sec, s){ const ax = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(...ax), u = ax.map(x => x/L);
+function egg(p, A, B, sec, s, flat){ const ax = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(...ax), u = ax.map(x => x/L);
   const w = [p[0] - A[0], p[1] - A[1], p[2] - A[2]], h = w[0]*u[0] + w[1]*u[1] + w[2]*u[2], t = clamp(h/L, 0, 1);
   const c = [A[0] + u[0]*t*L, A[1] + u[1]*t*L, A[2] + u[2]*t*L], d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
   // the section's frame: across (toward her side), front
   // (the half-widths blend smoothly across the section's axes, so the surface has no crease down the middle of each side)
-  const ex = [s, 0, 0], dx = d[0]*ex[0], dy = d[1], S = sec(t), rx = mix(S.med, S.lat, ss(-22, 22, dx)), ry = mix(S.back, S.front, ss(-22, 22, dy));
+  // (across is square to the axis, so a thigh swung out at the hip keeps its section)
+  const ex0 = [s - u[0]*s*u[0], -u[1]*s*u[0], -u[2]*s*u[0]], exl = Math.hypot(...ex0), ex = ex0.map(x => x/exl);
+  const dx = d[0]*ex[0] + d[1]*ex[1] + d[2]*ex[2], dy = d[1], S = sec(t), rx = mix(S.med, S.lat, ss(-22, 22, dx)), ry = mix(S.back, S.front, ss(-22, 22, dy));
   // (the inner side of the upper thigh is squarer than round: soft tissue presses flat against the other thigh, filling the corner
   // behind the perineum; the rest of the section stays an egg)
-  const sq = 2 + 1.2*ss(10, -30, dx)*(1 - ss(.08, .35, h/L))*(h > 0 ? 1 : 0), qx = Math.abs(dx/rx), qy = Math.abs(dy/ry);
+  // (flat = 0: the rest shape, the thigh's own round section before anything presses on it)
+  const sq = 2 + 1.2*(flat === undefined ? 1 : flat)*ss(10, -30, dx)*(1 - ss(.08, .35, h/L))*(h > 0 ? 1 : 0), qx = Math.abs(dx/rx), qy = Math.abs(dy/ry);
   const q = Math.pow(Math.pow(qx, sq) + Math.pow(qy, sq), 1/sq), r = Math.min(rx, ry); let dist = (q - 1)*r*(q > 1 ? 1 : .95);
   // the ends: past the top it rounds off into the hip
   // the top end is a dome (the thigh grows out of the hip, no flat cap); the bottom is cut (the edge of the region)
@@ -79,7 +82,13 @@ function make(P){ const UBM = 54;
     const q0 = x/rx, q1 = y/ry, q2 = z/rz, k0 = Math.hypot(q0, q1, q2), k1 = Math.hypot(q0/rx, q1/ry, q2/rz); return k0 < 1e-9 ? -50 : k0*(k0 - 1)/k1; }
   // the thigh: from inside the hip down toward the knee, converging inward; its section egg-shaped and fullest at the inner thigh
   // a little below the crotch
-  const thighS = s => ({A:[s*100, -44, 46], B:[s*80, -22, -430], sec:t => {
+  // (P.abd: the rest shape for the soft-tissue solve has the thighs swung out about the hip joints, by this many degrees each, so
+  // nothing presses: the inner thighs, the outer labia and the perineum each keep their own unloaded shape; the solver brings the legs
+  // together and makes the contacts. The hip joint's centre: about 85 mm out from the midline, 15 mm behind and 55 mm above the opening.)
+  const abd = (P.abd || 0)*Math.PI/180, HJ = s => [s*85, -15, 55];
+  const swing = (q, s) => { if(!abd) return q; const H = HJ(s), r = [q[0] - H[0], q[1] - H[1], q[2] - H[2]], c = Math.cos(abd), sn = Math.sin(abd);
+    return [H[0] + r[0]*c - s*r[2]*sn, q[1], H[2] + s*r[0]*sn + r[2]*c]; };
+  const thighS = s => ({A:swing([s*100, -44, 46], s), B:swing([s*80, -22, -430], s), flat:P.abd ? 0 : 1, sec:t => {
     // (the inner thigh reaches its full fat and adductor bulk within a few centimetres below the vulva, so with the legs together the
     // two thighs meet just under it in most women: only lean women keep a small gap there)
     const top = ss(.05, .15, t), knee = ss(.15, 1, t), up = ss(-.05, .2, t);
@@ -100,7 +109,7 @@ function make(P){ const UBM = 54;
   // its inner side is rounder than its outer (the cheek curves in to meet the other one, so the cleft runs deep up to the sacrum),
   // its outer side long and flat into the hip
   const ubD = (p, s, u) => { const x = s*p[0] - s*u.c[0], rx = mix(u.med, u.r[0], ss(-36, 36, x)); return ell([x, p[1], p[2]], [0, u.c[1], u.c[2]], [rx, u.r[1], u.r[2]]); };
-  function sdfSide(p, s, noThigh){
+  function sdfSide(p, s, noThigh, carve){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
     d = smin(d, smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), 45);
@@ -113,7 +122,8 @@ function make(P){ const UBM = 54;
     const mid = .4 - s*p[0], hp = hipS(s), sd = sadS(s), th = thighS(s);
     d = smin(d, ell(p, hp.c, hp.r), 48);
     // the buttock and the thigh stay on her side (where the two sides would cross, they touch: the natal cleft, the inner thighs)
-    const dB = Math.max(buttD(p, s), mid), dT = Math.max(egg(p, th.A, th.B, th.sec, s), mid);
+    // (carve: another part, the outer labium, that the soft inner thigh yields around)
+    const dB = Math.max(buttD(p, s), mid), dT = Math.max(egg(p, th.A, th.B, th.sec, s, th.flat), mid, carve === undefined ? -1e9 : carve);
     // tight at the furrow and along the cleft (so the crease stays crisp up to the sacral glabella), melting into the lower back
     // above and the hip at the side
     const kB = mix(18, 46, orS(ss(20, 110, p[2]), ss(95, 150, s*p[0])))*mix(.28, 1, orS(ss(6, 34, s*p[0]), ss(185, 215, p[2])));
@@ -126,7 +136,7 @@ function make(P){ const UBM = 54;
     d = smin(d, ell(p, sd.c, sd.r), 40);
     // above the waist cut nothing more is needed; below the thighs' cut nothing either
     return d; }
-  function parts(p, s){ const ub = ubS(s); return {waist:ell(p, waist.c, waist.r), pelvis:smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), sac:ell(p, sac.c, sac.r), ubS:ubD(p, s, ub), hip:ell(p, hipS(s).c, hipS(s).r), butt:buttD(p, s), sad:ell(p, sadS(s).c, sadS(s).r), thigh:egg(p, thighS(s).A, thighS(s).B, thighS(s).sec, s)}; }
+  function parts(p, s){ const ub = ubS(s); return {waist:ell(p, waist.c, waist.r), pelvis:smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), sac:ell(p, sac.c, sac.r), ubS:ubD(p, s, ub), hip:ell(p, hipS(s).c, hipS(s).r), butt:buttD(p, s), sad:ell(p, sadS(s).c, sadS(s).r), thigh:egg(p, thighS(s).A, thighS(s).B, thighS(s).sec, s, thighS(s).flat)}; }
   function grad(p, s){ const e = .3, q = [...p], gr = [0, 0, 0]; for(let a = 0; a < 3; a++){ q[a] = p[a] + e; const d1 = sdfSide(q, s); q[a] = p[a] - e; const d0 = sdfSide(q, s); q[a] = p[a]; gr[a] = (d1 - d0)/(2*e); }
     const l = Math.hypot(...gr) || 1; return [gr[0]/l, gr[1]/l, gr[2]/l]; }
   function project(p, s, it){ let q = [...p]; for(let i = 0; i < (it || 10); i++){ const d = sdfSide(q, s), gr = grad(q, s); q = [q[0] - gr[0]*d, q[1] - gr[1]*d, q[2] - gr[2]*d]; if(Math.abs(d) < .02) break; } return q; }
@@ -151,8 +161,10 @@ function make(P){ const UBM = 54;
     return out; }
   // where the thigh meets the trunk: negative on the thigh's side of the junction (the groin crease in front, the fold under the
   // buttock behind, the inner thigh beside the vulva), positive on the trunk's
-  function junction(p, s){ const th = thighS(s); return egg(p, th.A, th.B, th.sec, s) - sdfSide(p, s, true); }
-  return {P, parts, sdfSide, junction, grad, project, ray, measure, tB, tT, tM};
+  function junction(p, s){ const th = thighS(s); return egg(p, th.A, th.B, th.sec, s, th.flat) - sdfSide(p, s, true); }
+  // the thigh alone (its distance), for where other parts press against it
+  function thighD(p, s){ const th = thighS(s); return egg(p, th.A, th.B, th.sec, s, th.flat); }
+  return {P, parts, sdfSide, junction, thighD, grad, project, ray, measure, tB, tT, tM};
 }
 return {make};
 })();
