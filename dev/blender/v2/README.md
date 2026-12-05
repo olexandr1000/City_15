@@ -167,6 +167,25 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   pockets) whatever her measurements. Also fixed: `anat.js`'s random generator gave nearly the same first numbers for neighbouring
   seeds (every random woman from seeds 1-12 was 18). Tools: `vstrip.js` (build the section and a part map), `vsec.py` (a section
   through it, coloured by part), `vcheck.py` (gaps between the canals), `vcut.py` (a cutaway for rendering).
+- One template mesh (Dec 5; the user: one mesh for the whole region, connected naturally, ready for positions and random genitals; more
+  triangles allowed). `tmpl.py` builds the skin round the vulva section as one piece: the body's marching-cubes surface is cut at the
+  midline and a millimetre outside the section's edge (a signed distance across the edge line, in the skin's plane), the cut is zipped
+  to the section's own edge points in their order along it, and the half is remeshed (`gpytoolbox.remesh_botsch`) in two zones, about
+  1 mm within 40 mm of the section and 2 mm beyond (`TA`, `TB`, `DA`), every boundary held; then onto the true skin (`proj.js`),
+  mirrored for the right side and joined to the section: the edge points are the section's own, so nothing is stitched. No fans, no
+  seams: the two dots on the mons, the line down the front-outer thighs and the tears where the trunk met the thigh patches are gone.
+  For the reference woman (version 60: version 50 with the section's new parts): 321,113 points and 640,320 triangles (the section
+  176,006, the skin round it 464,314); the skin's triangles are close to equilateral (the smallest angle's median 52 degrees, 99% over
+  30); the skin lies on the same surface as before (put back onto it by at most 0.65 mm); bound to the same tissue solve, the renders
+  show no seam anywhere. Left: zero-size pinholes at the section's back end, where its last row bunches (some segments of its chain
+  have no length there), and the cut lies up to 13 mm off the section's edge beside the perineum, where the zip triangles are long
+  until the remeshing evens them.
+  Other women: `tfit.py` moves the same mesh onto her (her section on the same grid; the skin near its edge follows it, the move fading
+  over 40 mm; onto her skin, up to 60 mm; evened out along the skin).Tried on a heavier woman (35% body fat) and random woman 7 (lean, 16%, one
+  birth, longer inner labia): the skin's points move 7-9 mm on average (up to 50), the triangles stay mostly well shaped (median
+  smallest angle 50 degrees, 1% under 12-16; open: even them out against the template's own shapes, most of all near the section's
+  edge, where they move most), and the legs-apart renders show no seams. Not yet done: each woman's own tissue and solve.
+  `tchain.sh` runs the whole chain on the template. Needs python3 with numpy, scipy and gpytoolbox (`pip install gpytoolbox`).
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

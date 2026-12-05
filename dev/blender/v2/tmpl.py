@@ -17,11 +17,12 @@ BP = np.fromfile(bp + '_pos.bin', np.float32).reshape(-1, 3).astype(np.float64);
 
 def compact(P, F):
     u = np.unique(F); m = -np.ones(len(P), np.int64); m[u] = np.arange(len(u)); return P[u], m[F], u
-def cut(P, F, f, snap):
+def cut(P, F, f, snap, drop_flat=False):
     """keep where f >= 0; triangles across the line are split at their edges (vertices nearer the line than snap are put on it, so no
     sliver edges are made); returns the kept mesh and which of its vertices lie on the cut"""
     f = f.copy(); f[np.abs(f) < snap] = 0; keep = f >= 0; k = keep[F].sum(1)
-    out = [F[k == 3]]; newP = []; emap = {}; nP = len(P)
+    # (a triangle lying wholly on the line belongs to one side only: drop_flat leaves it to the other)
+    flat = (f[F] == 0).all(1); out = [F[(k == 3) & ~(flat & drop_flat)]]; newP = []; emap = {}; nP = len(P)
     def x(a, b):
         if f[a] == 0: return a
         if f[b] == 0: return b
@@ -152,19 +153,23 @@ else:
     dZ = cKDTree(SP[bnd]).query(P)[0]
     parts = []
     for sgn_, h in ((1, TA), (-1, TB)):
-        Pz, Fz, _ = cut(P, F, sgn_*(DA - dZ), .6); Pz, Fz, _ = clean(Pz, Fz)        # (the same snap both sides: one line)
+        Pz, Fz, _ = cut(P, F, sgn_*(DA - dZ), .6, drop_flat=sgn_ > 0); Pz, Fz, _ = clean(Pz, Fz)        # (the same snap both sides: one line)
         e0 = np.linalg.norm(Pz[Fz[:, [1, 2, 0]]] - Pz[Fz], axis=2); print('zone input', len(Pz), 'verts', len(Fz), 'tris, edges mean', e0.mean().round(2), 'area', round(float(np.linalg.norm(np.cross(Pz[Fz[:, 1]] - Pz[Fz[:, 0]], Pz[Fz[:, 2]] - Pz[Fz[:, 0]]), axis=1).sum()/2)), flush=True)
         if os.environ.get('DUMPZ'): Pz.astype(np.float64).tofile(out + f'_z{h}_P.bin'); Fz.astype(np.int64).tofile(out + f'_z{h}_F.bin'); continue
         U, G = gp.remesh_botsch(Pz, Fz.astype(np.int32), i=int(os.environ.get('ITER', 12)), h=h, project=True)
+        bi = np.unique(bedges(Fz)); bo = np.unique(bedges(G)); kin = set(map(tuple, np.round(Pz[bi]*1e4).astype(np.int64).tolist())); kout = set(map(tuple, np.round(U[bo]*1e4).astype(np.int64).tolist()))
+        print('  boundary points in', len(bi), 'out', len(bo), '; lost', len(kin - kout), 'new', len(kout - kin))
         e = np.linalg.norm(U[G[:, [1, 2, 0]]] - U[G], axis=2); print('zone h', h, ':', len(U), 'verts', len(G), 'tris, edges mean', e.mean().round(2), 'p5/p95', np.percentile(e, [5, 95]).round(2))
         parts.append((U, G))
     if os.environ.get('DUMPZ'): sys.exit(0)
     # weld the two zones along their shared line
     U = np.vstack([parts[0][0], parts[1][0]]); G = np.vstack([parts[0][1], parts[1][1] + len(parts[0][0])])
     key = np.round(U*1e4).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    U = U[first]; G = inv.ravel()[G]; print('half welded', len(U), 'verts', len(G), 'tris; loops', sorted([len(l) for l in bloops(G)], reverse=True)[:6])
+    U = U[first]; G = inv.ravel()[G]; G = G[(G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 2] != G[:, 0])]
+    G = G[np.unique(np.sort(G, axis=1), axis=0, return_index=True)[1]]; print('half welded', len(U), 'verts', len(G), 'tris; loops', sorted([len(l) for l in bloops(G)], reverse=True)[:6])
     # ---- onto the true skin (the strip's edge stays; the midline stays on the midline) ----
-    isB = cKDTree(SP[bnd]).query(U)[0] < 1e-4; isM = np.abs(U[:, 0]) < 1e-5; mv = ~isB
+    bvs = np.zeros(len(U), bool); bvs[np.unique(bedges(G))] = True
+    isB = cKDTree(SP[bnd]).query(U)[0] < 1e-4; isM = bvs & (np.abs(U[:, 0]) < 1e-4); mv = ~isB
     if os.environ.get('NOPROJ'): mv = np.zeros(len(U), bool)
     tmpf = out + '_tq.bin'; U[mv].astype(np.float32).tofile(tmpf)
     r = subprocess.run(['node', 'proj.js', tmpf, tmpf + 'o', '27', extra], capture_output=True, text=True, cwd=os.path.dirname(os.path.abspath(__file__))); print('onto the skin:', r.stdout.strip(), r.stderr.strip()[:300])
