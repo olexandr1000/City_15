@@ -158,7 +158,7 @@ function make(P, pose){ pose = pose || {};
     // a broad pad lying on the floor between the thighs: its lip at the midline (where the two meet, the closed cleft), its crest a
     // little out from there (about 13 mm, research A/B), then a long slope down toward the groin crease; wider and lower in front
     // (width about 4 times the height), rounder behind (about 2). Its inner side is cut by the boundary above.
-    const H = (majH0*Math.pow(env, mix(.7, 1.3, sst(L.sAC - 10, L.sAC + 20, c.s))) + .6*env)*(1 - (P.majFront === undefined ? .4 : P.majFront)*sst(L.sAC - (P.majFront0 || 34), L.sAC + 4, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 24, c.s));
+    const H = (majH0*Math.pow(env, mix(.7, 1.3, sst(L.sAC - 10, L.sAC + 20, c.s))) + .6*env)*(1 - (P.majFront === undefined ? .4 : P.majFront)*sst(L.sAC - (P.majFront0 || 34), L.sAC + 4, c.s))*(1 - (P.majAnt || 0)*sst(L.sF, L.sAC - 10, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 24, c.s));
     // (heights from the floor, which curves back into the body away from the midline: about 0.004 x x, as the body's floor table)
     const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = floorH(c.s, c.u), fl1 = floorH(c.s, c.u + .5);
     // (P.padToCrease: its outer side slopes all the way down to the groin crease, about 40 mm out (research B). Off by default: a standing

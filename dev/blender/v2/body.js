@@ -55,7 +55,10 @@ function make(P){ const UBM = 54;
   // the pelvic mass: from the iliac crests (where the waist widens into the hips) down to the trochanters, closed below by the floor
   // between the legs (the strip's midline from the reference rig: mons, vulva, perineum, anus, natal cleft)
   const pelvis = {c:[0, -26, 62], r:[170*g, 88*g, 205]};
-  const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 33, 12, 0, -1, 3, 6, 18, 40, 90, 300];
+  const FY = [140, 90, 70, 45, 33, 16, 0, -8, -30, -40, -60, -90, -130, -200], FZ = [300, 130, 88, 58, 38, 16, 0, -1, 3, 6, 18, 40, 90, 300];
+  // (in front of the opening the floor rises more steeply (16 and 38 mm up at 16 and 33 mm forward, from 12 and 33): averaged over four
+  // standing scans the vulva below the top of the cleft tucks back under between the thighs more than it did)
+  if(P.floorF) P.floorF.forEach(([y, z]) => { const i = FY.indexOf(y); if(i >= 0) FZ[i] = z; });   // (trials)
   const floorT = pchip(FY.slice().reverse(), FZ.slice().reverse());
   const floorZ = (x, y) => floorT(clamp(y, FY[FY.length - 1], FY[0])) - .004*x*x;
   // (in front, beside the mons, the trunk gives way to the front of the thigh under the groin crease, which runs from the fold beside the
@@ -142,9 +145,10 @@ function make(P){ const UBM = 54;
   // pad, part of the gluteofemoral fat): it comes forward and in just below the groin, so that standing with the legs together the outer
   // labia sit back between the two thighs, whose fronts stand level with them or a little in front (a standing 3D scan, We Are Beautiful
   // 224629: at the level of the opening the thighs 40-55 mm out are 1-11 mm in front of the labia, and they meet about 2 cm below the
-  // top of the cleft); an oval mass along the thigh, swung with it. Off by default (P.add): averaged over four standing scans the
-  // thighs at that level are 1-7 mm behind the labia, and the plain thigh fits within a few millimetres; the first scan was the exception
-  const AD = Object.assign({c:[50, 30, 30], r:[30, 24, 62], k:40}, P.add || {});   // (broad and flat, blended wide: a narrower mass stood out as an egg)
+  // top of the cleft); an oval mass along the thigh, swung with it. Averaged over four standing scans that holds lower down: at the top
+  // of the cleft the thighs are 1-7 mm behind the labia (the first scan was the exception), 15-30 mm below it they are well in front of
+  // the tucked-under vulva; so the mass sits low (about 30 mm below the top of the cleft) and modest (P.add = 0 leaves it out)
+  const AD = Object.assign({c:[50, 6, 4], r:[24, 18, 30], k:30}, P.add || {});   // (broad and flat, blended wide: a narrower mass stood out as an egg)
   function addD(p, s){ const c = swing([s*AD.c[0], AD.c[1], AD.c[2]], s); return ell(p, c, AD.r); }
   const thighOwn = (p, s, th) => { let e = egg(p, th.A, th.B, th.sec, s, th.flat); if(P.fem !== 0) e = smin(e, femD(p, s), 30); return !P.add ? e : smin(e, addD(p, s), AD.k); };
   function sdfSide(p, s, noThigh, carve){
