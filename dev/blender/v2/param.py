@@ -15,6 +15,16 @@ KL, KT = (int(sys.argv[4]), int(sys.argv[5])) if len(sys.argv) > 5 else (70, 44)
 SP = np.fromfile(sp + '_pos.bin', np.float32).reshape(-1, 3).astype(np.float64); SI = np.fromfile(sp + '_idx.bin', np.uint32).reshape(-1, 3).astype(np.int64); info = json.load(open(sp + '_info.json'))
 BP = np.fromfile(bp + '_pos.bin', np.float32).reshape(-1, 3).astype(np.float64); BI = np.fromfile(bp + '_idx.bin', np.uint32).reshape(-1, 3).astype(np.int64)
 G = np.fromfile(bp + '_junc.bin', np.float32).reshape(-1, 2).astype(np.float64)
+# the thighs are laid out on one side's own surface (where the thighs touch, each keeps its own inner face) mirrored for the other side;
+# the trunk on the joined body
+lp_ = sys.argv[6] if len(sys.argv) > 6 else None
+BPu, BIu, Gu = BP, BI, G
+if lp_:
+    Pl = np.fromfile(lp_ + '_pos.bin', np.float32).reshape(-1, 3).astype(np.float64); Il = np.fromfile(lp_ + '_idx.bin', np.uint32).reshape(-1, 3).astype(np.int64); Gl = np.fromfile(lp_ + '_junc.bin', np.float32).reshape(-1, 2).astype(np.float64)
+    keepl = (Pl[Il][:, :, 0] >= -.5).all(1); Il = Il[keepl]; used_ = np.zeros(len(Pl), bool); used_[Il.ravel()] = True; rm = -np.ones(len(Pl), np.int64); rm[used_] = np.arange(used_.sum())
+    Pl, Il, Gl = Pl[used_], rm[Il], Gl[used_]
+    Pm = Pl*[-1, 1, 1]; Im = Il[:, ::-1] + len(Pl); Gm = Gl[:, ::-1]
+    BP = np.concatenate([Pl, Pm]); BI = np.concatenate([Il, Im]); G = np.concatenate([Gl, Gm])
 inner = np.array(info['inner']); NR, NC = info['NR'], info['NC']; ePos = np.array(info['edgePos']); eNeg = np.array(info['edgeNeg']); top = np.array(info['top']); bot = np.array(info['bottom'])
 nB = len(BP)
 def vnormals(P, I):
@@ -25,43 +35,58 @@ def vnormals(P, I):
 nb = vnormals(BP, BI);
 if nb[np.argmin(np.linalg.norm(BP - [0, 80, 120], axis=1)), 1] < 0: BI = BI[:, ::-1].copy()
 NBn = vnormals(BP, BI)
-# ---- the body's vertices under the strip ----
-loopS = np.array(info['loop']); grid = np.where(inner >= 0)[0]; tree = cKDTree(SP[grid])
-d, j = tree.query(BP); near = grid[j]
-nS = vnormals(SP, SI); Lp = len(loopS); pos_in_loop = {v: k for k, v in enumerate(loopS)}
-covered = (d < 6.0) & (inner[near] >= 1)
-edgeNear = np.where((d < 6.0) & (inner[near] == 0))[0]
-for i in edgeNear:
-    v = near[i]; k = pos_in_loop[v]; t = SP[loopS[(k + 1) % Lp]] - SP[loopS[(k - 1) % Lp]]; o = np.cross(t, nS[v])
-    nb6 = tree.query(SP[v], k=8)[1]; ins = [grid[q] for q in nb6 if inner[grid[q]] >= 1]
-    if not ins: continue
-    if o @ (SP[v] - SP[ins[0]]) < 0: o = -o
-    covered[i] = (BP[i] - SP[v]) @ o < 0.5
-# ---- patches: 1 = thigh on her left (x > 0), 2 = thigh on her right, 0 = trunk, -1 = under the strip ----
-# (beside the vulva and the perineum the thigh's patch reaches in to the strip: the narrow band of skin between the strip's edge and
-# the junction there goes with the thigh)
-# (only alongside the vulva and the front of the perineum: behind that the buttocks meet the strip)
-rowS = np.array(info['rowS']); Lm = info['L']; eAll = np.concatenate([ePos, eNeg]); eRowS = np.concatenate([rowS, rowS])
-eT = cKDTree(SP[eAll]); dE, jE = eT.query(BP); sNear = eRowS[jE]
-crotch = (sNear > Lm['sAV'] + 6) & (sNear < Lm['sAC'] - 8)
-lab = np.zeros(nB, int); lab[(BP[:, 0] >= 0) & ((G[:, 0] < 0) | (crotch & (G[:, 0] < 14) & (dE < 26)))] = 1
-lab[(BP[:, 0] < 0) & ((G[:, 1] < 0) | (crotch & (G[:, 1] < 14) & (dE < 26)))] = 2; lab[covered] = -1
-# keep each patch's main piece (stray bits join the trunk)
-nbr = defaultdict(set)
-for t in BI:
-    for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])): nbr[a].add(b); nbr[b].add(a)
-for L in (1, 2, 0):
-    ids = np.where(lab == L)[0]; seen = set(); comps = []
-    for s0 in ids:
-        if s0 in seen: continue
-        st = [s0]; seen.add(s0); comp = []
-        while st:
-            v = st.pop(); comp.append(v)
-            for w in nbr[v]:
-                if lab[w] == L and w not in seen: seen.add(w); st.append(w)
-        comps.append(comp)
-    comps.sort(key=len, reverse=True)
-    for c in comps[1:]: lab[np.array(c)] = 0 if L != 0 else -1
+def LABELS(BP, BI, G):
+    global nB
+    nB = len(BP)
+    # ---- the body's vertices under the strip ----
+    loopS = np.array(info['loop']); grid = np.where(inner >= 0)[0]; tree = cKDTree(SP[grid])
+    d, j = tree.query(BP); near = grid[j]
+    nS = vnormals(SP, SI); Lp = len(loopS); pos_in_loop = {v: k for k, v in enumerate(loopS)}
+    covered = (d < 6.0) & (inner[near] >= 1)
+    edgeNear = np.where((d < 6.0) & (inner[near] == 0))[0]
+    for i in edgeNear:
+        v = near[i]; k = pos_in_loop[v]; t = SP[loopS[(k + 1) % Lp]] - SP[loopS[(k - 1) % Lp]]; o = np.cross(t, nS[v])
+        nb6 = tree.query(SP[v], k=8)[1]; ins = [grid[q] for q in nb6 if inner[grid[q]] >= 1]
+        if not ins: continue
+        if o @ (SP[v] - SP[ins[0]]) < 0: o = -o
+        covered[i] = (BP[i] - SP[v]) @ o < 0.5
+    # ---- patches: 1 = thigh on her left (x > 0), 2 = thigh on her right, 0 = trunk, -1 = under the strip ----
+    # (beside the vulva and the perineum the thigh's patch reaches in to the strip: the narrow band of skin between the strip's edge and
+    # the junction there goes with the thigh)
+    # (only alongside the vulva and the front of the perineum: behind that the buttocks meet the strip)
+    rowS = np.array(info['rowS']); Lm = info['L']; eAll = np.concatenate([ePos, eNeg]); eRowS = np.concatenate([rowS, rowS])
+    eT = cKDTree(SP[eAll]); dE, jE = eT.query(BP); sNear = eRowS[jE]
+    crotch = (sNear > Lm['sAV'] + 6) & (sNear < Lm['sAC'] - 8)
+    # (and next to the strip anywhere else, behind the perineum or in front of the vulva, the skin is the trunk's even where the inner
+    # thighs press close: the buttocks there, the mons in front)
+    trunkSide = (dE < 18) & ~crotch
+    lab = np.zeros(nB, int); lab[(BP[:, 0] >= 0) & (((G[:, 0] < 0) & ~trunkSide) | (crotch & (G[:, 0] < 14) & (dE < 26)))] = 1
+    lab[(BP[:, 0] < 0) & (((G[:, 1] < 0) & ~trunkSide) | (crotch & (G[:, 1] < 14) & (dE < 26)))] = 2; lab[covered] = -1
+    # keep each patch's main piece (stray bits join the trunk)
+    nbr = defaultdict(set)
+    for t in BI:
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])): nbr[a].add(b); nbr[b].add(a)
+    for L in (1, 2, 0):
+        ids = np.where(lab == L)[0]; seen = set(); comps = []
+        for s0 in ids:
+            if s0 in seen: continue
+            st = [s0]; seen.add(s0); comp = []
+            while st:
+                v = st.pop(); comp.append(v)
+                for w in nbr[v]:
+                    if lab[w] == L and w not in seen: seen.add(w); st.append(w)
+            comps.append(comp)
+        comps.sort(key=len, reverse=True)
+        # (the largest piece on each side is kept: on the mirrored two-sided mesh each side's trunk is a piece of its own)
+        keep_ = set()
+        for sgn in (1, -1):
+            for c in comps:
+                if np.mean(BP[c, 0])*sgn > 0: keep_.add(id(c)); break
+        if L != 0: keep_ = {id(comps[0])}
+        for c in comps:
+            if id(c) not in keep_: lab[np.array(c)] = 0 if L != 0 else -1
+    return lab, covered, nbr
+lab, covered, nbr = LABELS(BP, BI, G)
 print('patch sizes', [(L, int((lab == L).sum())) for L in (-1, 0, 1, 2)])
 # ---- the junction line on each side, from the front of the strip round the hip to the back of the strip ----
 def junction_arc(L, gcol, edge):
@@ -229,6 +254,10 @@ for R in (RP, RN):
     start += nb
 C = np.array([(.8, .7, .6), (.45, .6, .85), (.5, .8, .5), (.9, .2, .2)])[np.where(lab < 0, 3, lab)]; C.astype(np.float32).tofile(bp + '_col.bin')
 # ---- the trunk: the body's own surface there, threaded into the same seam (vertex to vertex along the trunk's start loop) ----
+if lp_:
+    BP, BI, G = BPu, BIu, Gu; nB = len(BP)
+    if vnormals(BP, BI)[np.argmin(np.linalg.norm(BP - [0, 80, 120], axis=1)), 1] < 0: BI = BI[:, ::-1].copy()
+    NBn = vnormals(BP, BI); lab, _, _ = LABELS(BP, BI, G)
 T0 = np.array([off[k] + v for k, v in tor0]); LP = PP[T0]
 BT = BI[(lab[BI] == 0).all(1)]; vu = np.zeros(nB, bool); vu[BT.ravel()] = True
 def bedges(T):

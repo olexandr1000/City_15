@@ -33,7 +33,10 @@ function egg(p, A, B, sec, s){ const ax = [B[0] - A[0], B[1] - A[1], B[2] - A[2]
   // the section's frame: across (toward her side), front
   // (the half-widths blend smoothly across the section's axes, so the surface has no crease down the middle of each side)
   const ex = [s, 0, 0], dx = d[0]*ex[0], dy = d[1], S = sec(t), rx = mix(S.med, S.lat, ss(-22, 22, dx)), ry = mix(S.back, S.front, ss(-22, 22, dy));
-  const q = Math.hypot(dx/rx, dy/ry), r = Math.min(rx, ry); let dist = (q - 1)*r*(q > 1 ? 1 : .95);
+  // (the inner side of the upper thigh is squarer than round: soft tissue presses flat against the other thigh, filling the corner
+  // behind the perineum; the rest of the section stays an egg)
+  const sq = 2 + 1.2*ss(10, -30, dx)*(1 - ss(.08, .35, h/L))*(h > 0 ? 1 : 0), qx = Math.abs(dx/rx), qy = Math.abs(dy/ry);
+  const q = Math.pow(Math.pow(qx, sq) + Math.pow(qy, sq), 1/sq), r = Math.min(rx, ry); let dist = (q - 1)*r*(q > 1 ? 1 : .95);
   // the ends: past the top it rounds off into the hip
   // the top end is a dome (the thigh grows out of the hip, no flat cap); the bottom is cut (the edge of the region)
   if(h < 0){ const R = S.cap || 60, sc = Math.sqrt(Math.max(1e-4, 1 - (h/R)*(h/R))); const q2 = Math.hypot(dx/(rx*sc), dy/(ry*sc)); dist = h < -R ? Math.hypot(dx, dy, -h - R) + 0 : (q2 - 1)*r*sc; }
@@ -77,8 +80,10 @@ function make(P){ const UBM = 54;
   // the thigh: from inside the hip down toward the knee, converging inward; its section egg-shaped and fullest at the inner thigh
   // a little below the crotch
   const thighS = s => ({A:[s*100, -44, 46], B:[s*80, -22, -430], sec:t => {
-    const top = ss(0, .3, t), knee = ss(.15, 1, t), up = ss(-.05, .2, t);
-    return {med:mix(38, 82 + .7*tT, top)*(1 - .32*knee), lat:mix(62, 74 + .35*tT, up)*(1 - .28*knee), front:mix(78, 88 + .45*tT, up)*(1 - .34*knee), back:mix(88, 90 + .45*tT, top)*(1 - .38*knee), cap:70}; }});
+    // (the inner thigh reaches its full fat and adductor bulk within a few centimetres below the vulva, so with the legs together the
+    // two thighs meet just under it in most women: only lean women keep a small gap there)
+    const top = ss(.05, .15, t), knee = ss(.15, 1, t), up = ss(-.05, .2, t);
+    return {med:mix(38, 87 + .7*tT, top)*(1 - .32*knee), lat:mix(62, 74 + .35*tT, up)*(1 - .28*knee), front:mix(78, 88 + .45*tT, up)*(1 - .34*knee), back:mix(88, 90 + .45*tT, top)*(1 - .38*knee), cap:70}; }});
   // the outer labia: two fat bolsters (about 30 mL each at a normal weight, more with fat) running from the mons down along the cleft
   // to behind the opening; their inner faces meet in the midline (the closed cleft), their outer slopes run into the groin creases
   const lmA = [0, .67, .74], lmN = [0, .74, -.67], lmC = [0, 18, 26], lmLen = 52 + .5*dF, lmW = 15 + .25*dF, lmH = 13 + .3*dF;

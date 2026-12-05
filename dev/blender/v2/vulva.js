@@ -189,7 +189,10 @@ function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.ki
   const at = a => VSECT.at(C, a).p;
   // the strip's edge: on the thigh or buttock where the skin is open (down the inner faces at most Hend, out to Uend across)
   // (narrow: the trunk and thigh patches take over beyond it)
-  const Hend = kind === "perin" || kind === "anus" ? 16 : 1e9, Uend = kind === "mons" ? 30 : kind === "cleft" ? 16 : kind === "perin" || kind === "anus" ? 28 : 34;
+  // (beside the vulva, the perineum and the anus one rule, so the edge runs on smoothly where the vulva ends: 16 mm down the thigh's
+  // inner face, or a set distance across, narrowing from the vulva to the perineum)
+  const crotchK = kind === "perin" || kind === "anus" || kind === "vulva", Hend = crotchK ? 16 : 1e9;
+  const Uend = kind === "mons" ? 30 : kind === "cleft" ? 16 : crotchK ? mix(28, 34, sst(V.L.sPC - 8, V.L.sF + 6, s)) : 34;
   const edgeArc = from => { for(let i = 0; i < C.length; i++) if(C[i].a >= from && (C[i].u >= Uend || C[i].h >= Hend)) return C[i].a; return C[C.length - 1].a - .5; };
   // the floor's height at u (the start of the traced section, before it leaves the floor)
   const floorH = u => { let i = 1; while(i < C.length - 1 && C[i].u < u && Math.abs(C[i].h) < 4) i++; const A = C[i - 1], B = C[i]; return A.h + (B.h - A.h)*clamp((u - A.u)/((B.u - A.u) || 1), 0, 1); };
@@ -203,7 +206,7 @@ function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.ki
     const ext = (from, sign) => { for(let i = from + 1; i < C.length - 10; i++){ let ok = true; for(let j = Math.max(from, i - 10); j <= i + 10; j++) if(sign*(C[j].h - C[i].h) > 1e-6){ ok = false; break; } if(ok) return i; } return -1; };
     let ib = ext(ig, 1); if(ib < 0 || C[ib].a > ag + 60) ib = ig; let ic = ib > ig ? ext(ib, -1) : -1; if(ic < 0 || C[ic].a > C[ib].a + 45) ic = ib;
     let ab = C[ib].a, ac = C[ic].a; if(C[ib].h - g[1] < 2.5 || ab - ag < 3){ ab = ag + 3; ac = ag + 7; } if(ac - ab < 3) ac = ab + 3;
-    let ae = Math.min(C[C.length - 1].a - .5, ac + 9, Math.max(ac + 6, edgeArc(ac)));
+    let ae = Math.min(C[C.length - 1].a - .5, Math.max(ac + 6, edgeArc(ac)));
     if(kind !== "vulva"){ ae = Math.min(C[C.length - 1].a - .5, Math.max(ab + 10, edgeArc(ab))); ac = ab + (ae - ab)*.4; }
     const outer = [ag + (ab - ag)*.12, ag + (ab - ag)*.45, ag + (ab - ag)*.78, ab, ab + (ac - ab)*.35, ab + (ac - ab)*.7, ac, ac + (ae - ac)*.15, ac + (ae - ac)*.45, ae].map(at);
     return inner.concat(outer); }
