@@ -138,7 +138,14 @@ function make(P){ const UBM = 54;
   // its outer side long and flat into the hip
   const ubD = (p, s, u) => { const x = s*p[0] - s*u.c[0], rx = mix(u.med, u.r[0], ss(-36, 36, x)); return ell([x, p[1], p[2]], [0, u.c[1], u.c[2]], [rx, u.r[1], u.r[2]]); };
   // the thigh's own distance: the swept egg and the front of its root, one mass
-  const thighOwn = (p, s, th) => { const e = egg(p, th.A, th.B, th.sec, s, th.flat); return P.fem === 0 ? e : smin(e, femD(p, s), 30); };
+  // the inner thigh's upper front (adductor longus, pectineus and gracilis at their origins on the pubis, and the inner thigh's fat
+  // pad, part of the gluteofemoral fat): it comes forward and in just below the groin, so that standing with the legs together the outer
+  // labia sit back between the two thighs, whose fronts stand level with them or a little in front (a standing 3D scan, We Are Beautiful
+  // 224629: at the level of the opening the thighs 40-55 mm out are 1-11 mm in front of the labia, and they meet about 2 cm below the
+  // top of the cleft); an oval mass along the thigh, swung with it
+  const AD = Object.assign({c:[50, 30, 30], r:[30, 24, 62], k:40}, P.add || {});   // (broad and flat, blended wide: a narrower mass stood out as an egg)
+  function addD(p, s){ const c = swing([s*AD.c[0], AD.c[1], AD.c[2]], s); return ell(p, c, AD.r); }
+  const thighOwn = (p, s, th) => { let e = egg(p, th.A, th.B, th.sec, s, th.flat); if(P.fem !== 0) e = smin(e, femD(p, s), 30); return P.add === 0 ? e : smin(e, addD(p, s), AD.k); };
   function sdfSide(p, s, noThigh, carve){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);

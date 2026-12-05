@@ -8,7 +8,8 @@ def fetch(url, out=None):
             if out: open(out, 'wb').write(data)
             return data
         except urllib.error.HTTPError as e:
-            wait = int(e.headers.get('retry-after') or 120) + 30; print('  ', e.code, 'waiting', wait, flush=True); time.sleep(wait)
+            # (refused: stop altogether rather than ask again; asking again may only keep the block in place)
+            print('  ', e.code, 'refused (retry-after %s): stopping' % e.headers.get('retry-after'), flush=True); sys.exit(2)
         except Exception as e:
             print('  error', e, flush=True); time.sleep(60)
     return None
