@@ -23,7 +23,7 @@ const smin = (a, b, k) => { if(k <= 0) return Math.min(a, b); k *= 1.5; const h 
 const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x/l); };
 
 // ---- the deep midline: the body's midline skin traced both ways from the opening (0.5 mm steps) ----
-function deepPath(f){ const F = (y, z) => f([.05, y, z], 1), e = .05, G = (y, z) => [(F(y + e, z) - F(y - e, z))/(2*e), (F(y, z + e) - F(y, z - e))/(2*e)];
+function deepPath(f, sig){ const F = (y, z) => f([.05, y, z], 1), e = .05, G = (y, z) => [(F(y + e, z) - F(y - e, z))/(2*e), (F(y, z + e) - F(y, z - e))/(2*e)];
   function run(dir, Lmax){ let lo = -30, hi = 30; for(let i = 0; i < 40; i++){ const m = (lo + hi)/2; if(F(0, m) > 0) lo = m; else hi = m; }
     let y = 0, z = (lo + hi)/2, a = 0, tp = null; const out = [[y, z, 0]];
     while(a < Lmax){ const g = G(y, z), gl = Math.hypot(...g) || 1; let t = [g[1]/gl, -g[0]/gl]; if(tp){ if(t[0]*tp[0] + t[1]*tp[1] < 0) t = [-t[0], -t[1]]; } else if(t[0]*dir < 0) t = [-t[0], -t[1]];
@@ -32,6 +32,18 @@ function deepPath(f){ const F = (y, z) => f([.05, y, z], 1), e = .05, G = (y, z)
     return out; }
   const A = run(1, 245), P = run(-1, 360), pts = P.slice(1).reverse().concat(A);
   const S = pts.map(p => p[2]), Y = pts.map(p => p[0]), Z = pts.map(p => p[1]), N = pts.map(p => norm(G(p[0], p[1])));
+  // (round the top of the cleft the midline turns sharply, from the vestibule's front wall under the hood to the underside of the mons,
+  // about a 15 mm radius: the outer labia lie on the inside of that turn, 5-10 mm out from it, and offset that far their surface
+  // folded into a line across the top of the labia; in a real body the labia's fat rounds over the corner. So the midline used as their
+  // frame is smoothed there (a Gaussian along it, about 6 mm), its normals taken from the smoothed curve; elsewhere it is the skin's own)
+  sig = sig === undefined ? 6 : sig;
+  if(sig > 0){ const wt = s => sst(36, 48, s)*(1 - sst(86, 102, s)), Ys = Y.slice(), Zs = Z.slice();
+    for(let i = 0; i < S.length; i++){ const sg = sig*wt(S[i]); if(sg < .2) continue; const r = Math.ceil(3*sg/.5); let w = 0, y = 0, z = 0;
+      for(let j = Math.max(0, i - r); j <= Math.min(S.length - 1, i + r); j++){ const d = (S[j] - S[i])/sg, q = Math.exp(-.5*d*d); w += q; y += q*Y[j]; z += q*Z[j]; }
+      Ys[i] = y/w; Zs[i] = z/w; }
+    for(let i = 0; i < S.length; i++){ Y[i] = Ys[i]; Z[i] = Zs[i]; }
+    for(let i = 1; i < S.length - 1; i++){ const k = wt(S[i]); if(k <= 0) continue; let n = norm([Z[i + 1] - Z[i - 1], -(Y[i + 1] - Y[i - 1])]);
+      if(n[0]*N[i][0] + n[1]*N[i][1] < 0) n = [-n[0], -n[1]]; N[i] = norm([mix(N[i][0], n[0], k), mix(N[i][1], n[1], k)]); } }
   // the frame at arc length s: the point, the tangent (toward the mons) and the outward normal
   function frame(s){ let i = 0, j = S.length - 1; s = clamp(s, S[0], S[j]); while(j - i > 1){ const m = (i + j) >> 1; if(S[m] <= s) i = m; else j = m; }
     const t = (s - S[i])/((S[j] - S[i]) || 1), y = mix(Y[i], Y[j], t), z = mix(Z[i], Z[j], t), n = norm([mix(N[i][0], N[j][0], t), mix(N[i][1], N[j][1], t)]);
@@ -59,7 +71,7 @@ function landmarks(P, pose){ const ar = pose.ar || 0, gl = P.glansL*(1 + .3*ar);
 
 function make(P, pose){ pose = pose || {};
   const ar = pose.ar || 0, legs = pose.legs || 0, push = pose.push || 0, part = pose.part || 0;
-  const B0 = VBODY.make(Object.assign({}, P, {noMaj:1})), path = deepPath(B0.sdfSide), L = landmarks(P, pose);
+  const B0 = VBODY.make(Object.assign({}, P, {noMaj:1})), path = deepPath(B0.sdfSide, P.pathSm), L = landmarks(P, pose);
   const BF = P.fat, fatK = clamp((BF - 16)/24, 0, 1.3);
   // ---- the body's own floor under the outer labia: its height along each station's normal, by arc length s and distance across u
   // (a table, every 0.5 mm of s and 1 mm across; held from climbing the thigh's side, where the pads end) ----
@@ -195,7 +207,9 @@ function stationList(L){ const S = [], add = (s, kind, name) => S.push({s, kind,
   [L.sAVB - 5, L.sAVB - 11, -72, -82, -95, -110, -130, -155, -185, -220, -260, -300, -338].forEach(s => add(s, "cleft"));
   S.sort((a, b) => b.s - a.s); return S; }
 // rows of the grid between stations: about half a millimetre in the vulva and round the anus, coarser on the mons and up the cleft
-const rowStep = s => s > 70 ? 2.6 : s > 60 ? 1.2 : s > -60 ? .45 : s > -100 ? 1 : 2.4;
+// (the spacing between rows changes gradually: a sudden change, fine rows meeting coarse ones on a curved surface, shows as a line across
+// the skin in the shading, as it did across the top of the outer labia)
+const rowStep = s => s >= 0 ? .45*Math.pow(2.6/.45, sst(55, 105, s)) : .45*Math.pow(2.4/.45, sst(-55, -125, s));
 // control segments across (per side, midline out): rim, vestibule to Hart's line, inner face, free edge, outer face, groove, the outer
 // labium's inner face, lip, fullest part, outer face, groin crease, thigh
 const COLS = [3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 5, 5, 5, 4, 4, 5, 6];
@@ -203,7 +217,7 @@ const COLS = [3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 5, 5, 5, 4, 4, 5, 6];
 // stations with their own inner structures (the open cleft between the outer labia); elsewhere the skin is the body's own
 const isInside = (V, st) => ["vulva", "hood", "margin"].includes(st.kind) && V.slit(st.s) > .995;
 // the chain of one side at one station: 19 points (point 0 the midline)
-function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.kind;
+function chain(V, st, sd, uCap){ const fr = V.path.frame(st.s), s = st.s, kind = st.kind;
   const Amax = kind === "cleft" ? 175 : kind === "anus" ? 150 : kind === "perin" ? 120 : kind === "mons" ? 115 : 100;
   const P3 = (u, h) => [sd*u, fr.M[1] + fr.n[1]*h, fr.M[2] + fr.n[2]*h], inside = isInside(V, st);
   // in the vulva the section is followed from the outer labium's inner face just above the groove, outward (so it never enters the
@@ -237,6 +251,8 @@ function chain(V, st, sd){ const fr = V.path.frame(st.s), s = st.s, kind = st.ki
     let ab = C[ib].a, ac = C[ic].a; if(C[ib].h - g[1] < 2.5 || ab - ag < 3){ ab = ag + 3; ac = ag + 7; } if(ac - ab < 3) ac = ab + 3;
     let ae = Math.min(C[C.length - 1].a - .5, Math.max(ac + 6, edgeArc(ac)));
     if(kind !== "vulva"){ ae = Math.min(C[C.length - 1].a - .5, Math.max(ab + 10, edgeArc(ab))); ac = ab + (ae - ab)*.4; }
+    // (a cap on how far out the edge runs, from the neighbouring stations: see build)
+    if(uCap){ const aC = arcAtU(uCap, ig); if(aC < ae){ ae = Math.max(ab + 6, aC); if(ac > ab + (ae - ab)*.5) ac = ab + (ae - ab)*.5; } }
     const outer = [ag + (ab - ag)*.12, ag + (ab - ag)*.45, ag + (ab - ag)*.78, ab, ab + (ac - ab)*.35, ab + (ac - ab)*.7, ac, ac + (ae - ac)*.15, ac + (ae - ac)*.45, ae].map(at);
     return inner.concat(outer); }
   // elsewhere the skin is the body's own: points spread along the section, close together near the midline
@@ -289,6 +305,12 @@ function build(V, res){ res = res || 1; const L = V.L, ST = stationList(L), sc =
     {name:"canal", c:[-n0, n0], r:[rowAt("introT"), rowAt("introB")], rings:sc(46)},
     {name:"anus", c:[-n0, n0], r:[rowAt("anT"), rowAt("anB")], rings:sc(16)}]});
   const stations = ST.map(st => ({name:st.name, s:st.s, R:chain(V, st, 1), L:chain(V, st, -1)}));
+  // the strip's outer edge must not jump out or in from one station to the next (beside the vestibule it runs past the groin crease,
+  // at the hood it stops short of it): each station's edge is held within 1 mm per mm along of its neighbours', and the station is
+  // traced again with that cap, so the edge widens gradually
+  { const uE = stations.map(q => Math.abs(q.R[q.R.length - 1][0])), cap = uE.slice();
+    for(let j = 0; j < cap.length; j++) for(let k = 0; k < cap.length; k++) cap[j] = Math.min(cap[j], uE[k] + (V.P.edgeSlope || 1)*Math.abs(stations[j].s - stations[k].s));
+    stations.forEach((q, j) => { if(cap[j] < uE[j] - .3){ const st = ST[j]; q.R = chain(V, st, 1, cap[j]); q.L = chain(V, st, -1, cap[j]); } }); }
   const PK = pockets(V), pos = VLOFT.evaluate(Lo, stations, null, PK);
   // the rows between stations are curves through the stations' points; where the skin is the body's own (everything outside the
   // inner labia, hood and vestibule) they are put back on the body's surface

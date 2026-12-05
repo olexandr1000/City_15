@@ -387,7 +387,7 @@ def fill_small(PP, II, nmax=16):
     nxt = {}
     for (a, b) in he:
         if (b, a) not in he: nxt[b] = a          # walk each hole the other way round from the skin's edges, so the new triangles face out
-    seen, add = set(), []
+    seen, add, pinch = set(), [], []
     for v0 in list(nxt):
         if v0 in seen: continue
         loop, v = [v0], nxt[v0]
@@ -395,9 +395,34 @@ def fill_small(PP, II, nmax=16):
         seen.update(loop)
         if v != v0 or len(loop) > nmax or len(loop) < 3: continue
         if PP[loop, 2].min() < -300 or PP[loop, 2].max() > 300: continue
-        add += [[loop[0], loop[i], loop[i + 1]] for i in range(1, len(loop) - 1)]
-    print('filled', len(add), 'triangles in small holes')
-    return np.vstack([II, np.array(add, np.int64).reshape(-1, 3)])
+        # (a fan from a corner that is not already joined to any of the loop's other corners, or it would double an edge)
+        L = len(loop); ok = None
+        for a in range(L):
+            if all(((loop[a], loop[(a + j) % L]) not in he and (loop[(a + j) % L], loop[a]) not in he) for j in range(2, L - 1)): ok = a; break
+        if ok is None:
+            # (no such corner: a pinched sliver between overlapping fans; if it is tiny, its corners are joined into one point)
+            if np.ptp(PP[loop], axis=0).max() < 3: pinch.append(loop)
+            continue
+        lp = loop[ok:] + loop[:ok]; add += [[lp[0], lp[i], lp[i + 1]] for i in range(1, L - 1)]
+    II = np.vstack([II, np.array(add, np.int64).reshape(-1, 3)])
+    for lp in pinch:
+        c = PP[lp].mean(0); k0 = min(lp); PP[k0] = c; m = np.arange(len(PP)); m[lp] = k0; II = m[II]
+    II = II[(II[:, 0] != II[:, 1]) & (II[:, 1] != II[:, 2]) & (II[:, 2] != II[:, 0])]
+    print('filled', len(add), 'triangles in small holes; pinched', len(pinch))
+    return II
+# where two fans overlap (at the strip's top corners the trunk's fans along its top row and along its side both reach the corner
+# triangle) an edge ends up in three triangles, two of them running it the same way: the one not of the strip goes
+def drop_overlap(II, nS):
+    he = {}
+    for k, t in enumerate(II):
+        for j in range(3): he.setdefault((int(t[j]), int(t[(j + 1) % 3])), []).append(k)
+    drop = set()
+    for ks in he.values():
+        if len(ks) > 1:
+            other = [k for k in ks if II[k].max() >= nS]; drop.update(other if len(other) < len(ks) else ks[1:])
+    print('overlapping triangles dropped', len(drop))
+    return II[[k for k in range(len(II)) if k not in drop]]
+II = drop_overlap(II, nS2)
 II = fill_small(PP, II)
 fn = np.cross(PP[II[:, 1]] - PP[II[:, 0]], PP[II[:, 2]] - PP[II[:, 0]])
 vn = np.zeros_like(PP)

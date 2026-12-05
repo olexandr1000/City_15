@@ -45,7 +45,7 @@ Fc = X0[Bf].mean(1); ft = cKDTree(Fc); t1, t2, nn = frames(X0); u1, u2, mm = fra
 _fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); VN = np.zeros_like(P)
 for _k in range(3): np.add.at(VN, I[:, _k], _fn)
 VN /= np.maximum(np.linalg.norm(VN, axis=1, keepdims=True), 1e-12)
-Uf = np.zeros_like(P); dist = np.zeros(len(P))
+Uf = np.zeros_like(P); dist = np.zeros(len(P)); import os; SIGB = float(os.environ.get('SIGB', '2.5'))
 for s0 in range(0, len(P), 20000):
     p = P[s0:s0 + 20000]; _, cand = ft.query(p, k=32); a, b, c = X0[Bf[cand, 0]], X0[Bf[cand, 1]], X0[Bf[cand, 2]]
     W = closest_tri(p[:, None, :], a, b, c); q = W[..., 0:1]*a + W[..., 1:2]*b + W[..., 2:3]*c; d = np.linalg.norm(p[:, None, :] - q, axis=2)
@@ -53,8 +53,17 @@ for s0 in range(0, len(P), 20000):
     xs = X0[Bf[cand]][..., 0]; other = (np.abs(p[:, 0]) < 3)[:, None] & ((xs*np.sign(p[:, 0])[:, None, None]) < -.05).all(2); d = d + 20*other
     facing = np.einsum('nkj,nj->nk', nn[cand], VN[s0:s0 + 20000]); d = d + 30*((facing < .2) & (np.abs(p[:, 0]) > 4)[:, None])
     k = d.argmin(1); r = np.arange(len(p)); f = cand[r, k]; Wk = W[r, k]; qk = q[r, k]; o = p - qk
-    lo = np.stack([(o*t1[f]).sum(1), (o*t2[f]).sum(1), (o*nn[f]).sum(1)], 1)
-    q1 = (Wk[:, :, None]*X1[Bf[f]]).sum(1); p1 = q1 + lo[:, 0:1]*u1[f] + lo[:, 1:2]*u2[f] + lo[:, 2:3]*mm[f]
+    if SIGB > 0:
+        # (each candidate face carries the point in its own frame; the results are blended by how much further each face is than the
+        # nearest: in a crease the faces on both walls are about equally near and the point takes the average, so the skin follows the
+        # fold smoothly instead of jumping between the walls' faces from one vertex to the next)
+        o3 = p[:, None, :] - q; L1 = (o3*t1[cand]).sum(2); L2 = (o3*t2[cand]).sum(2); L3 = (o3*nn[cand]).sum(2)
+        Q1 = (W[..., :, None]*X1[Bf[cand]]).sum(2); P1 = Q1 + L1[..., None]*u1[cand] + L2[..., None]*u2[cand] + L3[..., None]*mm[cand]
+        wt = np.exp(-((d - d[r, k][:, None])/SIGB)**2)*(d < d[r, k][:, None] + 3*SIGB)
+        p1 = (wt[..., None]*P1).sum(1)/wt.sum(1)[:, None]
+    else:
+        lo = np.stack([(o*t1[f]).sum(1), (o*t2[f]).sum(1), (o*nn[f]).sum(1)], 1)
+        q1 = (Wk[:, :, None]*X1[Bf[f]]).sum(1); p1 = q1 + lo[:, 0:1]*u1[f] + lo[:, 1:2]*u2[f] + lo[:, 2:3]*mm[f]
     Uf[s0:s0 + 20000] = p1 - p; dist[s0:s0 + 20000] = d[r, k]
 deep = (score > -.02) & (dist > 3)
 print('bound to the surface', int((~deep).sum()), 'inside (deep)', int(deep.sum()), 'furthest from the surface %.1f mm' % dist[~deep].max())

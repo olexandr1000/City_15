@@ -39,6 +39,34 @@ function make(M, opt){ opt = opt || {};
   const SE = Array.from(eSet.values()), ne = SE.length, sE = new Int32Array(2*ne), sL = new Float64Array(ne);
   SE.forEach(([a, b], k) => { sE[2*k] = a; sE[2*k + 1] = b; sL[k] = Math.hypot(X0[3*a] - X0[3*b], X0[3*a + 1] - X0[3*b + 1], X0[3*a + 2] - X0[3*b + 2]); });
   const kSkin = 80*1.5*.6*(opt.skin || 1), aS = 1/kSkin;
+  // ---- the skin's bending: two skin faces across an edge keep the angle they had at rest. Skin, with the superficial fascia under it, is
+  // a stiff sheet on soft fat: squeezed, it folds in a few broad folds (for a film on a soft base the wavelength is about
+  // 2 pi t (E_skin / 3 E_fat)^(1/3), here about 2 cm), not crumpled at the scale of the tissue mesh, which is what a membrane with no
+  // bending stiffness does. Bending modulus D = E t^3 / 12 (E about 80 kPa, t about 1.5 mm: about 22 kPa mm^3); for an edge of
+  // length l between faces of areas A1 and A2 the stiffness to a change in its angle is 3 D l^2 / (A1 + A2) (discrete shells) ----
+  const eF = new Map(); for(let f = 0; f < nb; f++) for(let k = 0; k < 3; k++){ const a = B[3*f + k], b = B[3*f + (k + 1) % 3], c = B[3*f + (k + 2) % 3], key = a < b ? a*n + b : b*n + a;
+    let L = eF.get(key); if(!L){ L = []; eF.set(key, L); } L.push(a, b, c); }
+  const BEl = []; for(const L of eF.values()) if(L.length === 6) BEl.push(L[0], L[1], L[2], L[5]);
+  const nbe = BEl.length/4, bE = Int32Array.from(BEl), th0 = new Float64Array(nbe), aB = new Float64Array(nbe), lamB = new Float64Array(nbe);
+  const Dskin = 80*Math.pow(1.5, 3)/12*(opt.bend === undefined ? 1 : opt.bend);
+  // (the angle across an edge (x3, x4) between the face with x1 and the face with x2, signed; and its gradient for each of the four)
+  const gB = new Float64Array(12);
+  function dihedral(X, k, grad){ const i1 = bE[4*k + 2], i2 = bE[4*k + 3], i3 = bE[4*k], i4 = bE[4*k + 1];
+    const ex = X[3*i4] - X[3*i3], ey = X[3*i4 + 1] - X[3*i3 + 1], ez = X[3*i4 + 2] - X[3*i3 + 2], el = Math.hypot(ex, ey, ez);
+    const p1x = X[3*i1] - X[3*i3], p1y = X[3*i1 + 1] - X[3*i3 + 1], p1z = X[3*i1 + 2] - X[3*i3 + 2], r1x = X[3*i1] - X[3*i4], r1y = X[3*i1 + 1] - X[3*i4 + 1], r1z = X[3*i1 + 2] - X[3*i4 + 2];
+    const p2x = X[3*i2] - X[3*i4], p2y = X[3*i2 + 1] - X[3*i4 + 1], p2z = X[3*i2 + 2] - X[3*i4 + 2], r2x = X[3*i2] - X[3*i3], r2y = X[3*i2 + 1] - X[3*i3 + 1], r2z = X[3*i2 + 2] - X[3*i3 + 2];
+    const n1x = p1y*r1z - p1z*r1y, n1y = p1z*r1x - p1x*r1z, n1z = p1x*r1y - p1y*r1x, n2x = p2y*r2z - p2z*r2y, n2y = p2z*r2x - p2x*r2z, n2z = p2x*r2y - p2y*r2x;
+    const q1 = n1x*n1x + n1y*n1y + n1z*n1z, q2 = n2x*n2x + n2y*n2y + n2z*n2z; if(q1 < 1e-12 || q2 < 1e-12 || el < 1e-9) return NaN;
+    const cx = n1y*n2z - n1z*n2y, cy = n1z*n2x - n1x*n2z, cz = n1x*n2y - n1y*n2x, s12 = Math.sqrt(q1*q2), th = Math.atan2((cx*ex + cy*ey + cz*ez)/(el*s12), (n1x*n2x + n1y*n2y + n1z*n2z)/s12);
+    if(grad){ const a1 = (r1x*ex + r1y*ey + r1z*ez)/el, a2 = (p2x*ex + p2y*ey + p2z*ez)/el, b1 = (p1x*ex + p1y*ey + p1z*ez)/el, b2 = (r2x*ex + r2y*ey + r2z*ez)/el;
+      gB[0] = -el*n1x/q1; gB[1] = -el*n1y/q1; gB[2] = -el*n1z/q1; gB[3] = -el*n2x/q2; gB[4] = -el*n2y/q2; gB[5] = -el*n2z/q2;
+      gB[6] = -(a1*n1x/q1 + a2*n2x/q2); gB[7] = -(a1*n1y/q1 + a2*n2y/q2); gB[8] = -(a1*n1z/q1 + a2*n2z/q2);
+      gB[9] = b1*n1x/q1 + b2*n2x/q2; gB[10] = b1*n1y/q1 + b2*n2y/q2; gB[11] = b1*n1z/q1 + b2*n2z/q2; }
+    return th; }
+  for(let k = 0; k < nbe; k++){ const t = dihedral(X0, k, false); th0[k] = isNaN(t) ? 0 : t; const i1 = bE[4*k + 2], i2 = bE[4*k + 3], i3 = bE[4*k], i4 = bE[4*k + 1];
+    const ar = (a, b, c) => { const ux = X0[3*b] - X0[3*a], uy = X0[3*b + 1] - X0[3*a + 1], uz = X0[3*b + 2] - X0[3*a + 2], vx = X0[3*c] - X0[3*a], vy = X0[3*c + 1] - X0[3*a + 1], vz = X0[3*c + 2] - X0[3*a + 2]; return Math.hypot(uy*vz - uz*vy, uz*vx - ux*vz, ux*vy - uy*vx)/2; };
+    const l2 = (X0[3*i4] - X0[3*i3])**2 + (X0[3*i4 + 1] - X0[3*i3 + 1])**2 + (X0[3*i4 + 2] - X0[3*i3 + 2])**2, A = ar(i1, i3, i4) + ar(i2, i3, i4);
+    aB[k] = isNaN(t) || A < 1e-9 || Dskin <= 0 ? -1 : A/(3*Dskin*l2); }
   // ---- the skin's vertices and faces for contact ----
   const isB = new Uint8Array(n); for(let k = 0; k < B.length; k++) isB[B[k]] = 1; const BV = []; for(let i = 0; i < n; i++) if(isB[i]) BV.push(i);
   // (contact faces at rest: the two sides of a closed cleft, about 0.8 mm apart, which must also push on each other)
@@ -146,14 +174,20 @@ function make(M, opt){ opt = opt || {};
       if(C <= 0){ lamS[k] = 0; continue; }   // (skin does not resist being shortened: it folds)
       const dl = (-C - al*lamS[k])/(wa + wb + al); lamS[k] += dl; const nx = dx/l, ny = dy/l, nz = dz/l;
       x[3*a] -= nx*dl*wa; x[3*a + 1] -= ny*dl*wa; x[3*a + 2] -= nz*dl*wa; x[3*b] += nx*dl*wb; x[3*b + 1] += ny*dl*wb; x[3*b + 2] += nz*dl*wb; } }
+  function solveBend(dt2){ if(Dskin <= 0) return;
+    for(let k = 0; k < nbe; k++){ if(aB[k] < 0) continue; const i1 = bE[4*k + 2], i2 = bE[4*k + 3], i3 = bE[4*k], i4 = bE[4*k + 1], W = [w[i1], w[i2], w[i3], w[i4]]; if(W[0] + W[1] + W[2] + W[3] === 0) continue;
+      const th = dihedral(x, k, true); if(isNaN(th)) continue; let C = th - th0[k]; if(C > Math.PI) C -= 2*Math.PI; else if(C < -Math.PI) C += 2*Math.PI;
+      const al = aB[k]/dt2; let den = al; for(let j = 0; j < 4; j++) den += W[j]*(gB[3*j]*gB[3*j] + gB[3*j + 1]*gB[3*j + 1] + gB[3*j + 2]*gB[3*j + 2]); if(den < 1e-12) continue;
+      const dl = (-C - al*lamB[k])/den; lamB[k] += dl; const I = [i1, i2, i3, i4];
+      for(let j = 0; j < 4; j++){ const i = I[j], q = W[j]*dl; x[3*i] += q*gB[3*j]; x[3*i + 1] += q*gB[3*j + 1]; x[3*i + 2] += q*gB[3*j + 2]; } } }
   function step(dt, sub, damp){ const h = dt/sub, h2 = h*h; damp = damp === undefined ? 8 : damp;
     for(let s = 0; s < sub; s++){
       for(let i = 0; i < n; i++){ xp[3*i] = x[3*i]; xp[3*i + 1] = x[3*i + 1]; xp[3*i + 2] = x[3*i + 2];
         if(w[i] === 0){ target(i, tmp); x[3*i] = tmp[0]; x[3*i + 1] = tmp[1]; x[3*i + 2] = tmp[2]; continue; }
         const k = Math.exp(-damp*h); v[3*i] *= k; v[3*i + 1] *= k; v[3*i + 2] *= k;
         x[3*i] += h*v[3*i]; x[3*i + 1] += h*v[3*i + 1]; x[3*i + 2] += h*v[3*i + 2]; }
-      lamH.fill(0); lamD.fill(0); lamS.fill(0);
-      solveTets(h2); solveSkin(h2); solveContacts();
+      lamH.fill(0); lamD.fill(0); lamS.fill(0); lamB.fill(0);
+      solveTets(h2); solveSkin(h2); solveBend(h2); solveContacts();
       for(let i = 0; i < n; i++){ if(w[i] === 0){ v[3*i] = v[3*i + 1] = v[3*i + 2] = 0; continue; } v[3*i] = (x[3*i] - xp[3*i])/h; v[3*i + 1] = (x[3*i + 1] - xp[3*i + 1])/h; v[3*i + 2] = (x[3*i + 2] - xp[3*i + 2])/h; } } }
   // the tissue's state: largest volume change and the count of inverted tetrahedra
   function stats(){ let inv = 0, maxJ = 0, minJ = 9; for(let e = 0; e < m; e++){ if(skip[e]) continue; const i0 = T[4*e], i1 = T[4*e + 1], i2 = T[4*e + 2], i3 = T[4*e + 3];

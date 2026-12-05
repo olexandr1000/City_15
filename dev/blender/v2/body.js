@@ -67,7 +67,10 @@ function make(P){ const UBM = 54;
   // (and the other way: how far out from the midline the crease runs at a height, for the outer labium's slope down to it)
   const groinXT = pchip(GZ, GX), groinX = z => z <= GZ[0] ? GX[0] : z >= GZ[GZ.length - 1] ? GX[GX.length - 1] : groinXT(z);
   const groinSlab = (x, y, z) => { if(P.groin === 0) return -1e9; const fr = ss(-12, 28, y)*(1 - ss(95, 150, Math.abs(x))), g = groinZ(Math.abs(x)), D = P.slabD || 90;
-    return fr <= 0 ? -1e9 : Math.min(z - (g - D), g - z) - 40*(1 - fr); };
+    // (its upper face measured as a true distance from the crease line: beside the outer labia the line climbs steeply, about 5 mm up for
+    // each 1 mm out, and a height difference there is about five times the distance, which made the cut a cliff instead of a fold)
+    const ax = Math.abs(x), gp = P.slabTrue === 0 ? 0 : (groinZ(ax + .5) - groinZ(ax - .5));
+    return fr <= 0 ? -1e9 : Math.min(z - (g - D), (g - z)/Math.sqrt(1 + gp*gp)) - 40*(1 - fr); };
   // the fat pad over the symphysis: a dome whose lower edge stops at the top of the vulva (it does not curl back under itself; the
   // floor rises steeply from the urethral opening past the glans to the anterior commissure just under the dome, rig: (33,33), (45,58))
   const mons = {c:[0, 38 + tM*.45, 92], r:[64 + .7*tM, 24 + .45*tM, 38 + .3*tM]};
