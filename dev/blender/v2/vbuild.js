@@ -2,7 +2,7 @@
 const VV = require('./vulva.js'), VANAT = require('./anat.js'), fs = require('fs');
 const [,, pre = 'out/v', fat = '27', extra = '{}', res = '1'] = process.argv;
 const P = Object.assign({}, VANAT.REF, {fat:+fat}, JSON.parse(extra)); let t = Date.now();
-const V = VV.make(P, {}); const B = VV.build(V, +res); console.log('built', Date.now() - t, 'ms', 'verts', B.Lo.nv, 'tris', B.Lo.idx.length/3, 'stations', B.ST.length, 'rows', B.rows.reduce((a, b) => a + b, 0));
+const V = VV.make(P, {}); const B = VV.build(V, +res, VANAT.REF); console.log('built', Date.now() - t, 'ms', 'verts', B.Lo.nv, 'tris', B.Lo.idx.length/3, 'stations', B.ST.length, 'rows', B.rows.reduce((a, b) => a + b, 0));
 // keep only the used vertices
 const used = B.Lo.used, map = new Int32Array(B.Lo.nv).fill(-1); let n = 0; for(let i = 0; i < B.Lo.nv; i++) if(used[i]) map[i] = n++;
 const P2 = new Float32Array(n*3); for(let i = 0; i < B.Lo.nv; i++) if(map[i] >= 0) P2.set(B.pos.subarray(3*i, 3*i + 3), 3*map[i]);

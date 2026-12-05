@@ -8,7 +8,10 @@
 var VANAT = (function(){
 "use strict";
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, ss = (e0, e1, x) => { const t = clamp((x - e0)/(e1 - e0), 0, 1); return t*t*(3 - 2*t); }, mix = (a, b, t) => a + (b - a)*t;
-function rng(seed){ let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s/4294967296; }; }
+// (the seed is mixed first and the first draws thrown away: a plain xorshift started from a small seed gives nearly the same first
+// numbers for neighbouring seeds, which made every random woman from seeds 1-12 eighteen years old)
+function rng(seed){ let s = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0; s = Math.imul(s ^ (s >>> 13), 0xc2b2ae35) >>> 0 || 1;
+  const f = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s/4294967296; }; for(let k = 0; k < 8; k++) f(); return f; }
 // ---- the grid: control segments across (per side, midline outward) and rows between stations ----
 // control points per side: 0 midline, 1 rim (edge of an opening, or a point just off the midline), 2 Hart's line (base of the inner
 // labium's inner face), 3-4 inner face, 5 free edge, 6-7 outer face, 8 interlabial groove, 9-10 outer labium's inner face, 11 its crest,
@@ -37,9 +40,25 @@ function randomWoman(seed){ const R = rng(seed), g = (m, sd) => m + sd*Math.sqrt
     hoodL:clamp(g(21, 6), 9, 40), hoodCover:clamp(g(.65, .25), 0, 1), dbl:R() < .3, glansW:clamp(g(5, 1.4), 3, 10), glansL:clamp(g(5.8, 1.5), 3, 11),
     clitUr:clamp(g(25, 6), 15, 45), urIntro:clamp(g(7, 2), 3, 14), introL:clamp(g(17, 3), 11, 26) + parity*1.5, perL:clamp(g(26, 7), 14, 50) + parity*1.5,
     majW:clamp(g(25, 4.5), 17, 34), majF:clamp(g(1, .15), .7, 1.35), monsF:clamp(g(1, .15), .7, 1.4), majGap:clamp(g(.25, .25), 0, 1),
-    vagL:clamp(g(66, 11), 45, 95), cleftD:clamp(g(1, .15), .7, 1.4), glute:clamp(g(1, .08), .82, 1.18), mseed:Math.floor(R()*1e6)}; }
+    vagL:clamp(g(66, 11), 45, 95), cleftD:clamp(g(1, .15), .7, 1.4), glute:clamp(g(1, .08), .82, 1.18), mseed:Math.floor(R()*1e6),
+    ...hymenGenes(R, g, age, parity),
+    // uterus tipped forward in about four women in five (the cervix then points back into the posterior fornix); the cervix about
+    // 2.5 cm across before childbirth, about 3 cm after; the urethra 3-4.5 cm; the anal canal about 3 cm in a woman
+    uterus:R() < .8 ? "av" : "rv", cxD:parity ? clamp(g(29, 2.5), 24, 36) : clamp(g(25, 2), 20, 30), cxTilt:clamp(g(22, 7), 8, 40),
+    urL:clamp(g(38, 4), 30, 48), meatL:clamp(g(2.2, .5), 1.3, 3.5), papH:clamp(g(.7, .25), .2, 1.4), anL:clamp(g(28, 4), 20, 38), anFold:clamp(g(.55, .2), .2, 1)}; }
+// the hymen by her history. Before any intercourse it is crescentic (about half), annular (about a third) or fimbriated (a fringed,
+// redundant edge); after intercourse it is often unchanged, sometimes notched or cleft in its back half (4 to 8 o'clock); after a vaginal
+// birth only small tags remain (carunculae myrtiformes). Thinner and narrower after the menopause, when oestrogen falls.
+// (births by caesarean leave the hymen and the cervix's opening as they were: about one birth in four here)
+function hymenGenes(R, g, age, parity){ const hx = parity > 0 || R() < clamp(.6 + .05*(age - 18), .6, .95), t = R(), base = t < .55 ? "crescentic" : t < .9 ? "annular" : "fimbriated";
+  let vb = 0; for(let k = 0; k < parity; k++) if(R() < .75) vb++;
+  const meno = age > 52 ? .75 : 1, hyNotch = [];
+  if(hx && !vb && R() < .45){ const n = R() < .7 ? 1 : 2; for(let j = 0; j < n; j++) hyNotch.push([clamp(g(6, 1.2), 4, 8), clamp(g(.6, .3), .25, 1), clamp(g(14, 5), 6, 30)]); }
+  return {hx:hx ? 1 : 0, vb, hyType:vb ? "remnants" : base, hyW:clamp(g(2.5, .8), 1, 4.5)*meno, hyT:clamp(g(1.3, .3), .7, 2.2)*meno, hyNotch,
+    hyFimb:base === "fimbriated" ? clamp(g(.35, .1), .15, .6) : clamp(g(.12, .06), 0, .3)}; }
 const REF = {seed:1, age:30, parity:0, fat:27, lmL:50, lmW:15, lmShape:"mid", lmAsym:0, lmRuf:.35, lmThick:3.2, hoodL:21, hoodCover:.7, dbl:false, glansW:5, glansL:6,
-  clitUr:25, urIntro:7, introL:17, perL:26, majW:25, majF:1, monsF:1, majGap:.2, vagL:66, cleftD:1, glute:1, mseed:1};
+  clitUr:25, urIntro:7, introL:17, perL:26, majW:25, majF:1, monsF:1, majGap:.2, vagL:66, cleftD:1, glute:1, mseed:1,
+  hx:1, vb:0, hyType:"crescentic", hyW:2.5, hyT:1.3, hyNotch:[], hyFimb:.12, uterus:"av", cxD:25, cxTilt:22, urL:38, meatL:2.2, papH:.7, anL:28, anFold:.55};
 
 // ---- stations for a woman in a pose ----
 // pose: {legs:0 together .. 1 exam (hips flexed and abducted), push:0..1 bearing down, part:0..1 hands parting, ar:0..1 arousal}

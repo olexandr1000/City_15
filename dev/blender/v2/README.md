@@ -143,6 +143,30 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   is stitched to the trunk; a faint line down the front-outer thigh where the thigh patch's ring closes; a small fold where the trunk is stitched to the thigh patch beside the crotch (about 55-65 mm out,
   20 mm below the vulva; old, the dark specks there since v41); ANSUR says the hips and buttocks are about 1 SD large for 27% body fat
   (left as they are: they went through the user's rounds of feedback).
+- The vulva section's inner parts, and one layout for every woman (Dec 5; the user asked that the mesh hold every part before the
+  single template mesh is built round it). Already there: mons, outer and inner labia, hood and the space under it with the clitoral
+  glans, frenulum, vestibule, urethral opening, vaginal canal, fourchette, perineum, anus and anal canal, natal cleft. Added in
+  `pockets()` (`vulva.js`), each by her traits (`anat.js`): (1) the hymen, a fold of the canal's lining at the opening (`hyType`
+  crescentic / annular / fimbriated before any vaginal birth, notches in the back half after intercourse in some women (`hyNotch`,
+  clock hours), only tags after a vaginal birth (`remnants`); width `hyW`, thickness `hyT`; where the closed opening leaves no room across
+  it the fold lies deeper along the canal); (2) the canal runs to the cervix and on: the cervix comes through the front wall (back wall
+  if the uterus is tipped back, `uterus` "rv", one woman in five), about 2.5 cm across (3 after childbirth, `cxD`), standing 1-1.5 cm into
+  the vault (`cxH`) with the back wall lying over it; its os a round dimple, a transverse slit after a vaginal birth (`vb`, births by
+  caesarean counted apart); the posterior fornix runs on beyond it, the lateral fornices beside it (the upper vagina wider than the
+  lower); `vagL` is the depth to the cervix; the canal's lower part stands at about 23 degrees from vertical and bends 20 degrees back
+  in its upper part (`vagAng`, `vagBend`); transverse rugae and the front and back columns (the front one ending as the urethral carina),
+  interlocking when the walls touch, standing into the lumen when open; (3) the urethra: a round mound (papilla) with the meatus a slit
+  between two lips, then a 3.8 cm tube (`urL`) running up beside the front wall of the vagina, closed as a crescent; (4) the Skene's and
+  Bartholin's duct openings as small pits (fixed grid places: beside the meatus; the vestibule at about 5 and 7 o'clock); (5) the anus:
+  a larger opening in the grid so the verge's radiating folds have room (`anFold`, 14-19 folds), the anal canal (`anL` 28 mm, pointing up
+  and 15 degrees forward, toward the navel) with the anal columns in its upper half, and the start of the rectum turning back about 95
+  degrees (the anorectal angle). Spacing checked in a midline section: the urethra stays in front of the vagina (4-5 mm at the
+  opening, more above), the anal canal and rectum behind it (closest 4 mm, under 5 mm at 3% of points). The layout: the number of rows
+  between stations comes from the reference woman (`build(V, res, refP)`), and the stations keep the same order for every woman
+  (those between landmarks are set as fractions), so every woman's section has the same 89,171 points (472 x 155 grid plus the
+  pockets) whatever her measurements. Also fixed: `anat.js`'s random generator gave nearly the same first numbers for neighbouring
+  seeds (every random woman from seeds 1-12 was 18). Tools: `vstrip.js` (build the section and a part map), `vsec.py` (a section
+  through it, coloured by part), `vcheck.py` (gaps between the canals), `vcut.py` (a cutaway for rendering).
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

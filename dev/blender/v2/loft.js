@@ -41,7 +41,7 @@ function layout(spec){
     // the rim: round the block's edge, starting at its top-left corner, along the top (anterior) edge, down the right, back along the
     // bottom, up the left
     const rim = []; for(let c = c0; c < c1; c++) rim.push(r0*NC + c); for(let r = r0; r < r1; r++) rim.push(r*NC + c1); for(let c = c1; c > c0; c--) rim.push(r1*NC + c); for(let r = r1; r > r0; r--) rim.push(r*NC + c0);
-    holes.push({name:h.name, c0, c1, r0, r1, rim, rings:h.rings, pole:h.pole !== false}); }
+    holes.push({name:h.name, c0, c1, r0, r1, rim, rings:h.rings, split:h.split, pole:h.pole !== false}); }
   // vertices: the grid, then each pocket's rings (and pole)
   let nv = NR*NC; for(const h of holes){ h.v0 = nv; nv += h.rings*h.rim.length + (h.pole ? 1 : 0); }
   const idx = [];

@@ -116,7 +116,7 @@ function make(P, pose){ pose = pose || {};
   const intro = s => sst(L.sIt + 1, L.sIt - 1, s)*sst(L.sIb - 1, L.sIb + 1, s);
   // the blade at station s on side sd: its centre line, thickness and faces in (u across, h out of the floor)
   function blade(s, sd){ const env = lmEnv(s), mE = majEnv(s), it = intro(s);
-    const rimX = .25 + it*(push*(5 + 2*Math.min(P.parity, 3)) + part*7 + ar*1.5)*Math.sqrt(Math.max(0, 1 - Math.pow(s/(P.introL/2 + 1), 2)));
+    const rimX = .25 + it*(push*(5 + 2*Math.min(P.parity, 3)) + part*7 + ar*1.5)*Math.sqrt(Math.max(0, 1 - Math.pow(s/(P.introL/2 + .2), 2)));
     const hart = 5.5 + 1.5*ar + 4*part + rimX*.4 + 2*it;
     const lw = Math.max(.6, P.lmW*env*asym(sd)*(1 + .9*ar)), lt = P.lmThick*(1 + 1.2*ar)*(.55 + .45*env) + .3, base = hart + lt*.5;
     const majH = majH0*mE + 1.5, contact = majH*.72, prot = Math.max(0, lw - contact), lean = 1 - part, droop = clamp(prot/18, 0, 1)*1.1 + part*1.3;
@@ -221,16 +221,19 @@ function make(P, pose){ pose = pose || {};
 
 // ---- the stations: from the lower belly over the mons, the hood, the vestibule and the opening, the perineum, round the anus and up
 // the natal cleft to the sacrum (s falling) ----
+// (every station keeps its place in the order for every woman, so the grid's rows always mean the same places: the stations between
+// landmarks are set as fractions of the distance between them, the mons ones between the strip's top and the commissure, the cleft
+// ones kept below the back of the anus)
 function stationList(L){ const S = [], add = (s, kind, name) => S.push({s, kind, name: name || kind});
-  [108, 92, 80, 71].forEach(s => add(s, "mons")); add(L.sAC + 6, "mons"); add(L.sAC + 2.5, "mons");
-  add(L.sAC, "hood", "comm"); add(L.sAC - 2.5, "hood"); add(L.sAC - 5.5, "hood"); add(L.sAC - 8, "hood"); add(L.sAC - 10.5, "hood"); add(L.sAC - 13, "hood"); add((L.sAC + L.sMg)/2, "hood"); add(L.sMg + 3.5, "hood"); add(L.sMg + 1.2, "hood");
+  const mTop = Math.max(108, L.sAC + 24); [0, .35, .62, .85].forEach(f => add(mix(mTop, L.sAC + 6, f), "mons")); add(L.sAC + 6, "mons"); add(L.sAC + 2.5, "mons");
+  add(L.sAC, "hood", "comm"); [.0871, .1916, .2787, .3659, .4530, .5, .878, .958].forEach(f => add(mix(L.sAC, L.sMg, f), "hood"));
   add(L.sMg, "margin", "margin"); add(L.sFr, "vulva", "fren");
   for(let k = 1; k <= 5; k++) add(mix(L.sFr, L.sU, k/6), "vulva");
   add(L.sU, "vulva", "meat"); add((L.sU + L.sIt)/2, "vulva"); add(L.sIt, "vulva", "introT"); add(L.sIt/2, "vulva"); add(0, "vulva", "introM"); add(L.sIb/2, "vulva"); add(L.sIb, "vulva", "introB"); add(mix(L.sIb, L.sF, .5), "vulva");
   add(L.sF, "vulva", "fourch"); add(mix(L.sF, L.sPC, .35), "vulva"); add(mix(L.sF, L.sPC, .7), "vulva"); add(L.sPC, "vulva", "pcomm");
-  add(L.sPC - 2.5, "perin"); add(L.sPC - 6, "perin"); add(mix(L.sPC, L.sAV, .55), "perin"); add(mix(L.sPC, L.sAV, .8), "perin");
-  add(L.sAV, "anus", "avF"); add(L.sA + 4, "anus"); add(L.sA + 1.6, "anus", "anT"); add(L.sA, "anus", "anM"); add(L.sA - 1.6, "anus", "anB"); add(L.sA - 4, "anus"); add(L.sAVB, "anus", "avB");
-  [L.sAVB - 5, L.sAVB - 11, -72, -82, -95, -110, -130, -155, -185, -220, -260, -300, -338].forEach(s => add(s, "cleft"));
+  [.1316, .3158, .55, .8].forEach(f => add(mix(L.sPC, L.sAV, f), "perin"));
+  add(L.sAV, "anus", "avF"); add(L.sA + 4, "anus", "anT4"); add(L.sA + 1.6, "anus", "anT"); add(L.sA, "anus", "anM"); add(L.sA - 1.6, "anus", "anB"); add(L.sA - 4, "anus", "anB4"); add(L.sAVB, "anus", "avB");
+  let cPrev = L.sAVB; [L.sAVB - 5, L.sAVB - 11, -72, -82, -95, -110, -130, -155, -185, -220, -260, -300, -338].forEach(s => { cPrev = Math.min(s, cPrev - 5); add(cPrev, "cleft"); });
   S.sort((a, b) => b.s - a.s); return S; }
 // rows of the grid between stations: about half a millimetre in the vulva and round the anus, coarser on the mons and up the cleft
 // (the spacing between rows changes gradually: a sudden change, fine rows meeting coarse ones on a curved surface, shows as a line across
@@ -314,23 +317,118 @@ function chain(V, st, sd, uCap){ const fr = V.path.frame(st.s), s = st.s, kind =
 // ---- the pockets: the vagina, the anus, the urethral opening, the space under the hood (with the glans) ----
 function pockets(V){ const P = V.P, pose = V.pose, ar = pose.ar || 0, push = pose.push || 0, part = pose.part || 0, L = V.L;
   const centre = rim => rim.reduce((a, p) => [a[0] + p[0]/rim.length, a[1] + p[1]/rim.length, a[2] + p[2]/rim.length], [0, 0, 0]);
-  const add = (a, v, k) => [a[0] + v[0]*k, a[1] + v[1]*k, a[2] + v[2]*k], dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const add = (a, v, k) => [a[0] + v[0]*k, a[1] + v[1]*k, a[2] + v[2]*k], dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const rot = (n, t, deg) => { const c = Math.cos(deg*Math.PI/180), s = Math.sin(deg*Math.PI/180); return norm([0, -n[1]*c + t[1]*s, -n[2]*c + t[2]*s]); };
-  // the vagina: from the opening the walls run up and back (toward the sacrum); at rest the walls touch (an H in section, wide across),
-  // the opening a slit front to back; it lengthens and balloons in its inner two thirds with arousal
-  const fO = V.path.frame(0), dC = rot(fO.n, fO.t, -18), e2 = norm([0, -dC[2], dC[1]]), vL = P.vagL*(1 + .3*ar);
-  const canal = (rim, i, r) => { const c = centre(rim); if(i < 0) return add(c, dC, vL);
-    const p = rim[i], d = vL*Math.pow(r, 1.15), q = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], ph = Math.atan2(dot(q, fO.t), q[0]);
-    const W = 13 + 3*Math.min(P.parity, 3) + 4*ar*sst(.35, .7, r), g = .3 + 9*ar*sst(.35, .7, r) + 3*push*(1 - sst(.1, .5, r)) + 5*part*(1 - sst(.05, .3, r)), cph = Math.cos(ph), sph = Math.sin(ph);
-    const u = W*cph, v = (g + 2.2*Math.pow(cph, 4))*sph*(1 + .08*Math.sin(d*2*Math.PI/3.4)), sec = [c[0] + u, c[1] + e2[1]*v, c[2] + e2[2]*v], k = sst(0, .14, r);
-    return add([mix(p[0], sec[0], k), mix(p[1], sec[1], k), mix(p[2], sec[2], k)], dC, d); };
-  // the anus: a closed pucker at rest; the canal runs up and forward about 30 mm (toward the navel) to the rectum
-  const fA = V.path.frame(L.sA), aD = rot(fA.n, fA.t, 30);
-  const anus = (rim, i, r) => { const c = centre(rim); if(i < 0) return add(c, aD, 30); const p = rim[i], k = sst(0, .25, r), sq = 1 + push*.8;
-    return add([mix(p[0], c[0], k*.92/sq), mix(p[1], c[1], k*.92/sq), mix(p[2], c[2], k*.92/sq)], aD, 30*r); };
-  // the urethral opening: a short pit
-  const fU = V.path.frame(L.sU), uD = rot(fU.n, fU.t, -10);
-  const meatus = (rim, i, r) => { const c = centre(rim); if(i < 0) return add(c, uD, 4.5); const p = rim[i], k = sst(0, .5, r); return add([mix(p[0], c[0], k*.85), mix(p[1], c[1], k*.85), mix(p[2], c[2], k*.85)], uD, 4.5*r); };
+  // the posterior direction across a sagittal axis d (perpendicular to it, in the midline plane)
+  const back = d => norm([0, -d[2], d[1]]), X = [1, 0, 0];
+  const cache = new WeakMap(), cen = rim => { let c = cache.get(rim); if(!c){ c = centre(rim); cache.set(rim, c); } return c; };
+  const ringNo = (r, h) => Math.round(r*h.rings), PI = Math.PI;
+  // her own small irregularities (the hymen's edge, the folds round the anus, the rugae), the same every time for her
+  const seed = (P.mseed ?? 1)*.000731 + (P.seed ?? 1)*.0137, hr = k => { const x = Math.sin(k*127.1 + seed*311.7 + 3.7)*43758.5453; return x - Math.floor(x); };
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+  // ---- the hymen: a fold of the vaginal lining at the opening, between the vestibule and the vagina. In an adult it is thick, pale and
+  // elastic (oestrogen), usually crescentic (absent at the front, widest at 6 o'clock) or annular, often with a fringed (fimbriated)
+  // edge. After intercourse it may show notches or clefts, almost always in the back half (between 3 and 9 o'clock, most at 5-7); after
+  // a vaginal birth only small tags remain (carunculae myrtiformes). Rim width a few mm, thickness about 1-2 mm. (Clock as the
+  // examiner sees her lying on her back: 12 toward the clitoris, 3 her left, 6 toward the anus.) Septate and cribriform hymens (a band
+  // or several holes across the opening) are rare and not modelled: the opening is one hole here.
+  const hyT = P.hyT ?? 1.3, hyW0 = P.hyW ?? 2.5, hyType = P.hyType || "crescentic";
+  const clockAng = h => (3 - h)*PI/6;                       // angle round the opening: 0 toward her left, pi/2 to the front
+  const tags = []; if(hyType === "remnants"){ const n = 4 + Math.floor(hr(3)*4); for(let j = 0; j < n; j++) tags.push([clockAng(12*hr(10 + j)), hyW0*(.5 + .5*hr(20 + j)), (12 + 14*hr(30 + j))*PI/180]); }
+  const hymenW = ph => { const a = Math.abs(wrap(ph + PI/2)); let w;
+    if(hyType === "crescentic") w = hyW0*Math.pow(Math.cos(Math.min(a/2.15, 1)*PI/2), 2);
+    else if(hyType === "remnants"){ w = .15; for(const [c0, h0, hw] of tags) w += h0*Math.exp(-Math.pow(wrap(ph - c0)/hw, 2)); }
+    else w = hyW0*(1 - .35*a/PI);
+    for(const [hh, dep, hw] of P.hyNotch || []) w *= 1 - dep*Math.exp(-Math.pow(wrap(ph - clockAng(hh))*180/PI/hw, 2));
+    const fA = P.hyFimb ?? (hyType === "fimbriated" ? .35 : .12), nF = 22;
+    return Math.max(0, w*(1 + fA*(.6*Math.sin(nF*ph + 6.28*hr(1)) + .4*Math.sin((2*nF + 3)*ph + 6.28*hr(2))))); };
+
+  // ---- the vagina: from the hymen the walls run up and back (toward the sacrum), bending further back in the upper half, where it lies
+  // on the rectum; at rest the walls touch (an H in section, wide across), the opening a slit front to back. Its lower two thirds carry
+  // transverse ridges (rugae, most marked before childbirth, fading after the menopause) and a midline ridge on the front and back walls
+  // (the columns; the front one ends low down as the urethral carina over the urethra). Collapsed, the ridges of the two walls fit into
+  // each other; open, each stands into the lumen. The cervix comes through the upper front wall (the uterus tipped forward, about four
+  // women in five) at close to a right angle and points back, its rounded face (about 2.5 cm across before childbirth, 3 after,
+  // standing 1-1.5 cm into the vault) resting on the back wall; its opening (external os) a small round dimple before childbirth, a
+  // transverse slit after a vaginal birth. The vault runs on past it: the posterior fornix, the deepest recess, behind and beyond it; the anterior
+  // fornix a shallow gutter where the front wall meets it; the lateral fornices beside it. vagL is the depth to the cervix along the
+  // canal. With the uterus tipped back the cervix comes through the back wall instead, and the deep recess is in front. Arousal
+  // lengthens and balloons the inner two thirds and lifts the cervix away (tenting).
+  const fO = V.path.frame(0), dC = rot(fO.n, fO.t, -(P.vagAng ?? 12)), vL = P.vagL*(1 + .3*ar);
+  const av = (P.uterus || "av") !== "rv", Rc = (P.cxD ?? (25 + 4*Math.min(P.parity, 2)))/2*(P.age > 55 ? .85 : 1), hC = (P.cxH ?? (11 + 2*Math.min(P.parity, 2)))*(P.age > 55 ? .75 : 1);
+  const dCx = vL + 12*ar, fBeyond = 9 + 10*ar, dAp = dCx + Rc + fBeyond, rr = 3;
+  const bendA = (P.vagBend ?? 20)*PI/180, CLs = .5, CLn = Math.ceil((dAp + 10)/CLs) + 2, CLo = [[0, 0, 0]], CLd = [dC];
+  for(let j = 1; j < CLn; j++){ const d = j*CLs, a = bendA*sst(.7*vL, 1.1*vL, d), e = back(dC), dir = norm([0, dC[1]*Math.cos(a) + e[1]*Math.sin(a), dC[2]*Math.cos(a) + e[2]*Math.sin(a)]);
+    CLd.push(dir); CLo.push(add(CLo[j - 1], CLd[j - 1], CLs)); }
+  const axis = d => { const x = clamp(d/CLs, 0, CLn - 1.001), j = Math.floor(x), t = x - j; const o = CLo[j].map((v, a) => mix(v, CLo[j + 1][a], t)), dir = norm(CLd[j].map((v, a) => mix(v, CLd[j + 1][a], t))); return {o, dir, e:back(dir)}; };
+  const at = (c, d, u, v) => { const A = axis(d); return [c[0] + A.o[0] + u, c[1] + A.o[1] + A.e[1]*v, c[2] + A.o[2] + A.e[2]*v]; };
+  // (the upper vagina is wider than the lower, room for the cervix with the lateral fornices beside it)
+  const W_ = dn => 13 + 3*Math.min(P.parity, 3) + 9*sst(.4, .7, dn) + 4*ar*sst(.35, .7, dn), G_ = dn => .3 + 9*ar*sst(.35, .7, dn) + 3*push*(1 - sst(.1, .5, dn)) + 5*part*(1 - sst(.05, .3, dn));
+  const rugK = (P.rugae ?? 1)*.55*((P.vb ?? P.parity) ? .7 : 1)*(P.age > 52 ? .45 : 1), rp1 = 6.28*hr(5), rp2 = 6.28*hr(6);
+  // the cervix as a height over the wall it comes through: a short cylinder with a rounded rim and a slightly domed face, the os sunk in it
+  const vb = P.vb ?? P.parity, osX = vb ? 4.5 : 1.7, osY = vb ? .8 : 1.6, osD = 3;
+  const cervix = (d, u) => { const rho = Math.hypot(d - dCx, u); if(rho > Rc + 2) return 0;
+    let h = rho < Rc - rr ? hC - .12*hC*Math.pow(rho/(Rc - rr), 2) : rho < Rc ? (hC*.88)*Math.sqrt(Math.max(0, 1 - Math.pow((rho - (Rc - rr))/rr, 2))) + 0 : 0;
+    if(rho >= Rc - rr && rho < Rc){ const t = (rho - (Rc - rr))/rr; h = hC*.88*(1 - t*t*.35) - hC*.88*sst(.55, 1, t); }
+    h = Math.max(h, (hC*.15)*(1 - sst(Rc - .5, Rc + 2, rho)));                  // the fornix gutter's floor rises a little onto it
+    const eo = Math.hypot(u/osX, (d - dCx)/osY); if(eo < 1.6) h -= osD*Math.pow(Math.max(0, 1 - eo*eo/2.56), 1.5); return h; };
+  const smax = (a, b, k) => { const hh = clamp(.5 + .5*(a - b)/k, 0, 1); return mix(b, a, hh) + k*hh*(1 - hh); };
+  const Hsec = (d, cph, sph) => { const dn = d/dAp, close = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, d - (dAp - 9))/9.5, 2)));
+    const W = W_(dn)*Math.max(close, .02), g = G_(dn), u = W*cph, front = sph > 0; let v = -(g + 2.2*Math.pow(cph, 4))*sph*Math.max(close, .02);
+    const fw = 1 - Math.pow(Math.abs(cph), 6), fade = 1 - sst(.3, .7, dn), wav = ph0 => .5 + .5*Math.sin(2*PI*d/3.6 + 1.1*Math.sin(u/4.3 + ph0) + .6*Math.sin(u/1.9 + 2*ph0));
+    const colA = (.8 + .7*(1 - sst(.08, .3, dn)))*Math.exp(-Math.pow(u/4.5, 2))*fade*fw, colP = .7*Math.exp(-Math.pow(u/4.5, 2))*(1 - sst(.35, .7, dn))*fw;
+    const bA = rugK*fade*fw*wav(rp1) + colA, bP = rugK*fade*fw*wav(rp2) + colP, open = sst(.8, 2.5, g); v += mix(bA - bP, front ? bA : -bP, open);
+    // the cervix on the front wall (back wall if the uterus is tipped back); the other wall lies over it
+    const cx = cervix(d, u)*fw, gc = .5 + g;
+    if(av){ const vA = -(g + 2.2*Math.pow(cph, 4))*Math.abs(sph) + cx; v = front ? Math.max(v, vA) : smax(v, vA + gc*fw, 1.2); }
+    else { const vP = (g + 2.2*Math.pow(cph, 4))*Math.abs(sph) - cx; v = front ? -smax(-v, -(vP - gc*fw), 1.2) : Math.min(v, vP); }
+    return [u, v]; };
+  const canal = (rim, i, r, h) => { const c = cen(rim), [NH, NM] = h.split, k = ringNo(r, h);
+    if(i < 0) return at(c, dAp + .5, 0, 0);
+    const p = rim[i], q = sub(p, c), ph = Math.atan2(dot(q, fO.t), q[0]), cph = Math.cos(ph), sph = Math.sin(ph);
+    if(k <= NH){ // the hymen: out from the rim toward the middle of the opening, round its free edge and back to the wall; where the closed
+      // opening leaves no room across, the fold lies deeper instead, along the canal
+      const s = k/NH, qa = Math.hypot(q[0], q[1], q[2]) || 1, w = hymenW(ph), a = Math.min(w, .85*qa), ss = Math.sin(PI*s);
+      const inset = a*Math.pow(ss, .6), dep = hyT*(1 - Math.cos(PI*s))/2 + (w - a)*.8*ss*ss;
+      return add(add(p, q, -inset/qa), dC, dep); }
+    const d = hyT + (dAp - hyT)*Math.pow((k - NH)/NM, 1.02), m = sst(hyT, hyT + 14, d), [u, v] = Hsec(d, cph, sph);
+    const A = axis(d), pr = [p[0] + A.o[0], p[1] + A.o[1], p[2] + A.o[2]], se = at(c, d, u, v); return [mix(pr[0], se[0], m), mix(pr[1], se[1], m), mix(pr[2], se[2], m)]; };
+
+  // ---- the anus and anal canal: at rest the verge is drawn in to a closed pucker by radiating folds (the corrugator cutis ani); the
+  // canal (about 3 cm in a woman) runs up and forward, closed front to back, its upper half carrying the longitudinal anal columns above
+  // the dentate line; at the top the rectum turns sharply back (the anorectal angle, held by the puborectalis) along the sacrum
+  const fA = V.path.frame(L.sA), aT = (P.anTilt ?? 15)*PI/180, aD = [0, Math.sin(aT), Math.cos(aT)], anL = P.anL ?? 28, nFold = 14 + Math.floor(hr(8)*6), foldA = P.anFold ?? .55, fp = 6.28*hr(7);
+  const tA = norm(sub(fA.t, aD.map(x => x*dot(fA.t, aD))));
+  const anus = (rim, i, r, h) => { const c = cen(rim), [NP, NA, NR_] = h.split, k = ringNo(r, h), sq = 1 + push*.8;
+    const top = add(c, aD, 2.2 + anL), rDir = th => norm([0, aD[1]*Math.cos(th) - tA[1]*Math.sin(th), aD[2]*Math.cos(th) - tA[2]*Math.sin(th)]);
+    const rect = s => { let o = top; const n = 24, A = (P.anAngle ?? 95)*PI/180; for(let j = 0; j < n && j/n < s; j++) o = add(o, rDir(A*Math.min(1, (j + .5)/n/.6)), 14/n*Math.min(1, (s - j/n)*n)); return o; };
+    if(i < 0) return rect(1);
+    const p = rim[i], q = sub(p, c), ph = Math.atan2(dot(q, fA.t), q[0]), cph = Math.cos(ph), sph = Math.sin(ph);
+    if(k <= NP){ const s = k/NP, tg = add(add(c, X, .3*cph*sq), fA.t, 3*sph*sq), m = Math.pow(sst(0, 1, s), .8);
+      const fold = foldA*Math.cos(nFold*ph + fp)*Math.sin(PI*s)*(1 - .3*s);
+      return add([mix(p[0], tg[0], m), mix(p[1], tg[1], m), mix(p[2], tg[2], m)], aD, 2.2*Math.pow(s, 1.5) + fold); }
+    if(k <= NP + NA){ const s = (k - NP)/NA, d = 2.2 + anL*s, col = .35*sst(.45, .6, s)*(1 - sst(.9, 1, s))*(.5 + .5*Math.sin(8*ph));
+      const o = add(c, aD, d), half = 3.5*sq, g = .25*sq + col; return add(add(o, X, g*cph*(1 + 6*(sq - 1))), tA, half*sph); }
+    const s = (k - NP - NA)/NR_, o = rect(s), th = (P.anAngle ?? 95)*PI/180*Math.min(1, s/.6), dir = rDir(th), tR = norm([0, -dir[2], dir[1]]);
+    const wX = mix(.25 + .3*Math.pow(sph, 4), 12, sst(0, 1, s)), wT = mix(3.5, 4, s);
+    return add(add(o, X, wX*cph*sq), tR, -wT*sph*sq); };
+
+  // ---- the urethra: its opening (meatus) a slit front to back, about 4-5 mm, between two small lips on a low mound (the urethral papilla)
+  // 2-3 cm behind the clitoris; the tube (about 3.8 cm) runs up beside the front wall of the vagina to the bladder neck, closed at rest
+  // as a crescent across, bowed forward
+  const fU = V.path.frame(L.sU), uA = (P.urAng ?? 6)*PI/180, uD = norm(dC.map((x, a) => x*Math.cos(uA) - back(dC)[a]*Math.sin(uA))), urL = P.urL ?? 38, eU = back(uD), sl = P.meatL ?? 2.2, papH = P.papH ?? .7;
+  const meatus = (rim, i, r, h) => { const c = cen(rim), [NL, NU] = h.split, k = ringNo(r, h);
+    if(i < 0) return add(c, uD, urL + .4);
+    const p = rim[i], q = sub(p, c), ph = Math.atan2(dot(q, fU.t), q[0]), cph = Math.cos(ph), sph = Math.sin(ph);
+    if(k <= NL){ // over the mound to the lips: its height by the distance from the opening (so the mound is round whatever the shape of
+      // the hole in the grid), then down between the lips
+      const s = k/NL, tg = add(add(c, X, .12*cph), fU.t, sl*sph), m = Math.pow(sst(0, 1, s), .9), o = [mix(p[0], tg[0], m), mix(p[1], tg[1], m), mix(p[2], tg[2], m)];
+      const oq = sub(o, c), rho = Math.hypot(oq[0]/1.15, dot(oq, fU.t)/(sl + 1.2)), hgt = papH*(1 - sst(.25, 1.6, rho)) - .5*sst(.75, 1, s);
+      return add(o, fU.n, hgt); }
+    const s = (k - NL)/NU, d = .4 + urL*Math.pow(s, 1.1), m = sst(.4, 5, d);
+    const u = mix(.12*cph, 2.8*cph, m), v = mix(-sl*sph, -.35*sph - .7*(1 - cph*cph), m);
+    return add(add(add(c, uD, d), X, u), eU, v); };
   // under the hood: the glans at the floor of the pocket, its tip toward the vestibule; the roof (inner prepuce) runs back under the
   // hood from its free edge
   const fG = V.path.frame((L.sMg + L.sFr)/2), gl = P.glansL*(1 + .3*ar), gwd = V.gw;
@@ -344,15 +442,18 @@ function pockets(V){ const P = V.P, pose = V.pose, ar = pose.ar || 0, push = pos
   return {canal, anus, meatus, clit}; }
 
 // ---- build: the grid, the stations' chains, the surface with its pockets ----
-function build(V, res){ res = res || 1; const L = V.L, ST = stationList(L), sc = n => Math.max(1, Math.round(n*res));
-  const cols = COLS.map(sc), rows = []; for(let j = 0; j < ST.length - 1; j++){ const a = ST[j].s, b = ST[j + 1].s; rows.push(Math.max(1, Math.round((a - b)/rowStep((a + b)/2)*res))); }
+// (refP: a reference woman whose stations set the number of rows between each pair of stations, so every woman has the same grid, the
+// same vertices for the same places: the template the rest of the body is built round; without it the rows follow her own spacing)
+function build(V, res, refP){ res = res || 1; const L = V.L, ST = stationList(L), sc = n => Math.max(1, Math.round(n*res)), ST0 = refP ? stationList(landmarks(refP, {})) : ST;
+  if(ST0.length !== ST.length) throw new Error("station count differs from the reference");
+  const cols = COLS.map(sc), rows = []; for(let j = 0; j < ST0.length - 1; j++){ const a = ST0[j].s, b = ST0[j + 1].s; rows.push(Math.max(1, Math.round((a - b)/rowStep((a + b)/2)*res))); }
   const rowAt = name => { const j = ST.findIndex(q => q.name === name); let r = 0; for(let i = 0; i < j; i++) r += rows[i]; return r; }, n0 = cols[0];
   const meat = rowAt("meat");
   const Lo = VLOFT.layout({cols, rows, holes:[
-    {name:"clit", c:[-n0, n0], r:[rowAt("margin"), rowAt("fren")], rings:sc(10)},
-    {name:"meatus", c:[-1, 1], r:[meat - 1, meat + 1], rings:sc(5)},
-    {name:"canal", c:[-n0, n0], r:[rowAt("introT"), rowAt("introB")], rings:sc(46)},
-    {name:"anus", c:[-n0, n0], r:[rowAt("anT"), rowAt("anB")], rings:sc(16)}]});
+    {name:"clit", c:[-n0, n0], r:[rowAt("margin"), rowAt("fren")], rings:sc(14)},
+    {name:"meatus", c:[-(n0 + 2), n0 + 2], r:[meat - sc(5), meat + sc(5)], split:[sc(6), sc(30)]},
+    {name:"canal", c:[-n0, n0], r:[rowAt("introT"), rowAt("introB")], split:[sc(14), sc(116)]},
+    {name:"anus", c:[-(n0 + 5), n0 + 5], r:[rowAt("anT4"), rowAt("anB4")], split:[sc(10), sc(26), sc(10)]}].map(h => h.split ? Object.assign(h, {rings:h.split.reduce((a, b) => a + b, 0)}) : h)});
   const stations = ST.map(st => ({name:st.name, s:st.s, R:chain(V, st, 1), L:chain(V, st, -1)}));
   // the strip's outer edge must not jump out or in from one station to the next (beside the vestibule it runs past the groin crease,
   // at the hood it stops short of it): each station's edge is held within 1 mm per mm along of its neighbours', and the station is
@@ -395,6 +496,15 @@ function build(V, res){ res = res || 1; const L = V.L, ST = stationList(L), sc =
   for(const h of Lo.holes){ const f = PK[h.name]; if(!f) continue; const Lr = h.rim.length, rim = h.rim.map(i => [pos[3*i], pos[3*i + 1], pos[3*i + 2]]);
     for(let k = 1; k <= h.rings; k++) for(let i = 0; i < Lr; i++){ const p = f(rim, i, k/h.rings, h), o = 3*(h.v0 + (k - 1)*Lr + i); pos[o] = p[0]; pos[o + 1] = p[1]; pos[o + 2] = p[2]; }
     if(h.pole){ const p = f(rim, -1, 1, h), o = 3*(h.v0 + h.rings*Lr); pos[o] = p[0]; pos[o + 1] = p[1]; pos[o + 2] = p[2]; } }
+  // the small gland openings, pits about half a millimetre: the paraurethral (Skene's) ducts just beside the urethral opening, and the
+  // greater vestibular (Bartholin's) ducts in the vestibule at about 5 and 7 o'clock, a couple of millimetres outside the hymen
+  { const NC = Lo.NC, MID = Lo.MID, at = v => [pos[3*v], pos[3*v + 1], pos[3*v + 2]];
+    const pit = (r, c, dep) => { const v = r*NC + c, sd = Lo.colSide[c] || 1, a = at(v + 1), b = at(v - 1), u = at(v + NC), w = at(v - NC);
+      const e1 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], e2 = [u[0] - w[0], u[1] - w[1], u[2] - w[2]]; let n = norm([e1[1]*e2[2] - e1[2]*e2[1], e1[2]*e2[0] - e1[0]*e2[2], e1[0]*e2[1] - e1[1]*e2[0]]);
+      const p = at(v), g = [0, 1, 2].map(k => { const q1 = p.slice(), q2 = p.slice(); q1[k] += e; q2[k] -= e; return V.field(q1, sd) - V.field(q2, sd); }); if(n[0]*g[0] + n[1]*g[1] + n[2]*g[2] < 0) n = n.map(x => -x);
+      for(let dr = -1; dr <= 1; dr++) for(let dc = -1; dc <= 1; dc++){ const k = (r + dr)*NC + c + dc, wgt = dr || dc ? .3 : 1; for(let a3 = 0; a3 < 3; a3++) pos[3*k + a3] -= n[a3]*dep*wgt; } };
+    const iT = rowAt("introT"), iB = rowAt("introB"), rB = iB - Math.round(.25*(iB - iT));
+    for(const sd of [-1, 1]){ pit(meat + sc(3), MID + sd*(n0 + 3), .35); pit(rB, MID + sd*(n0 + 2), .5); } }
   return {Lo, ST, stations, pos, rows, cols}; }
 
 return {make, deepPath, landmarks, stationList, chain, pockets, build};
