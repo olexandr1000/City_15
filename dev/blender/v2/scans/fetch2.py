@@ -1,6 +1,6 @@
 # download We Are Beautiful scans (CC0) from Wikimedia Commons one at a time, waiting out rate limits (Retry-After)
 import hashlib, urllib.parse, urllib.request, urllib.error, time, sys, re, html, os, json
-UA = {'User-Agent': 'Mozilla/5.0 (anatomy reference research)'}
+UA = {'User-Agent': 'scan-fetch/0.1 (one-off download of a few CC0 scans; python-urllib)'}
 def fetch(url, out=None):
     for k in range(6):
         try:

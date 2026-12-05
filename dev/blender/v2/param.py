@@ -354,11 +354,63 @@ col = np.vstack([col, np.tile([.9, .75, .55], (len(BP2), 1))])
 PP, II, col = PP[used], remap[II], col[used]
 # last tidy: drop slivers of no area, and turn any small triangle that faces against the skin around it (at the corners where the
 # strip, a thigh patch and the trunk meet a few come out wound the wrong way)
-fn = np.cross(PP[II[:, 1]] - PP[II[:, 0]], PP[II[:, 2]] - PP[II[:, 0]]); ar = np.linalg.norm(fn, axis=1); II = II[ar > 1e-6]; fn = fn[ar > 1e-6]
+# a triangle with no area (where a pocket or a stretch of the strip pinches to a line) is closed up by joining the two ends of its
+# shortest edge, not dropped: dropping it would leave a hole in the skin
+def collapse(PP, II, nS):
+    rep = np.arange(len(PP))
+    def find(i):
+        while rep[i] != i: rep[i] = rep[rep[i]]; i = rep[i]
+        return i
+    for it in range(20):
+        A, B, C = PP[II[:, 0]], PP[II[:, 1]], PP[II[:, 2]]; e = np.stack([np.linalg.norm(B - A, axis=1), np.linalg.norm(C - B, axis=1), np.linalg.norm(A - C, axis=1)], 1)
+        h = np.linalg.norm(np.cross(B - A, C - A), axis=1)/np.maximum(e.max(1), 1e-12)
+        bad = np.where(h < 2e-3)[0]
+        if not len(bad): break
+        n = 0
+        for k in bad:
+            t = II[k]; j = int(np.argmin(e[k])); a, b = find(t[j]), find(t[(j + 1) % 3])
+            if a == b: continue
+            if a > b: a, b = b, a
+            rep[b] = a; PP[a] = (PP[a] + PP[b])/2 if b < nS or a >= nS else PP[a]; n += 1
+        for i in range(len(rep)): rep[i] = find(i)
+        II = rep[II]; II = II[(II[:, 0] != II[:, 1]) & (II[:, 1] != II[:, 2]) & (II[:, 2] != II[:, 0])]
+        print('collapse round', it, 'thin', len(bad), 'joined', n)
+    used = np.zeros(len(PP), bool); used[II.ravel()] = True; m = -np.ones(len(PP), np.int64); m[used] = np.arange(used.sum())
+    return used, m[II], int(used[:nS].sum())
+used2, II, nS2 = collapse(PP, II, len(SP)); PP, col = PP[used2], col[used2]
+# and any small hole left in the skin (a few marching-cubes cells the threading lost) is filled, wound like the skin around it; the open
+# ends of the cut-off legs and the waist are left open
+def fill_small(PP, II, nmax=16):
+    he = {}
+    for k, t in enumerate(II):
+        for j in range(3): he[(int(t[j]), int(t[(j + 1) % 3]))] = k
+    nxt = {}
+    for (a, b) in he:
+        if (b, a) not in he: nxt[b] = a          # walk each hole the other way round from the skin's edges, so the new triangles face out
+    seen, add = set(), []
+    for v0 in list(nxt):
+        if v0 in seen: continue
+        loop, v = [v0], nxt[v0]
+        while v != v0 and v in nxt and len(loop) <= nmax: loop.append(v); v = nxt[v]
+        seen.update(loop)
+        if v != v0 or len(loop) > nmax or len(loop) < 3: continue
+        if PP[loop, 2].min() < -300 or PP[loop, 2].max() > 300: continue
+        add += [[loop[0], loop[i], loop[i + 1]] for i in range(1, len(loop) - 1)]
+    print('filled', len(add), 'triangles in small holes')
+    return np.vstack([II, np.array(add, np.int64).reshape(-1, 3)])
+II = fill_small(PP, II)
+fn = np.cross(PP[II[:, 1]] - PP[II[:, 0]], PP[II[:, 2]] - PP[II[:, 0]])
 vn = np.zeros_like(PP)
 for k in range(3): np.add.at(vn, II[:, k], fn)
 vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12); fu = fn/np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
 bad = (fu*vn[II].mean(1)).sum(1) < -.2; II[bad] = II[bad][:, ::-1]; print('turned', int(bad.sum()), 'triangles')
+# every vertex outside the strip back onto the true skin: the thigh patches were laid on one side's marching-cubes surface and the trunk is
+# the joined body's, a fraction of a millimetre apart, which shows as a faint line where they meet
+if len(sys.argv) > 7:
+    import subprocess, os
+    ns = np.arange(len(PP)) >= nS2; tmpf = out + '_aq.bin'; PP[ns].astype(np.float32).tofile(tmpf)
+    r = subprocess.run(['node', 'proj.js', tmpf, tmpf + 'o', '27', sys.argv[7]], capture_output=True, text=True); print('all patches:', r.stdout.strip(), r.stderr.strip()[:300])
+    PP[ns] = np.fromfile(tmpf + 'o', np.float32).reshape(-1, 3); os.remove(tmpf); os.remove(tmpf + 'o')
 PP.astype(np.float32).tofile(out + '_pos.bin'); II.astype(np.uint32).tofile(out + '_idx.bin'); col.astype(np.float32).tofile(out + '_dbg.bin')
-np.save(out + '_isstrip.npy', np.arange(len(PP)) < len(SP))
+np.save(out + '_isstrip.npy', np.arange(len(PP)) < nS2)
 print('verts', len(PP), 'tris', len(II))

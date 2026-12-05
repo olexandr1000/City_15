@@ -4,6 +4,7 @@
 # usage: python bind.py <mesh prefix> <tet prefix> <moved nodes .bin> <out prefix> [smoothing passes]
 import numpy as np, sys
 from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
 mp, tp, xf, out = sys.argv[1:5]; npass = int(sys.argv[5]) if len(sys.argv) > 5 else 12
 P = np.fromfile(mp + '_pos.bin', np.float32).reshape(-1, 3).astype(float); I = np.fromfile(mp + '_idx.bin', np.uint32).reshape(-1, 3).astype(np.int64)
 X0 = np.fromfile(tp + '_tn.bin', np.float32).reshape(-1, 3).astype(float); T = np.fromfile(tp + '_tt.bin', np.int32).reshape(-1, 4).astype(np.int64)
@@ -60,6 +61,15 @@ print('bound to the surface', int((~deep).sum()), 'inside (deep)', int(deep.sum(
 U = np.where(deep[:, None], U, Uf)
 # (above the solved region the body is carried by the pelvis, which stays still)
 ZT = X0[:, 2].max(); up = np.clip((P[:, 2] - (ZT - 30))/30, 0, 1); U = U*(1 - up*up*(3 - 2*up))[:, None]
+# smooth the movement by distance in space (about 2 mm), not only along the mesh's edges: where two patches meet (the strip, a thigh, the
+# trunk) they were bound to different faces of the tissue, and a small step in the movement shows as a line; points whose skin faces
+# the other way (the two walls of a closed cleft or fold) do not mix
+from scipy.sparse import diags as _diags
+_t = cKDTree(P); D = _t.sparse_distance_matrix(_t, 2.0, output_type='coo_matrix')
+_w = np.exp(-(D.data/1.0)**2)*np.clip(np.einsum('ij,ij->i', VN[D.row], VN[D.col]), 0, 1)**4
+Wm = coo_matrix((_w, (D.row, D.col)), shape=(len(P), len(P))).tocsr() + _diags(np.ones(len(P))); ws = np.asarray(Wm.sum(1)).ravel()
+for _k in range(3): U = (Wm @ U)/ws[:, None]
+print('smoothed in space:', D.nnz, 'pairs')
 # smooth the movement over the mesh (its neighbours), a few passes
 nb = [[] for _ in range(len(P))]
 E = np.vstack([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); E = np.unique(np.sort(E, 1), axis=0)
@@ -67,6 +77,40 @@ from scipy.sparse import coo_matrix
 A = coo_matrix((np.ones(2*len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(P), len(P))).tocsr(); deg = np.asarray(A.sum(1)).ravel()
 for it in range(npass): U = .5*U + .5*(A @ U)/np.maximum(deg, 1)[:, None]
 Q = P + U
+# a light smoothing that keeps the shape (Taubin: a step in, a slightly larger step out, so nothing shrinks) in a narrow band along the
+# seams between the strip, the thigh patches and the trunk, where the joining fans of thin triangles show as a faint line once the skin
+# has stretched
+import os
+if os.path.exists(mp + '_dbg.bin'):
+    Cg = np.fromfile(mp + '_dbg.bin', np.float32).reshape(-1, 3); r_, g_, b_ = Cg[:, 0], Cg[:, 1], Cg[:, 2]
+    # which piece by its colour family (the thigh patches are drawn checkered): strip red, one thigh blue, the other green, trunk tan
+    part = np.where((r_ > .7) & (g_ < .45), 0, np.where((b_ > r_) & (b_ > g_), 1, np.where((g_ > r_) & (g_ > b_), 2, 3)))
+    seam = np.zeros(len(P), bool); seam[E[part[E[:, 0]] != part[E[:, 1]]].ravel()] = True
+    band = seam.copy()
+    for _k in range(4): band = band | (A @ band.astype(float) > 0)
+    # (each point moves at most 0.6 mm: at the apex of a fan the plain average leans toward the many thin triangles on one side)
+    Q0 = Q.copy()
+    for it in range(8):
+        for lam in (.5, -.53):
+            L = (A @ Q)/np.maximum(deg, 1)[:, None] - Q; Q[band] += lam*L[band]
+        dq = Q - Q0; m = np.linalg.norm(dq, axis=1); k = m > .6; Q[k] = Q0[k] + dq[k]*(.6/m[k])[:, None]
+    print('seam band', int(band.sum()), 'vertices smoothed')
+    if os.environ.get('SEAMDBG'):
+        from collections import Counter
+        dq = np.linalg.norm(Q - (P + U), axis=1); big = np.where(dq > 1)[0]; print('smoothing moved', len(big), 'vertices over 1 mm, max %.1f' % dq.max())
+        print(Counter(map(tuple, np.round(P[big]/20).astype(int)*20)).most_common(10))
+# where the skin was pressed into a fold (the thigh on the outer lip, behind the perineum) a few small triangles turn over: relax just
+# those points and their neighbours a little (at most 1 mm), off the midline (the closed clefts' own hairpin folds stay)
+Q1 = Q.copy()
+for it in range(3):
+    n0 = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); n1 = np.cross(Q[I[:, 1]] - Q[I[:, 0]], Q[I[:, 2]] - Q[I[:, 0]])
+    fl = ((n0*n1).sum(1) < 0) & (np.abs(P[I].mean(1)[:, 0]) > 6)
+    if not fl.any(): break
+    vs = np.zeros(len(P), bool); vs[I[fl].ravel()] = True; vs = vs | (A @ vs.astype(float) > 0)
+    for k in range(10):
+        L = (A @ Q)/np.maximum(deg, 1)[:, None] - Q; Q[vs] += .5*L[vs]
+    dq = Q - Q1; m = np.linalg.norm(dq, axis=1); k = m > 1; Q[k] = Q1[k] + dq[k]*(1/m[k])[:, None]
+    print('relaxed', int(vs.sum()), 'points round', int(fl.sum()), 'turned-over triangles')
 Q.astype(np.float32).tofile(out + '_pos.bin'); I.astype(np.uint32).tofile(out + '_idx.bin')
 import shutil, os
 if os.path.exists(mp + '_dbg.bin'): shutil.copy(mp + '_dbg.bin', out + '_dbg.bin')
