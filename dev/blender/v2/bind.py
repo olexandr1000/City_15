@@ -46,12 +46,15 @@ _fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); VN = np.zeros_
 for _k in range(3): np.add.at(VN, I[:, _k], _fn)
 VN /= np.maximum(np.linalg.norm(VN, axis=1, keepdims=True), 1e-12)
 Uf = np.zeros_like(P); dist = np.zeros(len(P)); import os; SIGB = float(os.environ.get('SIGB', '2.5'))
+# (FACEMIN: a face must face within about 80 degrees of the vertex's own normal (cos .2); in a deep crease the other wall can stand at
+# right angles and still pass, so a stricter value keeps each wall to its own faces)
+FACEMIN = float(os.environ.get('FACEMIN', '.2'))
 for s0 in range(0, len(P), 20000):
     p = P[s0:s0 + 20000]; _, cand = ft.query(p, k=32); a, b, c = X0[Bf[cand, 0]], X0[Bf[cand, 1]], X0[Bf[cand, 2]]
     W = closest_tri(p[:, None, :], a, b, c); q = W[..., 0:1]*a + W[..., 1:2]*b + W[..., 2:3]*c; d = np.linalg.norm(p[:, None, :] - q, axis=2)
     # (by the midline, a face of her own side: the two sides of a closed cleft move apart)
     xs = X0[Bf[cand]][..., 0]; other = (np.abs(p[:, 0]) < 3)[:, None] & ((xs*np.sign(p[:, 0])[:, None, None]) < -.05).all(2); d = d + 20*other
-    facing = np.einsum('nkj,nj->nk', nn[cand], VN[s0:s0 + 20000]); d = d + 30*((facing < .2) & (np.abs(p[:, 0]) > 4)[:, None])
+    facing = np.einsum('nkj,nj->nk', nn[cand], VN[s0:s0 + 20000]); d = d + 30*((facing < FACEMIN) & (np.abs(p[:, 0]) > 4)[:, None])
     k = d.argmin(1); r = np.arange(len(p)); f = cand[r, k]; Wk = W[r, k]; qk = q[r, k]; o = p - qk
     if SIGB > 0:
         # (each candidate face carries the point in its own frame; the results are blended by how much further each face is than the
@@ -66,6 +69,10 @@ for s0 in range(0, len(P), 20000):
         q1 = (Wk[:, :, None]*X1[Bf[f]]).sum(1); p1 = q1 + lo[:, 0:1]*u1[f] + lo[:, 1:2]*u2[f] + lo[:, 2:3]*mm[f]
     Uf[s0:s0 + 20000] = p1 - p; dist[s0:s0 + 20000] = d[r, k]
 deep = (score > -.02) & (dist > 3)
+if os.environ.get('DEEPDBG'):
+    m = (np.abs(P[:, 0]) > 26) & (np.abs(P[:, 0]) < 48) & (P[:, 1] > 25) & (P[:, 1] < 55) & (P[:, 2] > 5) & (P[:, 2] < 45)
+    print('junction box verts', int(m.sum()), 'deep', int((deep & m).sum()), 'dist p50 %.2f p90 %.2f max %.2f' % (np.percentile(dist[m], 50), np.percentile(dist[m], 90), dist[m].max()))
+    np.save(out + '_deep.npy', deep)
 print('bound to the surface', int((~deep).sum()), 'inside (deep)', int(deep.sum()), 'furthest from the surface %.1f mm' % dist[~deep].max())
 U = np.where(deep[:, None], U, Uf)
 # (above the solved region the body is carried by the pelvis, which stays still)

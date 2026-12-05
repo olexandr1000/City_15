@@ -90,6 +90,24 @@ positions legs together / exam / bearing down, soft tissue for touch, a new pubi
   is a broad slope continuing into the belly, 3-6 mm too far forward at the midline and 6-13 mm toward the sides. These row
   profiles do not depend on how the scans are tilted. Sloping the outer labia to the groin crease (`padToCrease`) halves the
   groove's error at the top of the cleft.
+- Groin refit to the scans (Dec 5, version 41, now the defaults): (1) the mons and lower belly fitted row by row to the upright five-scan
+  mean with a penalty on any shelf in the side profile (`fitshape.py`, Nelder-Mead over seven settings on the legs-together field): the
+  mons 12 mm further back and 6 mm higher, projecting less (`monsK0` 0.25), its lower half 1.18 times its upper so it tapers into the
+  outer labia (`monsRzD`), the belly 24 mm back (`bellyDy`), the pads thinner at their front end (`majFront` 0.46) and fading out
+  later above the commissure (`padEndB` 44); (2) the outer labia slope down to the groin crease by default (`padToCrease`), which fills
+  the groove beside them; (3) the fullness beside the labia (`P.lcf`, fat over the adductors' origins on the pubic bone, 0 turns it
+  off) is a mass of the trunk, carried by the pelvis. Tried first as a mass on the thigh (`P.add`): the legs closing pushed it into the
+  labium's side and the skin there crumpled (and a crisp-join rule meant for the legs-together field made a sharp V there in the open
+  pose: `thighD(p, s, noAdd)` now leaves the thigh mass out of that rule); as the trunk's it stays clean. (4) Where that fullness stands
+  as high as the labium, a station's section keeps rising with no crest or crease and the strip's edge collapsed to a few millimetres,
+  tearing when the legs closed: such stations now take the usual crest and crease distances and run the edge to 36 mm
+  (`vulvaEdgeMax`). Against the scans the solved mesh went from 6.8 (v32) / 7.0 (v35) to 4.8 mm rms over the whole table, 3.3 to 2.7
+  weighted near the vulva, within about 1 mm along the midline above the cleft. Tools: `rowtab.py` (a field map against all rows),
+  `stand_score.py` (a solved mesh, via `meshh.py`), `jrough.py` (roughness beside the labia), `zprobe.js` (side-profile slopes up the
+  front), `stedge.js` (each station's edge), `partsprobe.js` (distance to each body part at the skin). Open: a faint band of shade
+  about 20 mm above the cleft top (the side profile's slope still peaks there by about 0.1, a 1.7 mm excess over 12 mm) with fine
+  lines across it after the solve; the lower labia stand 5-9 mm forward of the scans 21-27 mm below the cleft top (the tuck); a few
+  specks; the outer lower belly 4-10 mm forward 35-55 mm out (the scans' coverage thins there).
 - Plan for the mesh: the detailed strip (mons, vulva, perineum, anus, natal cleft; `loft.js`) plus a torso tube (hip ring to above the
   navel, with the navel as a pocket) and one tube per thigh (from the hip ring and the strip's edge down to mid-thigh), all laid on
   `body.js`, sharing their edges. Then: soft tissue (XPBD on about 1,000 points), the pubic hair follicle system with growth from

@@ -47,13 +47,13 @@ function egg(p, A, B, sec, s, flat){ const ax = [B[0] - A[0], B[1] - A[1], B[2] 
   if(h > L) dist = Math.max(dist, h - L);
   return dist; }
 function make(P){ const UBM = 54;
-  const BF = P.fat, dF = clamp(BF - 27, -11, 19), tB = 8 + .9*(BF - 15), tT = 5 + .75*(BF - 15), tM = (6 + .65*(BF - 15))*(P.monsF || 1)*(P.monsK0 || .4);
+  const BF = P.fat, dF = clamp(BF - 27, -11, 19), tB = 8 + .9*(BF - 15), tT = 5 + .75*(BF - 15), tM = (6 + .65*(BF - 15))*(P.monsF || 1)*(P.monsK0 ?? .25);
   const g = 1 + dF*.012;                                               // overall girth with fat
   // ---- the masses (reference woman; grown with fat where fat collects) ----
   const waist = {c:[0, -22, 262], r:[128*g, 92*(1 + dF*.018), 95]};               // the waist and lower ribs' region
   // (the lower belly and the mons sit back: five standing scans, turned upright by fitting each into the same woman's lower-body or
   // full-body scan, show the front 4-6 cm above the top of the cleft only about 13 mm in front of it; ours stood 11-23 mm further forward)
-  const belly = {c:[0, 6 + (P.bellyDy === undefined ? -12 : P.bellyDy), 170], r:[118*g, 66*(1 + dF*.03)*(P.bellyF || 1), 86]};                   // the lower belly (in front of the pelvis)
+  const belly = {c:[0, 6 + (P.bellyDy ?? -24), 170], r:[118*g*(P.bellyW || 1), 66*(1 + dF*.03)*(P.bellyF || 1), 86]};                   // the lower belly (in front of the pelvis)
   // the pelvic mass: from the iliac crests (where the waist widens into the hips) down to the trochanters, closed below by the floor
   // between the legs (the strip's midline from the reference rig: mons, vulva, perineum, anus, natal cleft)
   const pelvis = {c:[0, -26, 62], r:[170*g, 88*g, 205]};
@@ -95,7 +95,13 @@ function make(P){ const UBM = 54;
     for(let a = 0; a < 4; a++){ const ii = Math.min(cdX, Math.abs(i - 1 + a)); for(let b = 0; b < 4; b++) v += A[a]*B[b]*cdT[ii*cdNZ + clamp(j - 1 + b, 0, cdNZ - 1)]; } return v; };
   // the fat pad over the symphysis: a dome whose lower edge stops at the top of the vulva (it does not curl back under itself; the
   // floor rises steeply from the urethral opening past the glans to the anterior commissure just under the dome, rig: (33,33), (45,58))
-  const mons = {c:[0, 38 + tM*.45 + (P.monsDy || 0), 92 + (P.monsDz || 0)], r:[(64 + .7*tM)*(P.monsW || 1), 24 + .45*tM, 38 + .3*tM]};
+  // (the mons and the lower belly fitted to five upright standing scans, row by row across from the top of the cleft (scans/, monsfit.sh), with
+  // a penalty on any shelf in the side profile: the mons sits 12 mm further back and 6 mm higher than first built, projects less (tM x 0.25)
+  // and its lower half is 1.18 times its upper, so it tapers into the outer labia; the belly 24 mm back. Against the scans the solved mesh
+  // went from 6.8 to 4.8 mm rms, within about 1 mm along the midline above the cleft)
+  // (the fullness beside the outer labia, P.lcf, below: in sdfSide)
+  const LCF0 = {c:[48, 22, 12], r:[24, 22, 38], k:26};
+  const mons = {c:[0, 38 + tM*.45 + (P.monsDy ?? -12), 92 + (P.monsDz ?? 5.6)], r:[(64 + .7*tM)*(P.monsW || 1), 24 + .45*tM, (38 + .3*tM)*(P.monsRz || 1)]};
   // the side of the hip: a long, gentle fullness from the iliac crest over the trochanter into the outer thigh (gluteus medius above,
   // the trochanteric fat and the outer thigh below), blended wide so the contour runs on without a step; with more fat the outer
   // thigh fills out lower down (the gynoid depot)
@@ -169,7 +175,7 @@ function make(P){ const UBM = 54;
   // the tucked-under vulva; so the mass sits low (about 30 mm below the top of the cleft) and modest (P.add = 0 leaves it out)
   const AD = Object.assign({c:[50, 6, 4], r:[24, 18, 30], k:30}, P.add || {});   // (broad and flat, blended wide: a narrower mass stood out as an egg)
   function addD(p, s){ const c = swing([s*AD.c[0], AD.c[1], AD.c[2]], s); return ell(p, c, AD.r); }
-  const thighOwn = (p, s, th) => { let e = egg(p, th.A, th.B, th.sec, s, th.flat); if(P.fem !== 0) e = smin(e, femD(p, s), 30); return !P.add ? e : smin(e, addD(p, s), AD.k); };
+  const thighOwn = (p, s, th, noAdd) => { let e = egg(p, th.A, th.B, th.sec, s, th.flat); if(P.fem !== 0) e = smin(e, femD(p, s), 30); return !P.add || noAdd ? e : smin(e, addD(p, s), AD.k); };
   function sdfSide(p, s, noThigh, carve){
     let d = ell(p, waist.c, waist.r);
     d = smin(d, ell(p, belly.c, belly.r), 40);
@@ -180,8 +186,17 @@ function make(P){ const UBM = 54;
     // mound with a flat strip of skin beside it; its section at each height is made as wide as the space between the creases there)
     { let rx = mons.r[0]*mix(.42, 1.05, ss(mons.c[2] - mons.r[2]*.95, mons.c[2] + mons.r[2]*.6, p[2]));
       if(P.monsCrease !== 0 && p[2] < mons.c[2]){ const q = (mons.c[2] - p[2])/mons.r[2], w = groinX(p[2]) - (P.monsIn || 20), rc = w/Math.sqrt(Math.max(.3, 1 - q*q)); const e = rc - rx, k = P.monsK || 10, sp = e > k ? e : e < -k ? 0 : (e + k)*(e + k)/(4*k); rx += ss(0, .25, q)*(1 - ss(P.monsQ0 || .5, P.monsQ1 || .9, q))*sp; }
-      d = smin(d, ell(p, mons.c, [rx, mons.r[1], mons.r[2]]), 30); }
+      // (its lower half longer than its upper (P.monsRzD): the mons tapers down into the outer labia like a teardrop, so a side
+      // profile is steepest just above the top of the cleft and flattens going up, as in the five scans; a round lower half turned
+      // under itself and left a shelf with a shadow beneath it)
+      const rzD = p[2] < mons.c[2] ? mons.r[2]*(P.monsRzD ?? 1.18) : mons.r[2];
+      d = smin(d, ell(p, mons.c, [rx, mons.r[1], rzD]), P.monsBlend || 30); }
     d = smin(d, ell(p, sac.c, sac.r), 44);
+    // the fullness beside the outer labia (P.lcf): fat over the adductors' origins on the pubic bone, between the outer labium and the
+    // thigh. Five standing scans show the front there level with the labia (ours stood 5-9 mm behind, the labia like tubes between
+    // receding thighs). It is the trunk's, carried by the pelvis: as a mass on the thigh it had to be pushed into the labium's side when
+    // the legs closed and the skin there crumpled
+    if(P.lcf !== 0){ const L2 = P.lcf || LCF0; d = smin(d, ell(p, [s*L2.c[0], L2.c[1], L2.c[2]], L2.r), L2.k || 20); }
     { const ub = ubS(s); d = smin(d, Math.max(ubD(p, s, ub), .4 - s*p[0]), 40); }
     if(!P.noMaj) d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);      // (left out when the detailed vulva strip is laid on the body)
     const mid = .4 - s*p[0], hp = hipS(s), sd = sadS(s), th = thighS(s);
@@ -228,7 +243,9 @@ function make(P){ const UBM = 54;
   // buttock behind, the inner thigh beside the vulva), positive on the trunk's
   function junction(p, s){ const th = thighS(s); return thighOwn(p, s, th) - sdfSide(p, s, true); }
   // the thigh alone (its distance), for where other parts press against it
-  function thighD(p, s){ const th = thighS(s); return thighOwn(p, s, th); }
+  // (noAdd: without the inner thigh's adductor mass, for the outer labium's blend: the mass lies against the labium's side in the open pose
+  // and a crisp join there made a sharp V that crumpled when the legs closed)
+  function thighD(p, s, noAdd){ const th = thighS(s); return thighOwn(p, s, th, noAdd); }
   return {P, parts, sdfSide, junction, thighD, grad, project, ray, measure, tB, tT, tM, groinZ, groinX};
 }
 return {make};
