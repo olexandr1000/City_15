@@ -64,6 +64,8 @@ function make(P){ const UBM = 54;
   // own lower front stays, so the front of the hip keeps its round fall-off to the side. P.groin = 0 leaves the old low junction.)
   const GX = [36, 40, 42, 47, 56, 68, 80, 100, 118, 160], GZ = [-60, 8, 25, 50, 75, 100, 122, 138, 146, 150], groinT = pchip(GX, GZ);
   const groinZ = ax => ax <= GX[0] ? GZ[0] : ax >= GX[GX.length - 1] ? GZ[GZ.length - 1] : groinT(ax);
+  // (and the other way: how far out from the midline the crease runs at a height, for the outer labium's slope down to it)
+  const groinXT = pchip(GZ, GX), groinX = z => z <= GZ[0] ? GX[0] : z >= GZ[GZ.length - 1] ? GX[GX.length - 1] : groinXT(z);
   const groinSlab = (x, y, z) => { if(P.groin === 0) return -1e9; const fr = ss(-12, 28, y)*(1 - ss(95, 150, Math.abs(x))), g = groinZ(Math.abs(x)), D = P.slabD || 90;
     return fr <= 0 ? -1e9 : Math.min(z - (g - D), g - z) - 40*(1 - fr); };
   // the fat pad over the symphysis: a dome whose lower edge stops at the top of the vulva (it does not curl back under itself; the
@@ -140,7 +142,11 @@ function make(P){ const UBM = 54;
     { const pv = smax(smax(ell(p, pelvis.c, pelvis.r), floorZ(p[0], p[1]) - p[2], 24), groinSlab(p[0], p[1], p[2]), 14); d = smin(d, pv, 45); }
     // (the mons is a triangle seen from the front: wide at the top, narrowing down to the width of the outer labia at the commissure,
     // its sloping sides the groin creases)
-    { const rx = mons.r[0]*mix(.42, 1.05, ss(mons.c[2] - mons.r[2]*.95, mons.c[2] + mons.r[2]*.6, p[2])); d = smin(d, ell(p, mons.c, [rx, mons.r[1], mons.r[2]]), 30); }
+    // (below its middle the mons reaches out to the creases on both sides: one broad, low cushion from crease to crease, not a narrow
+    // mound with a flat strip of skin beside it; its section at each height is made as wide as the space between the creases there)
+    { let rx = mons.r[0]*mix(.42, 1.05, ss(mons.c[2] - mons.r[2]*.95, mons.c[2] + mons.r[2]*.6, p[2]));
+      if(P.monsCrease !== 0 && p[2] < mons.c[2]){ const q = (mons.c[2] - p[2])/mons.r[2], w = groinX(p[2]) - (P.monsIn || 20), rc = w/Math.sqrt(Math.max(.3, 1 - q*q)); const e = rc - rx, k = P.monsK || 10, sp = e > k ? e : e < -k ? 0 : (e + k)*(e + k)/(4*k); rx += ss(0, .25, q)*(1 - ss(P.monsQ0 || .5, P.monsQ1 || .9, q))*sp; }
+      d = smin(d, ell(p, mons.c, [rx, mons.r[1], mons.r[2]]), 30); }
     d = smin(d, ell(p, sac.c, sac.r), 44);
     { const ub = ubS(s); d = smin(d, Math.max(ubD(p, s, ub), .4 - s*p[0]), 40); }
     if(!P.noMaj) d = smin(d, Math.max(majD(p, s), .4 - s*p[0]), 12);      // (left out when the detailed vulva strip is laid on the body)
@@ -189,7 +195,7 @@ function make(P){ const UBM = 54;
   function junction(p, s){ const th = thighS(s); return thighOwn(p, s, th) - sdfSide(p, s, true); }
   // the thigh alone (its distance), for where other parts press against it
   function thighD(p, s){ const th = thighS(s); return thighOwn(p, s, th); }
-  return {P, parts, sdfSide, junction, thighD, grad, project, ray, measure, tB, tT, tM};
+  return {P, parts, sdfSide, junction, thighD, grad, project, ray, measure, tB, tT, tM, groinZ, groinX};
 }
 return {make};
 })();

@@ -149,15 +149,18 @@ function make(P, pose){ pose = pose || {};
     const H = (majH0*Math.pow(env, mix(.7, 1.3, sst(L.sAC - 10, L.sAC + 20, c.s))) + .6*env)*(1 - .4*sst(L.sAC - 34, L.sAC + 4, c.s)), back = sst(L.sF + 4, L.sPC - 4, c.s), W = majWd*(.6 + .4*env)*(1.15 - .3*back)*(1 + .15*sst(L.sAC - 30, L.sAC, c.s))*(1 - .45*sst(L.sAC - 4, L.sAC + 24, c.s));
     // (heights from the floor, which curves back into the body away from the midline: about 0.004 x x, as the body's floor table)
     const sl = slit(c.s), t = c.u/W, tc = .45 - .1*back, fl = floorH(c.s, c.u), fl1 = floorH(c.s, c.u + .5);
+    // (its outer side slopes all the way down to the fold against the thigh, the groin crease: the labium is one long rounded slope from
+    // its crest to that fold, not a column with a strip of flat skin beside it; research B: crest about 13 mm out, fold about 40 mm)
+    const uF = P.padToCrease === 0 ? W : clamp(B0.groinX(path.frame(c.s).M[2]) - (P.padFoot || 3), W, 60), t1 = tc + (uF/W - tc)/.56;
     // (where the cleft is open the two lips dip to meet in it; where they have joined, one rounded top)
     // (the lips: a bolster rounds over into the cleft, its surface turning down to meet its pair (about a 4 mm radius), so the closed cleft
     // shows as a line between two rounded pads, not two flat faces butted together)
     const R = 2.5 + .1*H, w = Math.max(0, c.u - .4), lip = w < R ? sl*(R - Math.sqrt(Math.max(0, R*R - (R - w)*(R - w)))) : 0;
     const lipD = w < R ? sl*Math.min(20, (R - w)/Math.sqrt(Math.max(1e-6, R*R - (R - w)*(R - w)))) : 0;
-    const hp = fl - lip + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.7*sst(tc, 1.45, t)));
-    const dh = lipD + (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.7*6*Math.max(0, (t - tc)/(1.45 - tc))*(1 - Math.min(1, (t - tc)/(1.45 - tc)))/(1.45 - tc)/W);
+    const hp = fl - lip + (t < tc ? H*mix(1 - .04*(1 - t/tc)*(1 - t/tc), .8 + .2*Math.sin(Math.PI/2*t/tc), sl) : H*(1 - 1.7*sst(tc, t1, t)));
+    const dh = lipD + (fl1 - fl)/.5 + (t < tc ? sl*H*.2*Math.PI/2/tc*Math.cos(Math.PI/2*t/tc)/W : -H*1.7*6*Math.max(0, (t - tc)/(t1 - tc))*(1 - Math.min(1, (t - tc)/(t1 - tc)))/(t1 - tc)/W);
     // (its outer edge, beyond where the slope has gone under the floor, a soft wall: a hard one would cut the blend with the body short)
-    const d = -smin(-(c.h - hp)/Math.sqrt(1 + dh*dh), -(c.u - 1.55*W), 3);
+    const d = -smin(-(c.h - hp)/Math.sqrt(1 + dh*dh), -(c.u - Math.max(1.55*W, t1*W + 2)), 3);
     if(sl <= 0) return d; const hCl = fl + .8*H*(1 - sl);
     // the cleft is the space inside the inner boundary and out past its bottom (hCl, where the pads are still one); the pad is what is
     // left (a distance to the cleft's walls and bottom both ways, so points just under its bottom find the bottom, not the far lips)
